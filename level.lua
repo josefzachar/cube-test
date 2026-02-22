@@ -31,6 +31,12 @@ function Level.new(world, width, height)
     self.updateInterval = 1/60 -- Update interval for inactive clusters (once per frame)
     self.frameCount = 0 -- Frame counter for staggered updates
     
+    -- Per-type sparse cell sets for fast renderer iteration (avoids scanning full grid)
+    -- cellsByType[type]["x,y"] = {x=x, y=y}
+    self.cellsByType = {}
+    -- Flag: true when static cells (STONE/DIRT/ICE) changed and static canvas must be rebuilt
+    self.staticCanvasDirty = true
+
     -- Performance profiling
     self.perfStats = {
         sandWaterUpdate = 0,
@@ -91,6 +97,8 @@ function Level:initializeGrass()
             end
         end
     end
+    -- Rebuild per-type sparse cell sets so the renderer is in sync
+    self:initCellsByType()
 end
 
 -- Activate clusters that contain falling materials (sand, water)
@@ -378,10 +386,50 @@ function Level:draw(debug, noCull)
     end
 end
 
+-- Populate cellsByType from the current grid. Call once after a level is fully loaded.
+function Level:initCellsByType()
+    local EMPTY = Cell.TYPES.EMPTY
+    self.cellsByType = {}
+    for y = 0, self.height - 1 do
+        for x = 0, self.width - 1 do
+            local t = self.cells[y][x].type
+            if t ~= EMPTY then
+                if not self.cellsByType[t] then self.cellsByType[t] = {} end
+                self.cellsByType[t][x .. "," .. y] = {x = x, y = y}
+            end
+        end
+    end
+    self.staticCanvasDirty = true
+end
+
 function Level:setCellType(x, y, type)
     -- Set cell type if within bounds
     if x >= 0 and x < self.width and y >= 0 and y < self.height then
+        local oldType = self.cells[y][x].type
         self.cells[y][x]:setType(self.world, type)
+
+        -- Maintain cellsByType sparse sets
+        if oldType ~= type then
+            local key = x .. "," .. y
+            local EMPTY = Cell.TYPES.EMPTY
+            -- Remove from old type bucket
+            if oldType ~= EMPTY and self.cellsByType[oldType] then
+                self.cellsByType[oldType][key] = nil
+            end
+            -- Add to new type bucket
+            if type ~= EMPTY then
+                if not self.cellsByType[type] then self.cellsByType[type] = {} end
+                self.cellsByType[type][key] = {x = x, y = y}
+            end
+            -- Static cells changed: need to rebuild the static background canvas
+            local STONE = Cell.TYPES.STONE
+            local DIRT  = Cell.TYPES.DIRT
+            local ICE   = CellTypes.TYPES.ICE
+            if oldType == STONE or oldType == DIRT or oldType == ICE
+            or  type   == STONE or  type  == DIRT or  type  == ICE then
+                self.staticCanvasDirty = true
+            end
+        end
     end
 end
 
@@ -506,6 +554,10 @@ function Level:clearAllCells()
     
     -- Reset active cells
     self.activeCells = {}
+
+    -- Reset per-type sparse cell sets and invalidate static canvas
+    self.cellsByType      = {}
+    self.staticCanvasDirty = true
     
     -- Reset clusters
     local clusterRows = math.ceil(self.height / self.clusterSize)

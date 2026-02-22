@@ -114,6 +114,10 @@ function GameInit.init(Game, mode, levelNumber)
             UI.initialized = true
         end
         
+        -- Ensure per-type cell sets are populated for the renderer (the editor level
+        -- may not have had initializeGrass called since the last cell change)
+        Game.level:initCellsByType()
+
         -- We no longer need to set the level as the user data for the world
         -- The sticky ball has been modified to not rely on this
 
@@ -174,6 +178,9 @@ function GameInit.init(Game, mode, levelNumber)
 
             -- Initialize grass on top of dirt cells
             Game.level:initializeGrass()
+
+            -- Build per-type sparse cell sets for the renderer (avoids full-grid scan each frame)
+            Game.level:initCellsByType()
             
             -- Activate clusters with falling materials
             Game.level:activateFallingMaterialClusters()

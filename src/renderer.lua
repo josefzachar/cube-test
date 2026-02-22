@@ -36,22 +36,102 @@ function Renderer.initSpriteBatches()
     cellTexture = love.graphics.newImage(imageData)
     
     -- Create sprite batches for each cell type (max 10000 cells per type)
-    local Cell = require("cell")
-    spriteBatches[Cell.TYPES.SAND]  = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
-    spriteBatches[Cell.TYPES.STONE] = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
-    spriteBatches[Cell.TYPES.WATER] = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
-    spriteBatches[Cell.TYPES.SPRAY_WATER] = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
-    spriteBatches[Cell.TYPES.DIRT]  = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
-    spriteBatches[CellTypes.TYPES.FIRE] = love.graphics.newSpriteBatch(cellTexture, 1000, "dynamic")
-    spriteBatches[CellTypes.TYPES.SMOKE] = love.graphics.newSpriteBatch(cellTexture, 1000, "dynamic")
-    spriteBatches[CellTypes.TYPES.WIN_HOLE] = love.graphics.newSpriteBatch(cellTexture, 100, "dynamic")
-    spriteBatches[CellTypes.TYPES.ICE] = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.SAND]      = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
+    spriteBatches[CellTypes.TYPES.STONE]     = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
+    spriteBatches[CellTypes.TYPES.WATER]     = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
+    spriteBatches[CellTypes.TYPES.SPRAY_WATER] = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.DIRT]      = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
+    spriteBatches[CellTypes.TYPES.FIRE]      = love.graphics.newSpriteBatch(cellTexture, 1000, "dynamic")
+    spriteBatches[CellTypes.TYPES.SMOKE]     = love.graphics.newSpriteBatch(cellTexture, 1000, "dynamic")
+    spriteBatches[CellTypes.TYPES.WIN_HOLE]  = love.graphics.newSpriteBatch(cellTexture, 100, "dynamic")
+    spriteBatches[CellTypes.TYPES.ICE]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
 end
 
 -- Draw all cells in the level
+-- Static background canvas (STONE + DIRT + ICE, rebuilt only when dirty)
+Renderer.staticCanvas      = nil
+Renderer.staticCanvasLevel = nil
+
+-- Build the static canvas from the level's STONE, DIRT and ICE cells.
+-- Only called when level.staticCanvasDirty is true.
+function Renderer.buildStaticCanvas(level)
+    local Cell     = require("cell")
+    local COLORS   = CellTypes.COLORS
+    local STONE    = CellTypes.TYPES.STONE
+    local ICE      = CellTypes.TYPES.ICE
+    local DIRT     = CellTypes.TYPES.DIRT
+    local grassColor = {0.2, 0.7, 0.2, 1}
+    local levelW   = level.width  * Cell.SIZE
+    local levelH   = level.height * Cell.SIZE
+
+    -- (Re-)create canvas when switching levels or first run
+    if not Renderer.staticCanvas
+       or Renderer.staticCanvas:getWidth()  ~= levelW
+       or Renderer.staticCanvas:getHeight() ~= levelH then
+        Renderer.staticCanvas = love.graphics.newCanvas(levelW, levelH)
+    end
+
+    -- Save the current transform (camera matrix pushed by Camera.apply) so that
+    -- love.graphics.origin() below doesn't wipe it, causing a 1-frame flicker.
+    love.graphics.push()
+    love.graphics.setCanvas(Renderer.staticCanvas)
+    love.graphics.clear(0, 0, 0, 0)
+    love.graphics.origin()
+
+    -- STONE
+    if spriteBatches[STONE] then
+        spriteBatches[STONE]:clear()
+        local sc = COLORS[STONE]
+        if level.cellsByType and level.cellsByType[STONE] then
+            for _, cd in pairs(level.cellsByType[STONE]) do
+                local lc = level.cells[cd.y][cd.x]
+                spriteBatches[STONE]:setColor(sc[1]*lc.colorVariation.r, sc[2]*lc.colorVariation.g,
+                                              sc[3]*lc.colorVariation.b, sc[4])
+                spriteBatches[STONE]:add(quadCache.cell, cd.x*Cell.SIZE, cd.y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+            end
+        end
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(spriteBatches[STONE])
+    end
+
+    -- ICE
+    if spriteBatches[ICE] then
+        spriteBatches[ICE]:clear()
+        local ic = COLORS[ICE]
+        if level.cellsByType and level.cellsByType[ICE] then
+            for _, cd in pairs(level.cellsByType[ICE]) do
+                local lc = level.cells[cd.y][cd.x]
+                spriteBatches[ICE]:setColor(ic[1]*lc.colorVariation.r, ic[2]*lc.colorVariation.g,
+                                            ic[3]*lc.colorVariation.b, ic[4])
+                spriteBatches[ICE]:add(quadCache.cell, cd.x*Cell.SIZE, cd.y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+            end
+        end
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(spriteBatches[ICE])
+    end
+
+    -- DIRT (hasGrass splits color, ~350 cells, cheaper than a second batch)
+    local dc = COLORS[DIRT]
+    if level.cellsByType and level.cellsByType[DIRT] then
+        for _, cd in pairs(level.cellsByType[DIRT]) do
+            local lc = level.cells[cd.y][cd.x]
+            local c  = lc.hasGrass and grassColor or dc
+            love.graphics.setColor(c[1]*lc.colorVariation.r, c[2]*lc.colorVariation.g,
+                                   c[3]*lc.colorVariation.b, c[4])
+            love.graphics.rectangle("fill", cd.x*Cell.SIZE, cd.y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
+        end
+    end
+
+    love.graphics.setCanvas()   -- restore main canvas
+    love.graphics.pop()         -- restore camera transform
+    love.graphics.setColor(1, 1, 1, 1)
+    level.staticCanvasDirty   = false
+    Renderer.staticCanvasLevel = level
+end
+
 -- noCull: when true, draw ALL cells regardless of viewport (used by the editor)
 function Renderer.drawLevel(level, debug, noCull)
     -- Get visible area (camera view)
@@ -88,76 +168,165 @@ function Renderer.drawLevel(level, debug, noCull)
         maxY = math.min(level.height - 1, math.ceil(viewBottom / Cell.SIZE) + margin)
     end
     
-    -- Store culling stats in perfStats
-    if level.perfStats then
-        level.perfStats.visibleCells = (maxX - minX + 1) * (maxY - minY + 1)
-        level.perfStats.totalCells = level.width * level.height
-    end
-    
     -- Initialize sprite batches if not already done
     if not cellTexture then
         Renderer.initSpriteBatches()
     end
-    
-    -- Clear all sprite batches
-    for _, batch in pairs(spriteBatches) do
-        batch:clear()
+
+    -- ─────────────────────────────────────────────────────────────────────────
+    -- EDITOR PATH  (noCull = true):  full grid scan, no static canvas
+    -- ─────────────────────────────────────────────────────────────────────────
+    if noCull then
+        -- Clear all sprite batches
+        for _, batch in pairs(spriteBatches) do
+            batch:clear()
+        end
+        local winHoleCells = {}
+        for y = minY, maxY do
+            for x = minX, maxX do
+                if level.cells[y] and level.cells[y][x] then
+                    local cell = level.cells[y][x]
+                    local cellType = cell.type
+                    if cellType == Cell.TYPES.EMPTY then
+                        if debug then
+                            love.graphics.setColor(0.2, 0.2, 0.2, 0.2)
+                            love.graphics.rectangle("line", x*Cell.SIZE, y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
+                        end
+                    elseif cellType == Cell.TYPES.DIRT then
+                        Renderer.drawDirtCell(cell, x, y, Cell.SIZE, debug)
+                    elseif cellType == CellTypes.TYPES.WIN_HOLE then
+                        table.insert(winHoleCells, {x = x, y = y})
+                    elseif spriteBatches[cellType] then
+                        local color = COLORS[cellType]
+                        spriteBatches[cellType]:setColor(color[1]*cell.colorVariation.r, color[2]*cell.colorVariation.g,
+                                                         color[3]*cell.colorVariation.b, color[4])
+                        spriteBatches[cellType]:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+                    end
+                end
+            end
+        end
+        love.graphics.setColor(1, 1, 1, 1)
+        for _, batch in pairs(spriteBatches) do love.graphics.draw(batch) end
+        Renderer.drawWinHoleBatch(level, winHoleCells, debug)
+        Renderer.drawVisualSand(level, minX, maxX, minY, maxY, debug)
+        if debug then Renderer.drawGrid(minX, maxX, minY, maxY) end
+
+        if level.perfStats then
+            level.perfStats.visibleCells = (maxX - minX + 1) * (maxY - minY + 1)
+            level.perfStats.totalCells   = level.width * level.height
+        end
+        return
     end
 
-    -- Collect win hole cells for custom animated rendering
-    local winHoleCells = {}
+    -- ─────────────────────────────────────────────────────────────────────────
+    -- GAME PATH: static canvas for STONE/DIRT/ICE + sparse iteration for dynamic
+    -- ─────────────────────────────────────────────────────────────────────────
 
-    -- Add cells to sprite batches
-    for y = minY, maxY do
-        for x = minX, maxX do
-            if level.cells[y] and level.cells[y][x] then
-                local cell = level.cells[y][x]
-                local cellType = cell.type
-                
-                -- Skip empty cells unless in debug mode
-                if cellType == Cell.TYPES.EMPTY then
-                    if debug then
-                        love.graphics.setColor(0.2, 0.2, 0.2, 0.2)
-                        love.graphics.rectangle("line", x * Cell.SIZE, y * Cell.SIZE, Cell.SIZE, Cell.SIZE)
+    -- 1. Static background canvas (STONE, DIRT, ICE)
+    if level.cellsByType then
+        if level.staticCanvasDirty or (Renderer.staticCanvasLevel ~= level) then
+            Renderer.buildStaticCanvas(level)
+        end
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(Renderer.staticCanvas, 0, 0)
+    end
+
+    -- 2. Dynamic cells via sparse per-type sets — skip the full 34k grid scan
+    local SAND        = Cell.TYPES.SAND
+    local WATER       = Cell.TYPES.WATER
+    local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
+    local FIRE        = CellTypes.TYPES.FIRE
+    local SMOKE       = CellTypes.TYPES.SMOKE
+    local WIN_HOLE    = CellTypes.TYPES.WIN_HOLE
+    -- Only these types need per-frame sprite batch rebuilding
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, FIRE, SMOKE}
+
+    -- Clear only the dynamic batches
+    for _, t in ipairs(dynamicTypes) do
+        if spriteBatches[t] then spriteBatches[t]:clear() end
+    end
+
+    local winHoleCells = {}
+    local visCount = 0
+
+    if level.cellsByType then
+        -- Dynamic sprite-batched types
+        for _, cellType in ipairs(dynamicTypes) do
+            local batch  = spriteBatches[cellType]
+            local bucket = level.cellsByType[cellType]
+            if batch and bucket then
+                local color = COLORS[cellType]
+                for _, cd in pairs(bucket) do
+                    local x, y = cd.x, cd.y
+                    if x >= minX and x <= maxX and y >= minY and y <= maxY then
+                        local cell = level.cells[y][x]
+                        batch:setColor(color[1]*cell.colorVariation.r, color[2]*cell.colorVariation.g,
+                                       color[3]*cell.colorVariation.b, color[4])
+                        batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+                        visCount = visCount + 1
                     end
-                elseif cellType == Cell.TYPES.DIRT then
-                    -- Dirt has special rendering with grass
-                    Renderer.drawDirtCell(cell, x, y, Cell.SIZE, debug)
-                elseif cellType == CellTypes.TYPES.WIN_HOLE then
-                    -- Collect for special animated rendering (drawn after sprite batches)
-                    table.insert(winHoleCells, {x = x, y = y})
-                elseif spriteBatches[cellType] then
-                    -- Add to sprite batch with color variation
-                    local color = COLORS[cellType]
-                    local r = color[1] * cell.colorVariation.r
-                    local g = color[2] * cell.colorVariation.g
-                    local b = color[3] * cell.colorVariation.b
-                    local a = color[4]
-                    
-                    spriteBatches[cellType]:setColor(r, g, b, a)
-                    spriteBatches[cellType]:add(quadCache.cell, x * Cell.SIZE, y * Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+                end
+            end
+        end
+        -- Win hole (animated — collected separately)
+        local whBucket = level.cellsByType[WIN_HOLE]
+        if whBucket then
+            for _, cd in pairs(whBucket) do
+                if cd.x >= minX and cd.x <= maxX and cd.y >= minY and cd.y <= maxY then
+                    table.insert(winHoleCells, {x = cd.x, y = cd.y})
+                    visCount = visCount + 1
+                end
+            end
+        end
+    else
+        -- Fallback: cellsByType not built yet — full grid scan for dynamic cells only
+        for y = minY, maxY do
+            for x = minX, maxX do
+                if level.cells[y] and level.cells[y][x] then
+                    local cell     = level.cells[y][x]
+                    local cellType = cell.type
+                    if cellType == WIN_HOLE then
+                        table.insert(winHoleCells, {x = x, y = y})
+                    elseif spriteBatches[cellType] and cellType ~= CellTypes.TYPES.STONE
+                       and cellType ~= Cell.TYPES.DIRT and cellType ~= CellTypes.TYPES.ICE then
+                        local color = COLORS[cellType]
+                        spriteBatches[cellType]:setColor(color[1]*cell.colorVariation.r, color[2]*cell.colorVariation.g,
+                                                         color[3]*cell.colorVariation.b, color[4])
+                        spriteBatches[cellType]:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+                    end
                 end
             end
         end
     end
-    
-    -- Draw all sprite batches
+
+    -- Draw dynamic sprite batches
     love.graphics.setColor(1, 1, 1, 1)
-    for _, batch in pairs(spriteBatches) do
-        love.graphics.draw(batch)
+    for _, t in ipairs(dynamicTypes) do
+        if spriteBatches[t] then love.graphics.draw(spriteBatches[t]) end
     end
-    
-    -- Draw win hole cells with special vortex animation
+
+    -- Win hole vortex animation
     Renderer.drawWinHoleBatch(level, winHoleCells, debug)
 
-    -- Draw visual sand cells
+    -- Flying sand/dirt visual particles
     Renderer.drawVisualSand(level, minX, maxX, minY, maxY, debug)
-    
-    -- Draw grid lines in debug mode
-    if debug then
-        Renderer.drawGrid(minX, maxX, minY, maxY)
+
+    -- Debug grid
+    if debug then Renderer.drawGrid(minX, maxX, minY, maxY) end
+
+    -- Update perf stats: count total non-empty cells (static + dynamic)
+    if level.perfStats then
+        local total = 0
+        if level.cellsByType then
+            for _, bucket in pairs(level.cellsByType) do
+                for _ in pairs(bucket) do total = total + 1 end
+            end
+        end
+        level.perfStats.visibleCells = total  -- all non-empty cells (canvas hides culling detail)
+        level.perfStats.totalCells   = level.width * level.height
     end
 end
+
 
 -- Draw sand cells
 function Renderer.drawSandBatch(level, sandBatch, debug)
