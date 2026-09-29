@@ -84,14 +84,12 @@ function Water.update(cell, dt, level)
     local leftEmpty = canCheckLeft and level:getCellType(x - 1, y + 1) == EMPTY
     local rightEmpty = canCheckRight and level:getCellType(x + 1, y + 1) == EMPTY
 
-    local activeCells = level.activeCells
-
     -- Water flows diagonally like sand
     if leftEmpty and rightEmpty then
         -- Both diagonal spaces are empty, choose randomly
         if math.random() < 0.5 then
             level:setCellType(x, y, EMPTY)
-            level:setCellType(x, y + 1, myType)
+            level:setCellType(x - 1, y + 1, myType)
         else
             level:setCellType(x, y, EMPTY)
             level:setCellType(x + 1, y + 1, myType)
@@ -121,15 +119,9 @@ function Water.update(cell, dt, level)
         if math.random() < 0.5 then
             level:setCellType(x, y, EMPTY)
             level:setCellType(x - 1, y, myType)
-
-            table.insert(activeCells, {x = x, y = y})
-            table.insert(activeCells, {x = x - 1, y = y})
         else
             level:setCellType(x, y, EMPTY)
             level:setCellType(x + 1, y, myType)
-
-            table.insert(activeCells, {x = x, y = y})
-            table.insert(activeCells, {x = x + 1, y = y})
         end
 
         return true -- Cell changed
@@ -157,42 +149,6 @@ end
 
 -- Note: conversion of settled SPRAY_WATER → WATER happens here so the ball
 -- can eventually float on water it sprayed once it has come to rest.
-
--- Check if a water cell should have a physics body (surface cell or near ball)
-function Water.shouldHaveBody(cell, level, ballX, ballY)
-    local x, y = cell.x, cell.y
-    
-    -- Check if near ball (within 12 cells)
-    if ballX and ballY then
-        local gridBallX, gridBallY = level:getGridCoordinates(ballX, ballY)
-        local dist = math.sqrt((x - gridBallX)^2 + (y - gridBallY)^2)
-        if dist <= 12 then
-            return true
-        end
-    end
-    
-    -- Check if it's a surface cell (has empty space adjacent)
-    for dy = -1, 1 do
-        for dx = -1, 1 do
-            if dx ~= 0 or dy ~= 0 then
-                local nx, ny = x + dx, y + dy
-                if nx >= 0 and nx < level.width and ny >= 0 and ny < level.height then
-                    if level.cells[ny] and level.cells[ny][nx] then
-                        local neighborType = level.cells[ny][nx].type
-                        if neighborType == EMPTY then
-                            return true
-                        end
-                    end
-                else
-                    -- Edge of map counts as surface
-                    return true
-                end
-            end
-        end
-    end
-    
-    return false
-end
 
 -- Ensure cell has a physics body
 function Water.ensurePhysicsBody(cell, world)

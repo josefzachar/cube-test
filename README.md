@@ -72,28 +72,40 @@ A physics-based golf game where the ball is a square and the level is made of ce
 
 The game includes several optimizations to handle large numbers of sand cells efficiently:
 
-### Cluster-Based Updates
-- The level is divided into clusters (8x8 cells by default)
-- Only active clusters are updated every frame
-- Inactive clusters are updated less frequently (staggered updates)
-- Clusters are marked as active when:
-  - They are near the ball
-  - They contain cells that changed recently
-  - They are below clusters with active cells (for falling sand)
+### Dirty-Rect Chunks (inspired by Noita)
+- The level is divided into 32x32-cell chunks
+- Every cell change wakes its 3x3 neighbourhood; each chunk keeps the rectangle
+  that needs simulating next frame
+- Only cells inside these rectangles are updated, each at most once per frame;
+  chunks where nothing moved sleep and cost nothing
+- Cost depends on how much is moving, not on the level size or on the distance
+  from the ball, so material falls anywhere in the level
 
-### Selective Cell Updates
-- Only cells that need updating are processed
-- Cells track whether they've changed and mark themselves as active
-- Empty and stone cells are skipped entirely during updates
-- Visual sand particles are always updated for smooth animation
+### Physics Bodies
+- Stone, dirt and ice cells always have static Box2D bodies
+- Sand and water cells get a body only on the surface or within 12 cells of the
+  ball; bodies are re-checked only where cells changed or the ball moved
+- Bodies of moving sand/water are reused (moved) instead of destroyed and recreated
+
+### Rendering
+- Stone, dirt and ice are drawn once into a static canvas; changed cells
+  (craters) are repainted individually
 
 ### Debug Visualization
 - Toggle debug mode (D key) to see performance metrics:
   - FPS counter
   - Cell counts by type
-  - Active cluster count and visualization
-  - Active cells count
+  - Active chunk count; press A to show the dirty rects being simulated
   - Ball physics information
+
+## Tests and Benchmark
+
+- `love . --test` runs the cell behaviour tests (sand/water/dirt movement,
+  mass conservation, sleeping and waking, physics bodies, static canvas).
+  Each run uses a random seed; reproduce a failure with `love . --test --seed N`.
+- `love . --bench [--seed N] [--debug]` plays a fixed scenario (idle level,
+  sand and water poured over the whole level, hard shots) with a fixed timestep
+  and prints frame-time statistics.
 
 ## Code Structure
 

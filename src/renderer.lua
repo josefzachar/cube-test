@@ -71,7 +71,10 @@ function Renderer.buildStaticCanvas(level)
     if not Renderer.staticCanvas
        or Renderer.staticCanvas:getWidth()  ~= levelW
        or Renderer.staticCanvas:getHeight() ~= levelH then
-        Renderer.staticCanvas = love.graphics.newCanvas(levelW, levelH)
+        -- dpiscale 1: one texel per game pixel. The default (the display's DPI
+        -- scale) makes the texture 4-9x bigger on phones for no visible gain.
+        Renderer.staticCanvas = love.graphics.newCanvas(levelW, levelH, {dpiscale = 1})
+        Renderer.staticCanvas:setFilter("nearest", "nearest")
     end
 
     -- Save the current transform (camera matrix pushed by Camera.apply) so that
@@ -129,7 +132,46 @@ function Renderer.buildStaticCanvas(level)
     love.graphics.pop()         -- restore camera transform
     love.graphics.setColor(1, 1, 1, 1)
     level.staticCanvasDirty   = false
+    level.staticCanvasChanged = {}
     Renderer.staticCanvasLevel = level
+end
+
+-- Repaint only the static-layer cells that changed since the canvas was built
+-- (craters, explosions), instead of rebuilding the whole canvas.
+function Renderer.patchStaticCanvas(level)
+    local Cell     = require("cell")
+    local COLORS   = CellTypes.COLORS
+    local STONE    = CellTypes.TYPES.STONE
+    local ICE      = CellTypes.TYPES.ICE
+    local DIRT     = CellTypes.TYPES.DIRT
+    local grassColor = {0.2, 0.7, 0.2, 1}
+    local CS = Cell.SIZE
+
+    love.graphics.push()
+    love.graphics.setCanvas(Renderer.staticCanvas)
+    love.graphics.origin()
+    love.graphics.setBlendMode("replace")
+    for _, cell in ipairs(level.staticCanvasChanged) do
+        local t = cell.type
+        local c = nil
+        if t == STONE or t == ICE then
+            c = COLORS[t]
+        elseif t == DIRT then
+            c = cell.hasGrass and grassColor or COLORS[DIRT]
+        end
+        if c then
+            local v = cell.colorVariation
+            love.graphics.setColor(c[1]*v.r, c[2]*v.g, c[3]*v.b, c[4])
+        else
+            love.graphics.setColor(0, 0, 0, 0)
+        end
+        love.graphics.rectangle("fill", cell.x*CS, cell.y*CS, CS, CS)
+    end
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setCanvas()
+    love.graphics.pop()
+    love.graphics.setColor(1, 1, 1, 1)
+    level.staticCanvasChanged = {}
 end
 
 -- noCull: when true, draw ALL cells regardless of viewport (used by the editor)
@@ -226,6 +268,8 @@ function Renderer.drawLevel(level, debug, noCull)
     if level.cellsByType then
         if level.staticCanvasDirty or (Renderer.staticCanvasLevel ~= level) then
             Renderer.buildStaticCanvas(level)
+        elseif #level.staticCanvasChanged > 0 then
+            Renderer.patchStaticCanvas(level)
         end
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.draw(Renderer.staticCanvas, 0, 0)
@@ -314,8 +358,9 @@ function Renderer.drawLevel(level, debug, noCull)
     -- Debug grid
     if debug then Renderer.drawGrid(minX, maxX, minY, maxY) end
 
-    -- Update perf stats: count total non-empty cells (static + dynamic)
-    if level.perfStats then
+    -- Update perf stats: count total non-empty cells (static + dynamic).
+    -- Only needed by the debug panel, and it walks every cell, so skip it otherwise.
+    if debug and level.perfStats then
         local total = 0
         if level.cellsByType then
             for _, bucket in pairs(level.cellsByType) do

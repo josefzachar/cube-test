@@ -64,11 +64,6 @@ function Dirt.update(cell, dt, level)
         level:setCellType(x, y, WATER)
         level:setCellType(x, y + 1, DIRT)
         
-        -- Mark cells as active for next frame
-        local activeCells = level.activeCells
-        table.insert(activeCells, {x = x, y = y})
-        table.insert(activeCells, {x = x, y = y + 1})
-        
         return true -- Cell changed
     end
     

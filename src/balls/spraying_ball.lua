@@ -205,16 +205,6 @@ function SprayingBall:spraySand(gridX, gridY, dirX, dirY, speed)
                 else
                     -- Create a normal cell of the current material type
                     level:setCellType(sprayX, sprayY, materialType)
-                    
-                    -- Mark cells as active for next frame to ensure proper physics
-                    if level.activeCells then
-                        table.insert(level.activeCells, {x = sprayX, y = sprayY})
-                        
-                        -- Also mark cells below as active to ensure proper physics
-                        if sprayY < level.height - 1 then
-                            table.insert(level.activeCells, {x = sprayX, y = sprayY + 1})
-                        end
-                    end
                 end
             end
         end

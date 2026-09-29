@@ -214,23 +214,18 @@ function Debug.drawDebugInfo(level, ball, attempts, debug)
     
     -- Show breakdown of frame time
     local sandWaterMs = (stats.sandWaterUpdate or 0) * 1000
-    local clusterMs = (stats.clusterUpdate or 0) * 1000
-    local otherCellsMs = (stats.otherCellsUpdate or 0) * 1000
     local visualSandMs = (stats.visualSandUpdate or 0) * 1000
     local bouldersMs = (stats.bouldersUpdate or 0) * 1000
     local physicsBodyMs = (stats.physicsBodyManagement or 0) * 1000
     local physicsStepMs = (stats.physicsStep or 0) * 1000
     local renderingMs = (stats.renderingTime or 0) * 1000
     
-    love.graphics.print(string.format("SAND/WATER: %.2f ms", sandWaterMs), margin, yPos); yPos = yPos + lineHeight
+    love.graphics.print(string.format("CELL SIM: %.2f ms", sandWaterMs), margin, yPos); yPos = yPos + lineHeight
     love.graphics.print(string.format("  - %d cells", stats.sandWaterCellsCount or 0), margin, yPos); yPos = yPos + lineHeight
-    love.graphics.print(string.format("CLUSTERS: %.2f ms", clusterMs), margin, yPos); yPos = yPos + lineHeight
-    love.graphics.print(string.format("  - %d active", stats.activeClustersCount or 0), margin, yPos); yPos = yPos + lineHeight
-    love.graphics.print(string.format("OTHER CELLS: %.2f ms", otherCellsMs), margin, yPos); yPos = yPos + lineHeight
     love.graphics.print(string.format("VISUAL SAND: %.2f ms", visualSandMs), margin, yPos); yPos = yPos + lineHeight
     love.graphics.print(string.format("BOULDERS: %.2f ms", bouldersMs), margin, yPos); yPos = yPos + lineHeight
     love.graphics.print(string.format("PHYSICS MGR: %.2f ms", physicsBodyMs), margin, yPos); yPos = yPos + lineHeight
-    love.graphics.print(string.format("  - %d bodies", stats.physicsBodyCount or 0), margin, yPos); yPos = yPos + lineHeight
+    love.graphics.print(string.format("  - %d sand/water bodies", level:countPhysicsBodies()), margin, yPos); yPos = yPos + lineHeight
     love.graphics.print(string.format("PHYSICS STEP: %.2f ms", physicsStepMs), margin, yPos); yPos = yPos + lineHeight
     love.graphics.print(string.format("RENDERING: %.2f ms", renderingMs), margin, yPos); yPos = yPos + lineHeight
     
@@ -243,23 +238,9 @@ function Debug.drawDebugInfo(level, ball, attempts, debug)
     yPos = yPos + lineHeight * 0.5
     
     -- Display optimization info with retro styling
-    love.graphics.print("CLUSTER SIZE: " .. level.clusterSize .. "x" .. level.clusterSize, margin, yPos); yPos = yPos + lineHeight
-    
-    -- Count active clusters
-    local clusterRows = math.ceil(level.height / level.clusterSize)
-    local clusterCols = math.ceil(level.width / level.clusterSize)
-    local activeClusterCount = 0
-    local totalClusters = clusterRows * clusterCols
-    
-    for cy = 0, clusterRows - 1 do
-        for cx = 0, clusterCols - 1 do
-            if level.clusters[cy] and level.clusters[cy][cx] and level.clusters[cy][cx].active then
-                activeClusterCount = activeClusterCount + 1
-            end
-        end
-    end
-    
-    love.graphics.print("ACTIVE CELLS: " .. #level.activeCells, margin, yPos); yPos = yPos + lineHeight * 1.5
+    love.graphics.print("CHUNK SIZE: " .. level.chunkSize .. "x" .. level.chunkSize, margin, yPos); yPos = yPos + lineHeight
+    love.graphics.print(string.format("ACTIVE CHUNKS: %d/%d", stats.activeClustersCount or 0, #level.chunks),
+        margin, yPos); yPos = yPos + lineHeight * 1.5
     
     -- Shortcuts section
     love.graphics.setColor(retroColors.highlight)
@@ -301,65 +282,20 @@ function Debug.drawWorldOverlays(level, debug)
     if not debugFont then loadDebugFont() end
     
     if Debug.showActiveCells then
-        local clusterRows = math.ceil(level.height / level.clusterSize)
-        local clusterCols = math.ceil(level.width / level.clusterSize)
-        
-        -- Draw active clusters with a green overlay
-        for cy = 0, clusterRows - 1 do
-            for cx = 0, clusterCols - 1 do
-                if level.clusters[cy] and level.clusters[cy][cx] and level.clusters[cy][cx].active then
-                    -- Use a more visible green color with pulsating effect
-                    local time = love.timer.getTime()
-                    local pulse = math.sin(time * 2) * 0.1 + 0.2 -- Values between 0.1 and 0.3
-                    
-                    love.graphics.setColor(0, 1, 0, pulse)
-                    love.graphics.rectangle(
-                        "fill", 
-                        cx * level.clusterSize * CellTypes.SIZE, 
-                        cy * level.clusterSize * CellTypes.SIZE, 
-                        level.clusterSize * CellTypes.SIZE, 
-                        level.clusterSize * CellTypes.SIZE
-                    )
-                    
-                    -- Draw cluster border
-                    love.graphics.setColor(0, 1, 0, 0.5)
-                    love.graphics.rectangle(
-                        "line", 
-                        cx * level.clusterSize * CellTypes.SIZE, 
-                        cy * level.clusterSize * CellTypes.SIZE, 
-                        level.clusterSize * CellTypes.SIZE, 
-                        level.clusterSize * CellTypes.SIZE
-                    )
-                    
-                    -- Draw cluster coordinates in the center
-                    love.graphics.setColor(1, 1, 1, 0.7)
-                    local text = cx .. "," .. cy
-                    local textWidth = debugFont:getWidth(text)
-                    love.graphics.print(
-                        text,
-                        cx * level.clusterSize * CellTypes.SIZE + (level.clusterSize * CellTypes.SIZE - textWidth) / 2,
-                        cy * level.clusterSize * CellTypes.SIZE + level.clusterSize * CellTypes.SIZE / 2 - 8
-                    )
-                end
-            end
-        end
-    end
-end
-
-function Debug.drawActiveCells(level)
-    if Debug.showActiveCells and level.debugActiveCells then
-        -- Draw active cells with a bright highlight
-        for _, cell in ipairs(level.debugActiveCells) do
-            -- Fade out based on time
-            local age = love.timer.getTime() - cell.time
-            if age < 0.5 then
-                -- Use a brighter color for active cells
-                love.graphics.setColor(1, 0, 1, 0.7 * (1 - age / 0.5))  -- Magenta for contrast with green clusters
-                love.graphics.rectangle("fill", cell.x * CellTypes.SIZE, cell.y * CellTypes.SIZE, CellTypes.SIZE, CellTypes.SIZE)
-                
-                -- Draw a border around the cell
-                love.graphics.setColor(1, 0, 1, 0.9 * (1 - age / 0.5))
-                love.graphics.rectangle("line", cell.x * CellTypes.SIZE, cell.y * CellTypes.SIZE, CellTypes.SIZE, CellTypes.SIZE)
+        -- Chunk grid, with the dirty rect simulated this frame highlighted
+        local CS = CellTypes.SIZE
+        for _, ch in ipairs(level.chunks) do
+            love.graphics.setColor(1, 1, 1, 0.15)
+            love.graphics.rectangle("line", ch.x0 * CS, ch.y0 * CS,
+                (ch.x1 - ch.x0 + 1) * CS, (ch.y1 - ch.y0 + 1) * CS)
+            if ch.curMinX <= ch.curMaxX then
+                local x, y = ch.curMinX * CS, ch.curMinY * CS
+                local w = (ch.curMaxX - ch.curMinX + 1) * CS
+                local h = (ch.curMaxY - ch.curMinY + 1) * CS
+                love.graphics.setColor(0, 1, 0, 0.2)
+                love.graphics.rectangle("fill", x, y, w, h)
+                love.graphics.setColor(0, 1, 0, 0.7)
+                love.graphics.rectangle("line", x, y, w, h)
             end
         end
     end

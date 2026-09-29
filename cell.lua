@@ -35,16 +35,11 @@ function Cell.new(world, x, y, type)
     self.hasGrass = false
     
     -- Color variation (unique to each cell)
-    -- Use a deterministic but seemingly random value based on coordinates
-    -- This ensures the same cell always gets the same color variation
-    local hash = x * 263 + y * 113 -- Simple hash function
-    math.randomseed(hash)
-    
-    -- Generate a single brightness variation factor
-    -- math.random() returns a value between 0.0 and 1.0
-    -- We want a range from 0.85 to 1.15 (±15% variation)
-    -- So we start at 0.85 and add up to 0.3 (which gives us 0.85 to 1.15)
-    local brightnessVariation = 0.95 + 0.2 * math.random()
+    -- Deterministic pseudo-random value from the coordinates, so the same cell
+    -- always gets the same brightness. Computed from a hash instead of reseeding
+    -- math.random, which was slow and reset the global RNG on every new cell.
+    local h = math.sin(x * 12.9898 + y * 78.233) * 43758.5453
+    local brightnessVariation = 0.95 + 0.2 * (h - math.floor(h))
     
     self.colorVariation = {
         -- Same variation for all RGB components to maintain the same hue
@@ -52,9 +47,6 @@ function Cell.new(world, x, y, type)
         g = brightnessVariation,
         b = brightnessVariation
     }
-    
-    -- Restore the random seed to avoid affecting other random operations
-    math.randomseed(os.time())
     
     -- Physics body for stone and temp_stone only
     self.body = nil
@@ -224,9 +216,13 @@ function Cell:destroy(world)
         self.fixture = nil
         self.body = nil
     end
+    self.shape = nil
+    self.hasPhysicsBody = false
 end
 
-function Cell:setType(world, newType)
+-- skipBody: for sand/water, don't create a physics body now (the level decides
+-- which of those cells need one, see Level:updatePhysicsBodies)
+function Cell:setType(world, newType, skipBody)
     -- Change cell type
     if self.type == newType then
         return -- No change needed
@@ -247,8 +243,10 @@ function Cell:setType(world, newType)
     self.type = newType
     
     -- Create physics if needed
-    if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE then
+    if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE then
         self:createPhysics(world)
+    elseif self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
+        self:createPhysics(world, skipBody)
     end
     
     -- Initialize visual particle properties

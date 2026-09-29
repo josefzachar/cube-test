@@ -11,6 +11,8 @@ function TouchInput.new()
     
     -- Touch state
     self.touchId = nil            -- Current active touch ID
+    -- Touch positions in screen pixels. The drag is measured on screen so that the
+    -- camera moving while aiming (look-ahead) doesn't change the aim.
     self.touchStartX = nil        -- Starting X position of touch
     self.touchStartY = nil        -- Starting Y position of touch
     self.touchCurrentX = nil      -- Current X position of touch
@@ -49,9 +51,11 @@ end
 function TouchInput:calculateAim()
     local MIN_DRAG = 15  -- minimum drag distance (game px) before aim activates
 
-    -- Calculate raw drag vector from touch start to current touch position
-    local dx = self.touchCurrentX - self.touchStartX
-    local dy = self.touchCurrentY - self.touchStartY
+    -- Drag vector from touch start to current touch position, converted from
+    -- screen pixels to game units
+    local scale = GAME_SCALE or 1
+    local dx = (self.touchCurrentX - self.touchStartX) / scale
+    local dy = (self.touchCurrentY - self.touchStartY) / scale
     local distance = math.sqrt(dx * dx + dy * dy)
 
     -- Don't show anything until the finger has moved a meaningful distance
@@ -125,11 +129,11 @@ function TouchInput:handleTouchPressed(id, x, y, ball, level)
     self.aimPower = 0
 
     -- Use the actual touch position as the start position for aiming
-    self.touchStartX = gameX
-    self.touchStartY = gameY
+    self.touchStartX = x
+    self.touchStartY = y
     
-    self.touchCurrentX = gameX
-    self.touchCurrentY = gameY
+    self.touchCurrentX = x
+    self.touchCurrentY = y
     
     if not ball:isMoving() then
         -- Start aiming
@@ -146,12 +150,9 @@ function TouchInput:handleTouchMoved(id, x, y)
         return false
     end
     
-    -- Convert screen coordinates to game coordinates
-    local gameX, gameY = self:screenToGameCoords(x, y)
-    
     -- Update current touch position
-    self.touchCurrentX = gameX
-    self.touchCurrentY = gameY
+    self.touchCurrentX = x
+    self.touchCurrentY = y
     
     return false
 end
@@ -161,9 +162,6 @@ function TouchInput:handleTouchReleased(id, x, y, ball)
     if id ~= self.touchId then
         return false
     end
-    
-    -- Convert screen coordinates to game coordinates
-    local gameX, gameY = self:screenToGameCoords(x, y)
     
     -- Clear touch state
     self.touchId = nil
@@ -207,24 +205,27 @@ function TouchInput:draw(ball, attempts)
         local cellSize = 8
         local cellSpacing = 6
 
+        -- Anchor the indicator under the point where the finger went down
+        local originX, originY = self:screenToGameCoords(self.touchStartX, self.touchStartY)
+
         -- Gray dashed line: from touch-start toward current finger (shows the pull)
         love.graphics.setColor(0.4, 0.4, 0.4, 1)
         self:drawDashedCellLine(
-            self.touchStartX,
-            self.touchStartY,
-            self.touchStartX + self.aimDirection.x * lineLength,
-            self.touchStartY + self.aimDirection.y * lineLength,
+            originX,
+            originY,
+            originX + self.aimDirection.x * lineLength,
+            originY + self.aimDirection.y * lineLength,
             cellSize,
             cellSpacing
         )
 
         -- White arrow: FROM same touch-start origin, going in the shot direction (opposite of drag)
-        local shotEndX = self.touchStartX - self.aimDirection.x * lineLength
-        local shotEndY = self.touchStartY - self.aimDirection.y * lineLength
+        local shotEndX = originX - self.aimDirection.x * lineLength
+        local shotEndY = originY - self.aimDirection.y * lineLength
         love.graphics.setColor(1, 1, 1, 1)
         self:drawDashedCellLine(
-            self.touchStartX,
-            self.touchStartY,
+            originX,
+            originY,
             shotEndX,
             shotEndY,
             8,

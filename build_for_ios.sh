@@ -16,7 +16,8 @@ mkdir -p "$BUILD_DIR"
 
 # Create the .love file
 echo "Creating .love file..."
-zip -9 -r "$BUILD_DIR/squaregolf.love" . -x "*.git*" "*.DS_Store" "build/*" "*.apk" "*.ipa"
+rm -f "$BUILD_DIR/squaregolf.love"
+zip -9 -r "$BUILD_DIR/squaregolf.love" *.lua src fonts img sounds levels -x "*.DS_Store" "src/editor.lua.bak"
 
 # Check if LOVE for iOS is installed
 LOVE_IOS_DIR="./love-ios"

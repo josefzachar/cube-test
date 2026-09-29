@@ -92,8 +92,6 @@ function Sand.update(cell, dt, level)
     local leftWater = leftType == WATER
     local rightWater = rightType == WATER
     
-    local activeCells = level.activeCells
-    
     -- Handle empty spaces diagonally
     if (leftEmpty and rightEmpty) or (leftEmpty and rightWater) or (leftWater and rightEmpty) or (leftWater and rightWater) then
         -- Both diagonal spaces are empty or water, choose randomly
@@ -189,42 +187,6 @@ function Sand.updateVisual(cell, dt, level)
     end
     
     return true -- Visual sand always changes (moves)
-end
-
--- Check if a sand cell should have a physics body (surface cell or near ball)
-function Sand.shouldHaveBody(cell, level, ballX, ballY)
-    local x, y = cell.x, cell.y
-    
-    -- Check if near ball (within 12 cells)
-    if ballX and ballY then
-        local gridBallX, gridBallY = level:getGridCoordinates(ballX, ballY)
-        local dist = math.sqrt((x - gridBallX)^2 + (y - gridBallY)^2)
-        if dist <= 12 then
-            return true
-        end
-    end
-    
-    -- Check if it's a surface cell (has empty space or water adjacent)
-    for dy = -1, 1 do
-        for dx = -1, 1 do
-            if dx ~= 0 or dy ~= 0 then
-                local nx, ny = x + dx, y + dy
-                if nx >= 0 and nx < level.width and ny >= 0 and ny < level.height then
-                    if level.cells[ny] and level.cells[ny][nx] then
-                        local neighborType = level.cells[ny][nx].type
-                        if neighborType == EMPTY or neighborType == WATER then
-                            return true
-                        end
-                    end
-                else
-                    -- Edge of map counts as surface
-                    return true
-                end
-            end
-        end
-    end
-    
-    return false
 end
 
 -- Ensure cell has a physics body

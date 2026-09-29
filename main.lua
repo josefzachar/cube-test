@@ -18,7 +18,26 @@ local fpsCounter = {
     frames = 0
 }
 
-function love.load()
+function love.load(args)
+    -- Performance benchmark mode: `love . --bench`
+    for _, a in ipairs(args or {}) do
+        if a == "--bench" then
+            require("src.benchmark").run(args)
+            return
+        elseif a == "--test" then
+            require("tests.run").run()
+            return
+        end
+    end
+
+    -- On phones, cap the frame rate to the display refresh: rendering extra frames
+    -- only heats the device up, and thermal throttling then lowers FPS
+    local os = love.system.getOS()
+    if os == "Android" or os == "iOS" then
+        love.window.setVSync(1)
+        require("src.debug").vsyncEnabled = true
+    end
+
     -- Initialize the menu
     Menu.init()
     Menu.active = true
@@ -92,13 +111,17 @@ function love.draw()
     end
 end
 
-function love.mousepressed(x, y, button)
-    -- Handle mouse presses
+-- On touch screens LÖVE also emits emulated mouse events for every touch.
+-- Touches are handled by the love.touch* callbacks, so ignore those duplicates
+-- (otherwise a touch also starts mouse aiming and a release shoots twice).
+-- The editor still relies on the emulated mouse events.
+function love.mousepressed(x, y, button, istouch)
+    if istouch and not Editor.active then return end
     Game.handleMousePressed(x, y, button)
 end
 
-function love.mousereleased(x, y, button)
-    -- Handle mouse releases
+function love.mousereleased(x, y, button, istouch)
+    if istouch and not Editor.active then return end
     Game.handleMouseReleased(x, y, button)
 end
 

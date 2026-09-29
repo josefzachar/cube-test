@@ -36,6 +36,12 @@ function GameUpdate.update(Game, dt)
     end
     Collision.iceToMelt = {}
 
+    -- Cells changed outside the level update (input, fire, ...) must have their
+    -- sand/water bodies in place before the physics step
+    if Game.level then
+        Game.level:updatePhysicsBodies(Game.ball)
+    end
+
     -- Update the physics world
     if Game.world then
         local physicsStart = love.timer.getTime()
@@ -188,14 +194,9 @@ function GameUpdate.update(Game, dt)
         Game.input:update(Game.ball, Game.level)
     end
 
-    -- Update UI
+    -- Update UI (mobile UI is updated from love.update in main.lua)
     local mouseX, mouseY = love.mouse.getPosition()
     UI.update(mouseX, mouseY)
-    
-    -- Update mobile UI if available
-    if Game.mobileUI then
-        Game.mobileUI.update(Game, dt)
-    end
 end
 
 return GameUpdate

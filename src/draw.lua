@@ -79,12 +79,12 @@ function Draw.draw(Game)
     
     -- Draw input (aim line, power indicator) BEFORE the ball so ball appears on top
     Game.input:draw(Game.ball, Game.attempts)
+    if Game.touchInput then
+        Game.touchInput:draw(Game.ball)
+    end
     
     -- Draw the ball on top of everything
     Game.ball:draw(Game.debug) -- Pass debug flag to ball:draw
-    
-    -- Draw active cells for debugging (needs world-space coordinates)
-    Debug.drawActiveCells(Game.level)
     
     -- Draw world-space debug overlays: cluster highlights, cell coords (needs world-space)
     Debug.drawWorldOverlays(Game.level, Game.debug)

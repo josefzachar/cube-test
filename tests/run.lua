@@ -1,0 +1,41 @@
+-- tests/run.lua - Minimal test runner, started with:  love . --test
+
+local Runner = {}
+
+local SUITES = {
+    "tests.cell_behavior_test",
+}
+
+function Runner.run()
+    io.stdout:setvbuf("no")
+
+    -- Random seed per run (the simulation is stochastic); reproduce with --seed N
+    local seed = os.time()
+    for i, a in ipairs(arg or {}) do
+        if a == "--seed" and arg[i + 1] then seed = tonumber(arg[i + 1]) end
+    end
+    math.randomseed(seed)
+    print("seed " .. seed)
+
+    local passed, failed = 0, 0
+    for _, suiteName in ipairs(SUITES) do
+        print("== " .. suiteName)
+        local tests = require(suiteName)
+        for _, t in ipairs(tests) do
+            local start = love.timer.getTime()
+            local ok, err = xpcall(t.fn, debug.traceback)
+            local ms = (love.timer.getTime() - start) * 1000
+            if ok then
+                passed = passed + 1
+                print(string.format("  PASS  %s (%.0f ms)", t.name, ms))
+            else
+                failed = failed + 1
+                print(string.format("  FAIL  %s\n        %s", t.name, tostring(err):gsub("\n", "\n        ")))
+            end
+        end
+    end
+    print(string.format("\n%d passed, %d failed", passed, failed))
+    love.event.quit(failed > 0 and 1 or 0)
+end
+
+return Runner

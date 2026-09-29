@@ -160,12 +160,6 @@ function WaterBall:update(dt)
                         if sx >= 0 and sx < level.width and sy >= 0 and sy < level.height then
                             if level:getCellType(sx, sy) == CellTypes.TYPES.EMPTY then
                                 level:setCellType(sx, sy, CellTypes.TYPES.SPRAY_WATER)
-                                if level.activeCells then
-                                    table.insert(level.activeCells, {x = sx, y = sy})
-                                    if sy < level.height - 1 then
-                                        table.insert(level.activeCells, {x = sx, y = sy + 1})
-                                    end
-                                end
                             end
                         end
                     end
