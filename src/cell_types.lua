@@ -54,8 +54,10 @@ CellTypes.PROPERTIES = {
     -- Dirt properties
     [CellTypes.TYPES.DIRT] = {
         -- Displacement properties
-        displacementThreshold = 350,    -- Speed threshold for creating craters
-        directHitThreshold = 400,       -- Speed threshold for direct hit conversion
+        -- (a plain fall of ~15 cells hits at ~430 px/s and must not dig in;
+        -- a hard shot does, the heavy ball's factor 0.35 makes it easy)
+        displacementThreshold = 550,    -- Speed threshold for creating craters
+        directHitThreshold = 650,       -- Speed threshold for direct hit conversion
         
         -- Crater size properties
         craterBaseRadius = 0.3,         -- Base radius for craters

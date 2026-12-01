@@ -227,20 +227,12 @@ function Collision.beginContact(a, b, coll, level, ball)
             local nx, ny = coll:getNormal()
             local x1, y1, x2, y2 = coll:getPositions()
             
-            -- Use the collision position if available, otherwise use the fixture position.
-            -- For ICE we always use the body center: the contact point lands on the cell's
-            -- top edge and floor() maps it to the empty row above, causing water to spawn
-            -- in the wrong cell instead of replacing the ice.
-            local hitX, hitY
-            if cellType == CellTypes.TYPES.ICE then
-                local iceBody = otherFixture:getBody()
-                hitX, hitY = iceBody:getPosition()
-            elseif x1 and y1 then
-                hitX, hitY = x1, y1
-            else
-                local hitBody = otherFixture:getBody()
-                hitX, hitY = hitBody:getPosition()
-            end
+            -- The cell that was hit: the centre of its body. (The contact point lies
+            -- on the cell's edge, and floor() often maps it to the empty cell next
+            -- to it, so the direct hit removed nothing.) Every sand/dirt/stone/ice
+            -- cell has its own body.
+            local hitBody = otherFixture:getBody()
+            local hitX, hitY = hitBody:getPosition()
             
             local gridX, gridY = level:getGridCoordinates(hitX, hitY)
             
@@ -356,8 +348,12 @@ function Collision.beginContact(a, b, coll, level, ball)
             elseif ballObject and ballObject.ballType == Balls.TYPES.STANDARD then
                 directRadius = directRadius * 0.75
             end
-            for dy = -directRadius, directRadius do
-                for dx = -directRadius, directRadius do
+            -- Whole-cell offsets within the (fractional) radius. Stepping from
+            -- -directRadius in steps of 1 visited non-integer cells that don't
+            -- exist, so craters only worked when the radius happened to be whole.
+            local reach = math.ceil(directRadius)
+            for dy = -reach, reach do
+                for dx = -reach, reach do
                     local checkX = gridX + dx
                     local checkY = gridY + dy
                     
@@ -581,6 +577,19 @@ function Collision.preSolve(a, b, coll)
         if ballObject and ballObject.ballType == Balls.TYPES.BULLET
                 and ballObject.isLaunched and (ballObject.penetrationEnergy or 0) > 0 then
             if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" then
+                coll:setEnabled(false)
+                return
+            end
+        end
+
+        -- Sand is loose: a ball fast enough to blast it ploughs through instead
+        -- of bouncing off it like a wall (the crater in beginContact removes the
+        -- cells; the sand damping there slows the ball down until it stops)
+        if otherData == "sand" and ballObject and ballObject.ballType ~= Balls.TYPES.STICKY then
+            local vx, vy = ballBody:getLinearVelocity()
+            local threshold = CellTypes.PROPERTIES[CellTypes.TYPES.SAND].displacementThreshold
+            if ballObject.ballType == Balls.TYPES.HEAVY then threshold = threshold * 0.35 end
+            if vx * vx + vy * vy > (threshold * 3) ^ 2 then
                 coll:setEnabled(false)
                 return
             end

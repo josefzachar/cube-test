@@ -126,10 +126,6 @@ end)
 -- Destructible terrain
 ---------------------------------------------------------------------------
 
--- Note: ball impacts on dirt remove (almost) no cells today. The crater loop in
--- src/collision.lua steps dx/dy from -radius in whole steps, and the radius is
--- fractional, so it visits non-integer cell coordinates that don't exist.
--- That is a separate bug; this test only pins what the ball does.
 test("a fast heavy ball hitting dirt stays on top of it", function()
     local a = Arena.new(60, 60)
     a:fill(1, 25, 58, 57, T.DIRT)
@@ -234,6 +230,68 @@ test("dirt sprayed in front of the ball is solid at once", function()
     a:runUntilRest(600)
     local _, _, _, y = a:ballCell()
     assertTrue(math.abs(y - 190) < 3, string.format("ball centre y %.2f, expected ~190 (on shelf)", y))
+end)
+
+---------------------------------------------------------------------------
+-- Craters: the ball knocks loose material out by material and ball type
+-- (thresholds and radii: CellTypes.PROPERTIES, ball-type factors in
+-- src/collision.lua)
+---------------------------------------------------------------------------
+
+-- Stone floor at row 30, a w x h block of `mat` standing on it at x0
+local function bumpArena(mat, x0, w, h)
+    local a = Arena.new(80, 40)
+    a:fill(1, 30, 78, 37, T.STONE)
+    a:fill(x0, 30 - h, x0 + w - 1, 29, mat)
+    return a
+end
+
+test("a standard ball knocks a small sand tower apart and gets past it", function()
+    local a = bumpArena(T.SAND, 30, 2, 2)
+    local before = a:count(T.SAND)
+    local ball = a:addBall(10, 28)
+    a:run(10)
+    ball:shoot({ x = 1, y = 0 }, 1200)
+    a:run(90)
+    local removed = before - a:count(T.SAND)
+    local x = ball.body:getPosition()
+    assertTrue(removed >= 2, "only " .. removed .. " of " .. before .. " sand cells knocked out")
+    assertTrue(x > 32 * CS, string.format("ball stopped at the tower (x %.0f)", x))
+end)
+
+test("a gentle roll into sand does not blast it", function()
+    local a = bumpArena(T.SAND, 30, 3, 2)
+    local before = a:count(T.SAND)
+    local ball = a:addBall(26, 28)
+    a:run(10)
+    ball:shoot({ x = 1, y = 0 }, 60) -- 30 px/s, under sand's threshold (50)
+    a:run(120)
+    assertTrue(a:count(T.SAND) == before, "sand blasted by a gentle roll")
+end)
+
+test("a fast heavy ball blasts a crater into dirt, the standard ball a smaller one", function()
+    local function blast(ballType)
+        local a = Arena.new(60, 60)
+        a:fill(1, 25, 58, 57, T.DIRT)
+        local before = a:count(T.DIRT)
+        local ball = a:addBall(30, 8, ballType)
+        ball:shoot({ x = 0, y = 1 }, 3000)
+        a:run(60)
+        return before - a:count(T.DIRT)
+    end
+    local heavy, standard = blast(Balls.TYPES.HEAVY), blast(Balls.TYPES.STANDARD)
+    assertTrue(heavy >= 5, "heavy removed only " .. heavy)
+    assertTrue(standard >= 1 and standard < heavy, "standard removed " .. standard .. ", heavy " .. heavy)
+end)
+
+test("stone is never blasted by a ball", function()
+    local a = bumpArena(T.STONE, 30, 2, 3)
+    local before = a:count(T.STONE)
+    local ball = a:addBall(10, 28, Balls.TYPES.HEAVY)
+    a:run(10)
+    ball:shoot({ x = 1, y = 0 }, 3000)
+    a:run(60)
+    assertTrue(a:count(T.STONE) == before, "stone blasted")
 end)
 
 ---------------------------------------------------------------------------
