@@ -74,7 +74,9 @@ function Preview.draw(image, result, ox, oy, s, bot)
     end
     for _, b in ipairs(result.barrels or {}) do
         local x, y = px(b.x, b.y)
-        love.graphics.setColor(0.85, 0.15, 0.1, 1)
+        if b.kind == "sand" then love.graphics.setColor(0.85, 0.7, 0.35, 1)
+        elseif b.kind == "water" then love.graphics.setColor(0.2, 0.45, 0.95, 1)
+        else love.graphics.setColor(0.85, 0.15, 0.1, 1) end
         love.graphics.rectangle("fill", x - 1 * s, y - 1.35 * s, 2 * s, 2.7 * s)
     end
 

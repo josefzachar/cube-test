@@ -308,4 +308,27 @@ test("course: settles, plays a shot and loads in the game", function()
     love.filesystem.remove("levelgen_test_rooms.json")
 end)
 
+test("lab: every test level builds with a tee and a hole; hand-built ones load in the game", function()
+    local Scenarios = require("levelgen.scenarios")
+    for i, def in ipairs(Scenarios.LIST) do
+        local r = def.build(def.generated and 3 or nil)
+        local where = def.name
+        assertTrue(r.grid and r.start and r.hole, where .. ": missing tee or hole")
+        assertTrue(r.grid:get(r.start.x, r.start.y) == T.EMPTY, where .. ": tee is not in the air")
+        assertTrue(r.grid:get(r.hole.x, r.hole.y) == T.WIN_HOLE, where .. ": hole")
+        if not def.generated then
+            -- the hole is reachable from the tee when diggable cells count as open
+            local dist = r.grid:distanceField({ { x = r.start.x, y = r.start.y } },
+                function(t) return Grid.PASSABLE[t] or t == T.SAND or t == T.DIRT end)
+            assertTrue(dist[(r.hole.y - 3) * r.grid.w + r.hole.x + 1], where .. ": hole not reachable")
+            love.filesystem.write("lab_test.json", Export.toJSON(r.grid, r, { name = where }))
+            require("levelgen.play").start(love.filesystem.getSaveDirectory() .. "/lab_test.json")
+            local Game = require("src.game")
+            assertTrue(Game.level.width == r.grid.w and #Game.level.barrels == #r.barrels
+                       and #Game.level.boulders == #r.boulders, where .. ": loaded level differs")
+        end
+    end
+    love.filesystem.remove("lab_test.json")
+end)
+
 return tests

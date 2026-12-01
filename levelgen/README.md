@@ -10,6 +10,7 @@ removes it completely.
 ```
 love . --levelgen [--seed N] [--arch A] [--set name=value ...]  # interactive tool
 love . --levelgen --sheet <dir> [options]  # contact sheet PNG of many levels
+love . --lab                               # test lab: click a test level to play it
 love . --play-level <file.json>            # start the game in a level file
 love . --test                              # game tests + levelgen tests
 ```
@@ -17,6 +18,15 @@ love . --test                              # game tests + levelgen tests
 Contact sheet options: `--arch <archetype>|mixed`, `--count 12`, `--seed 1`,
 `--bot` (also play every level with the bot; slow), `--set name=value`
 (override any parameter, e.g. `--set chests=2 --set "gate=ice wall"`).
+
+### Test lab (`--lab`)
+
+A gallery of test levels: hand-built ones that each show one mechanic
+(barrel kinds, boulders and a bomb, pond and the ice ball, sand ramp, dirt
+plug, rubble cave) and generated ones (room courses, generator archetypes).
+Click a card to play it in a new game window (close it to come back). `R`
+rerolls the generated ones, `A` toggles "all balls" (otherwise the level's
+own ball set). Add a level in `scenarios.lua`.
 
 ### Tool
 

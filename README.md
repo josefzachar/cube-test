@@ -11,6 +11,14 @@ A physics-based golf game where the ball is a square and the level is made of ce
    - Dragging the game folder onto the LÖVE executable
    - Running `love .` from the command line in the game directory
 
+## Test Lab
+
+`love . --lab` opens a gallery of test levels: hand-built ones that each show
+one mechanic (barrel kinds, boulders and a bomb, pond and the ice ball, sand
+ramp, dirt plug, rubble cave) and generated ones (room courses, level
+generator presets). Click one to play it in a new window. Details in
+`levelgen/README.md`.
+
 ## Game Controls
 
 ### Touch Controls (Default)

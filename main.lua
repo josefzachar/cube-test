@@ -28,7 +28,7 @@ function love.load(args)
         elseif a == "--test" then
             require("tests.run").run()
             return
-        elseif a == "--levelgen" then
+        elseif a == "--levelgen" or a == "--lab" then
             -- Level generator tool (levelgen/)
             require("levelgen").run(args)
             return
