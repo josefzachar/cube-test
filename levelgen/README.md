@@ -106,11 +106,11 @@ is a chain of small chambers, each built around one challenge.
   | Room | Challenge |
   |---|---|
   | start / green | tee / hole |
-  | corridor | winding tunnel, low ceiling |
+  | corridor | winding tunnel |
   | drop | enter high, the exit is at the bottom of a tall cave |
   | climb | the exit is on a high ledge: a lob |
-  | bunker | wide sand bunker under a low ceiling |
-  | pond | pond under a low ceiling (the ice ball freezes it into a bridge) |
+  | bunker | wide sand bunker |
+  | pond | wide pond (the ice ball freezes it into a bridge) |
   | boulder slope | a boulder at the top of a slope |
   | treasure | a chest on a high shelf (holds the next gate's ball) |
   | rock wall (gate) | stone wall across the room, a barrel in front: blow it up |
@@ -125,7 +125,7 @@ is a chain of small chambers, each built around one challenge.
     ledges) takes the course down and the next row runs back the other way
     (its rooms mirrored), like a snake. Narrow = tall winding course, wide =
     one long row.
-  - **Height** = room height (30-60 cells, rooms scale their layout): taller
+  - **Height** = room height (height / 2.5 = 30-64 cells, rooms scale their layout): taller
     rooms mean deeper drops, higher ledges and shelves.
 - Adding a room: write a builder in `rooms.lua` (see the comment at the top for
   the room format) and add it to `Rooms.PLAIN` or `Rooms.GATES`. The tests

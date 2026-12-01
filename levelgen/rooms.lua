@@ -34,11 +34,11 @@ local Rooms = {}
 
 Rooms.H = 40      -- every room is this tall (rock above and below included);
                   -- Rooms.setHeight changes it, room layouts scale with it
-Rooms.OPEN = 7    -- height of an entry/exit opening (air rows above its floor)
+Rooms.OPEN = 9    -- height of an entry/exit opening (air rows above its floor)
 local OPEN = Rooms.OPEN
 
 function Rooms.setHeight(h)
-    Rooms.H = math.max(30, math.min(60, math.floor(h + 0.5)))
+    Rooms.H = math.max(30, math.min(64, math.floor(h + 0.5)))
 end
 
 -- A row number designed for 40-row rooms, scaled to the current room height
@@ -137,7 +137,7 @@ function Rooms.start(rng)
     local room = newRoom("start", rng:random(20, 26))
     local f = rng:random(r(24), r(30))
     room.exit = { y = f }
-    carveProfile(room, function() return f end, function() return f - 12 end)
+    carveProfile(room, function() return f end, function() return f - r(17) end)
     room.tee = { x = 5, y = f - 2 }
     return room
 end
@@ -151,7 +151,7 @@ function Rooms.green(rng)
     -- a gentle bowl around the hole
     carveProfile(room,
         function(x) return f + ((math.abs(x - hx) < 6) and 1 or 0) end,
-        function() return f - 13 end)
+        function() return f - r(18) end)
     room.hole = carveHole(room, hx, f + 1)
     return room
 end
@@ -163,7 +163,7 @@ function Rooms.corridor(rng)
     local x = clampRow(e + rng:random(-6, 6))
     room.entry, room.exit = { y = e }, { y = x }
     local fb, cb = bumps(rng, rng:random(1, 3)), bumps(rng, rng:random(1, 3))
-    local height = rng:random(10, 14)
+    local height = rng:random(r(15), r(20))
     local w = room.w
     carveProfile(room,
         function(cx) return clampRow(math.floor(lerp(e, x, cx / (w - 1)) + 0.5) + fb(cx)) end,
@@ -195,24 +195,24 @@ function Rooms.climb(rng)
     return room
 end
 
--- Low ceiling over a wide sand bunker: the ball has to go through the sand
+-- A wide sand bunker across the chamber floor
 function Rooms.bunker(rng)
     local room = newRoom("bunker", rng:random(32, 42))
     local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = f - rng:random(8, 10)
+    local ceil = f - rng:random(r(13), r(17))
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(3, 5)
     fillRect(room, 7, f, room.w - 8, f + depth - 1, T.SAND)
     return room
 end
 
--- A pond under a low ceiling (the ice ball can freeze it into a bridge)
+-- A wide pond across the chamber floor (the ice ball can freeze it into a bridge)
 function Rooms.pond(rng)
     local room = newRoom("pond", rng:random(34, 44))
     local f = rng:random(r(22), r(28))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = f - rng:random(8, 10)
+    local ceil = f - rng:random(r(13), r(17))
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(4, 6)
     -- water one row below the floor so it stays in the pit
@@ -260,14 +260,15 @@ local function wallRoom(rng, name, material, thickness)
     local room = newRoom(name, rng:random(30, 38))
     local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = f - 8
+    local ceil = f - rng:random(r(13), r(16))
     carveProfile(room, function() return f end, function() return ceil end)
     local wx = math.floor(room.w / 2) + rng:random(-2, 2)
     fillRect(room, wx, ceil + 1, wx + thickness - 1, f - 1, material, true)
     return room, wx, f, ceil
 end
 
--- Stone wall with a barrel in front: shoot the barrel to blow the wall open
+-- Stone wall with a barrel in front: shoot the barrel to blow a hole in the
+-- wall (the blast reaches ~8 cells, enough for a passage at the bottom)
 function Rooms.rockWall(rng)
     local room, wx, f, ceil = wallRoom(rng, "rock wall", T.STONE, 3)
     room.barrels[1] = { x = wx - 3, y = f - 1 }
