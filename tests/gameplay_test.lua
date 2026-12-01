@@ -23,7 +23,7 @@ end
 
 -- Record events by name
 local seen = {}
-for _, name in ipairs({ "water_frozen", "barrel_chain", "barrel_exploded", "boulder_chipped", "boulder_split",
+for _, name in ipairs({ "barrel_burst_sand", "barrel_burst_water", "water_frozen", "barrel_chain", "barrel_exploded", "boulder_chipped", "boulder_split",
                         "boulder_destroyed", "fire_doused", "stone_drilled", "ice_shattered" }) do
     Events.on(name, function() seen[name] = (seen[name] or 0) + 1 end)
 end
@@ -189,6 +189,88 @@ test("a ball gets wet in water, dries after leaving, and puts out fire while wet
         assertTrue(a.level:getCellType(21, 18) == T.FIRE, "a dry ball must not put out fire")
         ball:drawStatus()
     end)
+end)
+
+---------------------------------------------------------------------------
+-- Barrel kinds
+---------------------------------------------------------------------------
+
+-- Arena with a stone floor and one barrel of the given kind at x=300
+local function barrelArena(kind)
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 37, T.STONE)
+    local b = Barrel.new(a.world, 300, 285, kind)
+    a.level.barrels = { b }
+    a:run(40)
+    return a, b
+end
+
+test("a sand barrel bursts into sand that piles up; terrain is not blasted", function()
+    withTestProgress(function()
+        resetSeen()
+        local a, b = barrelArena("sand")
+        local stone = a:count(T.STONE)
+        b.pendingExplosion = true
+        a:run(1)
+        assertTrue(b.exploded and b.body == nil, "barrel should be gone")
+        assertTrue(seen.barrel_burst_sand == 1 and not seen.barrel_exploded, "events")
+        assertTrue(a:count(T.STONE) == stone, "stone was blasted")
+        a:run(400)
+        local sand = a:count(T.SAND)
+        assertTrue(sand >= 30, "only " .. sand .. " sand cells")
+        assertTrue(Progress.isDiscovered("barrel_burst_sand"), "discovery")
+    end)
+end)
+
+test("a water barrel floods the area and puts out fire", function()
+    withTestProgress(function()
+        resetSeen()
+        local a, b = barrelArena("water")
+        Fire.createFire(a.level, 32, 27)
+        b.pendingExplosion = true
+        a:run(1)
+        assertTrue(seen.barrel_burst_water == 1, "event")
+        assertTrue(a.level:getCellType(32, 27) ~= T.FIRE and Fire.fireCells["32,27"] == nil, "fire still burns")
+        a:run(400)
+        assertTrue(a:count(T.WATER) >= 30, "only " .. a:count(T.WATER) .. " water cells")
+    end)
+end)
+
+test("an explosion sets off sand and water barrels nearby (they burst, not explode)", function()
+    withTestProgress(function()
+        resetSeen()
+        local a = Arena.new(60, 40)
+        a:fill(1, 30, 58, 37, T.STONE)
+        local bomb = Barrel.new(a.world, 200, 285, "explosive")
+        local sand = Barrel.new(a.world, 260, 285, "sand")
+        local water = Barrel.new(a.world, 150, 285, "water")
+        a.level.barrels = { bomb, sand, water }
+        a:run(40)
+        bomb.pendingExplosion = true
+        a:run(2)
+        assertTrue(bomb.exploded and sand.exploded and water.exploded, "all should go off")
+        assertTrue(seen.barrel_exploded == 1 and seen.barrel_burst_sand == 1 and seen.barrel_burst_water == 1, "events")
+    end)
+end)
+
+test("barrel kinds survive the level file (generator -> game)", function()
+    local Generator = require("levelgen.generator")
+    local Params = require("levelgen.params")
+    local Export = require("levelgen.export")
+    local p = Params.defaults()
+    p.archetype, p.seed, p.barrels, p.barrelKinds = "rooms", 7, 4, "water"
+    local r = Generator.generate(p)
+    local waterBarrels = 0
+    for _, b in ipairs(r.barrels) do if b.kind == "water" then waterBarrels = waterBarrels + 1 end end
+    assertTrue(waterBarrels >= 1, "no water barrels generated")
+    love.filesystem.write("kinds_test.json", Export.toJSON(r.grid, r, { name = "kinds" }))
+    require("levelgen.play").start(love.filesystem.getSaveDirectory() .. "/kinds_test.json")
+    love.filesystem.remove("kinds_test.json")
+    local Game = require("src.game")
+    local n = 0
+    for _, b in ipairs(Game.level.barrels) do if b.kind == "water" then n = n + 1 end end
+    assertTrue(n == waterBarrels, "water barrels in game " .. n .. " vs " .. waterBarrels)
+    for _, b in ipairs(Game.level.barrels) do b:draw(false) end
 end)
 
 return tests

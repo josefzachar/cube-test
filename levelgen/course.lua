@@ -97,6 +97,26 @@ function Course.generate(p)
 
     local gateBalls, givenBalls = {}, {}
     local units = buildUnits(rng, p, gateBalls, givenBalls)
+
+    -- Hazard barrels on the floor of ordinary rooms (not tee, green, gates,
+    -- treasure): explosive, sand or water
+    local Generator = require("levelgen.generator")
+    local plain = {}
+    for _, unit in ipairs(units) do
+        for _, room in ipairs(unit) do
+            if not room.gate and not room.tee and not room.hole and room.name ~= "treasure" then
+                plain[#plain + 1] = room
+            end
+        end
+    end
+    for _ = 1, (p.barrels or 0) do
+        if #plain == 0 then break end
+        local room = plain[rng:random(1, #plain)]
+        local spot = Rooms.floorSpot(room, rng:random(math.floor(room.w * 0.3), math.floor(room.w * 0.7)))
+        if spot then
+            room.barrels[#room.barrels + 1] = { x = spot.x, y = spot.y, kind = Generator.barrelKind(rng, p.barrelKinds) }
+        end
+    end
     local rows = splitRows(units, math.max(60, p.width or 200))
 
     -- Place every room: list of {room, x, y} in travel order (absolute cells,
@@ -188,7 +208,7 @@ function Course.generate(p)
             result.boulders[#result.boulders + 1] = { x = (b.x + ox + 0.5) * 10, y = (b.y + oy - 2) * 10, size = 60 }
         end
         for _, b in ipairs(room.barrels) do
-            result.barrels[#result.barrels + 1] = { x = (b.x + ox + 0.5) * 10, y = (b.y + oy + 1) * 10 - 14 }
+            result.barrels[#result.barrels + 1] = { x = (b.x + ox + 0.5) * 10, y = (b.y + oy + 1) * 10 - 14, kind = b.kind }
         end
         for _, c in ipairs(room.chests) do
             result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball }

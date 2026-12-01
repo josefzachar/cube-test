@@ -271,7 +271,7 @@ end
 -- wall (the blast reaches ~8 cells, enough for a passage at the bottom)
 function Rooms.rockWall(rng)
     local room, wx, f, ceil = wallRoom(rng, "rock wall", T.STONE, 3)
-    room.barrels[1] = { x = wx - 3, y = f - 1 }
+    room.barrels[1] = { x = wx - 3, y = f - 1, kind = "explosive" }
     room.gate = { cells = rectCells(room, wx, ceil + 1, wx + 2, f - 1),
                   solvers = { "standard", "exploding", "bullet" }, required = false }
     return room
@@ -351,6 +351,17 @@ function Rooms.mirror(room)
     if room.exit then room.exit.side = other(room.exit.side or "right") end
     room.mirrored = not room.mirrored
     return room
+end
+
+-- A floor spot near column x: the air cell right above the floor, or nil
+function Rooms.floorSpot(room, x)
+    local g = room.grid
+    for y = room.h - 2, 1, -1 do
+        if g:get(x, y) == T.EMPTY and g:isSolid(x, y + 1) and g:get(x, y - 1) == T.EMPTY
+           and g:get(x, y - 2) == T.EMPTY and g:get(x, y - 3) == T.EMPTY then
+            return { x = x, y = y }
+        end
+    end
 end
 
 ---------------------------------------------------------------------------

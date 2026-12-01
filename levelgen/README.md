@@ -127,6 +127,8 @@ is a chain of small chambers, each built around one challenge.
     one long row.
   - **Height** = room height (height / 2.5 = 30-64 cells, rooms scale their layout): taller
     rooms mean deeper drops, higher ledges and shelves.
+- `Barrels` / `Barrel kinds` put hazard barrels (explosive, sand, water) on
+  the floor of ordinary rooms.
 - Adding a room: write a builder in `rooms.lua` (see the comment at the top for
   the room format) and add it to `Rooms.PLAIN` or `Rooms.GATES`. The tests
   check that every room is closed except its openings, that there is a way

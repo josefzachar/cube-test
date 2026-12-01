@@ -550,6 +550,13 @@ end
 
 local ALL_BALLS = { "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 
+-- Content of a hazard barrel ("mixed": half explosive, a quarter sand / water)
+function Generator.barrelKind(rng, setting)
+    if setting and setting ~= "mixed" then return setting end
+    local roll = rng:random()
+    return roll < 0.5 and "explosive" or (roll < 0.75 and "sand" or "water")
+end
+
 function Generator.generate(p)
     -- "rooms": a chain of hand-designed challenge rooms (levelgen/course.lua)
     if p.archetype == "rooms" then return require("levelgen.course").generate(p) end
@@ -636,7 +643,8 @@ function Generator.generate(p)
     for _ = 1, p.barrels do
         local s = pickSpot(rng, spots, avoid, 12, function(sp) return hasClearance(grid, sp, 1, 3) end)
         if s then
-            barrels[#barrels + 1] = { x = (s.x + 0.5) * 10, y = (s.y + 1) * 10 - 14 }
+            barrels[#barrels + 1] = { x = (s.x + 0.5) * 10, y = (s.y + 1) * 10 - 14,
+                                      kind = Generator.barrelKind(rng, p.barrelKinds) }
             avoid[#avoid + 1] = s
         end
     end

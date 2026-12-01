@@ -170,7 +170,7 @@ local function createObjects(self)
         level.boulders[#level.boulders + 1] = Boulder.new(self.world, b.x, b.y, b.size or 60)
     end
     for _, b in ipairs(r.barrels or {}) do
-        local barrel = Barrel.new(self.world, b.x, b.y)
+        local barrel = Barrel.new(self.world, b.x, b.y, b.kind)
         -- in the game a barrel arms 0.5 s after the level starts, long before
         -- the ball gets there; a fresh barrel per shot must not be unarmed
         barrel.armed = true

@@ -1456,7 +1456,10 @@ function addBarrels(level, difficulty)
             if distFromStart > 30 then
                 local wx = gx * CELL_SIZE + CELL_SIZE / 2
                 local wy = gy * CELL_SIZE + CELL_SIZE / 2
-                local barrel = Barrel.new(level.world, wx, wy)
+                -- half explosive, the rest sand or water
+                local roll = math.random()
+                local kind = roll < 0.5 and "explosive" or (roll < 0.75 and "sand" or "water")
+                local barrel = Barrel.new(level.world, wx, wy, kind)
                 table.insert(level.barrels, barrel)
                 placed = placed + 1
                 print("Barrel placed at grid (" .. gx .. "," .. gy .. ")")

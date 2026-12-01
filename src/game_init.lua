@@ -209,7 +209,7 @@ function GameInit.init(Game, mode, levelNumber)
                 for i, barrelData in ipairs(levelData.barrels) do
                     if barrelData.x and barrelData.y then
                         local Barrel = require("src.barrel")
-                        local barrel = Barrel.new(Game.world, barrelData.x, barrelData.y)
+                        local barrel = Barrel.new(Game.world, barrelData.x, barrelData.y, barrelData.kind)
                         table.insert(Game.level.barrels, barrel)
                         print("Loaded barrel at", barrelData.x, barrelData.y)
                     end

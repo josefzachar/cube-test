@@ -10,6 +10,7 @@ Params.GATES = { "none", "random", "ice wall", "rock plug", "buried in sand", "b
 Params.BALL_SETS = { "auto", "standard only", "all" }
 Params.BOT_BALLS = { "auto", "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 Params.CHEST_CONTENT = { "gate ball", "random" }
+Params.BARREL_KINDS = { "mixed", "explosive", "sand", "water" }
 
 Params.SCHEMA = {
     { group = "General" },
@@ -52,7 +53,10 @@ Params.SCHEMA = {
     { id = "looseSand",  label = "Loose sand",   type = "slider", min = 0, max = 1, step = 0.05, default = 0.2,
       hint = "sand piles dropped on ledges (they slide when settling)" },
     { id = "boulders",   label = "Boulders",     type = "slider", min = 0, max = 6, step = 1, default = 1 },
-    { id = "barrels",    label = "Barrels",      type = "slider", min = 0, max = 6, step = 1, default = 1 },
+    { id = "barrels",    label = "Barrels",      type = "slider", min = 0, max = 6, step = 1, default = 1,
+      hint = "rooms: barrels put on the floor of ordinary rooms (gate rooms have their own)" },
+    { id = "barrelKinds", label = "Barrel kinds", type = "select", options = Params.BARREL_KINDS, default = "mixed",
+      hint = "explosive: blasts terrain; sand: showers sand around; water: floods the area; mixed: half explosive, a quarter each sand/water" },
 
     { group = "Special balls" },
     { id = "gate",       label = "Gate",         type = "select", options = Params.GATES, default = "none",

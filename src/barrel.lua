@@ -1,4 +1,10 @@
--- src/barrel.lua - Exploding barrel implementation
+-- src/barrel.lua - Barrels: hit one hard and it goes off
+--
+-- One object, three contents (kind):
+-- * "explosive": explodes - fire, blasts terrain, cuts boulders, sets off
+--   other barrels nearby
+-- * "sand":  bursts and showers sand around (piles up, can bury or build)
+-- * "water": bursts and floods the area (puts out fire, fills pits)
 
 local CellTypes = require("src.cell_types")
 local Fire      = require("src.fire")
@@ -14,20 +20,45 @@ Barrel.HEIGHT = 32
 local PHYS_W = 20
 local PHYS_H = 27
 
--- Colors
-local COLORS = {
-    BODY      = {0.55, 0.18, 0.15, 1},   -- Dark rust-red body
-    CAP       = {0.42, 0.13, 0.11, 1},   -- Slightly darker cap / rim
-    BAND      = {0.20, 0.13, 0.08, 1},   -- Very dark metal hoop
-    DANGER    = {1.00, 0.55, 0.00, 1},   -- Orange X danger marking
-    HIGHLIGHT = {0.68, 0.28, 0.22, 1},   -- Left-edge highlight streak
+-- Colors per kind
+local BAND = {0.20, 0.13, 0.08, 1}       -- Very dark metal hoop
+Barrel.KINDS = {
+    explosive = {
+        BODY      = {0.55, 0.18, 0.15, 1},   -- Dark rust-red body
+        CAP       = {0.42, 0.13, 0.11, 1},   -- Slightly darker cap / rim
+        BAND      = BAND,
+        DANGER    = {1.00, 0.55, 0.00, 1},   -- Orange X danger marking
+        HIGHLIGHT = {0.68, 0.28, 0.22, 1},   -- Left-edge highlight streak
+    },
+    sand = {
+        BODY      = {0.70, 0.56, 0.30, 1},
+        CAP       = {0.55, 0.43, 0.22, 1},
+        BAND      = BAND,
+        DANGER    = {0.96, 0.86, 0.55, 1},   -- sand-coloured grains
+        HIGHLIGHT = {0.82, 0.68, 0.40, 1},
+        material  = CellTypes.TYPES.SAND,
+    },
+    water = {
+        BODY      = {0.16, 0.36, 0.70, 1},
+        CAP       = {0.11, 0.26, 0.52, 1},
+        BAND      = BAND,
+        DANGER    = {0.55, 0.85, 1.00, 1},   -- light-blue droplet
+        HIGHLIGHT = {0.30, 0.50, 0.85, 1},
+        material  = CellTypes.TYPES.WATER,
+    },
 }
+Barrel.KIND_NAMES = { "explosive", "sand", "water" }
 
--- Constructor
-function Barrel.new(world, x, y)
+-- Burst (sand / water barrels): radius in cells of the material shower
+Barrel.BURST_RADIUS = 5
+
+-- Constructor (kind: "explosive" (default), "sand" or "water")
+function Barrel.new(world, x, y, kind)
     local self = setmetatable({}, Barrel)
 
     self.isBarrel = true   -- Marker used by collision detection
+    self.kind = Barrel.KINDS[kind] and kind or "explosive"
+    local COLORS = Barrel.KINDS[self.kind]
 
     self.body    = love.physics.newBody(world, x, y, "dynamic")
     self.shape   = love.physics.newRectangleShape(PHYS_W, PHYS_H)
@@ -103,6 +134,8 @@ function Barrel:draw(debug)
     local hw = Barrel.WIDTH  / 2   -- 12
     local hh = Barrel.HEIGHT / 2   -- 16
 
+    local COLORS = Barrel.KINDS[self.kind]
+
     -- Environment tint multipliers
     local tr, tg, tb = 1, 1, 1
     if self.inWater then
@@ -130,14 +163,23 @@ function Barrel:draw(debug)
     love.graphics.rectangle("fill", -hw,        -2, Barrel.WIDTH, 4)  -- centre hoop
     love.graphics.rectangle("fill", -hw,  hh - 10, Barrel.WIDTH, 3)  -- lower hoop
 
-    -- ── orange X danger marker (centred in the upper belly) ────────────────
+    -- ── marker (centred in the upper belly): what's inside ────────────────
     setCol(COLORS.DANGER)
-    love.graphics.setLineWidth(2)
-    local mx, my = 7, 5
-    -- X centred at (0, -6) in local coords
-    love.graphics.line(-mx, -6 - my,  mx, -6 + my)
-    love.graphics.line( mx, -6 - my, -mx, -6 + my)
-    love.graphics.setLineWidth(1)
+    if self.kind == "explosive" then
+        love.graphics.setLineWidth(2)
+        local mx, my = 7, 5
+        -- X centred at (0, -6) in local coords
+        love.graphics.line(-mx, -6 - my,  mx, -6 + my)
+        love.graphics.line( mx, -6 - my, -mx, -6 + my)
+        love.graphics.setLineWidth(1)
+    elseif self.kind == "sand" then
+        for _, g in ipairs({ { -5, -9 }, { 1, -10 }, { 5, -6 }, { -3, -4 }, { 2, -2 }, { -7, -3 } }) do
+            love.graphics.rectangle("fill", g[1], g[2], 2, 2)
+        end
+    else
+        love.graphics.circle("fill", 0, -4, 4)
+        love.graphics.polygon("fill", -4, -5, 4, -5, 0, -12)
+    end
 
     -- ── left-edge highlight streak ─────────────────────────────────────────
     setCol(COLORS.HIGHLIGHT)
@@ -173,13 +215,75 @@ function Barrel:draw(debug)
     end
 end
 
+-- Sand / water barrel goes off: the barrel breaks, its contents shower the
+-- area. Half fills the empty cells around it (dense in the middle), half flies
+-- out as grains / drops that land and become sand / water where they fall.
+function Barrel:burst(level, ball)
+    local Cell = require("cell")
+    local Sound = require("src.sound")
+    local kind = Barrel.KINDS[self.kind]
+    local mat = kind.material
+    local wx, wy = self.body:getPosition()
+    if self.fixture then self.fixture:destroy(); self.fixture = nil end
+    self.body:destroy()
+    self.body = nil
+
+    local gx, gy = math.floor(wx / Cell.SIZE), math.floor(wy / Cell.SIZE)
+    local R = Barrel.BURST_RADIUS
+    local T = CellTypes.TYPES
+    for dy = -R, R do
+        for dx = -R, R do
+            local cx, cy = gx + dx, gy + dy
+            local d = math.sqrt(dx * dx + dy * dy)
+            if d <= R and cx >= 0 and cy >= 0 and cx < level.width and cy < level.height then
+                local t = level:getCellType(cx, cy)
+                if t == T.FIRE and mat == T.WATER then
+                    Fire.douse(level, cx, cy)
+                elseif (t == T.EMPTY or t == T.SMOKE) and math.random() < 0.85 - 0.5 * d / R then
+                    level:setCellType(cx, cy, mat)
+                end
+            end
+        end
+    end
+    -- the shower
+    level.visualSandCells = level.visualSandCells or {}
+    local col = kind.DANGER
+    for i = 1, 36 do
+        local a = (i / 36) * math.pi * 2 + math.random() * 0.2
+        local speed = 250 + math.random() * 350
+        local p = Cell.new(level.world, gx, gy, T.VISUAL_SAND)
+        p.visualX, p.visualY = wx, wy
+        p.velocityX = math.cos(a) * speed
+        p.velocityY = math.sin(a) * speed - 250
+        p.color = { col[1], col[2], col[3] }
+        p.willSettle = true
+        p.settleType = mat
+        table.insert(level.visualSandCells, p)
+    end
+
+    -- a soft push for the ball
+    if ball and ball.body then
+        local bx, by = ball.body:getPosition()
+        local dist = math.sqrt((bx - wx) ^ 2 + (by - wy) ^ 2)
+        local range = R * Cell.SIZE * 2.5
+        if dist < range and dist > 0 then
+            local force = (1 - dist / range) * 1500
+            ball.body:applyLinearImpulse((bx - wx) / dist * force, (by - wy) / dist * force - force * 0.3)
+        end
+    end
+
+    Sound.playCollisionSound(mat, 600)
+    require("src.events").emit(mat == T.SAND and "barrel_burst_sand" or "barrel_burst_water")
+    return true
+end
+
 -- Blast radius in px (explode() uses 8 grid cells)
 Barrel.BLAST_RADIUS = 80
 
 -- Faint dashed ring showing how far the blast reaches (drawn while the
 -- player aims, for barrels near the ball)
 function Barrel:drawBlastHint(alpha)
-    if self.exploded or not self.body then return end
+    if self.exploded or not self.body or self.kind ~= "explosive" then return end
     local x, y = self.body:getPosition()
     local r = Barrel.BLAST_RADIUS
     love.graphics.setColor(1, 0.4, 0.1, 0.35 * (alpha or 1))
@@ -203,6 +307,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
     self.exploded         = true
     self.pendingExplosion = false
     local Events = require("src.events")
+    if self.kind ~= "explosive" then return self:burst(level, ball) end
     Events.emit("barrel_exploded")
     if self.chainTriggered then Events.emit("barrel_chain") end
 

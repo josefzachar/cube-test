@@ -75,7 +75,7 @@ function FileOperations.saveLevel(editor)
     if editor.level.barrels and #editor.level.barrels > 0 then
         for i, barrel in ipairs(editor.level.barrels) do
             local bx, by = barrel:getPosition()
-            table.insert(levelData.barrels, { x = bx, y = by })
+            table.insert(levelData.barrels, { x = bx, y = by, kind = barrel.kind })
         end
         print("Saving " .. #editor.level.barrels .. " barrels to level file")
     end
@@ -316,7 +316,7 @@ function FileOperations.loadLevel(editor)
         for i, barrelData in ipairs(levelData.barrels) do
             if barrelData.x and barrelData.y then
                 local Barrel = require("src.barrel")
-                local barrel = Barrel.new(editor.world, barrelData.x, barrelData.y)
+                local barrel = Barrel.new(editor.world, barrelData.x, barrelData.y, barrelData.kind)
                 table.insert(editor.level.barrels, barrel)
                 print("Loaded barrel at", barrelData.x, barrelData.y)
             end

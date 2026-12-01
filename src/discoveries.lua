@@ -15,6 +15,8 @@ Discoveries.LIST = {
     { id = "water_frozen",      title = "ICE BRIDGE",       text = "the ice ball freezes water" },
     { id = "ice_shattered",     title = "SHATTER",          text = "the heavy ball breaks ice" },
     { id = "barrel_chain",      title = "CHAIN REACTION",   text = "one barrel set off another" },
+    { id = "barrel_burst_sand", title = "SANDSTORM",        text = "a sand barrel showers sand around" },
+    { id = "barrel_burst_water", title = "SPLASH",          text = "a water barrel floods the area" },
     { id = "boulder_chipped",   title = "CHIPPED",          text = "explosions cut boulders" },
     { id = "boulder_split",     title = "SPLIT",            text = "a boulder broke in pieces" },
     { id = "boulder_destroyed", title = "RUBBLE",           text = "a boulder blown to bits" },

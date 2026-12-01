@@ -72,6 +72,15 @@ A physics-based golf game where the ball is a square and the level is made of ce
 - Armed barrels blink; while the ball is at rest, nearby barrels show how far
   their blast reaches
 
+### Barrels
+- One object, three contents (`"kind"` in level files): **explosive** (blasts
+  terrain, cuts boulders, sets off other barrels), **sand** (bursts and showers
+  sand around: piles up, can bury or build a ramp) and **water** (floods the
+  area, puts out fire, fills pits). Hit one hard to set it off; an explosion
+  sets off barrels of every kind nearby
+- Procedural levels and the level generator mix them (half explosive, a
+  quarter each sand / water; `Barrel kinds` in the generator tool)
+
 ### Destructible Boulders
 - Boulders are made of pixels (like Noita's rigid bodies). Explosions (barrels,
   exploding ball) push boulders and barrels away and cut pixels out of boulders
