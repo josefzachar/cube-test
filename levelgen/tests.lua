@@ -198,24 +198,38 @@ end
 
 test("rooms: every room is a closed chamber joined only through its openings", function()
     for name, build in pairs(Rooms.ALL) do
-        for seed = 1, 5 do
+        for seed = 1, 10 do
+            Rooms.setHeight(seed % 2 == 0 and 40 or 55)
             local rng = love.math.newRandomGenerator(seed)
             local room = build(rng, "bullet")
+            if seed > 5 then Rooms.mirror(room) end
             local g, where = room.grid, name .. " seed " .. seed
-            assertTrue(g.w == room.w and g.h == Rooms.H, where .. ": size")
+            assertTrue(g.w == room.w and g.h == room.h, where .. ": size")
             -- border is rock except the openings
             for x = 0, g.w - 1 do
                 assertTrue(g:isSolid(x, 0) and g:isSolid(x, g.h - 1), where .. ": top/bottom open")
             end
+            local openings = {}
+            for _, o in ipairs({ room.entry or false, room.exit or false }) do
+                if o then
+                    o.side = o.side or (o == room.entry and "left" or "right")
+                    openings[#openings + 1] = o
+                end
+            end
             for y = 0, g.h - 1 do
-                local inEntry = room.entry and y > room.entry.y - Rooms.OPEN - 1 and y < room.entry.y
-                local inExit = room.exit and y > room.exit.y - Rooms.OPEN - 1 and y < room.exit.y
-                assertTrue(g:isSolid(0, y) == not inEntry, where .. ": left wall at row " .. y)
-                assertTrue(g:isSolid(g.w - 1, y) == not inExit, where .. ": right wall at row " .. y)
+                for _, x in ipairs({ 0, g.w - 1 }) do
+                    local open = false
+                    for _, o in ipairs(openings) do
+                        local ox = o.side == "left" and 0 or g.w - 1
+                        if ox == x and y > o.y - Rooms.OPEN - 1 and y < o.y then open = true end
+                    end
+                    assertTrue(g:isSolid(x, y) == not open, where .. ": wall at " .. x .. "," .. y)
+                end
             end
             -- way through (gates opened)
-            local a = room.tee or { x = 1, y = room.entry.y - 1 }
-            local b = room.hole and { x = room.hole.x, y = room.hole.y - 3 } or { x = g.w - 2, y = room.exit.y - 1 }
+            local function inside(o) return { x = o.side == "left" and 1 or g.w - 2, y = o.y - 1 } end
+            local a = room.tee or inside(room.entry)
+            local b = room.hole and { x = room.hole.x, y = room.hole.y - 3 } or inside(room.exit)
             local open = room.gate and room.gate.cells or {}
             assertTrue(connected(g, a, b, open), where .. ": no way through")
             if room.gate then
@@ -223,6 +237,16 @@ test("rooms: every room is a closed chamber joined only through its openings", f
             end
         end
     end
+end)
+
+test("course: width sets the row length, height the room height", function()
+    local function gen(w, h) return Generator.generate(params({ archetype = "rooms", seed = 4, roomCount = 8, roomGates = 1, width = w, height = h })) end
+    local narrow, wide = gen(100, 120), gen(320, 120)
+    assertTrue(narrow.meta.rows > wide.meta.rows, "rows narrow " .. narrow.meta.rows .. " wide " .. wide.meta.rows)
+    assertTrue(narrow.grid.w < wide.grid.w and narrow.grid.h > wide.grid.h, "shape doesn't follow width")
+    local low, high = gen(200, 90), gen(200, 180)
+    local function roomH(r) for _, room in ipairs(r.rooms) do if room.name ~= "shaft" then return room.h end end end
+    assertTrue(roomH(high) > roomH(low), "room height " .. roomH(low) .. " vs " .. roomH(high))
 end)
 
 test("course: same seed gives the same course", function()
@@ -234,8 +258,9 @@ test("course: same seed gives the same course", function()
 end)
 
 test("course: tee to hole goes through every room; gates block until opened", function()
-    for seed = 1, 8 do
-        local r = Generator.generate(params({ archetype = "rooms", seed = seed, roomCount = 5, roomGates = 2 }))
+    for seed = 1, 12 do
+        local r = Generator.generate(params({ archetype = "rooms", seed = seed, roomCount = 5 + seed % 4, roomGates = 2,
+                                              width = 80 + (seed * 37) % 240, height = 60 + (seed * 53) % 160 }))
         local where = "seed " .. seed .. " (" .. r.meta.rooms .. ")"
         local g = r.grid
         assertTrue(r.start and r.hole, where .. ": missing tee or hole")

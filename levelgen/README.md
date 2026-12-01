@@ -121,6 +121,12 @@ is a chain of small chambers, each built around one challenge.
   special ball (or gives the ball from the start with `Content = random`),
   lines the rooms up so each entry floor meets the previous exit floor, and
   turns rock near the chambers into dirt.
+  - **Width** = length of a row: when a row is that wide, a **shaft** (with
+    ledges) takes the course down and the next row runs back the other way
+    (its rooms mirrored), like a snake. Narrow = tall winding course, wide =
+    one long row.
+  - **Height** = room height (30-60 cells, rooms scale their layout): taller
+    rooms mean deeper drops, higher ledges and shelves.
 - Adding a room: write a builder in `rooms.lua` (see the comment at the top for
   the room format) and add it to `Rooms.PLAIN` or `Rooms.GATES`. The tests
   check that every room is closed except its openings, that there is a way

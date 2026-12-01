@@ -9,8 +9,10 @@
 -- A room (all coordinates in cells, local to the room):
 --   name, w, h
 --   grid        Grid; STONE outside the chamber
---   entry       {y = floor row of the opening} or nil (start room)
---   exit        {y = floor row of the opening} or nil (green)
+--   entry       {y = floor row of the opening, side = "left"|"right"} or nil (start room)
+--   exit        {y = ..., side = ...} or nil (green). Built rooms enter on the
+--               left and exit on the right; Rooms.mirror flips them for
+--               courses that run right to left. The shaft has both on one side.
 --   keep        set of cell indices whose material must not be changed later
 --               (gates, designed stone; the course turns other rock near the
 --               surface into dirt)
@@ -30,34 +32,50 @@ local T = CellTypes.TYPES
 
 local Rooms = {}
 
-Rooms.H = 40      -- every room is this tall (rock above and below included)
+Rooms.H = 40      -- every room is this tall (rock above and below included);
+                  -- Rooms.setHeight changes it, room layouts scale with it
 Rooms.OPEN = 7    -- height of an entry/exit opening (air rows above its floor)
-local H, OPEN = Rooms.H, Rooms.OPEN
+local OPEN = Rooms.OPEN
+
+function Rooms.setHeight(h)
+    Rooms.H = math.max(30, math.min(60, math.floor(h + 0.5)))
+end
+
+-- A row number designed for 40-row rooms, scaled to the current room height
+local function r(n) return math.floor(n * Rooms.H / 40 + 0.5) end
 
 ---------------------------------------------------------------------------
 -- Helpers
 ---------------------------------------------------------------------------
 
-local function newRoom(name, w)
+local function newRoom(name, w, h)
+    h = h or Rooms.H
     return {
-        name = name, w = w, h = H,
-        grid = Grid.new(w, H, T.STONE),
+        name = name, w = w, h = h,
+        grid = Grid.new(w, h, T.STONE),
         keep = {}, boulders = {}, barrels = {}, chests = {},
     }
 end
 
-local function clampRow(y) return math.max(4, math.min(H - 5, y)) end
+local function clampRow(y) return math.max(4, math.min(Rooms.H - 5, y)) end
+
+-- The opening on the left / right wall (entry or exit), if any
+local function openingOn(room, side)
+    if room.entry and (room.entry.side or "left") == side then return room.entry end
+    if room.exit and (room.exit.side or "right") == side then return room.exit end
+end
 
 -- Carve the chamber from per-column floor/ceiling rows: air from ceil+1 to
 -- floor-1. Columns 0..2 / w-3..w-1 are the openings (if the room has them).
 local function carveProfile(room, floorAt, ceilAt)
     local g = room.grid
+    local left, right = openingOn(room, "left"), openingOn(room, "right")
     for x = 0, room.w - 1 do
         local f, c
         if x <= 2 then
-            if room.entry then f, c = room.entry.y, room.entry.y - OPEN - 1 end
+            if left then f, c = left.y, left.y - OPEN - 1 end
         elseif x >= room.w - 3 then
-            if room.exit then f, c = room.exit.y, room.exit.y - OPEN - 1 end
+            if right then f, c = right.y, right.y - OPEN - 1 end
         else
             f, c = floorAt(x), ceilAt(x)
         end
@@ -117,7 +135,7 @@ end
 -- Tee: a short flat chamber, closed on the left
 function Rooms.start(rng)
     local room = newRoom("start", rng:random(20, 26))
-    local f = rng:random(24, 30)
+    local f = rng:random(r(24), r(30))
     room.exit = { y = f }
     carveProfile(room, function() return f end, function() return f - 12 end)
     room.tee = { x = 5, y = f - 2 }
@@ -127,7 +145,7 @@ end
 -- Green: the hole near the right wall, closed on the right
 function Rooms.green(rng)
     local room = newRoom("green", rng:random(26, 34))
-    local f = rng:random(24, 30)
+    local f = rng:random(r(24), r(30))
     room.entry = { y = f }
     local hx = room.w - rng:random(9, 13)
     -- a gentle bowl around the hole
@@ -141,7 +159,7 @@ end
 -- Winding tunnel, floor and ceiling with bumps
 function Rooms.corridor(rng)
     local room = newRoom("corridor", rng:random(30, 44))
-    local e = rng:random(20, 30)
+    local e = rng:random(r(20), r(30))
     local x = clampRow(e + rng:random(-6, 6))
     room.entry, room.exit = { y = e }, { y = x }
     local fb, cb = bumps(rng, rng:random(1, 3)), bumps(rng, rng:random(1, 3))
@@ -156,7 +174,7 @@ end
 -- Enter high, drop down a tall cave to an exit near the bottom
 function Rooms.drop(rng)
     local room = newRoom("drop", rng:random(30, 38))
-    local e, x = rng:random(12, 16), rng:random(30, 34)
+    local e, x = rng:random(r(12), r(16)), rng:random(r(30), r(34))
     room.entry, room.exit = { y = e }, { y = x }
     local ledge = rng:random(7, 11)
     carveProfile(room,
@@ -168,7 +186,7 @@ end
 -- Enter low, the exit is on a ledge high up: a lob shot
 function Rooms.climb(rng)
     local room = newRoom("climb", rng:random(32, 40))
-    local e, x = rng:random(30, 34), rng:random(13, 17)
+    local e, x = rng:random(r(30), r(34)), rng:random(r(13), r(17))
     room.entry, room.exit = { y = e }, { y = x }
     local ledge = room.w - rng:random(9, 13)
     carveProfile(room,
@@ -180,7 +198,7 @@ end
 -- Low ceiling over a wide sand bunker: the ball has to go through the sand
 function Rooms.bunker(rng)
     local room = newRoom("bunker", rng:random(32, 42))
-    local f = rng:random(22, 30)
+    local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
     local ceil = f - rng:random(8, 10)
     carveProfile(room, function() return f end, function() return ceil end)
@@ -192,7 +210,7 @@ end
 -- A pond under a low ceiling (the ice ball can freeze it into a bridge)
 function Rooms.pond(rng)
     local room = newRoom("pond", rng:random(34, 44))
-    local f = rng:random(22, 28)
+    local f = rng:random(r(22), r(28))
     room.entry, room.exit = { y = f }, { y = f }
     local ceil = f - rng:random(8, 10)
     carveProfile(room, function() return f end, function() return ceil end)
@@ -206,12 +224,12 @@ end
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
 function Rooms.treasure(rng, ball)
     local room = newRoom("treasure", rng:random(32, 40))
-    local f = rng:random(28, 32)
+    local f = rng:random(r(28), r(32))
     room.entry, room.exit = { y = f }, { y = f }
     carveProfile(room, function() return f end, function() return 4 end)
     local sx0 = math.floor(room.w / 2) - rng:random(3, 5)
     local sx1 = sx0 + rng:random(7, 10)
-    local sy = f - rng:random(12, 16)
+    local sy = f - rng:random(r(12), r(16))
     fillRect(room, sx0, sy, sx1, sy + 2, T.STONE, true)
     room.chests[1] = { x = math.floor((sx0 + sx1) / 2), y = sy - 1, ball = ball }
     return room
@@ -220,7 +238,7 @@ end
 -- A boulder at the top of a slope, the exit at the bottom
 function Rooms.boulderSlope(rng)
     local room = newRoom("boulder slope", rng:random(34, 42))
-    local e, x = rng:random(14, 18), rng:random(28, 32)
+    local e, x = rng:random(r(14), r(18)), rng:random(r(28), r(32))
     room.entry, room.exit = { y = e }, { y = x }
     local s0, s1 = rng:random(6, 9), room.w - rng:random(6, 9)
     carveProfile(room,
@@ -240,7 +258,7 @@ end
 -- Flat chamber with a wall across it from floor to ceiling
 local function wallRoom(rng, name, material, thickness)
     local room = newRoom(name, rng:random(30, 38))
-    local f = rng:random(22, 30)
+    local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
     local ceil = f - 8
     carveProfile(room, function() return f end, function() return ceil end)
@@ -264,6 +282,73 @@ function Rooms.dirtPlug(rng)
     local room, wx, f, ceil = wallRoom(rng, "dirt plug", T.DIRT, thick)
     room.gate = { cells = rectCells(room, wx, ceil + 1, wx + thick - 1, f - 1),
                   solvers = { "exploding", "bullet" }, required = true }
+    return room
+end
+
+---------------------------------------------------------------------------
+-- Turns: a shaft that takes the course down to the next row
+---------------------------------------------------------------------------
+
+-- Entry high on the left, exit `depth` rows lower, also on the left: the
+-- course comes in, drops down the shaft and goes back the way it came, one
+-- row lower. Ledges on the walls break the fall.
+function Rooms.shaft(rng, depth)
+    depth = math.max(OPEN + 4, depth)
+    local w = rng:random(14, 18)
+    local top = OPEN + 4
+    local room = newRoom("shaft", w, top + depth + 6)
+    room.entry = { y = top, side = "left" }
+    room.exit = { y = top + depth, side = "left" }
+    local g = room.grid
+    -- the shaft itself
+    for y = 3, room.exit.y - 1 do
+        for x = 3, w - 4 do g:set(x, y, T.EMPTY) end
+    end
+    -- both openings (columns 0..2)
+    for _, o in ipairs({ room.entry, room.exit }) do
+        for y = o.y - OPEN, o.y - 1 do
+            for x = 0, 2 do g:set(x, y, T.EMPTY) end
+        end
+    end
+    -- floor under the entry opening reaches into the shaft a little
+    for x = 3, 5 do g:set(x, room.entry.y, T.STONE); room.keep[room.entry.y * w + x + 1] = true end
+    -- small ledges, alternating sides
+    local y, side = room.entry.y + rng:random(6, 9), 1
+    while y < room.exit.y - OPEN - 2 do
+        local x0 = side == 1 and (w - 4 - rng:random(2, 4)) or 3
+        local x1 = side == 1 and (w - 4) or (3 + rng:random(2, 4))
+        fillRect(room, x0, y, x1, y, T.STONE, true)
+        y, side = y + rng:random(7, 10), -side
+    end
+    return room
+end
+
+-- Flip a room left-right (for a course that runs right to left)
+function Rooms.mirror(room)
+    local w, h = room.w, room.h
+    local g = Grid.new(w, h)
+    local keep = {}
+    local function flip(i)
+        local x, y = (i - 1) % w, math.floor((i - 1) / w)
+        return y * w + (w - 1 - x) + 1
+    end
+    for i = 1, w * h do g.cells[flip(i)] = room.grid.cells[i] end
+    for i in pairs(room.keep) do keep[flip(i)] = true end
+    room.grid, room.keep = g, keep
+    if room.gate then
+        local cells = {}
+        for k, i in ipairs(room.gate.cells) do cells[k] = flip(i) end
+        room.gate.cells = cells
+    end
+    for _, list in ipairs({ room.boulders, room.barrels, room.chests }) do
+        for _, o in ipairs(list) do o.x = w - 1 - o.x end
+    end
+    if room.tee then room.tee.x = w - 1 - room.tee.x end
+    if room.hole then room.hole.x = w - 1 - room.hole.x end
+    local function other(side) return side == "left" and "right" or "left" end
+    if room.entry then room.entry.side = other(room.entry.side or "left") end
+    if room.exit then room.exit.side = other(room.exit.side or "right") end
+    room.mirrored = not room.mirrored
     return room
 end
 
@@ -299,6 +384,7 @@ end
 -- Every builder by name (tests, tool)
 Rooms.ALL = {
     start = Rooms.start, green = Rooms.green, treasure = Rooms.treasure,
+    shaft = function(rng) return Rooms.shaft(rng, rng:random(15, 40)) end,
 }
 for _, list in ipairs({ Rooms.PLAIN, Rooms.GATES }) do
     for _, r in ipairs(list) do Rooms.ALL[r.name] = r.build end

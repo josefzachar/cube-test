@@ -15,8 +15,10 @@ Params.SCHEMA = {
     { group = "General" },
     { id = "seed",       label = "Seed",        type = "slider", min = 1, max = 99999, step = 1, default = 1 },
     { id = "archetype",  label = "Archetype",   type = "select", options = Params.ARCHETYPES, default = "mixed" },
-    { id = "width",      label = "Width",       type = "slider", min = 80, max = 320, step = 10, default = 200 },
-    { id = "height",     label = "Height",      type = "slider", min = 60, max = 220, step = 10, default = 120 },
+    { id = "width",      label = "Width",       type = "slider", min = 80, max = 320, step = 10, default = 200,
+      hint = "rooms: length of a row before the course turns down a shaft" },
+    { id = "height",     label = "Height",      type = "slider", min = 60, max = 220, step = 10, default = 120,
+      hint = "rooms: room height (height / 3, 30-60 cells)" },
 
     { group = "Rooms", hint = "archetype rooms only" },
     { id = "roomCount",  label = "Rooms",       type = "slider", min = 1, max = 10, step = 1, default = 5,

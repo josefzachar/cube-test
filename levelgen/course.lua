@@ -2,10 +2,14 @@
 --
 -- start room -> N middle rooms (some of them gates) -> green
 --
--- Rooms are placed left to right; each room is shifted up or down so its entry
--- floor meets the previous room's exit floor. Rock near the chambers becomes
--- dirt (gates and designed stone stay as they are). A gate that needs a special
--- ball gets that ball from a treasure room placed before it, or from the start.
+-- The rooms run in rows like a snake: the first row goes left to right; when
+-- a row is about as wide as `Width`, a shaft takes the course down and the
+-- next row comes back right to left (its rooms mirrored), and so on. Within a
+-- row each room is shifted up or down so its entry floor meets the previous
+-- room's exit floor. `Height` sets the room height (taller rooms: more room
+-- for lobs, deeper drops). Rock near the chambers becomes dirt (gates and
+-- designed stone stay as they are). A gate that needs a special ball gets that
+-- ball from a treasure room placed right before it, or from the start.
 --
 -- Course.generate(params) returns the same result as Generator.generate, so the
 -- tool, the bot, export and the game all work with it.
@@ -18,9 +22,9 @@ local T = CellTypes.TYPES
 local Course = {}
 
 local ALL_BALLS = { "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
-local PAD = 3 -- rock rows above and below the course
+local PAD = 3 -- rock around the course
 
--- Which rooms, in order. Returns a list of {build, args}
+-- Which rooms, in order. Returns a list of {name, build}
 function Course.plan(rng, p)
     local count = p.roomCount or 5
     local gates = math.min(p.roomGates or 1, count)
@@ -44,57 +48,132 @@ function Course.plan(rng, p)
     return plan
 end
 
-function Course.generate(p)
-    local t0 = love.timer.getTime()
-    local rng = love.math.newRandomGenerator(p.seed)
-    local warnings = {}
-
-    -- Build the rooms. A required gate gets its ball from a treasure room
-    -- inserted before it (or from the start).
-    local rooms, gateBalls, givenBalls = {}, {}, {}
+-- Build the rooms, grouped into units that must stay in one row (a treasure
+-- room and the gate it is for)
+local function buildUnits(rng, p, gateBalls, givenBalls)
+    local units = {}
     for _, step in ipairs(Course.plan(rng, p)) do
         local room = step.build(rng)
+        local unit = {}
         if room.gate and room.gate.required then
             local special = {}
             for _, b in ipairs(room.gate.solvers) do if b ~= "standard" then special[#special + 1] = b end end
             local ball = special[rng:random(1, #special)]
             gateBalls[#gateBalls + 1] = ball
             if p.chestContent == "gate ball" then
-                rooms[#rooms + 1] = Rooms.treasure(rng, ball)
+                unit[#unit + 1] = Rooms.treasure(rng, ball)
             else
                 givenBalls[ball] = true
             end
         end
-        rooms[#rooms + 1] = room
+        unit[#unit + 1] = room
+        units[#units + 1] = unit
+    end
+    return units
+end
+
+-- Split units into rows of about `width` cells
+local function splitRows(units, width)
+    local rows, row, rowW = {}, {}, 0
+    for _, unit in ipairs(units) do
+        local uw = 0
+        for _, room in ipairs(unit) do uw = uw + room.w end
+        if #row > 0 and rowW + uw > width then
+            rows[#rows + 1] = row
+            row, rowW = {}, 0
+        end
+        for _, room in ipairs(unit) do row[#row + 1] = room end
+        rowW = rowW + uw
+    end
+    if #row > 0 then rows[#rows + 1] = row end
+    return rows
+end
+
+function Course.generate(p)
+    local t0 = love.timer.getTime()
+    local rng = love.math.newRandomGenerator(p.seed)
+    local warnings = {}
+    Rooms.setHeight((p.height or 120) / 3)
+
+    local gateBalls, givenBalls = {}, {}
+    local units = buildUnits(rng, p, gateBalls, givenBalls)
+    local rows = splitRows(units, math.max(60, p.width or 200))
+
+    -- Place every room: list of {room, x, y} in travel order (absolute cells,
+    -- may be negative until shifted at the end)
+    local placed = {}
+    local bottom = -math.huge -- lowest cell row used so far
+    local prev            -- last placed {room, x, y}
+    local dir = 1         -- +1 = this row runs left to right
+    for k, row in ipairs(rows) do
+        if dir < 0 then for _, room in ipairs(row) do Rooms.mirror(room) end end
+        -- vertical offsets within the row (relative to the first room)
+        local rel, relTop = { 0 }, 0
+        for i = 2, #row do
+            rel[i] = rel[i - 1] + row[i - 1].exit.y - row[i].entry.y
+            relTop = math.min(relTop, rel[i])
+        end
+        relTop = math.min(relTop, 0)
+
+        local baseY, x
+        if k == 1 then
+            baseY, x = 0, 0
+        else
+            -- the row goes below everything placed so far, reached by a shaft
+            -- from the previous row's exit
+            local exitY = prev.y + prev.room.exit.y
+            baseY = bottom - relTop
+            local depth = baseY + row[1].entry.y - exitY
+            local shaft = Rooms.shaft(rng, depth)
+            if depth < shaft.exit.y - shaft.entry.y then
+                baseY = baseY + (shaft.exit.y - shaft.entry.y) - depth
+            end
+            local sx
+            if dir < 0 then -- previous row ran left to right: shaft on its right end
+                sx = prev.x + prev.room.w
+            else
+                Rooms.mirror(shaft)
+                sx = prev.x - shaft.w
+            end
+            local s = { room = shaft, x = sx, y = exitY - shaft.entry.y }
+            placed[#placed + 1] = s
+            bottom = math.max(bottom, s.y + shaft.h)
+            x = dir < 0 and (sx - row[1].w) or (sx + shaft.w)
+        end
+
+        for i, room in ipairs(row) do
+            if i > 1 then
+                x = dir > 0 and (prev.x + prev.room.w) or (x - room.w)
+            end
+            prev = { room = room, x = x, y = baseY + rel[i] }
+            placed[#placed + 1] = prev
+            bottom = math.max(bottom, prev.y + room.h)
+        end
+        dir = -dir
     end
 
-    -- Vertical offsets: entry floor of room i = exit floor of room i-1
-    local offsets = { 0 }
-    for i = 2, #rooms do
-        offsets[i] = offsets[i - 1] + rooms[i - 1].exit.y - rooms[i].entry.y
+    -- Bounding box
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+    for _, pl in ipairs(placed) do
+        minX, minY = math.min(minX, pl.x), math.min(minY, pl.y)
+        maxX, maxY = math.max(maxX, pl.x + pl.room.w), math.max(maxY, pl.y + pl.room.h)
     end
-    local minOff, maxBottom = math.huge, -math.huge
-    for i, room in ipairs(rooms) do
-        minOff = math.min(minOff, offsets[i])
-        maxBottom = math.max(maxBottom, offsets[i] + room.h)
-    end
-    local w = 0
-    for _, room in ipairs(rooms) do w = w + room.w end
-    local h = maxBottom - minOff + 2 * PAD
+    local w, h = maxX - minX + 2 * PAD, maxY - minY + 2 * PAD
 
-    -- Paste the rooms into one grid of stone
+    -- Paste the rooms into one grid of stone. Air never gets covered by a
+    -- neighbour's rock.
     local grid = Grid.new(w, h, T.STONE)
-    local keep = {}
-    local gateCells = {}
+    local keep, gateCells = {}, {}
     local result = { boulders = {}, barrels = {}, chests = {}, rooms = {} }
-    local ox = 0
-    for i, room in ipairs(rooms) do
-        local oy = offsets[i] - minOff + PAD
+    for n, pl in ipairs(placed) do
+        local room = pl.room
+        local ox, oy = pl.x - minX + PAD, pl.y - minY + PAD
         for y = 0, room.h - 1 do
             for x = 0, room.w - 1 do
                 local li = y * room.w + x + 1
                 local gi = (y + oy) * w + x + ox + 1
-                grid.cells[gi] = room.grid.cells[li]
+                local t = room.grid.cells[li]
+                if t ~= T.STONE or not Grid.PASSABLE[grid.cells[gi]] then grid.cells[gi] = t end
                 if room.keep[li] then keep[gi] = true end
             end
         end
@@ -116,9 +195,8 @@ function Course.generate(p)
         end
         if room.tee then result.start = { x = room.tee.x + ox, y = room.tee.y + oy } end
         if room.hole then result.hole = { x = room.hole.x + ox, y = room.hole.y + oy } end
-        result.rooms[i] = { name = room.name, x = ox, y = oy, w = room.w, h = room.h,
+        result.rooms[n] = { name = room.name, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
-        ox = ox + room.w
     end
 
     -- Rock near the chambers becomes dirt (2 cells deep); designed cells stay
@@ -154,6 +232,7 @@ function Course.generate(p)
     result.meta = {
         archetype = "rooms",
         rooms = table.concat(names, " > "),
+        rows = #rows,
         warnings = warnings,
         totalMs = (love.timer.getTime() - t0) * 1000,
     }
