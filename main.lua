@@ -175,6 +175,8 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
                 Game.currentMode = Game.MODES.EDITOR
                 Game.init(Game.MODES.SANDBOX)
                 Editor.active = true
+            elseif result.action == "run" then
+                require("levelgen.run").start(os.time())
             elseif result.action == "sandbox" then
                 Game.currentMode = Game.MODES.SANDBOX
                 Game.init(Game.MODES.SANDBOX)

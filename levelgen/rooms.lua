@@ -155,14 +155,71 @@ end
 -- Rooms without a gate
 ---------------------------------------------------------------------------
 
--- Tee: a short flat chamber, closed on the left
-function Rooms.start(rng)
-    local room = newRoom("start", rng:random(20, 26))
-    local f = rng:random(r(24), r(30))
-    room.exit = { y = f }
-    local ceil = openCeil(f - r(17))
-    carveProfile(room, function() return f end, function() return ceil end)
-    room.tee = { x = 5, y = f - 2 }
+-- Tee room, closed on the left. Several shapes so runs don't all open the
+-- same way (variant = one of Rooms.START_VARIANTS, random when nil):
+--   flat   short flat chamber
+--   ledge  the tee on a high shelf: the first shot drops into the room
+--   cave   the tee in a low cave mouth that opens into a tall chamber
+--   water  the tee on a step over a pool: carry the water or freeze it
+--   hill   the tee on a hilltop, the floor rolls down to the exit
+Rooms.START_VARIANTS = { "flat", "ledge", "cave", "water", "hill" }
+
+function Rooms.start(rng, variant)
+    variant = variant or Rooms.START_VARIANTS[rng:random(1, #Rooms.START_VARIANTS)]
+    local room, floorAt, ceilAt
+    if variant == "ledge" then
+        room = newRoom("start", rng:random(30, 36))
+        local f = rng:random(r(28), r(32))
+        local lf, lw = f - rng:random(r(9), r(12)), rng:random(9, 11)
+        floorAt = function(x) return x <= lw and lf or f end
+        local ceil = openCeil(lf - r(12))
+        ceilAt = function() return ceil end
+        room.exit = { y = f }
+    elseif variant == "cave" then
+        room = newRoom("start", rng:random(30, 36))
+        local f = rng:random(r(26), r(30))
+        local pw = rng:random(10, 13)
+        local ceil = openCeil(f - r(20))
+        floorAt = function() return f end
+        ceilAt = function(x) return x <= pw and (f - 7) or ceil end
+        room.exit = { y = f }
+    elseif variant == "water" then
+        room = newRoom("start", rng:random(32, 38))
+        local f = rng:random(r(24), r(28))
+        local lw = rng:random(7, 9)
+        floorAt = function(x) return x <= lw and f - 3 or f end
+        local ceil = openCeil(f - r(17))
+        ceilAt = function() return ceil end
+        room.exit = { y = f }
+        room.after = function()
+            local depth = rng:random(4, 6)
+            fillRect(room, lw + 1, f, room.w - 9, f + depth - 1, T.EMPTY)
+            fillRect(room, lw + 1, f + 1, room.w - 9, f + depth - 1, T.WATER)
+        end
+    elseif variant == "hill" then
+        room = newRoom("start", rng:random(30, 36))
+        local f = rng:random(r(28), r(32))
+        local top, s0 = f - rng:random(r(7), r(10)), rng:random(8, 10)
+        local s1 = room.w - rng:random(6, 8)
+        floorAt = function(x)
+            if x <= s0 then return top elseif x >= s1 then return f end
+            return math.floor(lerp(top, f, (x - s0) / (s1 - s0)) + 0.5)
+        end
+        local ceil = openCeil(top - r(12))
+        ceilAt = function() return ceil end
+        room.exit = { y = f }
+    else
+        variant = "flat"
+        room = newRoom("start", rng:random(20, 26))
+        local f = rng:random(r(24), r(30))
+        local ceil = openCeil(f - r(17))
+        floorAt, ceilAt = function() return f end, function() return ceil end
+        room.exit = { y = f }
+    end
+    carveProfile(room, floorAt, ceilAt)
+    if room.after then room.after(); room.after = nil end
+    room.variant = variant
+    room.tee = { x = 5, y = floorAt(5) - 2 }
     return room
 end
 
@@ -401,6 +458,14 @@ Rooms.PLAIN = {
     { name = "bunker", build = Rooms.bunker, weight = 2 },
     { name = "pond", build = Rooms.pond, weight = 2 },
     { name = "boulder slope", build = Rooms.boulderSlope, weight = 1 },
+}
+-- The first middle room of an easy hole: something to play with, not a plain
+-- tunnel (Run's first hole)
+Rooms.FEATURES = {
+    { name = "pond", build = Rooms.pond, weight = 2 },
+    { name = "bunker", build = Rooms.bunker, weight = 1 },
+    { name = "boulder slope", build = Rooms.boulderSlope, weight = 2 },
+    { name = "rock wall", build = Rooms.rockWall, weight = 2 },
 }
 Rooms.GATES = {
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },

@@ -61,6 +61,9 @@ function Run.holeParams(seed, i)
     p.barrels = 1 + math.floor(i / 2)
     p.barrelKinds = "mixed"
     p.chestContent = "gate ball"
+    -- the first hole is short, so make it count: its middle room has
+    -- something to play with (pond, bunker, boulder, a wall to blow up)
+    p.featureFirst = i == 1
     return p
 end
 
@@ -95,7 +98,11 @@ function Run.preview(seed, i)
     local r = Generator.generate(Run.holeParams(seed, i))
     local names, gates = {}, 0
     for _, room in ipairs(r.rooms or {}) do
-        if room.name ~= "shaft" then names[#names + 1] = room.name end
+        if room.name == "start" and room.variant then
+            names[#names + 1] = "start (" .. room.variant .. ")"
+        elseif room.name ~= "shaft" then
+            names[#names + 1] = room.name
+        end
         if room.gate then gates = gates + 1 end
     end
     return { result = r, par = Run.estimatePar(r), rooms = names, gates = gates }
@@ -240,12 +247,34 @@ end
 
 local current -- the run being played
 
+-- While a run is on screen the game loads its hole instead of a level file
+-- (also when the level is reset); otherwise the menu's levels as before
+local loaderInstalled = false
+local function installLoader()
+    if loaderInstalled then return end
+    loaderInstalled = true
+    local Menu = require("src.menu")
+    local original = Menu.loadLevel
+    Menu.loadLevel = function(n)
+        if current and current.inGame and current.data then return current.data end
+        return original(n)
+    end
+end
+
+-- Is the run on screen (not left to the menu)?
+local function active() return current ~= nil and current.inGame end
+Run.isActive = active
+
 function Run:startHole()
     local Game = require("src.game")
     local Menu = require("src.menu")
     local data = self:buildHole()
     self.par = data.par
-    Menu.loadLevel = function() return data end
+    self.data = data
+    self.inGame = true
+    if current and current ~= self then current.inGame = false end
+    current = self
+    installLoader()
     Menu.active = false
     Game.currentMode = Game.MODES.PLAY
     Game.init(Game.MODES.PLAY, 1)
@@ -410,25 +439,37 @@ function Run.start(seed, opts)
     local mousepressed, touchpressed, keypressed = love.mousepressed, love.touchpressed, love.keypressed
     function love.update(dt)
         if update then update(dt) end
-        current:update()
+        if active() then
+            local Game = require("src.game")
+            if Game.currentMode == Game.MODES.PLAY then
+                Game.run = current -- (a level reset clears it)
+                current:update()
+            end
+        end
     end
     function love.draw()
         if draw then draw() end
-        current:draw()
+        if active() then current:draw() end
     end
     function love.mousepressed(x, y, button, istouch, presses)
-        if current.state ~= "playing" then
+        if active() and current.state ~= "playing" then
             if button == 1 and not istouch then current:pressed(x, y) end
             return
         end
         if mousepressed then mousepressed(x, y, button, istouch, presses) end
     end
     function love.touchpressed(id, x, y, ...)
-        if current.state ~= "playing" then current:pressed(x, y); return end
+        if active() and current.state ~= "playing" then current:pressed(x, y); return end
         if touchpressed then touchpressed(id, x, y, ...) end
     end
     function love.keypressed(key, ...)
-        if current:key(key) then return end
+        if active() then
+            if key == "escape" then
+                current.inGame = false -- back to the menu: the run stops
+            elseif current:key(key) then
+                return
+            end
+        end
         if keypressed then keypressed(key, ...) end
     end
 end

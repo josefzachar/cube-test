@@ -32,6 +32,8 @@ function GameInput.handleKeyPressed(Game, key)
                 Game.currentMode = Game.MODES.EDITOR
                 Game.init(Game.MODES.SANDBOX) -- Call wrapper correctly
                 Editor.active = true
+            elseif result.action == "run" then
+                require("levelgen.run").start(os.time())
             elseif result.action == "sandbox" then
                 Game.currentMode = Game.MODES.SANDBOX
                 Game.init(Game.MODES.SANDBOX) -- Call wrapper correctly
@@ -258,6 +260,8 @@ function GameInput.handleMousePressed(Game, x, y, button)
                 Game.currentMode = Game.MODES.EDITOR
                 Game.init(Game.MODES.SANDBOX) -- Call wrapper correctly
                 Editor.active = true
+            elseif result.action == "run" then
+                require("levelgen.run").start(os.time())
             elseif result.action == "sandbox" then
                 Game.currentMode = Game.MODES.SANDBOX
                 Game.init(Game.MODES.SANDBOX) -- Call wrapper correctly

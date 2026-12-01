@@ -240,6 +240,44 @@ test("rooms: every room is a closed chamber joined only through its openings", f
     end
 end)
 
+test("rooms: every start variant has a tee standing on rock and a way to the exit", function()
+    for _, variant in ipairs(Rooms.START_VARIANTS) do
+        for seed = 1, 6 do
+            Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+            Rooms.setOpenness((seed % 3) / 2)
+            local room = Rooms.start(love.math.newRandomGenerator(seed), variant)
+            local g, where = room.grid, variant .. " seed " .. seed
+            assertTrue(room.variant == variant and room.name == "start", where .. ": variant")
+            local t = room.tee
+            assertTrue(g:get(t.x, t.y) == T.EMPTY and g:get(t.x, t.y - 1) == T.EMPTY, where .. ": tee not in the air")
+            assertTrue(g:get(t.x, t.y + 1) == T.EMPTY and g:isSolid(t.x, t.y + 2), where .. ": tee not right above the floor")
+            assertTrue(connected(g, t, { x = g.w - 2, y = room.exit.y - 1 }), where .. ": no way to the exit")
+            local water = 0
+            for i = 1, #g.cells do if g.cells[i] == T.WATER then water = water + 1 end end
+            assertTrue((variant == "water") == (water > 0), where .. ": water " .. water)
+        end
+    end
+    -- random variant from the rng: different seeds give different starts
+    local seen = {}
+    for seed = 1, 30 do seen[Rooms.start(love.math.newRandomGenerator(seed)).variant] = true end
+    local n = 0
+    for _ in pairs(seen) do n = n + 1 end
+    assertTrue(n >= 4, "only " .. n .. " start variants in 30 seeds")
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("course: featureFirst puts something to play with in the first middle room", function()
+    local names = {}
+    for _, f in ipairs(Rooms.FEATURES) do names[f.name] = true end
+    for seed = 1, 12 do
+        local r = Generator.generate(params({ archetype = "rooms", seed = seed, roomCount = 2, roomGates = 0, featureFirst = true }))
+        assertTrue(names[r.rooms[2].name] or r.rooms[2].name == "shaft", "seed " .. seed .. ": " .. r.meta.rooms)
+        local first
+        for i = 2, #r.rooms do if r.rooms[i].name ~= "shaft" then first = r.rooms[i]; break end end
+        assertTrue(names[first.name], "seed " .. seed .. ": first room " .. first.name)
+    end
+end)
+
 test("course: width sets the row length, height the room height", function()
     local function gen(w, h) return Generator.generate(params({ archetype = "rooms", seed = 4, roomCount = 8, roomGates = 1, width = w, height = h })) end
     local narrow, wide = gen(100, 120), gen(320, 120)

@@ -30,7 +30,7 @@ ball set). Lab levels are *session* levels: only the level's balls plus what
 its chests give, nothing is saved to the player's progress. The **Mutations**
 toggles apply to the level you open. Add a level in `scenarios.lua`.
 
-### Run prototype (`--run [seed]`, or the lab)
+### Run prototype (menu **Run**, `--run [seed]`, or the lab)
 
 `run.lua`: holes from the room generator (longer and gated later, 6 by
 default). **Spare strokes** are the run's health: each hole allows par +
@@ -39,7 +39,9 @@ the run is over when a hole runs out of shots. After each hole: coins (10 + 5
 per shot under par) and a pick of 1 of 3 offers: a ball for the rest of the
 run, a mutation, or +3 spare strokes; reroll for 10 coins. Par is an
 estimate (rooms + gates), the bot is too slow to run in the game. `S` skips a
-hole (counts as par) to see the progression quickly.
+hole (counts as par) to see the progression quickly. Hole 1 is short, so its
+middle room is always a "feature" (pond, bunker, boulder slope or a rock wall
+to blow up - `featureFirst`). Esc goes back to the menu and ends the run.
 
 **RUN SETUP** tab in the lab: start anywhere in a run - seed, number of
 holes, the hole to start at, spare strokes, coins, owned balls and
@@ -135,7 +137,8 @@ is a chain of small chambers, each built around one challenge.
 
   | Room | Challenge |
   |---|---|
-  | start / green | tee / hole |
+  | start | tee; variants: flat, ledge (tee on a high shelf), cave (low cave mouth), water (step over a pool), hill (rolls down to the exit) |
+  | green | hole in a funnel |
   | corridor | winding tunnel |
   | drop | enter high, the exit is at the bottom of a tall cave |
   | climb | the exit is on a high ledge: a lob |

@@ -244,4 +244,22 @@ test("run: a hole loads in the game with the run's mutations and balls", functio
     Mutations.set({})
 end)
 
+test("run: hole 1 starts with a feature room; the menu gets its levels back after the run", function()
+    local Rooms = require("levelgen.rooms")
+    local names = {}
+    for _, f in ipairs(Rooms.FEATURES) do names[f.name] = true end
+    for seed = 1, 8 do
+        local pv = Run.preview(seed, 1)
+        assertTrue(pv.rooms[1]:find("^start %(") ~= nil, "start variant not shown: " .. pv.rooms[1])
+        assertTrue(names[pv.rooms[2]], "seed " .. seed .. ": hole 1 middle room " .. tostring(pv.rooms[2]))
+    end
+    local Menu = require("src.menu")
+    local run = Run.new(5)
+    run:startHole()
+    assertTrue(Menu.loadLevel(1) == run.data, "the run's hole should load while the run is on")
+    run.inGame = false -- (escape to the menu)
+    assertTrue(Menu.loadLevel(1) ~= run.data, "the menu still loads the run's hole")
+    Mutations.set({})
+end)
+
 return tests

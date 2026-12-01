@@ -41,7 +41,9 @@ function Course.plan(rng, p)
     end
     local plan = { { name = "start", build = Rooms.start } }
     for i = 1, count do
-        local def = Rooms.pick(rng, isGate[i] and Rooms.GATES or Rooms.PLAIN)
+        local list = isGate[i] and Rooms.GATES or Rooms.PLAIN
+        if i == 1 and p.featureFirst and not isGate[i] then list = Rooms.FEATURES end
+        local def = Rooms.pick(rng, list)
         plan[#plan + 1] = { name = def.name, build = def.build }
     end
     plan[#plan + 1] = { name = "green", build = Rooms.green }
@@ -217,7 +219,7 @@ function Course.generate(p)
         end
         if room.tee then result.start = { x = room.tee.x + ox, y = room.tee.y + oy } end
         if room.hole then result.hole = { x = room.hole.x + ox, y = room.hole.y + oy } end
-        result.rooms[n] = { name = room.name, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
+        result.rooms[n] = { name = room.name, variant = room.variant, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
     end
 
