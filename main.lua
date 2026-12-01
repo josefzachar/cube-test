@@ -71,7 +71,8 @@ function love.load(args)
         require("levelgen.play").start(playLevelPath)
     end
     if runSeed then
-        require("levelgen.run").start(runSeed)
+        local Run = require("levelgen.run")
+        Run.start(runSeed, Run.optsFromArgs(args))
     end
 end
 

@@ -12,7 +12,12 @@
 -- The mutation toggles apply to the level you open. START RUN starts the run
 -- prototype (levelgen/run.lua) in a new window.
 --
--- Keys: R reroll generated levels, A toggle "all balls", Esc quit
+-- RUN SETUP tab: jump into any moment of a run - pick the hole to start at,
+-- strokes, coins, owned balls and mutations (or "typical loadout": what a
+-- player would have by then), and see the whole run's progression (every
+-- hole with its par, rooms and gates) at a glance. In the run, S skips a hole.
+--
+-- Keys: R reroll generated levels, A toggle "all balls", Tab switch tab, Esc quit
 
 local Scenarios = require("levelgen.scenarios")
 local Preview = require("levelgen.preview")
@@ -20,6 +25,9 @@ local Export = require("levelgen.export")
 local UI = require("levelgen.ui")
 
 local Mutations = require("src.mutations")
+local Run = require("levelgen.run")
+
+local BALL_NAMES = { "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 
 local Lab = {}
 
@@ -30,6 +38,9 @@ local S = {
     seed = 1,
     message = nil,
     input = { mx = 0, my = 0, down = false, pressed = false, released = false },
+    tab = "levels",
+    run = { seed = 1, holes = 6, hole = 1, strokes = Run.START_STROKES, coins = 0, balls = {},
+            previews = nil, previewKey = nil },
 }
 
 local TOP = 96
@@ -75,11 +86,134 @@ local function play(card)
     S.message = "playing: " .. name .. "  (close the game window to come back)"
 end
 
-local function startRun()
+-- Start a run in a new window. setup: nil = a fresh run, else S.run
+local function startRun(setup)
     local exe = arg and arg[-2] or "love"
-    local seed = os.time()
-    os.execute(string.format('"%s" "%s" --run %d &', exe, love.filesystem.getSource(), seed))
-    S.message = "run started (seed " .. seed .. ") in a new window"
+    local seed = setup and setup.seed or os.time()
+    local cmd = string.format('"%s" "%s" --run %d', exe, love.filesystem.getSource(), seed)
+    if setup then
+        local balls, muts = {}, {}
+        for _, b in ipairs(BALL_NAMES) do if setup.balls[b] then balls[#balls + 1] = b end end
+        for _, m in ipairs(Mutations.LIST) do if S.mutations[m.id] then muts[#muts + 1] = m.id end end
+        cmd = cmd .. string.format(" --holes %d --hole %d --strokes %d --coins %d", setup.holes, setup.hole,
+            setup.strokes, setup.coins)
+        if #balls > 0 then cmd = cmd .. " --balls " .. table.concat(balls, ",") end
+        if #muts > 0 then cmd = cmd .. " --mutations " .. table.concat(muts, ",") end
+    end
+    os.execute(cmd .. " &")
+    S.message = setup and string.format("run %d started at hole %d/%d in a new window", seed, setup.hole, setup.holes)
+        or ("run started (seed " .. seed .. ") in a new window")
+end
+
+---------------------------------------------------------------------------
+-- RUN SETUP tab
+---------------------------------------------------------------------------
+
+local function refreshPreviews()
+    local R = S.run
+    local key = R.seed .. ":" .. R.holes
+    if R.previewKey == key then return end
+    R.previewKey = key
+    R.previews = {}
+    for i = 1, R.holes do
+        local ok, pv = pcall(Run.preview, R.seed, i)
+        if ok then
+            pv.image = Preview.image(pv.result.grid, "cells")
+            R.previews[i] = pv
+        else
+            R.previews[i] = { error = tostring(pv) }
+        end
+    end
+end
+
+-- What a player would typically have at the start of the chosen hole
+local function typicalLoadout()
+    local R = S.run
+    local run = Run.simulateTo(R.seed, R.hole, R.holes)
+    R.strokes, R.coins = run.strokes, run.coins
+    R.balls = {}
+    for b in pairs(run.owned) do if b ~= "standard" then R.balls[b] = true end end
+    S.mutations = {}
+    for m in pairs(run.mutations) do S.mutations[m] = true end
+    S.message = string.format("typical loadout for hole %d: holes 1-%d at par, a random pick after each", R.hole, R.hole - 1)
+end
+
+local function freshRun()
+    local R = S.run
+    R.hole, R.strokes, R.coins, R.balls = 1, Run.START_STROKES, 0, {}
+    S.mutations = {}
+end
+
+local function drawRunTab()
+    local R = S.run
+    refreshPreviews()
+    local x, y, w = 14, TOP + 14, 300
+    love.graphics.setColor(0.13, 0.13, 0.15)
+    love.graphics.rectangle("fill", 0, TOP, w + 28, love.graphics.getHeight() - TOP)
+    y = y + UI.header("Run", x, y, w)
+    local v, changed
+    v, changed = UI.slider("seed", { label = "Seed", min = 1, max = 999, step = 1 }, R.seed, x, y, w); R.seed = v; y = y + 40
+    v = UI.slider("holes", { label = "Holes", min = 3, max = 10, step = 1, hint = "how many holes the run has" }, R.holes, x, y, w)
+    R.holes = v; R.hole = math.min(R.hole, R.holes); y = y + 40
+    y = y + UI.header("Where you are", x, y, w)
+    R.hole = UI.slider("hole", { label = "Start at hole", min = 1, max = R.holes, step = 1, hint = "or click a hole on the right" }, R.hole, x, y, w); y = y + 40
+    R.strokes = UI.slider("strokes", { label = "Spare strokes", min = 0, max = 20, step = 1, hint = "shots allowed over par (the run's health)" }, R.strokes, x, y, w); y = y + 40
+    R.coins = UI.slider("coins", { label = "Coins", min = 0, max = 200, step = 5 }, R.coins, x, y, w); y = y + 40
+    UI.text("Balls owned (standard always):", x, y + 4, UI.COL.dim); y = y + 24
+    for i, b in ipairs(BALL_NAMES) do
+        local bx = x + ((i - 1) % 2) * 150
+        local on = UI.toggle({ label = b }, R.balls[b] == true, bx, y, 140)
+        R.balls[b] = on or nil
+        if i % 2 == 0 then y = y + 28 end
+    end
+    UI.text("Mutations: the toggles at the top", x, y + 6, UI.COL.dim); y = y + 30
+    if UI.button("Typical loadout for this hole", x, y, w, 30, { hint = "simulate holes before it at par with a random pick after each" }) then typicalLoadout() end
+    y = y + 38
+    if UI.button("Fresh run (hole 1)", x, y, w, 30) then freshRun() end
+    y = y + 44
+    if UI.button(string.format("PLAY FROM HOLE %d", R.hole), x, y, w, 40, { active = true }) then startRun(R) end
+    y = y + 50
+    UI.text("In the run: S skips a hole (counts as par)", x, y, UI.COL.dim)
+
+    -- progression strip
+    local px0, py0 = w + 44, TOP + 14
+    local cw, ch = 300, 200
+    local cols = math.max(1, math.floor((love.graphics.getWidth() - px0 - 10) / (cw + 12)))
+    UI.text("The run, hole by hole (click to start there)", px0, py0, UI.COL.header)
+    for i = 1, R.holes do
+        local pv = R.previews[i]
+        local cx = px0 + ((i - 1) % cols) * (cw + 12)
+        local cy = py0 + 24 + math.floor((i - 1) / cols) * (ch + 12)
+        local hot = S.input.mx >= cx and S.input.mx < cx + cw and S.input.my >= cy and S.input.my < cy + ch
+        local sel = i == R.hole
+        local past = i < R.hole
+        love.graphics.setColor(sel and { 0.22, 0.22, 0.30 } or (hot and { 0.2, 0.2, 0.24 } or { 0.15, 0.15, 0.18 }))
+        love.graphics.rectangle("fill", cx, cy, cw, ch, 6, 6)
+        if sel then
+            love.graphics.setColor(0.95, 0.75, 0.25)
+            love.graphics.setLineWidth(2)
+            love.graphics.rectangle("line", cx, cy, cw, ch, 6, 6)
+            love.graphics.setLineWidth(1)
+        end
+        if pv and pv.image then
+            UI.text(string.format("Hole %d   par %d   gates %d", i, pv.par, pv.gates), cx + 8, cy + 6,
+                past and UI.COL.dim or UI.COL.header)
+            local list = table.concat(pv.rooms, " > ")
+            love.graphics.setColor(UI.COL.dim)
+            love.graphics.printf(list, cx + 8, cy + 24, cw - 16, "left")
+            local g = pv.result.grid
+            local iy, ih, iw = cy + 60, ch - 66, cw - 16
+            local sc = math.min(iw / g.w, ih / g.h)
+            Preview.draw(pv.image, pv.result, cx + 8 + (iw - g.w * sc) / 2, iy + (ih - g.h * sc) / 2, sc)
+            if past then
+                love.graphics.setColor(0.09, 0.09, 0.10, 0.55)
+                love.graphics.rectangle("fill", cx, cy, cw, ch, 6, 6)
+            end
+        elseif pv and pv.error then
+            UI.text("Hole " .. i .. ": " .. pv.error, cx + 8, cy + 8, { 1, 0.4, 0.3 })
+        end
+        if hot and S.input.pressed then R.hole = i end
+    end
 end
 
 local function layout()
@@ -126,7 +260,10 @@ function Lab.run(args)
 
     -- `--shot <file>`: save a screenshot after a few frames and quit
     local shotPath, frameNo = nil, 0
-    for i, a in ipairs(args or {}) do if a == "--shot" then shotPath = args[i + 1] end end
+    for i, a in ipairs(args or {}) do
+        if a == "--shot" then shotPath = args[i + 1] end
+        if a == "--tab" then S.tab = args[i + 1] end
+    end
     function love.update()
         frameNo = frameNo + 1
         if shotPath and frameNo == 10 then
@@ -142,18 +279,25 @@ function Lab.run(args)
     function love.draw()
         love.graphics.clear(0.09, 0.09, 0.10)
         UI.beginFrame(S.input)
-        layout()
         local clicked
-        for _, card in ipairs(S.cards) do
-            if drawCard(card) and S.input.pressed and S.input.my > TOP then clicked = card end
+        if S.tab == "levels" then
+            layout()
+            for _, card in ipairs(S.cards) do
+                if drawCard(card) and S.input.pressed and S.input.my > TOP then clicked = card end
+            end
+        else
+            drawRunTab()
         end
         -- top bar
         love.graphics.setColor(0.13, 0.13, 0.15)
         love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), TOP)
-        UI.text("TEST LAB - click a level to play it", 14, 10, UI.COL.header)
-        UI.text(S.message or "white square = tee, purple ring = hole, yellow ring = gate", 14, 30, UI.COL.dim)
+        UI.text("TEST LAB", 14, 10, UI.COL.header)
+        if UI.button("LEVELS", 90, 6, 90, 26, { active = S.tab == "levels" }) then S.tab = "levels" end
+        if UI.button("RUN SETUP", 186, 6, 100, 26, { active = S.tab == "run" }) then S.tab = "run" end
+        UI.text(S.message or (S.tab == "levels" and "click a level to play it  -  white square = tee, purple ring = hole, yellow ring = gate"
+            or "set where you are in a run, then PLAY FROM HOLE"), 14, 36, UI.COL.dim)
         local bx = love.graphics.getWidth() - 540
-        if UI.button("START RUN (5 holes)", bx, 12, 170, 30, { active = true }) then startRun() end
+        if UI.button("START RUN (fresh)", bx, 12, 170, 30, { active = true }) then startRun() end
         if UI.button("Reroll generated (R)", bx + 180, 12, 170, 30) then S.seed = S.seed + 100; buildAll(true) end
         if UI.button(S.allBalls and "Balls: ALL (A)" or "Balls: level's (A)", bx + 360, 12, 170, 30,
                      { active = S.allBalls }) then
@@ -183,12 +327,14 @@ function Lab.run(args)
         if button == 1 then S.input.down = false; S.input.released = true end
     end
     function love.wheelmoved(_, dy)
+        if S.tab ~= "levels" then return end
         local rows = math.ceil(#S.cards / math.max(1, math.floor((love.graphics.getWidth() - GAP) / (CARD_W + GAP))))
         local maxScroll = math.max(0, TOP + GAP + rows * (CARD_H + GAP) - love.graphics.getHeight())
         S.scroll = math.max(0, math.min(maxScroll, S.scroll - dy * 60))
     end
     function love.keypressed(key)
-        if key == "r" then S.seed = S.seed + 100; buildAll(true)
+        if key == "tab" then S.tab = S.tab == "levels" and "run" or "levels"
+        elseif key == "r" then S.seed = S.seed + 100; buildAll(true)
         elseif key == "a" then S.allBalls = not S.allBalls
         elseif key == "escape" then love.event.quit()
         end

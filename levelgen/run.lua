@@ -3,8 +3,10 @@
 --   love . --run [seed]        (or "START RUN" in the lab)
 --
 -- * 5 holes from the room generator, getting longer and gated
--- * strokes are a resource for the whole run; the run is over when they run
---   out before the ball is in the hole
+-- * spare strokes are the run's "health": every hole gives you its par plus
+--   your spare strokes; shots over par cost spare strokes, shots under par
+--   earn them back; the run is over when a hole uses par + spare shots and
+--   the ball is still out
 -- * after each hole: coins (Scoring.coins) and a pick of 1 of 3 offers - a
 --   ball for the rest of the run, a mutation, or extra strokes; reroll for coins
 -- * balls come only from the run (and chests in its holes), nothing is saved
@@ -20,23 +22,28 @@ local Mutations = require("src.mutations")
 local Run = {}
 Run.__index = Run
 
-Run.HOLES = 5
-Run.START_STROKES = 14
-Run.UNDER_PAR_BONUS = 2    -- strokes back for finishing under par
+Run.HOLES = 6               -- default number of holes (a run can set its own)
+Run.START_STROKES = 6       -- spare strokes at the start (shots allowed over par)
 Run.REROLL_COST = 10
 Run.EXTRA_STROKES = 3
 
 local BALLS = { "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 
-function Run.new(seed)
+-- opts (all optional, for the lab: start anywhere in a run):
+--   hole, holes, strokes, coins, balls = {names}, mutations = {ids}
+function Run.new(seed, opts)
+    opts = opts or {}
     local self = setmetatable({}, Run)
     self.seed = seed or os.time()
     self.rng = love.math.newRandomGenerator(self.seed)
-    self.hole = 1
-    self.strokes = Run.START_STROKES
-    self.coins = 0
+    self.holes = opts.holes or Run.HOLES
+    self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
+    self.strokes = opts.strokes or Run.START_STROKES
+    self.coins = opts.coins or 0
     self.owned = { standard = true }
+    for _, b in ipairs(opts.balls or {}) do self.owned[b] = true end
     self.mutations = {}
+    for _, m in ipairs(opts.mutations or {}) do self.mutations[m] = true end
     self.state = "playing"   -- playing | reward | over | complete
     self.offers = nil
     self.last = nil          -- result of the last hole
@@ -48,9 +55,9 @@ function Run.holeParams(seed, i)
     local p = Params.defaults()
     p.archetype = "rooms"
     p.seed = seed * 100 + i
-    p.roomCount = 1 + i
-    p.roomGates = (i >= 5 and 2) or (i >= 3 and 1) or 0
-    p.width = 170
+    p.roomCount = math.min(8, 1 + i)
+    p.roomGates = (i >= 7 and 3) or (i >= 5 and 2) or (i >= 3 and 1) or 0
+    p.width = 160 + math.min(80, i * 10)
     p.barrels = 1 + math.floor(i / 2)
     p.barrelKinds = "mixed"
     p.chestContent = "gate ball"
@@ -78,20 +85,80 @@ function Run:buildHole()
     for _, b in ipairs(BALLS) do balls[b] = self.owned[b] == true end
     r.balls = balls
     return Export.toTable(r.grid, r, {
-        name = string.format("Run %d - hole %d/%d", self.seed, self.hole, Run.HOLES),
+        name = string.format("Run %d - hole %d/%d", self.seed, self.hole, self.holes),
         par = Run.estimatePar(r), session = true, mutations = mutationList,
     })
 end
 
--- Finished the hole: pay strokes, earn coins, then offers (or the end)
+-- What hole i of a run looks like (for the lab's progression strip)
+function Run.preview(seed, i)
+    local r = Generator.generate(Run.holeParams(seed, i))
+    local names, gates = {}, 0
+    for _, room in ipairs(r.rooms or {}) do
+        if room.name ~= "shaft" then names[#names + 1] = room.name end
+        if room.gate then gates = gates + 1 end
+    end
+    return { result = r, par = Run.estimatePar(r), rooms = names, gates = gates }
+end
+
+-- A plausible state at the start of hole n: holes 1..n-1 played at par and a
+-- random offer taken after each (the lab's "typical loadout")
+function Run.simulateTo(seed, n, holes)
+    local run = Run.new(seed, { holes = holes })
+    local Scoring = require("src.scoring")
+    while run.hole < n do
+        local par = Run.estimatePar(Generator.generate(Run.holeParams(seed, run.hole)))
+        run:holeWon(par, Scoring.result(par, par))
+        if run.state ~= "reward" then break end
+        run:choose(run.rng:random(1, #run.offers))
+    end
+    return run
+end
+
+-- Skip the current hole (lab: see the progression quickly): counts as par
+function Run:skip()
+    if self.state ~= "playing" then return false end
+    local par = self.par or 4
+    self:holeWon(par, require("src.scoring").result(par, par))
+    return true
+end
+
+-- Options from the command line: --hole N --holes N --strokes N --coins N
+-- --balls a,b --mutations a,b
+function Run.optsFromArgs(args)
+    local opts = {}
+    local function list(v)
+        local t = {}
+        for item in (v or ""):gmatch("[^,]+") do t[#t + 1] = item end
+        return t
+    end
+    for i, a in ipairs(args or {}) do
+        local v = args[i + 1]
+        if a == "--hole" then opts.hole = tonumber(v)
+        elseif a == "--holes" then opts.holes = tonumber(v)
+        elseif a == "--strokes" then opts.strokes = tonumber(v)
+        elseif a == "--coins" then opts.coins = tonumber(v)
+        elseif a == "--balls" then opts.balls = list(v)
+        elseif a == "--mutations" then opts.mutations = list(v) end
+    end
+    return opts
+end
+
+-- Shots you may take on the current hole
+function Run:shotsAllowed()
+    return (self.par or 4) + self.strokes
+end
+
+-- Finished the hole: over par costs spare strokes, under par earns them back;
+-- coins; then offers (or the end)
 function Run:holeWon(shots, score)
-    self.strokes = self.strokes - shots
-    if score and score.beatBot then self.strokes = self.strokes + Run.UNDER_PAR_BONUS end
+    local par = score and score.par or self.par or shots
+    self.strokes = math.max(0, self.strokes - (shots - par))
     local coins = score and score.coins or 10
     self.coins = self.coins + coins
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
-                  bonus = score and score.beatBot }
-    if self.hole >= Run.HOLES then
+                  spare = par - shots }
+    if self.hole >= self.holes then
         self.state = "complete"
     else
         self.state = "reward"
@@ -99,9 +166,9 @@ function Run:holeWon(shots, score)
     end
 end
 
--- Out of strokes: the ball is at rest, not in the hole, and every stroke is used
+-- Out of strokes: the ball is at rest, not in the hole, and every allowed shot is used
 function Run:checkOutOfStrokes(shots, ballMoving, won)
-    if self.state == "playing" and not won and not ballMoving and shots >= self.strokes then
+    if self.state == "playing" and not won and not ballMoving and shots >= self:shotsAllowed() then
         self.state = "over"
         return true
     end
@@ -163,7 +230,7 @@ function Run.describe(o)
         local m = Mutations.byId[o.id]
         return "MUTATION: " .. m.name, m.text .. " (every ball)", m.color
     else
-        return "+" .. o.n .. " STROKES", "more shots for the rest of the run", { 0.6, 1, 0.6 }
+        return "+" .. o.n .. " SPARE STROKES", "more shots over par allowed for the rest of the run", { 0.6, 1, 0.6 }
     end
 end
 
@@ -177,6 +244,7 @@ function Run:startHole()
     local Game = require("src.game")
     local Menu = require("src.menu")
     local data = self:buildHole()
+    self.par = data.par
     Menu.loadLevel = function() return data end
     Menu.active = false
     Game.currentMode = Game.MODES.PLAY
@@ -234,12 +302,12 @@ function Run:draw()
 
     -- run status line (under the shots counter)
     love.graphics.setFont(font(16))
-    local left = self.strokes - (self.state == "playing" and (Game.attempts or 0) or 0)
+    local left = self:shotsAllowed() - (self.state == "playing" and (Game.attempts or 0) or 0)
     love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 34, 430, 24)
+    love.graphics.rectangle("fill", 0, 34, 560, 24)
     love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.print(string.format("RUN  hole %d/%d   strokes left %d   coins %d",
-        self.hole, Run.HOLES, math.max(0, left), self.coins), 6, 38)
+    love.graphics.print(string.format("RUN  hole %d/%d   shots left %d (par %d + spare %d)   coins %d    S: skip",
+        self.hole, self.holes, math.max(0, left), self.par or 0, self.strokes, self.coins), 6, 38)
 
     if self.state ~= "playing" then
         love.graphics.setColor(0, 0, 0, 0.8)
@@ -250,13 +318,14 @@ function Run:draw()
         if self.state == "reward" then
             title = string.format("HOLE %d CLEARED", self.hole)
             sub = string.format("%d shots%s%s   +%d coins%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
-                l.term and ("  " .. l.term) or "", l.coins, l.bonus and ("   +" .. Run.UNDER_PAR_BONUS .. " strokes") or "")
+                l.term and ("  " .. l.term) or "", l.coins,
+                l.spare > 0 and ("   +" .. l.spare .. " spare strokes") or (l.spare < 0 and ("   " .. l.spare .. " spare strokes") or ""))
         elseif self.state == "complete" then
             title = "RUN COMPLETE!"
-            sub = string.format("all %d holes - %d strokes to spare - %d coins.  N: new run", Run.HOLES, self.strokes, self.coins)
+            sub = string.format("all %d holes - %d spare strokes left - %d coins.  N: new run", self.holes, self.strokes, self.coins)
         else
             title = "OUT OF STROKES"
-            sub = string.format("you reached hole %d of %d with %d coins.  N: new run", self.hole, Run.HOLES, self.coins)
+            sub = string.format("you reached hole %d of %d with %d coins.  N: new run", self.hole, self.holes, self.coins)
         end
         love.graphics.setColor(1, 0.85, 0.2, 1)
         love.graphics.printf(title, 0, sh / 2 - 190, sw, "center")
@@ -313,6 +382,10 @@ function Run:pressed(x, y)
 end
 
 function Run:key(key)
+    if self.state == "playing" and key == "s" then
+        self:skip()
+        return true
+    end
     if self.state == "reward" then
         local i = tonumber(key)
         if i and self:choose(i) then self:startHole() end
@@ -327,9 +400,9 @@ end
 
 -- Start a run inside the game (main.lua `--run`). Wraps the love callbacks so
 -- the run's screens are drawn on top and take the input while shown.
-function Run.start(seed)
+function Run.start(seed, opts)
     local first = current == nil
-    current = Run.new(seed)
+    current = Run.new(seed, opts)
     current:startHole()
     print("run: seed " .. current.seed)
     if not first then return end

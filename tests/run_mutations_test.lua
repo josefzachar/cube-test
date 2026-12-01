@@ -161,12 +161,13 @@ test("run: holes get longer, carry par, the run's balls and mutations", function
     assertTrue(d1.mutations[1] == "frost", "mutations")
 end)
 
-test("run: strokes, coins, offers, reroll, pick, out of strokes, complete", function()
+test("run: spare strokes, coins, offers, reroll, pick, out of strokes, complete", function()
     local run = Run.new(7)
     local Scoring = require("src.scoring")
-    -- hole 1 in 3 shots, par 5: under par
+    -- hole 1 in 3 shots, par 5: 2 under par earns 2 spare strokes
+    run.par = 5
     run:holeWon(3, Scoring.result(3, 5))
-    assertTrue(run.strokes == Run.START_STROKES - 3 + Run.UNDER_PAR_BONUS, "strokes " .. run.strokes)
+    assertTrue(run.strokes == Run.START_STROKES + 2, "spare " .. run.strokes)
     assertTrue(run.coins == 20 and run.state == "reward", "coins " .. run.coins)
     assertTrue(#run.offers == 3, "offers " .. #run.offers)
     local keys = {}
@@ -179,11 +180,11 @@ test("run: strokes, coins, offers, reroll, pick, out of strokes, complete", func
     assertTrue(run:reroll() and run.coins == 10, "reroll costs coins")
     assertTrue(run:reroll() and run.coins == 0 and not run:reroll(), "can't reroll without coins")
     local o = run.offers[2]
-    local strokes = run.strokes
+    local spare = run.strokes
     assertTrue(run:choose(2) and run.hole == 2 and run.state == "playing", "choose")
     if o.kind == "ball" then assertTrue(run.owned[o.id], "ball not owned")
     elseif o.kind == "mutation" then assertTrue(run.mutations[o.id], "mutation not active")
-    else assertTrue(run.strokes == strokes + o.n, "strokes not added") end
+    else assertTrue(run.strokes == spare + o.n, "strokes not added") end
     -- an owned ball / active mutation is not offered again
     run.owned.heavy, run.mutations.frost = true, true
     for _ = 1, 30 do
@@ -192,15 +193,41 @@ test("run: strokes, coins, offers, reroll, pick, out of strokes, complete", func
                 "owned/active offered again")
         end
     end
-    -- out of strokes only when the ball is at rest and not in the hole
-    assertTrue(not run:checkOutOfStrokes(run.strokes, true, false), "ball still moving")
-    assertTrue(not run:checkOutOfStrokes(run.strokes - 1, false, false), "a stroke is left")
-    assertTrue(run:checkOutOfStrokes(run.strokes, false, false) and run.state == "over", "should be over")
+    -- hole 2: par 4, 2 over par costs 2 spare strokes
+    run.par = 4
+    local before = run.strokes
+    run.state = "playing"
+    run:holeWon(6, Scoring.result(6, 4))
+    assertTrue(run.strokes == before - 2, "over par should cost spare strokes")
+    -- out of strokes: allowed shots = par + spare, ball at rest and not in
+    run.state, run.par, run.strokes = "playing", 4, 3
+    assertTrue(run:shotsAllowed() == 7, "allowed " .. run:shotsAllowed())
+    assertTrue(not run:checkOutOfStrokes(7, true, false), "ball still moving")
+    assertTrue(not run:checkOutOfStrokes(6, false, false), "a shot is left")
+    assertTrue(run:checkOutOfStrokes(7, false, false) and run.state == "over", "should be over")
     -- last hole -> complete
     local done = Run.new(1)
-    done.hole = Run.HOLES
+    done.hole = done.holes
     done:holeWon(2, Scoring.result(2, 4))
     assertTrue(done.state == "complete", "state " .. done.state)
+end)
+
+test("run: start anywhere (lab), skip a hole, typical loadout", function()
+    local run = Run.new(9, { hole = 3, holes = 8, strokes = 2, coins = 50, balls = { "ice" }, mutations = { "bouncy" } })
+    assertTrue(run.hole == 3 and run.holes == 8 and run.strokes == 2 and run.coins == 50, "opts")
+    assertTrue(run.owned.ice and run.mutations.bouncy, "loadout")
+    run.par = 5
+    assertTrue(run:skip() and run.state == "reward" and run.strokes == 2, "skip counts as par")
+    local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--balls", "ice,heavy", "--mutations", "frost" })
+    assertTrue(opts.hole == 4 and opts.balls[2] == "heavy" and opts.mutations[1] == "frost", "args")
+    local sim = Run.simulateTo(9, 4, 6)
+    assertTrue(sim.hole == 4 and sim.state == "playing", "simulated to hole 4")
+    local picks = 0
+    for b in pairs(sim.owned) do if b ~= "standard" then picks = picks + 1 end end
+    for _ in pairs(sim.mutations) do picks = picks + 1 end
+    assertTrue(picks + (sim.strokes - Run.START_STROKES) / Run.EXTRA_STROKES == 3, "three picks")
+    local pv = Run.preview(9, 2)
+    assertTrue(pv.par > 0 and #pv.rooms >= 3 and pv.result.grid, "preview")
 end)
 
 test("run: a hole loads in the game with the run's mutations and balls", function()
