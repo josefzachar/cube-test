@@ -75,6 +75,7 @@ function Arena:step()
     local stopped = true
     if ball then
         stopped = ball:update(DT)
+        if ball.updateStatus then ball:updateStatus(DT, level) end
         if ball.pendingCrush then
             ball.pendingCrush = false
             ball:crushCells(level)

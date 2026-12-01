@@ -153,6 +153,13 @@ function Barrel:draw(debug)
         love.graphics.line(0, 0, 0, PHYS_H / 2)
     end
 
+    -- ── fuse light: blinks once the barrel is armed (a hit sets it off) ────
+    if self.armed then
+        local blink = 0.5 + 0.5 * math.sin(love.timer.getTime() * 7)
+        love.graphics.setColor(1, 0.15 + 0.5 * blink, 0.1, 0.6 + 0.4 * blink)
+        love.graphics.rectangle("fill", -2, -hh - 4, 4, 4)
+    end
+
     love.graphics.pop()
 
     -- Labels rendered outside the local transform
@@ -163,6 +170,23 @@ function Barrel:draw(debug)
             love.graphics.setColor(1, 0.2, 0.2, 1)
             love.graphics.print("BOOM!", x + hw + 3, y)
         end
+    end
+end
+
+-- Blast radius in px (explode() uses 8 grid cells)
+Barrel.BLAST_RADIUS = 80
+
+-- Faint dashed ring showing how far the blast reaches (drawn while the
+-- player aims, for barrels near the ball)
+function Barrel:drawBlastHint(alpha)
+    if self.exploded or not self.body then return end
+    local x, y = self.body:getPosition()
+    local r = Barrel.BLAST_RADIUS
+    love.graphics.setColor(1, 0.4, 0.1, 0.35 * (alpha or 1))
+    local segs = 28
+    for i = 0, segs - 1, 2 do
+        local a0, a1 = i / segs * math.pi * 2, (i + 1) / segs * math.pi * 2
+        love.graphics.line(x + math.cos(a0) * r, y + math.sin(a0) * r, x + math.cos(a1) * r, y + math.sin(a1) * r)
     end
 end
 
@@ -178,6 +202,9 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
 
     self.exploded         = true
     self.pendingExplosion = false
+    local Events = require("src.events")
+    Events.emit("barrel_exploded")
+    if self.chainTriggered then Events.emit("barrel_chain") end
 
     -- Grab world position BEFORE destroying the body
     local wx, wy = self.body:getPosition()
@@ -287,6 +314,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
                 local dist   = math.sqrt((bx - wx) ^ 2 + (by - wy) ^ 2)
                 if dist <= blastRange then
                     other.pendingExplosion = true
+                    other.chainTriggered = true
                 end
             end
         end

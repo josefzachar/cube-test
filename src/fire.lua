@@ -27,6 +27,14 @@ function Fire.createFire(level, x, y)
     }
 end
 
+-- Put out the fire at (x, y): it turns into steam. Returns true if there was fire.
+function Fire.douse(level, x, y)
+    if level:getCellType(x, y) ~= CellTypes.TYPES.FIRE then return false end
+    Fire.fireCells[x .. "," .. y] = nil
+    Fire.createSteam(level, x, y)
+    return true
+end
+
 -- Create steam at a specific position
 function Fire.createSteam(level, x, y)
     -- Set the cell type to smoke (we'll use smoke for steam too)

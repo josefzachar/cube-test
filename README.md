@@ -58,6 +58,20 @@ A physics-based golf game where the ball is a square and the level is made of ce
 - When sand is hit by the ball with enough force, it temporarily becomes physics-based
 - Flying sand eventually settles back into cellular automata behavior
 
+### Par, Discoveries, Ball Status
+- Levels can have a `"par"` (generated levels: the level generator bot's
+  result). The HUD shows shots and par; the win screen shows the golf term
+  (birdie, eagle, ...) and "YOU BEAT THE BOT!" when under par
+- Discoveries journal (`src/discoveries.lua`): the first time something
+  happens (ice ball freezes water, barrel chain reaction, boulder split, a wet
+  ball puts out fire, beating the bot, ...) a banner explains it and it is
+  saved with the player's progress. Game systems announce events through
+  `src/events.lua`
+- Ball status: a ball in water stays wet for 5 s after leaving it (droplet
+  icon, drips) and puts out fire it touches (fire turns into steam)
+- Armed barrels blink; while the ball is at rest, nearby barrels show how far
+  their blast reaches
+
 ### Destructible Boulders
 - Boulders are made of pixels (like Noita's rigid bodies). Explosions (barrels,
   exploding ball) push boulders and barrels away and cut pixels out of boulders

@@ -1,0 +1,94 @@
+-- src/discoveries.lua - Journal of things the player found out by experimenting
+--
+-- Each discovery is unlocked the first time its event happens (src/events.lua),
+-- saved with the player's progress, and announced with a short banner. Turns
+-- trying things out into progress, and tells the player what just happened
+-- and why (the "communication" idea from Noita's GDC talk).
+
+local Events = require("src.events")
+local Progress = require("src.progress")
+
+local Discoveries = {}
+
+-- id = event name that unlocks it
+Discoveries.LIST = {
+    { id = "water_frozen",      title = "ICE BRIDGE",       text = "the ice ball freezes water" },
+    { id = "ice_shattered",     title = "SHATTER",          text = "the heavy ball breaks ice" },
+    { id = "barrel_chain",      title = "CHAIN REACTION",   text = "one barrel set off another" },
+    { id = "boulder_chipped",   title = "CHIPPED",          text = "explosions cut boulders" },
+    { id = "boulder_split",     title = "SPLIT",            text = "a boulder broke in pieces" },
+    { id = "boulder_destroyed", title = "RUBBLE",           text = "a boulder blown to bits" },
+    { id = "stone_drilled",     title = "DRILL",            text = "the bullet ball bores through stone" },
+    { id = "sand_stuck",        title = "STICKY SITUATION", text = "sand sticks to the sticky ball" },
+    { id = "fire_doused",       title = "STEAM",            text = "a wet ball puts out fire" },
+    { id = "hole_in_one",       title = "HOLE IN ONE",      text = "one shot!" },
+    { id = "beat_bot",          title = "BEAT THE BOT",     text = "fewer shots than the level's par" },
+}
+
+local byId = {}
+for i, d in ipairs(Discoveries.LIST) do d.index = i; byId[d.id] = d end
+
+-- Banners waiting to be shown / being shown: { text, time }
+Discoveries.toasts = {}
+local TOAST_TIME = 3.0
+
+function Discoveries.total() return #Discoveries.LIST end
+
+function Discoveries.count()
+    local n = 0
+    for _, d in ipairs(Discoveries.LIST) do
+        if Progress.isDiscovered(d.id) then n = n + 1 end
+    end
+    return n
+end
+
+-- Unlock a discovery; returns true if it is new (and queues its banner)
+function Discoveries.unlock(id)
+    local d = byId[id]
+    if not d or not Progress.discover(id) then return false end
+    Discoveries.toasts[#Discoveries.toasts + 1] = {
+        text = string.format("DISCOVERY %d/%d: %s - %s", Discoveries.count(), Discoveries.total(), d.title, d.text),
+        time = 0,
+    }
+    return true
+end
+
+-- Events that unlock discoveries
+for _, d in ipairs(Discoveries.LIST) do
+    if d.id ~= "hole_in_one" and d.id ~= "beat_bot" then
+        Events.on(d.id, function() Discoveries.unlock(d.id) end)
+    end
+end
+Events.on("hole_won", function(score)
+    if not score then return end
+    if score.holeInOne then Discoveries.unlock("hole_in_one") end
+    if score.beatBot then Discoveries.unlock("beat_bot") end
+end)
+
+-- Show banners one after another
+function Discoveries.update(dt)
+    local t = Discoveries.toasts[1]
+    if not t then return end
+    t.time = t.time + dt
+    if t.time >= TOAST_TIME then table.remove(Discoveries.toasts, 1) end
+end
+
+function Discoveries.draw(font)
+    local t = Discoveries.toasts[1]
+    if not t then return end
+    local alpha = math.min(1, t.time * 4) * math.min(1, (TOAST_TIME - t.time) * 2)
+    local prevFont = love.graphics.getFont()
+    if font then love.graphics.setFont(font) end
+    local f = love.graphics.getFont()
+    local sw = love.graphics.getWidth()
+    local w = math.min(sw - 20, f:getWidth(t.text) + 40)
+    local x, y = (sw - w) / 2, 120
+    love.graphics.setColor(0.05, 0.05, 0.15, 0.85 * alpha)
+    love.graphics.rectangle("fill", x, y, w, f:getHeight() + 20)
+    love.graphics.setColor(1, 0.85, 0.2, alpha)
+    love.graphics.rectangle("line", x, y, w, f:getHeight() + 20)
+    love.graphics.printf(t.text, x + 20, y + 10, w - 40, "center")
+    love.graphics.setFont(prevFont)
+end
+
+return Discoveries

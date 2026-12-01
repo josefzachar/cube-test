@@ -86,6 +86,20 @@ function Draw.draw(Game)
     
     -- Draw the ball on top of everything
     Game.ball:draw(Game.debug) -- Pass debug flag to ball:draw
+    if Game.ball.drawStatus then Game.ball:drawStatus() end
+
+    -- While the ball is at rest (the player is about to shoot), show how far
+    -- the blast of nearby armed barrels reaches
+    if not Game.ball:isMoving() and Game.level.barrels then
+        local bx, by = Game.ball.body:getPosition()
+        for _, barrel in ipairs(Game.level.barrels) do
+            if barrel.armed and barrel.body then
+                local x, y = barrel.body:getPosition()
+                local d = math.sqrt((x - bx) ^ 2 + (y - by) ^ 2)
+                if d < 600 then barrel:drawBlastHint(1 - d / 600) end
+            end
+        end
+    end
     
     -- Draw world-space debug overlays: cluster highlights, cell coords (needs world-space)
     Debug.drawWorldOverlays(Game.level, Game.debug)
@@ -147,6 +161,10 @@ function Draw.draw(Game)
 
         -- "New ball" banner after opening a chest
         Chest.drawPopup(Game.zoomFont)
+
+        -- Discovery banners
+        if not Game.toastFont then Game.toastFont = love.graphics.newFont("fonts/pixel_font.ttf", 16) end
+        require("src.discoveries").draw(Game.toastFont)
     end
     
     -- Black underlay: visible during fade AND while modal is shown
@@ -241,8 +259,19 @@ function Draw.drawWinScreen(Game)
     textY = textY + lineHeight
     
     love.graphics.setColor(0, 1, 1, 1) -- Cyan for text
-    love.graphics.print("SHOTS FIRED: " .. Game.attempts, textX, textY)
+    local score = Game.score
+    if score and score.par then
+        love.graphics.print(string.format("SHOTS: %d   PAR: %d   %s", Game.attempts, score.par, score.term), textX, textY)
+    else
+        love.graphics.print("SHOTS FIRED: " .. Game.attempts, textX, textY)
+    end
     textY = textY + lineHeight
+    if score and score.beatBot then
+        love.graphics.setColor(1, 0.85, 0.2, 1)
+        love.graphics.print("YOU BEAT THE BOT!", textX, textY)
+        love.graphics.setColor(0, 1, 1, 1)
+        textY = textY + lineHeight
+    end
     
     love.graphics.print("DIFFICULTY: " .. difficultyName, textX, textY)
     textY = textY + lineHeight * 1.5

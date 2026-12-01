@@ -33,6 +33,52 @@ Ball.COLORS = {
     GROWING_COLOR  = {0.5, 1.0, 0.1, 1}    -- Lime green for growing ball
 }
 
+-- How long the ball stays wet after leaving water (seconds)
+Ball.WET_TIME = 5
+
+-- Status effects: called every frame by the game loop after Ball:update.
+-- * wet: in water, and for WET_TIME seconds after leaving it. A wet ball
+--   puts out fire it touches (fire -> steam).
+function Ball:updateStatus(dt, level)
+    if self.inWater then
+        self.wet = Ball.WET_TIME
+    else
+        self.wet = math.max(0, (self.wet or 0) - dt)
+    end
+    if self.wet > 0 and level and self.body then
+        local Fire = require("src.fire")
+        local bx, by = self.body:getPosition()
+        local gx, gy = math.floor(bx / CellTypes.SIZE), math.floor(by / CellTypes.SIZE)
+        local doused = false
+        for y = gy - 2, gy + 1 do
+            for x = gx - 2, gx + 1 do
+                if Fire.douse(level, x, y) then doused = true end
+            end
+        end
+        if doused then require("src.events").emit("fire_doused") end
+    end
+end
+
+-- Status icons above the ball (screen-aligned, not rotated with the ball)
+function Ball:drawStatus()
+    if not self.body or (self.scale and self.scale <= 0) then return end
+    local wet = self.wet or 0
+    if wet <= 0 then return end
+    local x, y = self.body:getPosition()
+    local a = math.min(1, wet / 1.5)
+    -- droplet icon
+    love.graphics.setColor(0.25, 0.6, 1, 0.9 * a)
+    love.graphics.circle("fill", x, y - 22, 4)
+    love.graphics.polygon("fill", x - 4, y - 23, x + 4, y - 23, x, y - 31)
+    -- drips falling off the ball
+    local t = love.timer.getTime()
+    for k = 0, 1 do
+        local phase = (t * 1.6 + k * 0.5) % 1
+        love.graphics.setColor(0.3, 0.6, 1, 0.8 * a * (1 - phase))
+        love.graphics.rectangle("fill", x - 6 + k * 10, y + 10 + phase * 14, 2, 3)
+    end
+end
+
 -- Base constructor for all ball types
 function Ball.new(world, x, y, ballType)
     local self = setmetatable({}, Ball)

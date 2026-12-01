@@ -10,6 +10,9 @@ local Editor = require("src.editor")
 local Balls = require("src.balls") -- Added require for Balls
 local Chest = require("src.chest")
 local CellTypes = require("src.cell_types")
+local Events = require("src.events")
+local Scoring = require("src.scoring")
+local Discoveries = require("src.discoveries")
 
 local GameUpdate = {}
 
@@ -59,6 +62,7 @@ function GameUpdate.update(Game, dt)
     -- Update the ball
     if Game.ball then
         local ballStopped = Game.ball:update(dt)
+        if Game.ball.updateStatus then Game.ball:updateStatus(dt, Game.level) end
 
         -- Crush cells when Growing Ball lands
         if Game.ball.pendingCrush and Game.level then
@@ -95,6 +99,8 @@ function GameUpdate.update(Game, dt)
                     Game.winFadeAlpha = 1.0  -- stay fully black under modal
                     Game.gameWon = true
                     Game.winMessageTimer = 999999.0
+                    Game.score = Scoring.result(Game.attempts, Game.par)
+                    Events.emit("hole_won", Game.score)
                     print("GAME WON! Congratulations!")
                     if Game.currentMode == Game.MODES.PLAY and Menu.currentLevel < Menu.totalLevels then
                         Menu.currentLevel = Menu.currentLevel + 1
@@ -192,6 +198,7 @@ function GameUpdate.update(Game, dt)
 
     -- Chest "new ball" banner
     Chest.updatePopup(dt)
+    Discoveries.update(dt)
 
     -- Update input
     if Game.input then

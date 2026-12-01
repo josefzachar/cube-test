@@ -129,6 +129,8 @@ function GameInit.init(Game, mode, levelNumber)
     if mode == GameState.MODES.PLAY then -- Use GameState.MODES for comparison
         -- Load the specified level
         local levelData = Menu.loadLevel(levelNumber)
+        -- Par for the hole (generated levels: the level generator bot's result)
+        Game.par = levelData and tonumber(levelData.par) or nil
         if levelData then
             -- Always use the dimensions from the level file, no fallbacks
             local levelWidth = tonumber(levelData.width)
@@ -392,6 +394,8 @@ function GameInit.init(Game, mode, levelNumber)
     Game.winFadeAlpha = 0
     Game.winMessageTimer = 0
     Game.attempts = 0
+    Game.score = nil
+    if mode ~= GameState.MODES.PLAY then Game.par = nil end
 
     -- Initialize editor
     Editor.init(Game.level, Game.world)

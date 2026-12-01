@@ -276,8 +276,13 @@ function Level:processBlasts()
     self.pendingBlasts = {}
     for _, b in ipairs(blasts) do
         local kept = {}
+        local Events = require("src.events")
         for _, boulder in ipairs(self.boulders) do
+            local wasIntact = boulder.intact
             local pieces, gone = boulder:applyBlast(self, b.x, b.y, b.radius)
+            if gone then Events.emit("boulder_destroyed")
+            elseif #pieces > 0 then Events.emit("boulder_split")
+            elseif wasIntact and not boulder.intact then Events.emit("boulder_chipped") end
             if not gone then kept[#kept + 1] = boulder end
             for _, piece in ipairs(pieces) do kept[#kept + 1] = piece end
         end

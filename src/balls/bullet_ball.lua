@@ -5,6 +5,7 @@
 local BaseBall  = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
 local Fire      = require("src.fire")
+local Events    = require("src.events")
 
 local BulletBall = {}
 BulletBall.__index = BulletBall
@@ -139,6 +140,7 @@ function BulletBall:update(dt)
                                 local hardness = BulletBall.HARDNESS[ct]
 
                                 if hardness then
+                                    if ct == CellTypes.TYPES.STONE then Events.emit("stone_drilled") end
                                     level:setCellType(gx, gy, CellTypes.TYPES.EMPTY)
                                     Fire.createSmoke(level, gx, gy)
                                     totalDrain = totalDrain + hardness

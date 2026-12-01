@@ -108,6 +108,7 @@ function StickyBall:attachSandCell(x, y, level)
     
     -- Remove the sand cell from the level
     level:setCellType(x, y, CellTypes.TYPES.EMPTY)
+    require("src.events").emit("sand_stuck")
     
     return true
 end

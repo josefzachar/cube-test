@@ -7,6 +7,7 @@ local SUITES = {
     "tests.chest_test",
     "tests.terrain_physics_test",
     "tests.boulder_test",
+    "tests.gameplay_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted
@@ -31,6 +32,12 @@ function Runner.run()
         if a == "--only" and arg[i + 1] then only = arg[i + 1] end
     end
 
+    -- Tests must never touch the player's real save (unlocked balls, discoveries)
+    local Progress = require("src.progress")
+    local realProgressFile = Progress.FILE
+    Progress.FILE = "progress_test_run.json"
+    Progress.reset()
+
     local passed, failed = 0, 0
     for _, suiteName in ipairs(SUITES) do
         if not only or suiteName:find(only, 1, true) then
@@ -50,6 +57,8 @@ function Runner.run()
             end
         end
     end
+    love.filesystem.remove(Progress.FILE)
+    Progress.FILE = realProgressFile
     print(string.format("\n%d passed, %d failed", passed, failed))
     love.event.quit(failed > 0 and 1 or 0)
 end

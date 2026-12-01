@@ -69,6 +69,22 @@ function Progress.unlockedNames()
     return list
 end
 
+-- Discoveries (src/discoveries.lua)
+function Progress.isDiscovered(id)
+    ensure()
+    return data.discoveries ~= nil and data.discoveries[id] == true
+end
+
+-- Returns true if the discovery is new
+function Progress.discover(id)
+    ensure()
+    data.discoveries = data.discoveries or {}
+    if data.discoveries[id] then return false end
+    data.discoveries[id] = true
+    Progress.save()
+    return true
+end
+
 function Progress.reset()
     data = defaultData()
     Progress.save()

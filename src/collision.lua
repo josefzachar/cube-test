@@ -273,6 +273,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                 -- Ice shatters back to water instead of becoming a particle
                 if cellType == CellTypes.TYPES.ICE then
                     table.insert(Collision.iceToMelt, {x = gridX, y = gridY})
+                    require("src.events").emit("ice_shattered")
                 else
                 -- Clear the cell directly
                 level:setCellType(gridX, gridY, CellTypes.TYPES.EMPTY)
@@ -432,6 +433,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                                        CellTypes.PROPERTIES[cellType] and
                                        speed > CellTypes.PROPERTIES[cellType].displacementThreshold then
                                         table.insert(Collision.iceToMelt, {x = checkX, y = checkY})
+                                        require("src.events").emit("ice_shattered")
                                     end
                                     
                                     if canConvert then

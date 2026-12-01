@@ -3,6 +3,7 @@
 
 local BaseBall  = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
+local Events    = require("src.events")
 
 local IceBall = {}
 IceBall.__index = IceBall
@@ -91,6 +92,7 @@ function IceBall:update(dt)
                     if cx >= 0 and cx < level.width and cy >= 0 and cy < level.height then
                         if level:getCellType(cx, cy) == CellTypes.TYPES.WATER then
                             level:setCellType(cx, cy, CellTypes.TYPES.ICE)
+                            Events.emit("water_frozen")
                         end
                     end
                 end
