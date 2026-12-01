@@ -24,6 +24,8 @@ Params.SCHEMA = {
     { group = "Rooms", hint = "archetype rooms only" },
     { id = "roomCount",  label = "Rooms",       type = "slider", min = 1, max = 10, step = 1, default = 5,
       hint = "rooms between the tee and the green (archetype rooms)" },
+    { id = "openness",   label = "Openness",    type = "slider", min = 0, max = 1, step = 0.05, default = 0.7,
+      hint = "rooms: 0 = low chambers with small doors, 1 = chambers as tall as the room, doors as tall as the chambers" },
     { id = "roomGates",  label = "Gate rooms",  type = "slider", min = 0, max = 3, step = 1, default = 1,
       hint = "how many of them are gates: rock wall (blow it up with the barrel) or dirt plug (needs exploding/bullet; the ball is in a treasure room before it)" },
 

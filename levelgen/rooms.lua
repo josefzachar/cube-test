@@ -41,6 +41,14 @@ function Rooms.setHeight(h)
     Rooms.H = math.max(30, math.min(64, math.floor(h + 0.5)))
 end
 
+-- 0 = low chambers with small doors, 1 = chambers as tall as the room with
+-- doors as tall as the chambers. Open rooms leave room to fly and to miss.
+Rooms.openness = 0.7
+function Rooms.setOpenness(o) Rooms.openness = math.max(0, math.min(1, o or 0.7)) end
+
+-- Ceiling row for a chamber whose low (closed) ceiling would be `low`
+local function openCeil(low) return math.floor(low + (3 - low) * Rooms.openness + 0.5) end
+
 -- A row number designed for 40-row rooms, scaled to the current room height
 local function r(n) return math.floor(n * Rooms.H / 40 + 0.5) end
 
@@ -66,16 +74,25 @@ local function openingOn(room, side)
 end
 
 -- Carve the chamber from per-column floor/ceiling rows: air from ceil+1 to
--- floor-1. Columns 0..2 / w-3..w-1 are the openings (if the room has them).
+-- floor-1. Columns 0..2 / w-3..w-1 are the openings (if the room has them):
+-- at least OPEN rows tall, as tall as the chamber next to them when that is
+-- taller (o.open = the opening's height in rows).
 local function carveProfile(room, floorAt, ceilAt)
     local g = room.grid
     local left, right = openingOn(room, "left"), openingOn(room, "right")
+    for _, o in ipairs({ left or false, right or false }) do
+        if o then
+            local edge = (o == left) and 3 or (room.w - 4)
+            local c = math.min(o.y - OPEN - 1, ceilAt(edge))
+            o.open = o.y - c - 1
+        end
+    end
     for x = 0, room.w - 1 do
         local f, c
         if x <= 2 then
-            if left then f, c = left.y, left.y - OPEN - 1 end
+            if left then f, c = left.y, left.y - left.open - 1 end
         elseif x >= room.w - 3 then
-            if right then f, c = right.y, right.y - OPEN - 1 end
+            if right then f, c = right.y, right.y - right.open - 1 end
         else
             f, c = floorAt(x), ceilAt(x)
         end
@@ -137,7 +154,8 @@ function Rooms.start(rng)
     local room = newRoom("start", rng:random(20, 26))
     local f = rng:random(r(24), r(30))
     room.exit = { y = f }
-    carveProfile(room, function() return f end, function() return f - r(17) end)
+    local ceil = openCeil(f - r(17))
+    carveProfile(room, function() return f end, function() return ceil end)
     room.tee = { x = 5, y = f - 2 }
     return room
 end
@@ -147,12 +165,12 @@ function Rooms.green(rng)
     local room = newRoom("green", rng:random(26, 34))
     local f = rng:random(r(24), r(30))
     room.entry = { y = f }
-    local hx = room.w - rng:random(9, 13)
-    -- a gentle bowl around the hole
-    carveProfile(room,
-        function(x) return f + ((math.abs(x - hx) < 6) and 1 or 0) end,
-        function() return f - r(18) end)
-    room.hole = carveHole(room, hx, f + 1)
+    local hx = room.w - rng:random(11, 14)
+    -- a funnel around the hole: a ball landing near it rolls in
+    local ceil = openCeil(f - r(18))
+    local function bowl(x) return math.max(0, 4 - math.floor(math.abs(x - hx) / 3)) end
+    carveProfile(room, function(x) return f + bowl(x) end, function() return ceil end)
+    room.hole = carveHole(room, hx, f + 4)
     return room
 end
 
@@ -164,6 +182,7 @@ function Rooms.corridor(rng)
     room.entry, room.exit = { y = e }, { y = x }
     local fb, cb = bumps(rng, rng:random(1, 3)), bumps(rng, rng:random(1, 3))
     local height = rng:random(r(15), r(20))
+    height = math.floor(height + (e - 3 - height) * Rooms.openness + 0.5)
     local w = room.w
     carveProfile(room,
         function(cx) return clampRow(math.floor(lerp(e, x, cx / (w - 1)) + 0.5) + fb(cx)) end,
@@ -179,7 +198,7 @@ function Rooms.drop(rng)
     local ledge = rng:random(7, 11)
     carveProfile(room,
         function(cx) return cx < ledge and e or x end,
-        function(cx) return cx < ledge and (e - OPEN - 1) or 4 end)
+        function(cx) return cx < ledge and openCeil(e - OPEN - 1) or 4 end)
     return room
 end
 
@@ -200,7 +219,7 @@ function Rooms.bunker(rng)
     local room = newRoom("bunker", rng:random(32, 42))
     local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = f - rng:random(r(13), r(17))
+    local ceil = openCeil(f - rng:random(r(13), r(17)))
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(3, 5)
     fillRect(room, 7, f, room.w - 8, f + depth - 1, T.SAND)
@@ -212,7 +231,7 @@ function Rooms.pond(rng)
     local room = newRoom("pond", rng:random(34, 44))
     local f = rng:random(r(22), r(28))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = f - rng:random(r(13), r(17))
+    local ceil = openCeil(f - rng:random(r(13), r(17)))
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(4, 6)
     -- water one row below the floor so it stays in the pit
@@ -260,7 +279,7 @@ local function wallRoom(rng, name, material, thickness)
     local room = newRoom(name, rng:random(30, 38))
     local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = f - rng:random(r(13), r(16))
+    local ceil = openCeil(f - rng:random(r(13), r(16)))
     carveProfile(room, function() return f end, function() return ceil end)
     local wx = math.floor(room.w / 2) + rng:random(-2, 2)
     fillRect(room, wx, ceil + 1, wx + thickness - 1, f - 1, material, true)
@@ -298,8 +317,8 @@ function Rooms.shaft(rng, depth)
     local w = rng:random(14, 18)
     local top = OPEN + 4
     local room = newRoom("shaft", w, top + depth + 6)
-    room.entry = { y = top, side = "left" }
-    room.exit = { y = top + depth, side = "left" }
+    room.entry = { y = top, side = "left", open = OPEN }
+    room.exit = { y = top + depth, side = "left", open = OPEN }
     local g = room.grid
     -- the shaft itself
     for y = 3, room.exit.y - 1 do

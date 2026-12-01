@@ -94,6 +94,7 @@ function Course.generate(p)
     local rng = love.math.newRandomGenerator(p.seed)
     local warnings = {}
     Rooms.setHeight((p.height or 120) / 2.5)
+    Rooms.setOpenness(p.openness)
 
     local gateBalls, givenBalls = {}, {}
     local units = buildUnits(rng, p, gateBalls, givenBalls)

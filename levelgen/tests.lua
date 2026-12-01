@@ -200,6 +200,7 @@ test("rooms: every room is a closed chamber joined only through its openings", f
     for name, build in pairs(Rooms.ALL) do
         for seed = 1, 10 do
             Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+            Rooms.setOpenness((seed % 3) / 2)
             local rng = love.math.newRandomGenerator(seed)
             local room = build(rng, "bullet")
             if seed > 5 then Rooms.mirror(room) end
@@ -221,7 +222,7 @@ test("rooms: every room is a closed chamber joined only through its openings", f
                     local open = false
                     for _, o in ipairs(openings) do
                         local ox = o.side == "left" and 0 or g.w - 1
-                        if ox == x and y > o.y - Rooms.OPEN - 1 and y < o.y then open = true end
+                        if ox == x and y > o.y - o.open - 1 and y < o.y then open = true end
                     end
                     assertTrue(g:isSolid(x, y) == not open, where .. ": wall at " .. x .. "," .. y)
                 end

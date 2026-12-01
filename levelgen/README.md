@@ -135,6 +135,11 @@ is a chain of small chambers, each built around one challenge.
     ledges) takes the course down and the next row runs back the other way
     (its rooms mirrored), like a snake. Narrow = tall winding course, wide =
     one long row.
+  - **Openness** (default 0.7) = how tall chambers and doors are: 0 = low
+    chambers with 9-row doors, 1 = chambers as tall as the room and doors as
+    tall as the chambers. Open rooms leave room for big arcs and for missing
+    a little (aiming a square ball precisely is hard). The green is a funnel:
+    a ball landing near the hole rolls in.
   - **Height** = room height (height / 2.5 = 30-64 cells, rooms scale their layout): taller
     rooms mean deeper drops, higher ledges and shelves.
 - `Barrels` / `Barrel kinds` put hazard barrels (explosive, sand, water) on
