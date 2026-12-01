@@ -79,8 +79,12 @@ function Benchmark.run(args)
 
     io.stdout:setvbuf("no")
     Game.currentMode = Game.MODES.SANDBOX
+    local initStart = love.timer.getTime()
     Game.init(Game.MODES.SANDBOX)
+    local initMs = (love.timer.getTime() - initStart) * 1000
     Game.mobileUI = nil
+    print(string.format("[bench] level %dx%d  init %.1f ms  box2d bodies %d",
+        Game.level.width, Game.level.height, initMs, Game.world:getBodyCount()))
     for _, a in ipairs(args or {}) do
         if a == "--debug" then
             Game.debug = true

@@ -5,6 +5,7 @@ local Runner = {}
 local SUITES = {
     "tests.cell_behavior_test",
     "tests.chest_test",
+    "tests.terrain_physics_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted
@@ -23,20 +24,28 @@ function Runner.run()
     math.randomseed(seed)
     print("seed " .. seed)
 
+    -- Run only suites whose name contains this text:  love . --test --only terrain
+    local only
+    for i, a in ipairs(arg or {}) do
+        if a == "--only" and arg[i + 1] then only = arg[i + 1] end
+    end
+
     local passed, failed = 0, 0
     for _, suiteName in ipairs(SUITES) do
-        print("== " .. suiteName)
-        local tests = require(suiteName)
-        for _, t in ipairs(tests) do
-            local start = love.timer.getTime()
-            local ok, err = xpcall(t.fn, debug.traceback)
-            local ms = (love.timer.getTime() - start) * 1000
-            if ok then
-                passed = passed + 1
-                print(string.format("  PASS  %s (%.0f ms)", t.name, ms))
-            else
-                failed = failed + 1
-                print(string.format("  FAIL  %s\n        %s", t.name, tostring(err):gsub("\n", "\n        ")))
+        if not only or suiteName:find(only, 1, true) then
+            print("== " .. suiteName)
+            local tests = require(suiteName)
+            for _, t in ipairs(tests) do
+                local start = love.timer.getTime()
+                local ok, err = xpcall(t.fn, debug.traceback)
+                local ms = (love.timer.getTime() - start) * 1000
+                if ok then
+                    passed = passed + 1
+                    print(string.format("  PASS  %s (%.0f ms)", t.name, ms))
+                else
+                    failed = failed + 1
+                    print(string.format("  FAIL  %s\n        %s", t.name, tostring(err):gsub("\n", "\n        ")))
+                end
             end
         end
     end
