@@ -114,7 +114,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- Special case for water ball - it manages its own water detection via grid scan
             if ball and ball.enterWater then
                 if not (ball.ballType == Balls.TYPES.WATER_BALL) then
-                    ball:enterWater(gridX, gridY)
+                    ball:enterWater(gridX, gridY, waterBody)
                 end
             end
         -- Handle sand collisions
@@ -128,7 +128,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             if ball and ball.enterSand then
                 -- Special case for spraying ball - don't enter sand if it's a spraying ball
                 if not (ball.ballType == Balls.TYPES.SPRAYING) then
-                    ball:enterSand(gridX, gridY)
+                    ball:enterSand(gridX, gridY, sandBody)
                 end
             end
         end
@@ -313,21 +313,19 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- Make the crater size appropriate for the material
             local directRadius = 2 -- Default radius
             
-            -- Calculate crater size based on material properties
+            -- Calculate base crater size from material properties
             if cellType and CellTypes.PROPERTIES[cellType] then
                 local props = CellTypes.PROPERTIES[cellType]
                 directRadius = props.craterBaseRadius + 
                                math.min(props.craterMaxRadius, 
                                        speed / props.craterSpeedDivisor)
-                
-                -- Heavy ball creates noticeably bigger craters, but not an explosion
-                if ballObject and ballObject.ballType == Balls.TYPES.HEAVY then
-                    directRadius = directRadius * 2
-                end
             end
 
             -- For sand: cap the crater radius to the actual sand density in the area.
             -- This prevents a single grain of sand on dirt from producing a huge blast.
+            -- IMPORTANT: always scan at the base (unscaled) radius so the ball-type
+            -- multipliers below are not penalised by the density check seeing a larger
+            -- sparse scan area (which was causing heavy ball's bonus to be neutralised).
             if cellType == CellTypes.TYPES.SAND then
                 local sandCount = 0
                 local scanR = math.ceil(directRadius)
@@ -346,6 +344,16 @@ function Collision.beginContact(a, b, coll, level, ball)
                 -- still get a small displacement effect.
                 local densityRadius = math.sqrt(sandCount) * 0.8
                 directRadius = math.min(directRadius, math.max(densityRadius, 1))
+            end
+
+            -- Apply ball-type multipliers AFTER the density cap so the cap operates
+            -- on a fair base value for all ball types.
+            -- Heavy ball punches noticeably harder than standard;
+            -- standard ball is slightly gentler than the raw baseline.
+            if ballObject and ballObject.ballType == Balls.TYPES.HEAVY then
+                directRadius = directRadius * 1.8
+            elseif ballObject and ballObject.ballType == Balls.TYPES.STANDARD then
+                directRadius = directRadius * 0.75
             end
             for dy = -directRadius, directRadius do
                 for dx = -directRadius, directRadius do
@@ -523,7 +531,7 @@ function Collision.endContact(a, b, coll, level)
             -- Special case for water ball - it manages its own water detection via grid scan
             if ball and ball.exitWater then
                 if not (ball.ballType == Balls.TYPES.WATER_BALL) then
-                    ball:exitWater(gridX, gridY)
+                    ball:exitWater(gridX, gridY, waterBody)
                 end
             end
         -- Handle sand collisions
@@ -535,7 +543,7 @@ function Collision.endContact(a, b, coll, level)
             
             -- Tell the ball it's exiting sand
             if ball and ball.exitSand then
-                ball:exitSand(gridX, gridY)
+                ball:exitSand(gridX, gridY, sandBody)
             end
         end
     end

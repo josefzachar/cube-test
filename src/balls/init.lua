@@ -89,11 +89,9 @@ local Balls = {
         newBall.body:setAngularVelocity(av)
         newBall.isLaunched = isLaunched
         
-        -- Copy environment state
-        newBall.inWater = ball.inWater
-        newBall.waterCells = ball.waterCells
-        newBall.inSand = ball.inSand
-        newBall.sandCells = ball.sandCells
+        -- Water/sand state is not copied: it belongs to the old body's contacts
+        -- (ended when that body is destroyed). The new body gets its own contacts
+        -- reported by the physics step, so it starts with an empty state.
         
         return newBall
     end

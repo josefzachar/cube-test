@@ -8,6 +8,7 @@ local UI = require("src.ui")
 local Menu = require("src.menu")
 local Editor = require("src.editor")
 local Balls = require("src.balls") -- Added require for Balls
+local Chest = require("src.chest")
 local CellTypes = require("src.cell_types")
 
 local GameUpdate = {}
@@ -188,6 +189,9 @@ function GameUpdate.update(Game, dt)
 
     -- Update fire and smoke
     Fire.update(dt, Game.level)
+
+    -- Chest "new ball" banner
+    Chest.updatePopup(dt)
 
     -- Update input
     if Game.input then

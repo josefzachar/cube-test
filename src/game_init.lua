@@ -14,6 +14,8 @@ local UI = require("src.ui")
 local WinHole = require("src.win_hole")
 local GameState      = require("src.game_state")       -- Add require for GameState
 local LevelGenerator = require("src.level_generator")  -- Used for varying level dimensions
+local Chest          = require("src.chest")
+local Progress       = require("src.progress")
 
 local GameInit = {}
 
@@ -213,6 +215,15 @@ function GameInit.init(Game, mode, levelNumber)
                 print("Loaded", #Game.level.barrels, "barrels from level file")
             end
 
+            -- Load chests
+            if type(levelData.chests) == "table" then
+                for _, c in ipairs(levelData.chests) do
+                    if c.x and c.y then
+                        table.insert(Game.level.chests, Chest.new(c.x, c.y, c.ball))
+                    end
+                end
+            end
+
         -- Create the ball at the specified starting position
         Game.ball = Balls.createBall(Game.world, levelData.startX * Cell.SIZE, levelData.startY * Cell.SIZE, Balls.TYPES.STANDARD)
 
@@ -334,6 +345,23 @@ function GameInit.init(Game, mode, levelNumber)
             [Balls.TYPES.ICE_BALL] = true,
             [Balls.TYPES.WATER_BALL] = true
         }
+    end
+
+    -- Chests give the player a ball when opened
+    if Game.level then
+        Game.level.onChestOpened = Chest.grant
+    end
+
+    -- Balls unlocked from chests in earlier levels are available in every level
+    if mode == GameState.MODES.PLAY and UI.availableBalls then
+        local ballTypes = {
+            heavy = Balls.TYPES.HEAVY, exploding = Balls.TYPES.EXPLODING, sticky = Balls.TYPES.STICKY,
+            spraying = Balls.TYPES.SPRAYING, bullet = Balls.TYPES.BULLET, ice = Balls.TYPES.ICE_BALL,
+            water = Balls.TYPES.WATER_BALL, growing = Balls.TYPES.GROWING_BALL,
+        }
+        for _, name in ipairs(Progress.unlockedNames()) do
+            if ballTypes[name] then UI.availableBalls[ballTypes[name]] = true end
+        end
     end
 
     -- Set the ball as the user data for the ball body

@@ -316,6 +316,10 @@ function Debug.handleKeyPressed(key, level)
         -- Toggle active cells visualization
         Debug.showActiveCells = not Debug.showActiveCells
         print("Active cells visualization: " .. (Debug.showActiveCells and "ON" or "OFF"))
+    elseif key == "u" then
+        -- Forget balls unlocked from chests
+        require("src.progress").reset()
+        print("Progress reset: only the standard ball is unlocked")
     elseif key == "v" then
         -- Toggle VSync
         Debug.vsyncEnabled = not Debug.vsyncEnabled

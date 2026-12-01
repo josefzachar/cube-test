@@ -1,0 +1,105 @@
+# Level generator (levelgen)
+
+An offline tool for experimenting with procedural level generation. It is
+separate from the game: the game only has two entry points in `main.lua`
+(`--levelgen` and `--play-level`). Deleting this folder and those lines
+removes it completely.
+
+## Running
+
+```
+love . --levelgen [--seed N] [--arch A] [--set name=value ...]  # interactive tool
+love . --levelgen --sheet <dir> [options]  # contact sheet PNG of many levels
+love . --play-level <file.json>            # start the game in a level file
+love . --test                              # game tests + levelgen tests
+```
+
+Contact sheet options: `--arch <archetype>|mixed`, `--count 12`, `--seed 1`,
+`--bot` (also play every level with the bot; slow), `--set name=value`
+(override any parameter, e.g. `--set chests=2 --set "gate=ice wall"`).
+
+### Tool
+
+- Left panel: generator parameters (hover a control for a description).
+  Changing a parameter regenerates the level; sand and water then settle in the
+  real engine, live in the preview.
+- **Run bot** (B): plays the level to check that it can be finished and to find
+  par. Yellow lines are the winning shots, white dots are where the explored
+  shots came to rest.
+- **Play** (P): opens the game with the current level in a new window.
+- **Export** (E): saves the level JSON to `levelgen/output/` (same format as
+  `levels/*.json`, plus the generator parameters and par).
+- **View** (V): cells / bot effort heat map (distance to the hole the bot
+  steers by) / depth below the surface.
+- N or Space: new random seed, Left/Right: previous/next seed.
+
+## How it works
+
+1. **Shape** (`archetypes.lua`): each archetype builds a solid/air mask from
+   fractal noise:
+   - `islands`: staggered shelves forming a zig-zag route down (like the
+     hand-made levels)
+   - `landscape`: hills, valleys, arches, caves
+   - `caverns`: noise + cellular automaton
+   - `terraces`: plateaus, cliffs, ramps
+   - `shaft`: tall level, down a shaft past ledges; alcoves in the walls
+   - `archipelago`: floating islands over the sea
+   - `mountain`: a massif (sometimes a volcano with a crater) with dead-end
+     caves in its slopes
+   - `mine`: a maze of tunnels under the surface (recursive backtracker)
+   - `canyon`: two plateaus, broken bridges, a river at the bottom
+2. **Clean-up** (`generator.lua`): stone border, smoothing, removal of specks
+   and small unreachable air pockets.
+3. **Materials**: dirt near the surface, stone deeper down (noise driven),
+   rock outcrops at the surface.
+4. **Tee and hole**: the tee is placed in the archetype's preferred region on a
+   spot with headroom; the hole is chosen among reachable surface spots by path
+   distance (`Hole distance` picks the percentile) and carved as a cup.
+5. **Hazards**: sand bunkers and ponds are dug into the surface (ponds are
+   filled below the lower rim so the water stays in), ice patches, loose sand
+   piles, boulders and barrels on surfaces away from the tee and the hole.
+6. **Gate** (optional): an obstacle on the way to the hole that needs one of
+   a set of balls (`Generator.GATES` in `generator.lua`):
+
+   | Gate | Shape | Balls that solve it |
+   |---|---|---|
+   | ice wall | wall at a chokepoint of the route, else a shell around the hole | heavy, exploding, bullet |
+   | rock plug | same, stone | exploding, bullet |
+
+   Ice and stone gates are checked against the standard ball digging through
+   dirt and sand: the hole must not be touchable that way either, so they
+   usually end up as a shell around the hole that reaches into the ground.
+   | buried in sand | thick mound over the hole | heavy, bullet, exploding |
+   | buried in dirt | thick mound over the hole | heavy, bullet, exploding, growing |
+   | underwater | hole at the bottom of a lake dug around it | any but the water ball (not a requirement) |
+   | high pillar | hole on top of a tall stone pillar | any (a precision shot: every ball can shoot higher than any level) |
+   | random | one of the above | |
+
+   One of the solvers becomes the gate ball: in the first chest, or given
+   from the start when there is no chest.
+7. **Chests**: placed on reachable spots as far from the main route as
+   possible (side branches, dead ends, alcoves). With a gate and
+   `Content = gate ball` the first chest holds the gate's ball, and that ball
+   is not available from the start; otherwise the content is random (decided
+   by the game when the chest is opened).
+8. **Settling** (`sim.lua`): the level is loaded into the real game `Level` and
+   simulated until sand and water come to rest.
+9. **Bot** (`bot.lua`): beam search over shots simulated in the real engine
+   (same update order as the game). From each position it tries a fan of
+   angles x powers, plus a dense putting sweep near the hole; positions are
+   ranked by an "effort distance" to the hole where digging is expensive, so the
+   search follows the real route and only breaks through gates when it must.
+   Terrain changes (craters, broken gates), opened chests and balls found in
+   them carry over between shots of a line. While the gate's ball is still in
+   a chest, positions are ranked by the way to that chest first.
+
+## Known limitations
+
+- The bot resets boulders and barrels before every shot.
+- Chests with random content give the bot nothing (their content is only
+  decided in the game).
+- The bot uses every ball the level gives (plus the ones found in chests),
+  but no manual actions: the exploding ball only explodes on impact (as in
+  PLAY mode) and the spraying ball keeps its default material.
+- Par is the bot's result, not a guaranteed optimum (the search is a beam
+  search with a limited fan of shots).

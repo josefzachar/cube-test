@@ -288,6 +288,94 @@ test("bodies follow sand that has moved", function()
     checkBodies(level, 30, 20)
 end)
 
+-- Ball in water / sand bookkeeping must survive bodies being recycled
+local function ballInPool(material)
+    local Balls = require("src.balls")
+    local Collision = require("src.collision")
+    local level = newLevel(60, 40)
+    local ball
+    level.world:setCallbacks(
+        function(a, b, coll) Collision.beginContact(a, b, coll, level, ball) end,
+        function(a, b, coll) Collision.endContact(a, b, coll, level) end,
+        Collision.preSolve, Collision.postSolve)
+    fill(level, 10, 30, 30, 37, material)
+    step(level, 5)
+    ball = Balls.createBall(level.world, 200, 330, Balls.TYPES.STANDARD)
+    ball.body:setUserData(ball)
+    ball.body:setGravityScale(0)      -- keep it in place inside the pool
+    for _ = 1, 5 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    return level, ball
+end
+
+test("ball leaves water when the water around it is gone", function()
+    local level, ball = ballInPool(T.WATER)
+    assertTrue(ball.inWater, "ball should be in water")
+    -- Remove the pool and pour water far away in the same frame, so the pool's
+    -- bodies get reused for the new water
+    for y = 30, 37 do for x = 10, 30 do level:setCellType(x, y, T.EMPTY) end end
+    fill(level, 40, 30, 58, 37, T.WATER)
+    for _ = 1, 5 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    assertTrue(not ball.inWater, "ball still thinks it is in water")
+end)
+
+test("ball leaves water when a touching water body moved next to it first", function()
+    local Balls = require("src.balls")
+    local Collision = require("src.collision")
+    local level = newLevel(40, 40)
+    local ball
+    level.world:setCallbacks(
+        function(a, b, coll) Collision.beginContact(a, b, coll, level, ball) end,
+        function(a, b, coll) Collision.endContact(a, b, coll, level) end,
+        Collision.preSolve, Collision.postSolve)
+    -- a small block of water exactly where the ball is (ball covers cells 19-20, 34-35)
+    for y = 34, 35 do for x = 19, 20 do level:setCellType(x, y, T.WATER) end end
+    ball = Balls.createBall(level.world, 200, 350, Balls.TYPES.STANDARD)
+    ball.body:setUserData(ball)
+    ball.body:setGravityScale(0)
+    for _ = 1, 3 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    assertTrue(ball.inWater, "ball should be in water")
+    -- water moves from a cell under the ball to a cell it still touches: the
+    -- body is reused there and its contact with the ball never ends
+    level:setCellType(19, 34, T.EMPTY)
+    level:setCellType(21, 34, T.WATER)
+    for _ = 1, 3 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    -- now all the water goes away
+    for y = 33, 36 do for x = 17, 22 do level:setCellType(x, y, T.EMPTY) end end
+    for _ = 1, 3 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    assertTrue(not ball.inWater, "ball still thinks it is in water")
+end)
+
+test("switching the ball type keeps the water state right", function()
+    local Balls = require("src.balls")
+    local level, ball = ballInPool(T.WATER)
+    local function switch(t)
+        local newBall = Balls.changeBallType(ball, level.world, t)
+        ball.body:destroy()
+        ball = newBall
+        ball.body:setUserData(ball)
+        ball.body:setGravityScale(0)
+    end
+    -- the world callbacks read the ball through this upvalue-free lookup
+    level.world:setCallbacks(
+        function(a, b, coll) require("src.collision").beginContact(a, b, coll, level, ball) end,
+        function(a, b, coll) require("src.collision").endContact(a, b, coll, level) end)
+    switch(Balls.TYPES.HEAVY)
+    for _ = 1, 3 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    assertTrue(ball.inWater, "new ball should be in water")
+    for y = 30, 37 do for x = 10, 30 do level:setCellType(x, y, T.EMPTY) end end
+    for _ = 1, 3 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    assertTrue(not ball.inWater, "new ball still thinks it is in water")
+end)
+
+test("ball leaves sand when the sand around it is gone", function()
+    local level, ball = ballInPool(T.SAND)
+    assertTrue(ball.inSand, "ball should be in sand")
+    for y = 30, 37 do for x = 10, 30 do level:setCellType(x, y, T.EMPTY) end end
+    fill(level, 40, 30, 58, 37, T.SAND)
+    for _ = 1, 5 do level:updatePhysicsBodies(ball); level.world:update(DT) end
+    assertTrue(not ball.inSand, "ball still thinks it is in sand")
+end)
+
 ---------------------------------------------------------------------------
 -- Renderer bookkeeping
 ---------------------------------------------------------------------------

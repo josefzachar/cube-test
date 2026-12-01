@@ -4,7 +4,13 @@ local Runner = {}
 
 local SUITES = {
     "tests.cell_behavior_test",
+    "tests.chest_test",
 }
+
+-- The level generator (levelgen/) is optional and may be deleted
+if love.filesystem.getInfo("levelgen/tests.lua") then
+    table.insert(SUITES, "levelgen.tests")
+end
 
 function Runner.run()
     io.stdout:setvbuf("no")

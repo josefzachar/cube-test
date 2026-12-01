@@ -36,6 +36,7 @@ function Level.new(world, width, height)
     self.visualSandCells = {} -- Array to store visual sand cells
     self.boulders = {} -- Array to store boulders
     self.barrels  = {} -- Array to store explosive barrels
+    self.chests   = {} -- Treasure chests (src/chest.lua)
     
     -- Performance optimization variables
     self.ball = nil -- Reference to ball for proximity checks
@@ -208,6 +209,7 @@ function Level:update(dt, ball)
     startTime = love.timer.getTime()
     self:updateBoulders(dt)
     self:updateBarrels(dt)
+    for _, chest in ipairs(self.chests) do chest:update(dt, ball, self) end
     self.perfStats.bouldersUpdate = love.timer.getTime() - startTime
     
     -- Calculate total frame time
@@ -441,6 +443,9 @@ function Level:draw(debug, noCull)
         end
     end
 
+    -- Draw chests
+    for _, chest in ipairs(self.chests) do chest:draw() end
+
     -- Draw barrels
     if self.barrels then
         for _, barrel in ipairs(self.barrels) do
@@ -629,6 +634,8 @@ function Level:clearAllCells()
         end
         self.barrels = {}
     end
+
+    self.chests = {}
     
     -- Reset per-type sparse cell sets and invalidate static canvas
     self.cellsByType      = {}

@@ -20,13 +20,20 @@ local fpsCounter = {
 
 function love.load(args)
     -- Performance benchmark mode: `love . --bench`
-    for _, a in ipairs(args or {}) do
+    local playLevelPath
+    for i, a in ipairs(args or {}) do
         if a == "--bench" then
             require("src.benchmark").run(args)
             return
         elseif a == "--test" then
             require("tests.run").run()
             return
+        elseif a == "--levelgen" then
+            -- Level generator tool (levelgen/)
+            require("levelgen").run(args)
+            return
+        elseif a == "--play-level" then
+            playLevelPath = args[i + 1]
         end
     end
 
@@ -55,6 +62,11 @@ function love.load(args)
     
     -- Initialize pinch zoom
     PinchZoom.init()
+
+    -- Start straight in a level file (used by the level generator tool)
+    if playLevelPath then
+        require("levelgen.play").start(playLevelPath)
+    end
 end
 
 function love.update(dt)

@@ -176,9 +176,9 @@ function StickyBall:reset(x, y)
 end
 
 -- Override enterWater to check if we should drop sand cells
-function StickyBall:enterWater(cellX, cellY)
+function StickyBall:enterWater(cellX, cellY, body)
     -- Call parent method first
-    BaseBall.enterWater(self, cellX, cellY)
+    BaseBall.enterWater(self, cellX, cellY, body)
     
     -- Check if we have attached sand cells
     if #self.attachedSandCells > 0 then

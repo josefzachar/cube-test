@@ -8,6 +8,7 @@ local UI = require("src.ui")
 local Camera = require("src.camera")
 local Cell = require("cell")
 local Renderer = require("src.renderer")
+local Chest = require("src.chest")
 
 local Draw = {}
 
@@ -143,6 +144,9 @@ function Draw.draw(Game)
         if Game.mobileUI then
             Game.mobileUI.draw(Game)
         end
+
+        -- "New ball" banner after opening a chest
+        Chest.drawPopup(Game.zoomFont)
     end
     
     -- Black underlay: visible during fade AND while modal is shown

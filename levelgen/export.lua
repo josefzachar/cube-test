@@ -1,0 +1,45 @@
+-- levelgen/export.lua - Convert a generated level to the game's level JSON format
+
+local json = require("src.json")
+local CellTypes = require("src.cell_types")
+local T = CellTypes.TYPES
+
+local Export = {}
+
+-- grid: the (settled) Grid to save; result: generator output; extra: fields to add
+function Export.toTable(grid, result, extra)
+    local cells = {}
+    for y = 0, grid.h - 1 do
+        local row
+        for x = 0, grid.w - 1 do
+            local t = grid.cells[y * grid.w + x + 1]
+            if t ~= T.EMPTY then
+                row = row or {}
+                row[tostring(x)] = t
+            end
+        end
+        if row then cells[tostring(y)] = row end
+    end
+    local data = {
+        name = extra and extra.name or "generated",
+        width = grid.w,
+        height = grid.h,
+        startX = result.start.x,
+        startY = result.start.y,
+        winHoleX = result.hole.x,
+        winHoleY = result.hole.y,
+        availableBalls = result.balls,
+        boulders = result.boulders,
+        barrels = result.barrels,
+        chests = result.chests or {},
+        cells = cells,
+    }
+    for k, v in pairs(extra or {}) do data[k] = v end
+    return data
+end
+
+function Export.toJSON(grid, result, extra)
+    return json.encode(Export.toTable(grid, result, extra))
+end
+
+return Export

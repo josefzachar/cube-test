@@ -417,15 +417,18 @@ function Ball:isMoving()
 end
 
 -- Add a water cell to the ball's water cells
-function Ball:enterWater(cellX, cellY)
-    local key = cellX .. "," .. cellY
+-- body: the water cell's physics body. Contacts are tracked per body, not per
+-- cell position: bodies are reused and moved between cells (see
+-- Level:updatePhysicsBodies), so the position at exit may differ from entry.
+function Ball:enterWater(cellX, cellY, body)
+    local key = body or (cellX .. "," .. cellY)
     self.waterCells[key] = true
     self.inWater = true
 end
 
 -- Remove a water cell from the ball's water cells
-function Ball:exitWater(cellX, cellY)
-    local key = cellX .. "," .. cellY
+function Ball:exitWater(cellX, cellY, body)
+    local key = body or (cellX .. "," .. cellY)
     self.waterCells[key] = nil
     
     -- Check if the ball is still in any water cells
@@ -439,15 +442,18 @@ function Ball:exitWater(cellX, cellY)
 end
 
 -- Add a sand cell to the ball's sand cells
-function Ball:enterSand(cellX, cellY)
-    local key = cellX .. "," .. cellY
+-- body: the sand cell's physics body. Contacts are tracked per body, not per
+-- cell position: bodies are reused and moved between cells (see
+-- Level:updatePhysicsBodies), so the position at exit may differ from entry.
+function Ball:enterSand(cellX, cellY, body)
+    local key = body or (cellX .. "," .. cellY)
     self.sandCells[key] = true
     self.inSand = true
 end
 
 -- Remove a sand cell from the ball's sand cells
-function Ball:exitSand(cellX, cellY)
-    local key = cellX .. "," .. cellY
+function Ball:exitSand(cellX, cellY, body)
+    local key = body or (cellX .. "," .. cellY)
     self.sandCells[key] = nil
     
     -- Check if the ball is still in any sand cells

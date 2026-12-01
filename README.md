@@ -58,6 +58,15 @@ A physics-based golf game where the ball is a square and the level is made of ce
 - When sand is hit by the ball with enough force, it temporarily becomes physics-based
 - Flying sand eventually settles back into cellular automata behavior
 
+### Treasure Chests
+- Touch a chest with the ball to open it and get a ball: the one shown on its
+  lock, or a random ball you don't have yet
+- Unlocked balls are saved (`progress.json` in the LÖVE save directory) and are
+  available in every level from then on
+- In levels: `"chests": [{"x": 1200, "y": 540, "ball": "heavy"}]` (pixels;
+  `ball` is optional)
+- Debug mode: press U to reset the unlocked balls
+
 ### Procedural Level Generation
 - The game features a procedural level generator that creates unique levels each time
 - Generated levels include:
