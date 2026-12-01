@@ -58,6 +58,14 @@ A physics-based golf game where the ball is a square and the level is made of ce
 - When sand is hit by the ball with enough force, it temporarily becomes physics-based
 - Flying sand eventually settles back into cellular automata behavior
 
+### Destructible Boulders
+- Boulders are made of pixels (like Noita's rigid bodies). Explosions (barrels,
+  exploding ball) push boulders and barrels away and cut pixels out of boulders
+- Pieces that break off become boulders of their own; crumbs too small to be a
+  body fly off and some settle as stone cells, so the stone stays in the world
+- An intact boulder still collides as a circle; after the first hit it collides
+  as boxes built from its remaining pixels
+
 ### Treasure Chests
 - Touch a chest with the ball to open it and get a ball: the one shown on its
   lock, or a random ball you don't have yet

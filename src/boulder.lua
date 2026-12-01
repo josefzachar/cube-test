@@ -1,6 +1,16 @@
 -- boulder.lua - Boulder implementation using Love2D physics
+--
+-- A boulder is a rigid body made of "pixels" (src/pixel_mask.lua), like the
+-- rigid bodies in Noita. Explosions push it and cut pixels out of it:
+-- * intact boulders collide as a circle (smooth rolling, as they always have)
+-- * the first time an explosion cuts into one it switches to boxes built from
+--   its remaining pixels
+-- * pieces that are no longer connected become boulders of their own; crumbs
+--   too small to be a body fly off and settle as stone cells, so nothing of
+--   the boulder just disappears
 
 local CellTypes = require("src.cell_types")
+local PixelMask = require("src.pixel_mask")
 
 local Boulder = {}
 Boulder.__index = Boulder
@@ -11,13 +21,67 @@ Boulder.COLORS = {
     HIGHLIGHT = {0.7, 0.7, 0.7, 1} -- Lighter gray for highlights
 }
 
+-- Tuning
+Boulder.DENSITY = 8              -- intact boulder (circle) density
+Boulder.MIN_PIECE_PIXELS = 6     -- smaller pieces crumble instead of becoming bodies
+Boulder.CARVE_FRACTION = 0.6     -- explosions cut out pixels within this part of their radius
+Boulder.PUSH_RANGE = 2.0         -- ... and push bodies within this multiple of their radius
+Boulder.PUSH_SPEED = 700         -- velocity change (px/s) right at the blast centre
+
+-- The boulder art (from an SVG, 100 x 90 units): rows of grey bands, light on
+-- top, dark at the bottom. The pixel mask uses 5 x 5 unit pixels (16 x 18).
+local COLS, ROWS, UNIT_PER_PIXEL = 16, 18, 5
+local PALETTE = {
+    {0.53, 0.53, 0.53}, {0.47, 0.47, 0.47}, {0.40, 0.40, 0.40}, {0.36, 0.36, 0.36},
+    {0.30, 0.30, 0.30}, {0.27, 0.27, 0.27}, {0.23, 0.23, 0.23}, {0.20, 0.20, 0.20},
+    {0.16, 0.16, 0.16},
+    {0.56, 0.56, 0.56}, {0.48, 0.48, 0.48}, -- highlights
+}
+-- { width in units, top y in units (-50..30), palette index }
+local LAYERS = {
+    {20, -50, 1}, {40, -40, 2}, {60, -30, 3}, {60, -20, 4}, {80, -10, 5},
+    {80, 0, 6}, {80, 10, 7}, {60, 20, 8}, {40, 30, 9},
+    {20, -20, 10}, {20, -10, 11}, -- highlights drawn over the bands
+}
+
+local function buildMask()
+    local m = PixelMask.new(COLS, ROWS)
+    for _, l in ipairs(LAYERS) do
+        local w, top, colour = l[1], l[2], l[3]
+        local r0 = (top + 50) / UNIT_PER_PIXEL
+        local c0 = (40 - w / 2) / UNIT_PER_PIXEL
+        for r = r0, r0 + 10 / UNIT_PER_PIXEL - 1 do
+            for c = c0, c0 + w / UNIT_PER_PIXEL - 1 do
+                PixelMask.set(m, c, r, colour)
+            end
+        end
+    end
+    return m
+end
+
+-- Shared fields of a boulder and its pieces
+local function initCommon(self, world, size)
+    self.size = size
+    local scale = size / 100
+    self.pixel = UNIT_PER_PIXEL * scale            -- pixel side in world px
+    self.ox = -COLS * self.pixel / 2               -- local position of the mask's corner
+    self.oy = -ROWS * self.pixel / 2
+    self.inWater = false
+    self.waterCells = {}
+    self.inSand = false
+    self.sandCells = {}
+    self.world = world
+end
+
 -- Constructor
 function Boulder.new(world, x, y, size)
     local self = setmetatable({}, Boulder)
     
     -- Default size if not specified
     size = size or 60 -- Increased from 30 to 60 (2x larger)
-    self.size = size
+    initCommon(self, world, size)
+    self.mask = buildMask()
+    self.intact = true
     
     -- Create the boulder physics body
     self.body = love.physics.newBody(world, x, y, "dynamic")
@@ -25,25 +89,72 @@ function Boulder.new(world, x, y, size)
     -- Create a simple circular collision shape for smoother interaction with the ball
     local collisionRadius = size * 0.45 -- 45% of the visual size
     self.shape = love.physics.newCircleShape(collisionRadius)
+    self.collisionRadius = collisionRadius
     
     -- Physics properties
-    self.fixture = love.physics.newFixture(self.body, self.shape, 8) -- Higher density than ball
+    self.fixture = love.physics.newFixture(self.body, self.shape, Boulder.DENSITY) -- Higher density than ball
     self.fixture:setRestitution(0.1) -- Less bouncy than ball
     self.fixture:setFriction(0.9) -- More friction than ball
     self.fixture:setUserData(self) -- Set the boulder object as user data for collision detection
+
+    -- Density of the pixel boxes once damaged, so the mass per pixel matches
+    -- the intact boulder's mass
+    local pixelArea = self.mask.count * self.pixel * self.pixel
+    self.pixelDensity = Boulder.DENSITY * math.pi * collisionRadius * collisionRadius / pixelArea
     
-    -- Environment state
-    self.inWater = false
-    self.waterCells = {}
-    self.inSand = false
-    self.sandCells = {}
-    self.world = world
-    
+    return self
+end
+
+-- Replace the body's fixtures with boxes covering the remaining pixels
+function Boulder:rebuildFixtures()
+    for _, f in ipairs(self.body:getFixtures()) do f:destroy() end
+    self.shape = nil
+    self.fixture = nil
+    local p = self.pixel
+    for _, rc in ipairs(PixelMask.rects(self.mask)) do
+        local shape = love.physics.newRectangleShape(
+            self.ox + (rc.c + rc.w / 2) * p, self.oy + (rc.r + rc.h / 2) * p, rc.w * p, rc.h * p)
+        local fixture = love.physics.newFixture(self.body, shape, self.pixelDensity)
+        fixture:setRestitution(0.1)
+        fixture:setFriction(0.9)
+        fixture:setUserData(self)
+        self.fixture = self.fixture or fixture
+    end
+    -- Bounding circle around the centre of mass (water / sand detection)
+    local lcx, lcy = self.body:getLocalCenter()
+    local r2 = 0
+    for i in pairs(self.mask.cells) do
+        local c, r = PixelMask.colRow(self.mask, i)
+        for _, corner in ipairs({ { c, r }, { c + 1, r }, { c, r + 1 }, { c + 1, r + 1 } }) do
+            local dx = self.ox + corner[1] * p - lcx
+            local dy = self.oy + corner[2] * p - lcy
+            if dx * dx + dy * dy > r2 then r2 = dx * dx + dy * dy end
+        end
+    end
+    self.collisionRadius = math.sqrt(r2)
+end
+
+-- A piece broken off `parent`: same transform, its own pixels, and the
+-- velocity the parent had at the piece's centre of mass
+function Boulder.newPiece(parent, mask)
+    local self = setmetatable({}, Boulder)
+    initCommon(self, parent.world, parent.size)
+    self.mask = mask
+    self.intact = false
+    self.pixelDensity = parent.pixelDensity
+    local x, y = parent.body:getPosition()
+    self.body = love.physics.newBody(parent.world, x, y, "dynamic")
+    self.body:setAngle(parent.body:getAngle())
+    self:rebuildFixtures()
+    local wx, wy = self.body:getWorldCenter()
+    self.body:setLinearVelocity(parent.body:getLinearVelocityFromWorldPoint(wx, wy))
+    self.body:setAngularVelocity(parent.body:getAngularVelocity())
     return self
 end
 
 -- Update method - handles physics updates
 function Boulder:update(dt)
+    if not self.body then return true end
     -- Get boulder velocity
     local vx, vy = self.body:getLinearVelocity()
     local speed = math.sqrt(vx*vx + vy*vy)
@@ -89,148 +200,174 @@ function Boulder:update(dt)
     end
 end
 
--- Draw the boulder
-function Boulder:draw(debug)
-    love.graphics.push()
-    
-    -- Get base color
-    local baseColor = Boulder.COLORS.MAIN
-    local highlightColor = Boulder.COLORS.HIGHLIGHT
-    
-    -- Apply environment tint
-    if self.inWater then
-        -- Mix with blue tint
-        baseColor = {
-            baseColor[1] * 0.8, 
-            baseColor[2] * 0.8, 
-            baseColor[3] * 1.2, 
-            baseColor[4]
-        }
-        highlightColor = {
-            highlightColor[1] * 0.8, 
-            highlightColor[2] * 0.8, 
-            highlightColor[3] * 1.2, 
-            highlightColor[4]
-        }
-    elseif self.inSand then
-        -- Mix with sand tint
-        baseColor = {
-            baseColor[1] * 1.1, 
-            baseColor[2] * 0.9, 
-            baseColor[3] * 0.7, 
-            baseColor[4]
-        }
-        highlightColor = {
-            highlightColor[1] * 1.1, 
-            highlightColor[2] * 0.9, 
-            highlightColor[3] * 0.7, 
-            highlightColor[4]
-        }
+-- World position of the centre of pixel i
+function Boulder:pixelWorldCenter(i)
+    local c, r = PixelMask.colRow(self.mask, i)
+    return self.body:getWorldPoint(self.ox + (c + 0.5) * self.pixel, self.oy + (r + 0.5) * self.pixel)
+end
+
+-- Pixels knocked out of a boulder fly off as small grey crumbs. Every
+-- `CELL_AREA` worth of crumbs, one of them settles as a stone cell where it
+-- lands, so the boulder's stone stays in the world.
+local function crumble(level, boulder, i, colour, bx, by, radius)
+    if not level then return end
+    local Cell = require("cell")
+    local wx, wy = boulder:pixelWorldCenter(i)
+    local dx, dy = wx - bx, wy - by
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d < 0.001 then dx, dy, d = 0, -1, 1 end
+    local impact = math.max(0.2, 1 - d / radius)
+    local gx = math.floor(wx / Cell.SIZE)
+    local gy = math.floor(wy / Cell.SIZE)
+    local crumb = Cell.new(level.world, gx, gy, CellTypes.TYPES.VISUAL_DIRT)
+    local p = boulder.pixel
+    crumb.visualX, crumb.visualY = wx - p / 2, wy - p / 2
+    crumb.velocityX = dx / d * 600 * impact + math.random(-80, 80)
+    crumb.velocityY = dy / d * 600 * impact - 250 + math.random(-80, 80)
+    local col = PALETTE[colour] or PALETTE[5]
+    crumb.color = { col[1], col[2], col[3] }
+    crumb.size = p
+
+    level.crumbArea = (level.crumbArea or 0) + p * p
+    if level.crumbArea >= Cell.SIZE * Cell.SIZE then
+        level.crumbArea = level.crumbArea - Cell.SIZE * Cell.SIZE
+        crumb.willSettle = true
+        crumb.settleType = CellTypes.TYPES.STONE
+        -- the rubble that stays drops near the boulder instead of flying away
+        crumb.velocityX = crumb.velocityX * 0.35
+        crumb.velocityY = crumb.velocityY * 0.35
+    else
+        crumb.willSettle = false
+        crumb.maxLifetime = 2.5
     end
-    
-    -- Get position and angle
+    level.visualSandCells = level.visualSandCells or {}
+    table.insert(level.visualSandCells, crumb)
+end
+
+-- Cut the pixels within the explosion's carve radius out of this boulder.
+-- Returns: list of new pieces (boulders), and true if this boulder is gone.
+-- Must be called while the physics world is not locked.
+function Boulder:applyBlast(level, bx, by, radius)
+    local carveR = radius * Boulder.CARVE_FRACTION
+    -- quick reject with the bounding circle
+    local cx, cy = self:getPosition()
+    local reach = carveR + (self.intact and self.size * 0.75 or self.collisionRadius)
+    if (cx - bx) ^ 2 + (cy - by) ^ 2 > reach * reach then return {}, false end
+
+    local cells = self.mask.cells
+    local removed = 0
+    for i = 1, self.mask.cols * self.mask.rows do
+        if cells[i] ~= nil then
+            local wx, wy = self:pixelWorldCenter(i)
+            if (wx - bx) ^ 2 + (wy - by) ^ 2 <= carveR * carveR then
+                crumble(level, self, i, cells[i], bx, by, radius)
+                cells[i] = nil
+                self.mask.count = self.mask.count - 1
+                removed = removed + 1
+            end
+        end
+    end
+    if removed == 0 then return {}, false end
+
+    self.intact = false
+    local pieces = PixelMask.components(self.mask)
+    local newPieces = {}
+    local keep = nil
+    for _, piece in ipairs(pieces) do
+        if piece.count >= Boulder.MIN_PIECE_PIXELS then
+            if not keep then
+                keep = piece
+            else
+                newPieces[#newPieces + 1] = Boulder.newPiece(self, piece)
+            end
+        else
+            -- too small for a body: crumbles
+            for i, colour in pairs(piece.cells) do
+                crumble(level, self, i, colour, bx, by, radius)
+            end
+        end
+    end
+
+    if not keep then
+        self.body:destroy()
+        self.body = nil
+        self.destroyed = true
+        return newPieces, true
+    end
+    self.mask = keep
+    self:rebuildFixtures()
+    return newPieces, false
+end
+
+-- Push this boulder away from an explosion at (bx, by)
+function Boulder:pushFromBlast(bx, by, radius)
+    if not self.body then return end
+    local range = radius * Boulder.PUSH_RANGE
+    local x, y = self.body:getWorldCenter()
+    local dx, dy = x - bx, y - by
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d >= range then return end
+    if d < 0.001 then dx, dy, d = 0, -1, 1 end
+    local dv = (1 - d / range) * Boulder.PUSH_SPEED
+    local m = self.body:getMass()
+    self.body:applyLinearImpulse(dx / d * dv * m, (dy / d * dv - dv * 0.3) * m)
+end
+
+-- Draw the boulder: one rectangle per run of same-coloured pixels in a row
+function Boulder:draw(debug)
+    if not self.body then return end
     local x, y = self.body:getPosition()
     local angle = self.body:getAngle()
-    
+
+    -- Environment tint
+    local tr, tg, tb = 1, 1, 1
+    if self.inWater then
+        tr, tg, tb = 0.8, 0.8, 1.2
+    elseif self.inSand then
+        tr, tg, tb = 1.1, 0.9, 0.7
+    end
+
+    love.graphics.push()
     love.graphics.translate(x, y)
     love.graphics.rotate(angle)
-    
-    -- Draw a boulder based on the SVG design
-    local radius = self.size / 2
-    local scale = self.size / 100 -- Scale factor based on boulder size (SVG is 100x110)
-    
-    -- Define the boulder layers (from top to bottom)
-    local layers = {
-        {width = 20, height = 10, y = -50, color = {0.53, 0.53, 0.53, 1}}, -- #888888
-        {width = 40, height = 10, y = -40, color = {0.47, 0.47, 0.47, 1}}, -- #777777
-        {width = 60, height = 10, y = -30, color = {0.40, 0.40, 0.40, 1}}, -- #666666
-        {width = 60, height = 10, y = -20, color = {0.36, 0.36, 0.36, 1}}, -- #5c5c5c
-        {width = 80, height = 10, y = -10, color = {0.30, 0.30, 0.30, 1}}, -- #4c4c4c
-        {width = 80, height = 10, y = 0,   color = {0.27, 0.27, 0.27, 1}}, -- #444444
-        {width = 80, height = 10, y = 10,  color = {0.23, 0.23, 0.23, 1}}, -- #3a3a3a
-        {width = 60, height = 10, y = 20,  color = {0.20, 0.20, 0.20, 1}}, -- #333333
-        {width = 40, height = 10, y = 30,  color = {0.16, 0.16, 0.16, 1}}  -- #2a2a2a
-    }
-    
-    -- Add highlights
-    local highlights = {
-        {width = 20, height = 10, y = -20, color = {0.56, 0.56, 0.56, 1}}, -- #909090
-        {width = 20, height = 10, y = -10, color = {0.48, 0.48, 0.48, 1}}  -- #7a7a7a
-    }
-    
-    -- Apply environment tint to all colors
-    if self.inWater then
-        for i, layer in ipairs(layers) do
-            layer.color[1] = layer.color[1] * 0.8
-            layer.color[2] = layer.color[2] * 0.8
-            layer.color[3] = layer.color[3] * 1.2
-        end
-        for i, highlight in ipairs(highlights) do
-            highlight.color[1] = highlight.color[1] * 0.8
-            highlight.color[2] = highlight.color[2] * 0.8
-            highlight.color[3] = highlight.color[3] * 1.2
-        end
-    elseif self.inSand then
-        for i, layer in ipairs(layers) do
-            layer.color[1] = layer.color[1] * 1.1
-            layer.color[2] = layer.color[2] * 0.9
-            layer.color[3] = layer.color[3] * 0.7
-        end
-        for i, highlight in ipairs(highlights) do
-            highlight.color[1] = highlight.color[1] * 1.1
-            highlight.color[2] = highlight.color[2] * 0.9
-            highlight.color[3] = highlight.color[3] * 0.7
+
+    local m, p = self.mask, self.pixel
+    local cells, cols = m.cells, m.cols
+    for r = 0, m.rows - 1 do
+        local c = 0
+        while c < cols do
+            local colour = cells[r * cols + c + 1]
+            if colour then
+                local run = 1
+                while c + run < cols and cells[r * cols + c + run + 1] == colour do run = run + 1 end
+                local col = PALETTE[colour]
+                love.graphics.setColor(col[1] * tr, col[2] * tg, col[3] * tb, 1)
+                love.graphics.rectangle("fill", self.ox + c * p, self.oy + r * p, run * p, p)
+                c = c + run
+            else
+                c = c + 1
+            end
         end
     end
-    
-    -- Draw the main layers
-    for _, layer in ipairs(layers) do
-        love.graphics.setColor(layer.color)
-        love.graphics.rectangle(
-            "fill",
-            -layer.width * scale / 2,
-            layer.y * scale + 5 * scale, -- Adjust vertical position to center
-            layer.width * scale,
-            layer.height * scale
-        )
-    end
-    
-    -- Draw the highlights
-    for _, highlight in ipairs(highlights) do
-        love.graphics.setColor(highlight.color)
-        love.graphics.rectangle(
-            "fill",
-            -highlight.width * scale / 2,
-            highlight.y * scale + 5 * scale, -- Adjust vertical position to center
-            highlight.width * scale,
-            highlight.height * scale
-        )
-    end
-    
-    -- Draw debug info
+
     if debug then
-        -- Draw the collision area in red
-        love.graphics.setColor(1, 0, 0, 0.5) -- Semi-transparent red
-        
-        -- Draw the circular collision shape
-        love.graphics.circle("fill", 0, 0, self.shape:getRadius())
-        
-        -- Draw a red outline for the collision area
         love.graphics.setColor(1, 0, 0, 1)
-        love.graphics.circle("line", 0, 0, self.shape:getRadius())
-        
-        -- We no longer need to draw the yellow outline for the visual area
-        -- as it's confusing and not necessary for debugging
-        
+        for _, f in ipairs(self.body:getFixtures()) do
+            local shape = f:getShape()
+            if shape:getType() == "circle" then
+                love.graphics.circle("line", 0, 0, shape:getRadius())
+            else
+                love.graphics.polygon("line", shape:getPoints())
+            end
+        end
         -- Draw axes to show rotation
-        love.graphics.setColor(1, 0, 0, 1) -- Red for X axis
         love.graphics.line(0, 0, self.size / 2, 0)
         love.graphics.setColor(0, 1, 0, 1) -- Green for Y axis
         love.graphics.line(0, 0, 0, self.size / 2)
     end
-    
+
     love.graphics.pop()
-    
+
     -- Draw additional debug info outside the transform
     if debug then
         love.graphics.setColor(1, 1, 1, 1)
@@ -248,11 +385,11 @@ function Boulder:draw(debug)
 end
 
 -- Check if the boulder is colliding with a cell at the given position
+-- (bounding circle: the collision circle while intact, else around the pieces)
 function Boulder:isCollidingWithCell(cellX, cellY, cellSize)
-    local boulderX, boulderY = self.body:getPosition()
-    
-    -- Get the radius of the boulder's collision shape
-    local radius = self.shape:getRadius()
+    if not self.body then return false end
+    local boulderX, boulderY = self:getPosition()
+    local radius = self.collisionRadius
     
     -- Simple circle-rectangle collision check
     local cellLeft = cellX * cellSize
@@ -317,9 +454,11 @@ function Boulder:exitSand(cellX, cellY)
     self.inSand = stillInSand
 end
 
--- Get the boulder's position
+-- Get the boulder's position (centre of mass once it is no longer intact:
+-- a broken-off piece's body origin can lie outside the piece)
 function Boulder:getPosition()
-    return self.body:getPosition()
+    if self.intact then return self.body:getPosition() end
+    return self.body:getWorldCenter()
 end
 
 -- Physics property methods

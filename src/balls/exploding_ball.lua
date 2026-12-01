@@ -85,6 +85,10 @@ function ExplodingBall:explode(level, sandToConvert)
     
     -- Create fire explosion at the ball's position
     Fire.createExplosion(level, gridX, gridY, explosionRadius)
+
+    -- Rigid bodies: cut into and push boulders / barrels. Queued, because this
+    -- runs inside a Box2D contact callback where bodies can't be changed.
+    if level.queueBlast then level:queueBlast(x, y, explosionRadius * CellTypes.SIZE) end
     
     -- Create additional fire at the center of the explosion
     for dy = -2, 2 do

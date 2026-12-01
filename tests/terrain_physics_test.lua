@@ -11,21 +11,13 @@
 -- with tests/golden/terrain_shots.lua. Regenerate after an intentional gameplay
 -- change with:  love . --test --update-golden
 
-local Level = require("level")
-local Cell = require("cell")
 local CellTypes = require("src.cell_types")
-local Stone = require("src.stone")
-local Collision = require("src.collision")
-local Effects = require("src.effects")
-local Fire = require("src.fire")
 local Balls = require("src.balls")
 local Boulder = require("src.boulder")
-local Sound = require("src.sound")
 local json = require("src.json")
 
 local T = CellTypes.TYPES
 local CS = CellTypes.SIZE
-local DT = 1 / 60
 local SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true }
 local FIXTURE_DATA = { [T.STONE] = "stone", [T.DIRT] = "dirt", [T.ICE] = "ice" }
 
@@ -36,107 +28,8 @@ local function assertTrue(cond, msg)
     if not cond then error(msg or "assertion failed", 2) end
 end
 
----------------------------------------------------------------------------
--- Arena: a level + Box2D world wired up like the game (src/game_update.lua)
----------------------------------------------------------------------------
-
-local soundLog = {}
-local function muteSound()
-    for _, name in ipairs({ "play", "playExplosion", "playWin", "playNice",
-                            "scheduleNiceSound", "startCameraShake" }) do
-        Sound[name] = function() end
-    end
-    Sound.playCollisionSound = function(cellType) soundLog[#soundLog + 1] = cellType or "default" end
-end
-
-local Arena = {}
-Arena.__index = Arena
-
--- w x h level with stone walls (floor = rows h-2, h-1)
-function Arena.new(w, h, noWalls)
-    muteSound()
-    local self = setmetatable({}, Arena)
-    self.world = love.physics.newWorld(0, 9.81 * 64, true)
-    self.level = Level.new(self.world, w, h)
-    if not noWalls then Stone.createWalls(self.level) end
-    local level = self.level
-    self.world:setCallbacks(
-        function(a, b, coll) Collision.beginContact(a, b, coll, level, self.ball) end,
-        function(a, b, coll) Collision.endContact(a, b, coll, level) end,
-        Collision.preSolve,
-        Collision.postSolve
-    )
-    Collision.sandToConvert, Collision.iceToMelt = {}, {}
-    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
-    require("src.game").level = level -- some balls read the level through Game
-    return self
-end
-
-function Arena:fill(x1, y1, x2, y2, t)
-    for y = y1, y2 do
-        for x = x1, x2 do self.level:setCellType(x, y, t) end
-    end
-    self.level:wakeAll()
-end
-
--- Ball centred on grid cell (gx, gy)
-function Arena:addBall(gx, gy, ballType)
-    local ball = Balls.createBall(self.world, (gx + 0.5) * CS, (gy + 0.5) * CS, ballType or Balls.TYPES.STANDARD)
-    ball.body:setUserData(ball)
-    self.ball = ball
-    return ball
-end
-
--- One frame in the same order as src/game_update.lua
-function Arena:step()
-    local level, ball = self.level, self.ball
-    Effects.processSandConversion(Collision.sandToConvert, level)
-    Collision.sandToConvert = {}
-    for _, c in ipairs(Collision.iceToMelt) do level:setCellType(c.x, c.y, T.WATER) end
-    Collision.iceToMelt = {}
-    level:updatePhysicsBodies(ball)
-    self.world:update(DT)
-    local stopped = true
-    if ball then
-        stopped = ball:update(DT)
-        if ball.pendingCrush then
-            ball.pendingCrush = false
-            ball:crushCells(level)
-        end
-    end
-    level:update(DT, ball)
-    Fire.update(DT, level)
-    return stopped
-end
-
-function Arena:run(frames)
-    for _ = 1, frames do self:step() end
-end
-
--- Run until the ball has been still for 20 frames (or maxFrames)
-function Arena:runUntilRest(maxFrames)
-    local rest = 0
-    for frame = 1, maxFrames or 900 do
-        if self:step() then rest = rest + 1 else rest = 0 end
-        if rest >= 20 and frame > 15 then return frame end
-    end
-    return maxFrames
-end
-
-function Arena:ballCell()
-    local x, y = self.ball.body:getPosition()
-    return math.floor(x / CS), math.floor(y / CS), x, y
-end
-
-function Arena:count(t)
-    local n = 0
-    for y = 0, self.level.height - 1 do
-        for x = 0, self.level.width - 1 do
-            if self.level.cells[y][x].type == t then n = n + 1 end
-        end
-    end
-    return n
-end
+local Arena = require("tests.arena")
+local soundLog = Arena.soundLog
 
 -- The ball's 20x20 square must not overlap the inside of solid terrain:
 -- its centre cell may not be solid (a few px of contact overlap is fine)
@@ -218,7 +111,7 @@ end)
 
 test("collision sounds report the material that was hit", function()
     for _, mat in ipairs({ T.STONE, T.DIRT }) do
-        soundLog = {}
+        for k in pairs(soundLog) do soundLog[k] = nil end
         local a = Arena.new(40, 40)
         a:fill(1, 20, 38, 37, mat)
         a:addBall(20, 5)

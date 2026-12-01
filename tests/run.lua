@@ -6,6 +6,7 @@ local SUITES = {
     "tests.cell_behavior_test",
     "tests.chest_test",
     "tests.terrain_physics_test",
+    "tests.boulder_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted

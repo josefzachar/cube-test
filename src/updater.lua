@@ -72,12 +72,14 @@ end
 
 -- Try to place a sand grain back into the grid exactly at (gx, gy).
 -- Only places if that cell is currently empty (no upward stacking that causes towers).
-local function settleSandGrain(level, gx, gy, cellType)
+-- settleType: what the grain becomes (default: sand, or dirt for dirt grains)
+local function settleSandGrain(level, gx, gy, cellType, settleType)
     local CellTypes = require("src.cell_types")
     local realType = CellTypes.TYPES.SAND
     if cellType == CellTypes.TYPES.VISUAL_DIRT then
         realType = CellTypes.TYPES.DIRT
     end
+    realType = settleType or realType
 
     if gx < 0 or gx >= level.width or gy < 0 or gy >= level.height then
         return false
@@ -184,7 +186,7 @@ function Updater.updateVisualSand(level, dt)
         local shouldRemove = outOfBounds or (cell.lifetime >= maxLifetime)
 
         if shouldSettle then
-            settleSandGrain(level, gx, gy, cell.type)
+            settleSandGrain(level, gx, gy, cell.type, cell.settleType)
             shouldRemove = true
         end
 

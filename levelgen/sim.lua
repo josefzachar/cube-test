@@ -147,6 +147,8 @@ end
 
 local function resetTransientState(level)
     level.visualSandCells = {}
+    level.pendingBlasts = {}
+    level.crumbArea = 0
     Collision.sandToConvert = {}
     Collision.iceToMelt = {}
     Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}

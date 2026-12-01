@@ -37,6 +37,7 @@ function Level.new(world, width, height)
     self.boulders = {} -- Array to store boulders
     self.barrels  = {} -- Array to store explosive barrels
     self.chests   = {} -- Treasure chests (src/chest.lua)
+    self.pendingBlasts = {} -- Explosions to apply to rigid bodies (see queueBlast)
     
     -- Performance optimization variables
     self.ball = nil -- Reference to ball for proximity checks
@@ -229,6 +230,10 @@ function Level:update(dt, ball)
     
     local frameStartTime = love.timer.getTime()
     
+    -- Explosions cut into / push boulders (deferred: explosions can happen
+    -- inside Box2D callbacks, where bodies can't be changed)
+    self:processBlasts()
+
     -- Update visual sand cells
     local startTime = love.timer.getTime()
     Updater.updateVisualSand(self, dt)
@@ -255,6 +260,45 @@ function Level:update(dt, ball)
     
     -- Calculate total frame time
     self.perfStats.totalFrameTime = love.timer.getTime() - frameStartTime
+end
+
+-- An explosion at world position (x, y) with radius `radius` (px). Applied to
+-- rigid bodies (boulders, barrels) at the start of the next Level:update.
+function Level:queueBlast(x, y, radius)
+    self.pendingBlasts[#self.pendingBlasts + 1] = { x = x, y = y, radius = radius }
+end
+
+-- Apply queued explosions: cut pixels out of boulders (pieces that break off
+-- become boulders of their own), then push boulders and barrels away
+function Level:processBlasts()
+    local blasts = self.pendingBlasts
+    if #blasts == 0 then return end
+    self.pendingBlasts = {}
+    for _, b in ipairs(blasts) do
+        local kept = {}
+        for _, boulder in ipairs(self.boulders) do
+            local pieces, gone = boulder:applyBlast(self, b.x, b.y, b.radius)
+            if not gone then kept[#kept + 1] = boulder end
+            for _, piece in ipairs(pieces) do kept[#kept + 1] = piece end
+        end
+        self.boulders = kept
+        for _, boulder in ipairs(self.boulders) do
+            boulder:pushFromBlast(b.x, b.y, b.radius)
+        end
+        for _, barrel in ipairs(self.barrels or {}) do
+            if barrel.body and not barrel.exploded then
+                local x, y = barrel.body:getPosition()
+                local dx, dy = x - b.x, y - b.y
+                local d = math.sqrt(dx * dx + dy * dy)
+                local range = b.radius * Boulder.PUSH_RANGE
+                if d < range and d > 0.001 then
+                    local dv = (1 - d / range) * Boulder.PUSH_SPEED
+                    local m = barrel.body:getMass()
+                    barrel.body:applyLinearImpulse(dx / d * dv * m, (dy / d * dv - dv * 0.3) * m)
+                end
+            end
+        end
+    end
 end
 
 -- Update boulders

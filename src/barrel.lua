@@ -204,6 +204,9 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
     -- ── Fire wave ──────────────────────────────────────────────────────────
     Fire.createExplosion(level, gridX, gridY, radius)
 
+    -- ── Rigid bodies: cut into and push boulders / barrels ────────────────
+    if level.queueBlast then level:queueBlast(wx, wy, radius * Cell.SIZE) end
+
     -- Dense fire at the centre
     for dy = -2, 2 do
         for dx = -2, 2 do

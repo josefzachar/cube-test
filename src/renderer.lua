@@ -488,7 +488,8 @@ function Renderer.drawVisualSand(level, minX, maxX, minY, maxY, debug)
                cell.visualY <= maxY * Cell.SIZE + Cell.SIZE then
                 
                 -- Get the correct color based on cell type
-                local color = COLORS[cell.type]
+                -- (crumbs from boulders carry their own colour and size)
+                local color = cell.color or COLORS[cell.type]
                 if color then
                     -- Apply color variation and alpha for fade out
                     love.graphics.setColor(
@@ -497,7 +498,8 @@ function Renderer.drawVisualSand(level, minX, maxX, minY, maxY, debug)
                         color[3] * cell.colorVariation.b, 
                         cell.alpha or 1.0
                     )
-                    love.graphics.rectangle("fill", cell.visualX, cell.visualY, Cell.SIZE, Cell.SIZE)
+                    local size = cell.size or Cell.SIZE
+                    love.graphics.rectangle("fill", cell.visualX, cell.visualY, size, size)
                     
                     -- Draw debug info for visual particles
                     if debug then
