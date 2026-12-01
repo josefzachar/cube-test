@@ -21,6 +21,11 @@ local GameInit = {}
 
 -- Initialize the game
 function GameInit.init(Game, mode, levelNumber)
+    -- Lab / run levels (session) and mutations come from the level data;
+    -- everything else starts without them
+    Game.session = nil
+    Game.run = nil
+    require("src.mutations").set({})
     -- Initialize sound system
     Sound.load()
 
@@ -131,6 +136,16 @@ function GameInit.init(Game, mode, levelNumber)
         local levelData = Menu.loadLevel(levelNumber)
         -- Par for the hole (generated levels: the level generator bot's result)
         Game.par = levelData and tonumber(levelData.par) or nil
+        -- Lab / run level: balls come only from the level and its chests
+        -- (nothing saved), mutations from the level data
+        if levelData and levelData.session then
+            Game.session = { owned = {} }
+            for name, on in pairs(levelData.availableBalls or {}) do
+                if on then Game.session.owned[name] = true end
+            end
+            Game.session.owned.standard = true
+        end
+        require("src.mutations").set(levelData and levelData.mutations or {})
         if levelData then
             -- Always use the dimensions from the level file, no fallbacks
             local levelWidth = tonumber(levelData.width)
@@ -355,7 +370,7 @@ function GameInit.init(Game, mode, levelNumber)
     end
 
     -- Balls unlocked from chests in earlier levels are available in every level
-    if mode == GameState.MODES.PLAY and UI.availableBalls then
+    if mode == GameState.MODES.PLAY and UI.availableBalls and not Game.session then
         local ballTypes = {
             heavy = Balls.TYPES.HEAVY, exploding = Balls.TYPES.EXPLODING, sticky = Balls.TYPES.STICKY,
             spraying = Balls.TYPES.SPRAYING, bullet = Balls.TYPES.BULLET, ice = Balls.TYPES.ICE_BALL,

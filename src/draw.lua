@@ -165,6 +165,7 @@ function Draw.draw(Game)
         -- Discovery banners
         if not Game.toastFont then Game.toastFont = love.graphics.newFont("fonts/pixel_font.ttf", 16) end
         require("src.discoveries").draw(Game.toastFont)
+        require("src.mutations").drawHUD(Game.toastFont)
     end
     
     -- Black underlay: visible during fade AND while modal is shown
@@ -181,7 +182,7 @@ function Draw.draw(Game)
     end
 
     -- Draw win message if the game is won
-    if Game.gameWon and Game.winMessageTimer > 0 then
+    if Game.gameWon and Game.winMessageTimer > 0 and not Game.run then -- (a run shows its own screen)
         Draw.drawWinScreen(Game)
     end
     
@@ -266,6 +267,12 @@ function Draw.drawWinScreen(Game)
         love.graphics.print("SHOTS FIRED: " .. Game.attempts, textX, textY)
     end
     textY = textY + lineHeight
+    if score and score.coins then
+        love.graphics.setColor(1, 0.85, 0.2, 1)
+        love.graphics.print("COINS +" .. score.coins, textX, textY)
+        love.graphics.setColor(0, 1, 1, 1)
+        textY = textY + lineHeight
+    end
     if score and score.beatBot then
         love.graphics.setColor(1, 0.85, 0.2, 1)
         love.graphics.print("YOU BEAT THE BOT!", textX, textY)

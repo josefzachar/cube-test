@@ -12,7 +12,7 @@ local Discoveries = {}
 
 -- id = event name that unlocks it
 Discoveries.LIST = {
-    { id = "water_frozen",      title = "ICE BRIDGE",       text = "the ice ball freezes water" },
+    { id = "water_frozen",      title = "ICE BRIDGE",       text = "frozen water: ice you can roll on" },
     { id = "ice_shattered",     title = "SHATTER",          text = "the heavy ball breaks ice" },
     { id = "barrel_chain",      title = "CHAIN REACTION",   text = "one barrel set off another" },
     { id = "barrel_burst_sand", title = "SANDSTORM",        text = "a sand barrel showers sand around" },

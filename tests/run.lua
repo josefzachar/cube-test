@@ -8,6 +8,7 @@ local SUITES = {
     "tests.terrain_physics_test",
     "tests.boulder_test",
     "tests.gameplay_test",
+    "tests.run_mutations_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted

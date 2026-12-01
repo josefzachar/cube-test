@@ -97,4 +97,18 @@ local Balls = {
     end
 }
 
+-- Mutations (src/mutations.lua) apply to every ball that is created
+local Mutations = require("src.mutations")
+local createBall, changeBallType = Balls.createBall, Balls.changeBallType
+Balls.createBall = function(...)
+    local ball = createBall(...)
+    Mutations.applyToBall(ball)
+    return ball
+end
+Balls.changeBallType = function(...)
+    local ball = changeBallType(...)
+    Mutations.applyToBall(ball)
+    return ball
+end
+
 return Balls

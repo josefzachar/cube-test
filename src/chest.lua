@@ -140,9 +140,25 @@ function Chest.grant(chest)
     local Progress = require("src.progress")
     local UI = require("src.ui")
     local Balls = require("src.balls")
-    local name = Chest.pickContent(chest, Progress)
+    local Game = require("src.game")
+    local name, isNew
+    if Game.session then
+        -- lab / run: the ball is yours for this level / run, nothing is saved
+        name = chest.ball
+        if not name then
+            local missing = {}
+            for _, b in ipairs(Progress.BALL_NAMES) do
+                if not Game.session.owned[b] then missing[#missing + 1] = b end
+            end
+            name = #missing > 0 and missing[math.random(1, #missing)] or "standard"
+        end
+        isNew = not Game.session.owned[name]
+        Game.session.owned[name] = true
+    else
+        name = Chest.pickContent(chest, Progress)
+        isNew = Progress.unlock(name)
+    end
     chest.content = name
-    local isNew = Progress.unlock(name)
 
     local types = {
         standard = Balls.TYPES.STANDARD, heavy = Balls.TYPES.HEAVY, exploding = Balls.TYPES.EXPLODING,

@@ -24,6 +24,8 @@ Params.SCHEMA = {
     { group = "Rooms", hint = "archetype rooms only" },
     { id = "roomCount",  label = "Rooms",       type = "slider", min = 1, max = 10, step = 1, default = 5,
       hint = "rooms between the tee and the green (archetype rooms)" },
+    { id = "roomWidth",  label = "Room width",  type = "slider", min = 0.6, max = 2.5, step = 0.1, default = 1.3,
+      hint = "rooms: room widths are multiplied by this" },
     { id = "openness",   label = "Openness",    type = "slider", min = 0, max = 1, step = 0.05, default = 0.7,
       hint = "rooms: 0 = low chambers with small doors, 1 = chambers as tall as the room, doors as tall as the chambers" },
     { id = "roomGates",  label = "Gate rooms",  type = "slider", min = 0, max = 3, step = 1, default = 1,

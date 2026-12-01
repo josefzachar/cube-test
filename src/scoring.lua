@@ -20,7 +20,16 @@ function Scoring.result(strokes, par)
         r.beatBot = strokes < par
     end
     if r.holeInOne then r.term = "HOLE IN ONE" end
+    r.coins = Scoring.coins(r)
     return r
+end
+
+-- Coins for finishing a hole: 10, +5 per shot under par, +10 for a hole in one
+function Scoring.coins(r)
+    local coins = 10
+    if r.par and r.strokes < r.par then coins = coins + 5 * (r.par - r.strokes) end
+    if r.holeInOne then coins = coins + 10 end
+    return coins
 end
 
 return Scoring

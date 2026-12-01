@@ -4,6 +4,7 @@ local Cell = require("cell")
 local CellTypes = require("src.cell_types")
 local Balls = require("src.balls")
 local Sound = require("src.sound")
+local Mutations = require("src.mutations")
 
 local Collision = {}
 
@@ -150,6 +151,14 @@ function Collision.beginContact(a, b, coll, level, ball)
         elseif otherData == "ice" then
             cellType = CellTypes.TYPES.ICE
         end
+
+        -- Mutations: "blast on impact" remembers the hit; "digger" lowers every
+        -- crater threshold (same as hitting harder)
+        if cellType then
+            local bx, by = ballBody:getPosition()
+            Mutations.onImpact(ballObject, speed, bx, by, vx, vy)
+        end
+        speed = speed / Mutations.craterFactor()
         
         -- Check if the material has properties
         if cellType and CellTypes.PROPERTIES[cellType] then

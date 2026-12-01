@@ -25,8 +25,19 @@ A gallery of test levels: hand-built ones that each show one mechanic
 (barrel kinds, boulders and a bomb, pond and the ice ball, sand ramp, dirt
 plug, rubble cave) and generated ones (room courses, generator archetypes).
 Click a card to play it in a new game window (close it to come back). `R`
-rerolls the generated ones, `A` toggles "all balls" (otherwise the level's
-own ball set). Add a level in `scenarios.lua`.
+rerolls the generated ones, `A` toggles "all balls" (default: the level's own
+ball set). Lab levels are *session* levels: only the level's balls plus what
+its chests give, nothing is saved to the player's progress. The **Mutations**
+toggles apply to the level you open. Add a level in `scenarios.lua`.
+
+### Run prototype (`--run [seed]`, or START RUN in the lab)
+
+`run.lua`: 5 holes from the room generator (longer and gated later). Strokes
+are a resource for the whole run (14 to start, +2 back for a hole under par);
+the run is over when they run out before the ball is in. After each hole:
+coins (10 + 5 per shot under par) and a pick of 1 of 3 offers: a ball for the
+rest of the run, a mutation, or +3 strokes; reroll for 10 coins. Par is an
+estimate (rooms + gates), the bot is too slow to run in the game.
 
 ### Tool
 

@@ -95,6 +95,7 @@ function Course.generate(p)
     local warnings = {}
     Rooms.setHeight((p.height or 120) / 2.5)
     Rooms.setOpenness(p.openness)
+    Rooms.setWidthScale(p.roomWidth)
 
     local gateBalls, givenBalls = {}, {}
     local units = buildUnits(rng, p, gateBalls, givenBalls)

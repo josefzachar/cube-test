@@ -20,7 +20,7 @@ local fpsCounter = {
 
 function love.load(args)
     -- Performance benchmark mode: `love . --bench`
-    local playLevelPath
+    local playLevelPath, runSeed
     for i, a in ipairs(args or {}) do
         if a == "--bench" then
             require("src.benchmark").run(args)
@@ -34,6 +34,9 @@ function love.load(args)
             return
         elseif a == "--play-level" then
             playLevelPath = args[i + 1]
+        elseif a == "--run" then
+            -- Run prototype (levelgen/run.lua): a series of generated holes
+            runSeed = tonumber(args[i + 1]) or os.time()
         end
     end
 
@@ -66,6 +69,9 @@ function love.load(args)
     -- Start straight in a level file (used by the level generator tool)
     if playLevelPath then
         require("levelgen.play").start(playLevelPath)
+    end
+    if runSeed then
+        require("levelgen.run").start(runSeed)
     end
 end
 

@@ -46,6 +46,11 @@ end
 Rooms.openness = 0.7
 function Rooms.setOpenness(o) Rooms.openness = math.max(0, math.min(1, o or 0.7)) end
 
+-- Room widths are multiplied by this (wider rooms: longer shots, more room
+-- to land)
+Rooms.widthScale = 1.3
+function Rooms.setWidthScale(s) Rooms.widthScale = math.max(0.6, math.min(2.5, s or 1.3)) end
+
 -- Ceiling row for a chamber whose low (closed) ceiling would be `low`
 local function openCeil(low) return math.floor(low + (3 - low) * Rooms.openness + 0.5) end
 
@@ -57,6 +62,7 @@ local function r(n) return math.floor(n * Rooms.H / 40 + 0.5) end
 ---------------------------------------------------------------------------
 
 local function newRoom(name, w, h)
+    if not h then w = math.floor(w * Rooms.widthScale + 0.5) end -- (the shaft passes h: keep its width)
     h = h or Rooms.H
     return {
         name = name, w = w, h = h,

@@ -7,6 +7,11 @@
 -- game with that level in a new window (close it to come back); the lab stays
 -- open. Generated cards can be rerolled (new seed).
 --
+-- Lab levels are "session" levels: only the level's balls (plus what its
+-- chests give) are available and nothing is saved to the player's progress.
+-- The mutation toggles apply to the level you open. START RUN starts the run
+-- prototype (levelgen/run.lua) in a new window.
+--
 -- Keys: R reroll generated levels, A toggle "all balls", Esc quit
 
 local Scenarios = require("levelgen.scenarios")
@@ -14,17 +19,20 @@ local Preview = require("levelgen.preview")
 local Export = require("levelgen.export")
 local UI = require("levelgen.ui")
 
+local Mutations = require("src.mutations")
+
 local Lab = {}
 
 local S = {
     cards = {},
-    allBalls = true,
+    allBalls = false,
+    mutations = {},       -- id -> true: mutations for the level you open
     seed = 1,
     message = nil,
     input = { mx = 0, my = 0, down = false, pressed = false, released = false },
 }
 
-local TOP = 56
+local TOP = 96
 local CARD_W, CARD_H, GAP = 410, 200, 14
 
 local function build(card)
@@ -57,12 +65,21 @@ local function play(card)
         end
     end
     local name = card.def.name .. (card.def.generated and (" #" .. (S.seed + card.index)) or "")
-    love.filesystem.write("lab_play.json", Export.toJSON(r.grid, r, { name = name }))
+    local mutationList = {}
+    for _, m in ipairs(Mutations.LIST) do if S.mutations[m.id] then mutationList[#mutationList + 1] = m.id end end
+    love.filesystem.write("lab_play.json", Export.toJSON(r.grid, r, { name = name, session = true, mutations = mutationList }))
     r.balls = saved
     local path = love.filesystem.getSaveDirectory() .. "/lab_play.json"
     local exe = arg and arg[-2] or "love"
     os.execute(string.format('"%s" "%s" --play-level "%s" &', exe, love.filesystem.getSource(), path))
     S.message = "playing: " .. name .. "  (close the game window to come back)"
+end
+
+local function startRun()
+    local exe = arg and arg[-2] or "love"
+    local seed = os.time()
+    os.execute(string.format('"%s" "%s" --run %d &', exe, love.filesystem.getSource(), seed))
+    S.message = "run started (seed " .. seed .. ") in a new window"
 end
 
 local function layout()
@@ -135,12 +152,24 @@ function Lab.run(args)
         love.graphics.rectangle("fill", 0, 0, love.graphics.getWidth(), TOP)
         UI.text("TEST LAB - click a level to play it", 14, 10, UI.COL.header)
         UI.text(S.message or "white square = tee, purple ring = hole, yellow ring = gate", 14, 30, UI.COL.dim)
-        local bx = love.graphics.getWidth() - 360
-        if UI.button("Reroll generated (R)", bx, 12, 170, 30) then S.seed = S.seed + 100; buildAll(true) end
-        if UI.button(S.allBalls and "All balls: ON (A)" or "All balls: level's (A)", bx + 180, 12, 170, 30,
+        local bx = love.graphics.getWidth() - 540
+        if UI.button("START RUN (5 holes)", bx, 12, 170, 30, { active = true }) then startRun() end
+        if UI.button("Reroll generated (R)", bx + 180, 12, 170, 30) then S.seed = S.seed + 100; buildAll(true) end
+        if UI.button(S.allBalls and "Balls: ALL (A)" or "Balls: level's (A)", bx + 360, 12, 170, 30,
                      { active = S.allBalls }) then
             S.allBalls = not S.allBalls
         end
+        -- mutation toggles for the level you open
+        UI.text("Mutations:", 14, 64, UI.COL.dim)
+        local mx = 90
+        for _, m in ipairs(Mutations.LIST) do
+            local w = UI.font:getWidth(m.name) + 24
+            if UI.button(m.name, mx, 58, w, 26, { active = S.mutations[m.id], hint = m.text }) then
+                S.mutations[m.id] = not S.mutations[m.id] or nil
+            end
+            mx = mx + w + 8
+        end
+        if UI.hint() then UI.text(UI.hint(), mx + 10, 64, UI.COL.accent) end
         UI.endFrame()
         if clicked then play(clicked) end
         S.input.pressed, S.input.released = false, false

@@ -80,6 +80,13 @@ generator presets). Click one to play it in a new window. Details in
 - Armed barrels blink; while the ball is at rest, nearby barrels show how far
   their blast reaches
 
+### Mutations (`src/mutations.lua`)
+- Modifiers for every ball you shoot: Bouncy, Frost touch (freezes water),
+  Sand trail, Water trail, Blast on impact, Digger (knocks terrain loose more
+  easily). Few parts, many combinations (frost + water trail = an ice bridge
+  behind the ball). Rewards in the run prototype, toggles in the test lab.
+- Finishing a hole gives coins (shown on the win screen)
+
 ### Barrels
 - One object, three contents (`"kind"` in level files): **explosive** (blasts
   terrain, cuts boulders, sets off other barrels), **sand** (bursts and showers
