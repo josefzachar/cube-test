@@ -5,7 +5,7 @@
 
 local Params = {}
 
-Params.ARCHETYPES = { "mixed", "islands", "landscape", "caverns", "terraces", "shaft", "archipelago", "mountain", "mine", "canyon" }
+Params.ARCHETYPES = { "mixed", "rooms", "islands", "landscape", "caverns", "terraces", "shaft", "archipelago", "mountain", "mine", "canyon" }
 Params.GATES = { "none", "random", "ice wall", "rock plug", "buried in sand", "buried in dirt", "underwater", "high pillar" }
 Params.BALL_SETS = { "auto", "standard only", "all" }
 Params.BOT_BALLS = { "auto", "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
@@ -17,6 +17,12 @@ Params.SCHEMA = {
     { id = "archetype",  label = "Archetype",   type = "select", options = Params.ARCHETYPES, default = "mixed" },
     { id = "width",      label = "Width",       type = "slider", min = 80, max = 320, step = 10, default = 200 },
     { id = "height",     label = "Height",      type = "slider", min = 60, max = 220, step = 10, default = 120 },
+
+    { group = "Rooms", hint = "archetype rooms only" },
+    { id = "roomCount",  label = "Rooms",       type = "slider", min = 1, max = 10, step = 1, default = 5,
+      hint = "rooms between the tee and the green (archetype rooms)" },
+    { id = "roomGates",  label = "Gate rooms",  type = "slider", min = 0, max = 3, step = 1, default = 1,
+      hint = "how many of them are gates: rock wall (blow it up with the barrel) or dirt plug (needs exploding/bullet; the ball is in a treasure room before it)" },
 
     { group = "Terrain" },
     { id = "density",    label = "Density",     type = "slider", min = 0, max = 1, step = 0.05, default = 0.5,

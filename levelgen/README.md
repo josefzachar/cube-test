@@ -93,6 +93,39 @@ Contact sheet options: `--arch <archetype>|mixed`, `--count 12`, `--seed 1`,
    them carry over between shots of a line. While the gate's ball is still in
    a chest, positions are ranked by the way to that chest first.
 
+## Rooms (archetype `rooms`)
+
+A different approach (as in Spelunky, or Noita's hand-made tiles): the level
+is a chain of small chambers, each built around one challenge.
+
+- `rooms.lua`: the room catalog. Every room is a closed chamber cut into rock
+  (the ball can't fly over the challenge), with an opening in the left wall
+  (entry) and/or right wall (exit). Each builder varies sizes and shapes from
+  the seed.
+
+  | Room | Challenge |
+  |---|---|
+  | start / green | tee / hole |
+  | corridor | winding tunnel, low ceiling |
+  | drop | enter high, the exit is at the bottom of a tall cave |
+  | climb | the exit is on a high ledge: a lob |
+  | bunker | wide sand bunker under a low ceiling |
+  | pond | pond under a low ceiling (the ice ball freezes it into a bridge) |
+  | boulder slope | a boulder at the top of a slope |
+  | treasure | a chest on a high shelf (holds the next gate's ball) |
+  | rock wall (gate) | stone wall across the room, a barrel in front: blow it up |
+  | dirt plug (gate) | thick dirt plug: exploding or bullet ball |
+
+- `course.lua`: picks `Rooms` middle rooms (`Gate rooms` of them gates), puts a
+  treasure room with the gate's ball right before every gate that needs a
+  special ball (or gives the ball from the start with `Content = random`),
+  lines the rooms up so each entry floor meets the previous exit floor, and
+  turns rock near the chambers into dirt.
+- Adding a room: write a builder in `rooms.lua` (see the comment at the top for
+  the room format) and add it to `Rooms.PLAIN` or `Rooms.GATES`. The tests
+  check that every room is closed except its openings, that there is a way
+  through, and that a gate really blocks it.
+
 ## Known limitations
 
 - The bot resets boulders and barrels before every shot.

@@ -551,6 +551,8 @@ end
 local ALL_BALLS = { "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 
 function Generator.generate(p)
+    -- "rooms": a chain of hand-designed challenge rooms (levelgen/course.lua)
+    if p.archetype == "rooms" then return require("levelgen.course").generate(p) end
     local t0 = love.timer.getTime()
     local rng = love.math.newRandomGenerator(p.seed)
     local archetype = p.archetype

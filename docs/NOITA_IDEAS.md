@@ -99,10 +99,13 @@ Stav platí k 2026-12-01 (větev `major/terrain-surface-colliders`).
 **8. Vícevláknová simulace (šachovnice 4 průchodů)** [11:00–12:30]
 - V LÖVE `love.thread` nesdílí Lua tabulky → nevyplatí se. Spíš ne.
 
-**9. Herringbone Wang tiles pro generování** [29:00]
+**9. Herringbone Wang tiles pro generování** [29:00] — první krok HOTOVO
 - Ručně navržené „cihly“ skládané podle pravidel; na rozdíl od mřížky à la
   Spelunky nejsou vidět švy.
 - Kandidát pro `levelgen/`, pokud tam budou vidět opakující se vzory.
+- **2026-12-01:** archetyp `rooms` v `levelgen/` (`rooms.lua` katalog místností
+  s jednou výzvou, `course.lua` je řetězí zleva doprava). Zatím jen vodorovně;
+  další krok: napojení i nahoru/dolů a víc výzev (sticky, ice, water, growing).
 
 ---
 

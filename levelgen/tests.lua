@@ -178,4 +178,109 @@ test("exported level loads in the game (--play-level)", function()
     love.filesystem.remove("levelgen_test_play.json")
 end)
 
+---------------------------------------------------------------------------
+-- Rooms and courses (levelgen/rooms.lua, levelgen/course.lua)
+---------------------------------------------------------------------------
+
+local Rooms = require("levelgen.rooms")
+local Course = require("levelgen.course")
+
+-- Is b reachable from a through air, water and sand, with the `open` cells
+-- (indices) turned into air?
+local function connected(grid, a, b, open)
+    open = open or {}
+    local saved = {}
+    for _, i in ipairs(open) do saved[i] = grid.cells[i]; grid.cells[i] = T.EMPTY end
+    local dist = grid:distanceField({ { x = a.x, y = a.y } }, function(t) return Grid.PASSABLE[t] or t == T.SAND end)
+    for i, t in pairs(saved) do grid.cells[i] = t end
+    return dist[b.y * grid.w + b.x + 1] ~= nil
+end
+
+test("rooms: every room is a closed chamber joined only through its openings", function()
+    for name, build in pairs(Rooms.ALL) do
+        for seed = 1, 5 do
+            local rng = love.math.newRandomGenerator(seed)
+            local room = build(rng, "bullet")
+            local g, where = room.grid, name .. " seed " .. seed
+            assertTrue(g.w == room.w and g.h == Rooms.H, where .. ": size")
+            -- border is rock except the openings
+            for x = 0, g.w - 1 do
+                assertTrue(g:isSolid(x, 0) and g:isSolid(x, g.h - 1), where .. ": top/bottom open")
+            end
+            for y = 0, g.h - 1 do
+                local inEntry = room.entry and y > room.entry.y - Rooms.OPEN - 1 and y < room.entry.y
+                local inExit = room.exit and y > room.exit.y - Rooms.OPEN - 1 and y < room.exit.y
+                assertTrue(g:isSolid(0, y) == not inEntry, where .. ": left wall at row " .. y)
+                assertTrue(g:isSolid(g.w - 1, y) == not inExit, where .. ": right wall at row " .. y)
+            end
+            -- way through (gates opened)
+            local a = room.tee or { x = 1, y = room.entry.y - 1 }
+            local b = room.hole and { x = room.hole.x, y = room.hole.y - 3 } or { x = g.w - 2, y = room.exit.y - 1 }
+            local open = room.gate and room.gate.cells or {}
+            assertTrue(connected(g, a, b, open), where .. ": no way through")
+            if room.gate then
+                assertTrue(not connected(g, a, b), where .. ": the gate doesn't block the room")
+            end
+        end
+    end
+end)
+
+test("course: same seed gives the same course", function()
+    local p = params({ archetype = "rooms", seed = 5, roomCount = 6, roomGates = 2 })
+    local a, b = Generator.generate(p), Generator.generate(p)
+    assertTrue(a.meta.rooms == b.meta.rooms, "room order differs")
+    assertTrue(#a.grid.cells == #b.grid.cells, "size differs")
+    for i = 1, #a.grid.cells do assertTrue(a.grid.cells[i] == b.grid.cells[i], "cell " .. i .. " differs") end
+end)
+
+test("course: tee to hole goes through every room; gates block until opened", function()
+    for seed = 1, 8 do
+        local r = Generator.generate(params({ archetype = "rooms", seed = seed, roomCount = 5, roomGates = 2 }))
+        local where = "seed " .. seed .. " (" .. r.meta.rooms .. ")"
+        local g = r.grid
+        assertTrue(r.start and r.hole, where .. ": missing tee or hole")
+        assertTrue(g:get(r.start.x, r.start.y) == T.EMPTY and g:get(r.hole.x, r.hole.y) == T.WIN_HOLE, where .. ": tee/hole cells")
+        local hole = { x = r.hole.x, y = r.hole.y - 3 }
+        assertTrue(connected(g, r.start, hole, r.gateCells), where .. ": no way to the hole")
+        if #r.gateCells > 0 then
+            assertTrue(not connected(g, r.start, hole), where .. ": gates don't block the way")
+        end
+        -- the start room is the leftmost, the green the rightmost
+        assertTrue(r.rooms[1].name == "start" and r.rooms[#r.rooms].name == "green", where .. ": order")
+        -- a required gate's ball is in a chest before the gate (or given at the start)
+        for i, room in ipairs(r.rooms) do
+            if room.gate and room.gate.required then
+                local found = false
+                for _, b in ipairs(room.gate.solvers) do if r.balls[b] then found = true end end
+                for j = 1, i - 1 do
+                    if r.rooms[j].name == "treasure" then found = true end
+                end
+                assertTrue(found, where .. ": no ball for the gate in room " .. i)
+                assertTrue(r.rooms[i - 1].name == "treasure", where .. ": treasure room should come right before the gate")
+            end
+        end
+        for _, c in ipairs(r.chests) do assertTrue(c.ball, where .. ": chest without a ball") end
+    end
+end)
+
+test("course: settles, plays a shot and loads in the game", function()
+    local r = Generator.generate(params({ archetype = "rooms", seed = 3, roomCount = 4, roomGates = 1 }))
+    local sim = Sim.newWorld(r.grid, r)
+    sim:settle(600)
+    local res = sim:shot({}, { ballType = 1, x = (r.start.x + 0.5) * 10, y = (r.start.y + 0.5) * 10,
+                               angle = -0.2, power = 1500 })
+    assertTrue(res.frames > 0 and not res.lost, "shot left the level")
+    -- (the ball may end up where rock was: in this course a barrel blows the
+    -- rock wall open, so only check that it stayed in the level)
+    assertTrue(res.x > 0 and res.y > 0 and res.x < r.grid.w * 10 and res.y < r.grid.h * 10, "ball outside the level")
+
+    love.filesystem.write("levelgen_test_rooms.json", Export.toJSON(sim:toGrid(), r, { name = "rooms test" }))
+    require("levelgen.play").start(love.filesystem.getSaveDirectory() .. "/levelgen_test_rooms.json")
+    local Game = require("src.game")
+    assertTrue(Game.level.width == r.grid.w and Game.level.height == r.grid.h, "level size")
+    assertTrue(Game.level:getCellType(r.hole.x, r.hole.y) == T.WIN_HOLE, "hole missing")
+    assertTrue(#Game.level.chests == #r.chests and #Game.level.barrels == #r.barrels, "objects missing")
+    love.filesystem.remove("levelgen_test_rooms.json")
+end)
+
 return tests
