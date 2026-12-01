@@ -66,7 +66,17 @@ function Cell.new(world, x, y, type)
     return self
 end
 
+-- skipBody: don't create a body now. The level gives sand, water, stone, dirt
+-- and ice cells a body only where something can touch them (see
+-- Level:updatePhysicsBodies).
 function Cell:createPhysics(world, skipBody)
+    local t = self.type
+    if skipBody and (t == Cell.TYPES.STONE or t == Cell.TYPES.DIRT or t == Cell.TYPES.ICE) then
+        self.body, self.shape, self.fixture = nil, nil, nil
+        self.hasPhysicsBody = false
+        return
+    end
+
     -- Create physics body based on cell type
     if self.type == Cell.TYPES.STONE then
         Stone.createPhysics(self, world)
@@ -220,8 +230,9 @@ function Cell:destroy(world)
     self.hasPhysicsBody = false
 end
 
--- skipBody: for sand/water, don't create a physics body now (the level decides
--- which of those cells need one, see Level:updatePhysicsBodies)
+-- skipBody: for sand, water, stone, dirt and ice, don't create a physics body
+-- now (the level decides which of those cells need one, see
+-- Level:updatePhysicsBodies)
 function Cell:setType(world, newType, skipBody)
     -- Change cell type
     if self.type == newType then
@@ -243,9 +254,8 @@ function Cell:setType(world, newType, skipBody)
     self.type = newType
     
     -- Create physics if needed
-    if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE then
-        self:createPhysics(world)
-    elseif self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
+    if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
+       or self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         self:createPhysics(world, skipBody)
     end
     

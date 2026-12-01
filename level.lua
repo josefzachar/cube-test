@@ -44,15 +44,17 @@ function Level.new(world, width, height)
 
     -- Dirty-rect chunks (Noita-style): only cells near something that changed are
     -- simulated. Each chunk tracks the rectangle to simulate this frame (cur*), the
-    -- rectangle collected for the next frame (next*) and the rectangle whose sand/water
-    -- physics bodies must be re-evaluated (phys*). Empty rect = min > max.
+    -- rectangle collected for the next frame (next*), the rectangle whose sand/water
+    -- physics bodies must be re-evaluated (phys*) and the one whose stone/dirt/ice
+    -- bodies must be (solid*; only when a cell became or stopped being solid).
+    -- Empty rect = min > max.
     self.chunkSize = CHUNK_SIZE
     self:initChunks()
 
-    -- Sand/water bodies released this frame, reused by cells that need one before
-    -- being destroyed (moving a body is much cheaper than destroying + creating one).
-    -- Flat lists of body, fixture, shape triples.
-    self.spareBodies = { sand = {}, water = {} }
+    -- Cell bodies released this frame, reused by cells of the same kind that need
+    -- one before being destroyed (moving a body is much cheaper than destroying +
+    -- creating one). Flat lists of body, fixture, shape triples.
+    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {} }
 
     -- Per-type sparse cell sets for fast renderer iteration (avoids scanning full grid)
     -- cellsByType[type][cell] = cell
@@ -101,6 +103,7 @@ function Level:initChunks()
                 curMinX = 1, curMinY = 1, curMaxX = 0, curMaxY = 0,
                 nextMinX = 1, nextMinY = 1, nextMaxX = 0, nextMaxY = 0,
                 physMinX = 1, physMinY = 1, physMaxX = 0, physMaxY = 0,
+                solidMinX = 1, solidMinY = 1, solidMaxX = 0, solidMaxY = 0,
             }
         end
     end
@@ -145,9 +148,47 @@ function Level:wakeRect(x1, y1, x2, y2)
     end
 end
 
--- Wake the whole level (after loading/generating a level)
+-- Wake the whole level (after loading/generating a level) and build the
+-- terrain's physics bodies right away.
+--
+-- Building them now, before the ball, boulders and barrels exist, matters:
+-- Box2D orders the two fixtures of a contact by proxy id, and for a square ball
+-- sliding over the seams between cell boxes that order decides whether it
+-- catches on a seam ("ghost collision"). With the terrain created first the ball
+-- rolls the same as when every cell had a body from the moment it was set.
+-- Must not be called from inside a Box2D callback (world locked).
 function Level:wakeAll()
     self:wakeRect(0, 0, self.width - 1, self.height - 1)
+    self:markSolidRect(0, 0, self.width - 1, self.height - 1)
+    self:updatePhysicsBodies(nil)
+end
+
+-- Mark the rectangle for a stone/dirt/ice body re-check at the end of this frame
+function Level:markSolidRect(x1, y1, x2, y2)
+    if x1 < 0 then x1 = 0 end
+    if y1 < 0 then y1 = 0 end
+    if x2 > self.width - 1 then x2 = self.width - 1 end
+    if y2 > self.height - 1 then y2 = self.height - 1 end
+    if x1 > x2 or y1 > y2 then return end
+
+    local cs, cols, chunks = self.chunkSize, self.chunkCols, self.chunks
+    for cy = floor(y1 / cs), floor(y2 / cs) do
+        for cx = floor(x1 / cs), floor(x2 / cs) do
+            local ch = chunks[cy * cols + cx + 1]
+            local ax = x1 > ch.x0 and x1 or ch.x0
+            local ay = y1 > ch.y0 and y1 or ch.y0
+            local bx = x2 < ch.x1 and x2 or ch.x1
+            local by = y2 < ch.y1 and y2 or ch.y1
+            if ch.solidMinX > ch.solidMaxX then
+                ch.solidMinX, ch.solidMinY, ch.solidMaxX, ch.solidMaxY = ax, ay, bx, by
+            else
+                if ax < ch.solidMinX then ch.solidMinX = ax end
+                if ay < ch.solidMinY then ch.solidMinY = ay end
+                if bx > ch.solidMaxX then ch.solidMaxX = bx end
+                if by > ch.solidMaxY then ch.solidMaxY = by end
+            end
+        end
+    end
 end
 
 -- Initialize grass flags for dirt cells
@@ -290,9 +331,22 @@ function Level:updateBarrels(dt)
     end
 end
 
--- Sand and water cells only get a (static) physics body when something can touch
--- them: surface cells (next to empty space, or water for sand) and cells within
--- 12 cells of the ball. Returns true if the cell at (x, y) needs one.
+-- Body kind per cell type. Cells of these types only get a (static) physics
+-- body when something can touch them; the rest of the terrain has none.
+-- (Like Noita, which builds collision only where rigid bodies can reach.)
+local BODY_KIND = {
+    [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water",
+    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice",
+}
+local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true }
+local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
+local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice" }
+
+-- Does the cell at (x, y) of type t need a body?
+-- * cells within 12 cells of the ball (it can dig into sand / get buried)
+-- * cells on the edge of the map
+-- * sand/water: next to empty space (sand also next to water)
+-- * stone/dirt/ice: next to anything that is not stone/dirt/ice
 local BODY_BALL_RADIUS_SQ = 12 * 12
 local function wantsBody(level, x, y, t, ballGX, ballGY)
     if ballGX then
@@ -303,6 +357,15 @@ local function wantsBody(level, x, y, t, ballGX, ballGY)
         return true -- edge of map counts as surface
     end
     local cells = level.cells
+    if SOLID[t] then
+        for ny = y - 1, y + 1 do
+            local row = cells[ny]
+            for nx = x - 1, x + 1 do
+                if not SOLID[row[nx].type] then return true end
+            end
+        end
+        return false
+    end
     local sandCell = (t == SAND)
     for ny = y - 1, y + 1 do
         local row = cells[ny]
@@ -314,7 +377,7 @@ local function wantsBody(level, x, y, t, ballGX, ballGY)
     return false
 end
 
--- Detach a sand/water cell's body and keep it in the spare list of its kind
+-- Detach a cell's body and keep it in the spare list of its kind
 function Level:parkBody(cell, kind)
     local spare = self.spareBodies[kind]
     local n = #spare
@@ -331,12 +394,10 @@ local function attachBody(level, cell, kind)
         cell.body, cell.fixture, cell.shape = spare[n - 2], spare[n - 1], spare[n]
         spare[n], spare[n - 1], spare[n - 2] = nil, nil, nil
         cell.body:setPosition(cell.x * Cell.SIZE + Cell.SIZE / 2, cell.y * Cell.SIZE + Cell.SIZE / 2)
-        cell.hasPhysicsBody = true
-    elseif kind == "sand" then
-        Sand.ensurePhysicsBody(cell, level.world)
     else
-        Water.ensurePhysicsBody(cell, level.world)
+        cell:createPhysics(level.world, false)
     end
+    cell.hasPhysicsBody = true
 end
 
 -- Destroy spare bodies nobody reused
@@ -350,17 +411,11 @@ function Level:destroySpareBodies()
     end
 end
 
--- Add or remove the body of one sand/water cell as needed
+-- Add or remove the body of one cell as needed
 local function syncBody(level, cell, ballGX, ballGY)
     local t = cell.type
-    local kind
-    if t == SAND then
-        kind = "sand"
-    elseif t == WATER or t == SPRAY_WATER then
-        kind = "water"
-    else
-        return
-    end
+    local kind = BODY_KIND[t]
+    if not kind then return end
     local want = wantsBody(level, cell.x, cell.y, t, ballGX, ballGY)
     if want and not cell.hasPhysicsBody then
         attachBody(level, cell, kind)
@@ -369,7 +424,8 @@ local function syncBody(level, cell, ballGX, ballGY)
     end
 end
 
-local function syncBodiesInRect(level, x1, y1, x2, y2, ballGX, ballGY)
+-- kinds: which cell types to look at (BODY_KIND, FLUID_KIND or SOLID_KIND)
+local function syncBodiesInRect(level, x1, y1, x2, y2, ballGX, ballGY, kinds)
     if x1 < 0 then x1 = 0 end
     if y1 < 0 then y1 = 0 end
     if x2 > level.width - 1 then x2 = level.width - 1 end
@@ -379,17 +435,18 @@ local function syncBodiesInRect(level, x1, y1, x2, y2, ballGX, ballGY)
         local row = cells[y]
         for x = x1, x2 do
             local cell = row[x]
-            local t = cell.type
-            if t == SAND or t == WATER or t == SPRAY_WATER then
+            if kinds[cell.type] then
                 syncBody(level, cell, ballGX, ballGY)
             end
         end
     end
 end
 
--- Keep sand/water physics bodies in sync. Only looks at cells that changed this
--- frame (the chunks' phys rects) plus, when the ball has moved to another cell,
--- the area around its old and new position.
+-- Keep cell physics bodies in sync. Only looks at cells that changed this
+-- frame (the chunks' phys and solid rects) plus, when the ball has moved to
+-- another cell, the area around its old and new position.
+-- Sand and water moving around never change whether a stone/dirt/ice cell is
+-- exposed, so solids are only re-checked where solid cells appeared/vanished.
 local BALL_RESYNC_FRAMES = 5
 function Level:updatePhysicsBodies(ball)
     local ballGX, ballGY
@@ -400,8 +457,12 @@ function Level:updatePhysicsBodies(ball)
     -- Cells that changed (and their neighbours)
     for _, ch in ipairs(self.chunks) do
         if ch.physMinX <= ch.physMaxX then
-            syncBodiesInRect(self, ch.physMinX, ch.physMinY, ch.physMaxX, ch.physMaxY, ballGX, ballGY)
+            syncBodiesInRect(self, ch.physMinX, ch.physMinY, ch.physMaxX, ch.physMaxY, ballGX, ballGY, FLUID_KIND)
             ch.physMinX, ch.physMinY, ch.physMaxX, ch.physMaxY = 1, 1, 0, 0
+        end
+        if ch.solidMinX <= ch.solidMaxX then
+            syncBodiesInRect(self, ch.solidMinX, ch.solidMinY, ch.solidMaxX, ch.solidMaxY, ballGX, ballGY, SOLID_KIND)
+            ch.solidMinX, ch.solidMinY, ch.solidMaxX, ch.solidMaxY = 1, 1, 0, 0
         end
     end
 
@@ -413,7 +474,7 @@ function Level:updatePhysicsBodies(ball)
         syncBodiesInRect(self,
             math.min(oldX, ballGX) - r, math.min(oldY, ballGY) - r,
             math.max(oldX, ballGX) + r, math.max(oldY, ballGY) + r,
-            ballGX, ballGY)
+            ballGX, ballGY, BODY_KIND)
         self.bodyBallGX, self.bodyBallGY = ballGX, ballGY
         self.bodyBallFrame = self.frameCount
     end
@@ -421,10 +482,10 @@ function Level:updatePhysicsBodies(ball)
     self:destroySpareBodies()
 end
 
--- Count sand/water cells that currently have a physics body (debug stats only)
+-- Count cells that currently have a physics body (debug stats only)
 function Level:countPhysicsBodies()
     local n = 0
-    for _, t in ipairs({SAND, WATER, SPRAY_WATER}) do
+    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE}) do
         for cell in pairs(self.cellsByType[t] or {}) do
             if cell.hasPhysicsBody then n = n + 1 end
         end
@@ -478,14 +539,15 @@ function Level:setCellType(x, y, type)
         local oldType = cell.type
         if oldType == type then return end
 
-        -- Keep the sand/water body for reuse. This makes no Box2D calls, so it is
-        -- safe inside collision callbacks while the world is locked.
-        if cell.body and (oldType == SAND or oldType == WATER or oldType == SPRAY_WATER) then
-            self:parkBody(cell, oldType == SAND and "sand" or "water")
+        -- Keep the body for reuse. This makes no Box2D calls, so it is safe inside
+        -- collision callbacks while the world is locked.
+        if cell.body and BODY_KIND[oldType] then
+            self:parkBody(cell, BODY_KIND[oldType])
         end
 
-        -- Sand/water bodies are created by updatePhysicsBodies at the end of the
-        -- frame, only where they are needed (surface or near the ball)
+        -- Bodies are created by updatePhysicsBodies at the end of the frame (and
+        -- before the next physics step), only where they are needed (surface or
+        -- near the ball)
         cell:setType(self.world, type, true)
 
         -- The content that moved here must not be simulated again this frame
@@ -513,6 +575,10 @@ function Level:setCellType(x, y, type)
 
         -- Neighbours may now be able to move
         self:wakeRect(x - 1, y - 1, x + 1, y + 1)
+        -- Solid neighbours may now be exposed / covered
+        if SOLID[oldType] or SOLID[type] then
+            self:markSolidRect(x - 1, y - 1, x + 1, y + 1)
+        end
     end
 end
 

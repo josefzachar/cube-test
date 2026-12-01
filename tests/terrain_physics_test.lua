@@ -190,13 +190,13 @@ end)
 -- Material properties (friction / restitution come from the cell fixtures)
 ---------------------------------------------------------------------------
 
-local function rollDistance(mat)
+local function rollDistance(mat, power)
     local a = Arena.new(200, 30)
     a:fill(1, 20, 198, 27, mat)
     local ball = a:addBall(10, 18)
     a:run(30) -- settle
     local x0 = ball.body:getPosition()
-    ball:shoot({ x = 1, y = 0 }, 400)
+    ball:shoot({ x = 1, y = 0 }, power or 400)
     a:runUntilRest(900)
     local x1 = ball.body:getPosition()
     return x1 - x0
@@ -411,6 +411,21 @@ test("exposed stone/dirt/ice cells always have their own body, also after diggin
     a:fill(25, 22, 35, 32, T.DIRT)
     a:run(2)
     assertExposedSolidsHaveBodies(a.level, "after refill")
+end)
+
+test("interior terrain away from the ball has no bodies", function()
+    local a = Arena.new(80, 60)
+    a:fill(1, 20, 78, 57, T.DIRT)
+    a:fill(30, 30, 50, 45, T.STONE)
+    a:addBall(10, 10)
+    a:run(5)
+    for _, p in ipairs({ { 40, 40 }, { 60, 50 }, { 20, 35 } }) do
+        local c = a.level.cells[p[2]][p[1]]
+        assertTrue(not c.body, string.format("interior cell (%d,%d) has a body", p[1], p[2]))
+    end
+    -- 78 x 38 solid cells, only the outline (and the map border) need bodies
+    local bodies = a.world:getBodyCount()
+    assertTrue(bodies < 600, "too many bodies: " .. bodies)
 end)
 
 test("clearing a level destroys every terrain body", function()

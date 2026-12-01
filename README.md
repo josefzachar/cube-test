@@ -91,10 +91,24 @@ The game includes several optimizations to handle large numbers of sand cells ef
   from the ball, so material falls anywhere in the level
 
 ### Physics Bodies
-- Stone, dirt and ice cells always have static Box2D bodies
-- Sand and water cells get a body only on the surface or within 12 cells of the
-  ball; bodies are re-checked only where cells changed or the ball moved
-- Bodies of moving sand/water are reused (moved) instead of destroyed and recreated
+- Like Noita, collision only exists where something can touch it: a cell gets a
+  static Box2D body only on a surface or within 12 cells of the ball
+  - stone, dirt and ice: next to any cell that is not stone/dirt/ice
+  - sand and water: next to empty space (sand also next to water)
+  - interior terrain has no bodies (~10 900 -> ~3 300 bodies on a typical level)
+- Bodies are re-checked only where cells changed or the ball moved; stone/dirt/ice
+  only where a solid cell appeared or vanished
+- Released bodies are reused (moved) instead of destroyed and recreated
+- Terrain bodies are built when a level is loaded, before the ball and other
+  objects exist: Box2D's fixture order in a contact decides whether the square
+  ball catches on seams between cell boxes, so this keeps the ball rolling as before
+
+### Tests
+- `love . --test` runs all tests, `love . --test --only terrain` one suite
+- `tests/terrain_physics_test.lua` pins ball/terrain behaviour (resting height,
+  roll distance per material, craters, ice, bullet/sticky ball) and replays fixed
+  golden shots on `levels/level1.json`; after an intentional gameplay change
+  regenerate them with `love . --test --update-golden`
 
 ### Rendering
 - Stone, dirt and ice are drawn once into a static canvas; changed cells
