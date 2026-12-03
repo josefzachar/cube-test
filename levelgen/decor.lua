@@ -5,6 +5,8 @@
 -- * stalactites hanging from high ceilings
 -- * rocks and small sand piles on the floors
 -- * ledges in big open chambers (something to bank off, land on, hide coins on)
+-- * pockets of sand or water sealed in the rock behind a ceiling or a wall:
+--   break the seal and it pours out
 --
 -- p.decor (0..1) sets how much. Never in designed cells (gates, basins),
 -- near the tee or the hole, under objects, nor where it would close a way
@@ -31,7 +33,8 @@ end
 
 function Decor.apply(grid, keep, rng, p, result)
     local amount = p.decor or 0
-    if amount <= 0 then return { stalactites = 0, rocks = 0, piles = 0, ledges = 0 } end
+    if amount <= 0 then return { stalactites = 0, rocks = 0, piles = 0, ledges = 0, pockets = 0 } end
+    local tries
     local w, h = grid.w, grid.h
     local stats = { stalactites = 0, rocks = 0, piles = 0, ledges = 0 }
 
@@ -109,9 +112,49 @@ function Decor.apply(grid, keep, rng, p, result)
         end
     end
 
+    -- Pockets: sand or water sealed in the rock right behind a ceiling or a
+    -- wall, one cell of rock in between. Blast or dig the seal and it pours.
+    local wantPockets = math.floor(amount * #(result.rooms or {}) * 0.5 + 0.5)
+    stats.pockets = 0
+    local function solidBlock(x0, y0, x1, y1)
+        for y = y0, y1 do
+            for x = x0, x1 do
+                local t = grid:get(x, y)
+                if not (t == T.STONE or t == T.DIRT) or keep[y * w + x + 1] or avoid[y * w + x] then return false end
+            end
+        end
+        return true
+    end
+    tries = 0
+    while stats.pockets < wantPockets and tries < 600 do
+        tries = tries + 1
+        local x, y = rng:random(4, w - 5), rng:random(6, h - 7)
+        if isOpen(grid:get(x, y)) and free(x, y) then
+            local mat = rng:random() < 0.6 and T.SAND or T.WATER
+            local pw, ph = rng:random(3, 5), rng:random(3, 4)
+            local x0, y0, x1, y1
+            if grid:isSolid(x, y - 1) and runDown(grid, x, y, 10) >= 8 then
+                -- above a ceiling
+                x0, x1 = x - math.floor(pw / 2), x - math.floor(pw / 2) + pw - 1
+                y0, y1 = y - 1 - ph, y - 2
+            elseif grid:isSolid(x + 1, y) and grid:isSolid(x, y + 1) then
+                -- in a wall, at floor level (it pours out over the floor)
+                x0, x1 = x + 2, x + 1 + pw
+                y0, y1 = y - ph + 1, y
+            end
+            -- the pocket plus a rock rim must be solid rock now
+            if x0 and solidBlock(x0 - 1, y0 - 1, x1 + 1, y1 + 1) then
+                for py = y0, y1 do
+                    for px = x0, x1 do set(px, py, mat) end
+                end
+                stats.pockets = stats.pockets + 1
+            end
+        end
+    end
+
     -- Ledges: a stone shelf 6-10 wide in open air, with room all around
     local want = math.floor(amount * #(result.rooms or {}) * 0.8 + 0.5)
-    local tries = 0
+    tries = 0
     while stats.ledges < want and tries < 400 do
         tries = tries + 1
         local lw = rng:random(6, 10)

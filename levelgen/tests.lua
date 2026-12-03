@@ -370,4 +370,17 @@ test("lab: every test level builds with a tee and a hole; hand-built ones load i
     love.filesystem.remove("lab_test.json")
 end)
 
+test("decor: stalactites, ledges and sealed sand/water pockets; the way stays open", function()
+    local total = { stalactites = 0, ledges = 0, pockets = 0 }
+    for seed = 1, 6 do
+        local r = Generator.generate(params({ archetype = "rooms", seed = seed, roomCount = 5, roomGates = 1, decor = 0.8 }))
+        for k in pairs(total) do total[k] = total[k] + (r.decor[k] or 0) end
+        local g = r.grid
+        local hole = { x = r.hole.x, y = r.hole.y - 3 }
+        assertTrue(connected(g, r.start, hole, r.gateCells), "seed " .. seed .. ": decor closed the way")
+    end
+    assertTrue(total.stalactites > 20 and total.ledges > 3 and total.pockets > 3,
+        string.format("decor: %d stalactites, %d ledges, %d pockets", total.stalactites, total.ledges, total.pockets))
+end)
+
 return tests
