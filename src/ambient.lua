@@ -69,15 +69,18 @@ function Ambient.update(dt, level)
 end
 
 -- World space
+-- (half-cell pixels, snapped to their grid, like the rest of the world)
+local P = CS / 2
+local function snap(v) return math.floor(v / P) * P end
 function Ambient.draw()
     for _, d in ipairs(state.drops) do
-        local a = d.wait > 0 and (1 - d.wait / 1.5) * 0.5 or 0.55
+        local a = d.wait > 0 and (1 - d.wait / 1.5) * 0.5 or 0.6
         love.graphics.setColor(0.55, 0.75, 1, a)
-        love.graphics.rectangle("fill", d.x - 1, d.y, 2, d.wait > 0 and 2 or 4)
+        love.graphics.rectangle("fill", snap(d.x - P / 2), snap(d.y), P, P)
     end
     for _, s in ipairs(state.splashes) do
         love.graphics.setColor(0.6, 0.8, 1, s.life / 0.35 * 0.6)
-        love.graphics.rectangle("fill", s.x, s.y, 2, 2)
+        love.graphics.rectangle("fill", snap(s.x), snap(s.y), P, P)
     end
 end
 

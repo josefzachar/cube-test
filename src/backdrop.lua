@@ -33,25 +33,30 @@ function Backdrop.build(level)
 end
 
 -- Glowing crystals growing out of the walls (in open cells next to rock):
--- about one per 140 open wall cells, a few colours
+-- about one per 140 open wall cells, a few colours. Built of half-cell
+-- pixels like everything else.
+local P = CellTypes.SIZE / 2
 local CRYSTAL_COLORS = { { 0.45, 0.85, 1.0 }, { 0.75, 0.5, 1.0 }, { 0.4, 1.0, 0.7 } }
 function Backdrop.crystals(level)
     local T = CellTypes.TYPES
+    local CS = CellTypes.SIZE
     local list = {}
     local rng = love.math.newRandomGenerator(level.width * 31 + level.height)
+    local function rock(x, y) local t = level.cells[y][x].type; return t == T.STONE or t == T.DIRT end
     for y = 1, level.height - 2 do
         for x = 1, level.width - 2 do
             if level.cells[y][x].type == T.EMPTY then
                 local dirs = {}
-                if level.cells[y][x - 1].type == T.STONE or level.cells[y][x - 1].type == T.DIRT then dirs[#dirs + 1] = { 1, 0 } end
-                if level.cells[y][x + 1].type == T.STONE or level.cells[y][x + 1].type == T.DIRT then dirs[#dirs + 1] = { -1, 0 } end
-                if level.cells[y - 1][x].type == T.STONE or level.cells[y - 1][x].type == T.DIRT then dirs[#dirs + 1] = { 0, 1 } end
+                if rock(x - 1, y) then dirs[#dirs + 1] = { 1, 0, x * CS, y * CS } end
+                if rock(x + 1, y) then dirs[#dirs + 1] = { -1, 0, x * CS + P, y * CS } end
+                if rock(x, y - 1) then dirs[#dirs + 1] = { 0, 1, x * CS, y * CS } end
                 if #dirs > 0 and rng:random() < 1 / 140 then
                     local d = dirs[rng:random(1, #dirs)]
+                    local shift = rng:random(0, 1) * P -- which pixel row / column of the cell
                     list[#list + 1] = {
-                        x = (x + 0.5 - d[1] * 0.5) * CellTypes.SIZE, y = (y + 0.5 - d[2] * 0.5) * CellTypes.SIZE,
-                        dx = d[1], dy = d[2], size = rng:random(14, 24), color = CRYSTAL_COLORS[rng:random(1, #CRYSTAL_COLORS)],
-                        phase = rng:random() * 6.28,
+                        x = d[3] + (d[1] ~= 0 and 0 or shift), y = d[4] + (d[2] ~= 0 and 0 or shift),
+                        dx = d[1], dy = d[2], len = rng:random(2, 4), color = CRYSTAL_COLORS[rng:random(1, #CRYSTAL_COLORS)],
+                        side = rng:random() < 0.5 and 1 or -1, phase = rng:random() * 6.28,
                     }
                 end
             end
@@ -60,23 +65,30 @@ function Backdrop.crystals(level)
     return list
 end
 
+-- A shard: `len` pixels out from the wall, a shorter one beside it; a faint
+-- glowing pixel halo that pulses
 local function drawCrystal(c, t)
     local glow = 0.55 + 0.45 * math.sin(t * 1.5 + c.phase)
-    local px, py = -c.dy, c.dx -- across the growth direction
+    local px, py = -c.dy * c.side, c.dx * c.side -- beside the shard
     local col = c.color
-    love.graphics.setBlendMode("add")
-    love.graphics.setColor(col[1], col[2], col[3], 0.18 * glow)
-    love.graphics.circle("fill", c.x + c.dx * c.size * 0.5, c.y + c.dy * c.size * 0.5, c.size * 1.6)
-    love.graphics.setBlendMode("alpha")
-    for k = -1, 1 do
-        local len = c.size * (k == 0 and 1 or 0.6)
-        local bx, by = c.x + px * k * 5, c.y + py * k * 5
-        local tx, ty = bx + (c.dx + px * k * 0.35) * len, by + (c.dy + py * k * 0.35) * len
-        love.graphics.setColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1)
-        love.graphics.polygon("fill", bx - px * 4, by - py * 4, bx + px * 4, by + py * 4, tx, ty)
-        love.graphics.setColor(col[1], col[2], col[3], 0.5 + 0.5 * glow)
-        love.graphics.polygon("fill", bx, by, bx + px * 4, by + py * 4, tx, ty)
+    local function pixel(k, s, r, g, b, a)
+        love.graphics.setColor(r, g, b, a)
+        love.graphics.rectangle("fill", c.x + (c.dx * k + px * s) * P, c.y + (c.dy * k + py * s) * P, P, P)
     end
+    -- halo
+    for k = 0, c.len do
+        pixel(k, -1, col[1], col[2], col[3], 0.12 * glow)
+        pixel(k, 2, col[1], col[2], col[3], 0.12 * glow)
+    end
+    pixel(c.len, 0, col[1], col[2], col[3], 0.15 * glow)
+    -- the main shard: dark at the root, bright at the tip
+    for k = 0, c.len - 1 do
+        local f = 0.55 + 0.45 * (k + 1) / c.len
+        pixel(k, 0, col[1] * f, col[2] * f, col[3] * f, 1)
+    end
+    pixel(c.len - 1, 0, col[1] + (1 - col[1]) * glow * 0.6, col[2] + (1 - col[2]) * glow * 0.6, col[3] + (1 - col[3]) * glow * 0.6, 1)
+    -- a shorter one beside it
+    for k = 0, math.max(0, c.len - 2) do pixel(k, 1, col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
 end
 
 -- Draw the wall for this level (world space)

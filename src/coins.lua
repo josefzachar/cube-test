@@ -9,7 +9,6 @@ local Events = require("src.events")
 
 local Coins = {}
 
-Coins.RADIUS = 7        -- drawn size
 Coins.PICK_RADIUS = 20  -- generous: brushing past is enough
 Coins.MAGNET_RANGE = 120
 
@@ -64,21 +63,35 @@ function Coins.update(dt)
     end
 end
 
--- World space: the coins (spinning) and the "+1"s
+-- World space: the coins (spinning, in 4 px "pixels") and the "+1"s
+local CP = 4
+-- spin frames, rows top to bottom: 0 none, 1 rim, 2 face, 3 shine
+local FRAMES = {
+    { "0110", "1231", "1221", "0110" },
+    { "11", "32", "22", "11" },
+    { "1", "1", "1", "1" },
+    { "11", "23", "22", "11" },
+}
+local SHADES = { [1] = { 0.6, 0.42, 0.06 }, [2] = { 1, 0.8, 0.18 }, [3] = { 1, 0.96, 0.65 } }
 local popupFont
 function Coins.draw(level)
     local t = love.timer.getTime()
     for i, c in ipairs(level.coins or {}) do
         if not c.taken then
-            local w = math.abs(math.cos(t * 3 + i * 0.7)) * Coins.RADIUS
-            local bob = math.sin(t * 2 + i) * 1.5
-            love.graphics.setColor(0.55, 0.38, 0.05, 1)
-            love.graphics.ellipse("fill", c.x, c.y + bob, math.max(1.5, w) + 1.5, Coins.RADIUS + 1.5)
-            love.graphics.setColor(1, 0.82, 0.2, 1)
-            love.graphics.ellipse("fill", c.x, c.y + bob, math.max(1, w), Coins.RADIUS)
-            if w > 3 then
-                love.graphics.setColor(1, 0.95, 0.6, 1)
-                love.graphics.rectangle("fill", c.x - w * 0.35, c.y + bob - 3, 2, 6)
+            local frame = FRAMES[1 + math.floor((t * 6 + i * 1.3) % 4)]
+            local w = #frame[1]
+            local bob = math.floor(math.sin(t * 2 + i) * 1.5 + 0.5)
+            local x0 = math.floor(c.x / CP) * CP - math.floor(w / 2) * CP
+            local y0 = math.floor(c.y / CP) * CP - 2 * CP + bob
+            for row = 1, 4 do
+                local line = frame[row]
+                for col = 1, w do
+                    local shade = SHADES[tonumber(line:sub(col, col))]
+                    if shade then
+                        love.graphics.setColor(shade[1], shade[2], shade[3], 1)
+                        love.graphics.rectangle("fill", x0 + (col - 1) * CP, y0 + (row - 1) * CP, CP, CP)
+                    end
+                end
             end
         end
     end

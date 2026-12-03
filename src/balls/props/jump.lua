@@ -47,14 +47,18 @@ function Jump:drawJump()
         p.time = p.time + love.timer.getDelta()
         local a = 1 - p.time / 0.4
         if a <= 0 then self.jumpPuff = nil else
+            -- four puff pixels flying apart
+            local P, d = 5, 6 + p.time * 50
             love.graphics.setColor(1, 1, 1, a * 0.8)
-            love.graphics.circle("line", p.x, p.y, 8 + p.time * 60)
+            for _, o in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+                love.graphics.rectangle("fill", math.floor((p.x + o[1] * d) / P) * P, math.floor((p.y + o[2] * d) / P) * P, P, P)
+            end
         end
     end
     if self.isLaunched and (self.jumpsLeft or 0) > 0 then
         local bx, by = self.body:getPosition()
         love.graphics.setColor(0.6, 1, 0.6, 0.9)
-        love.graphics.circle("fill", bx, by - 18, 3)
+        love.graphics.rectangle("fill", math.floor(bx / 5) * 5 - 2, math.floor((by - 20) / 5) * 5, 5, 5)
     end
 end
 
