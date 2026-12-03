@@ -108,6 +108,17 @@ add({ name = "Lava pit", text = "jump it, or cool a bridge: water barrel, ice ba
         balls = balls({ "standard", "ice", "water" }) })
 end })
 
+add({ name = "Gold vein", text = "blast the ore with the barrel, fly through the nuggets", build = function()
+    local G = 40
+    local g = newLevel(130, 50, G)
+    box(g, 1, 1, 128, 30, T.STONE)   -- low roof
+    box(g, 41, 28, 51, 30, T.GOLD)   -- a vein in the roof, right above a barrel
+    box(g, 78, G, 86, G + 2, T.GOLD) -- and one in the floor
+    return result(g, { x = 8, y = G - 2 }, hole(g, 118, G), {
+        barrels = { barrel(46, G, "explosive"), barrel(74, G, "explosive") },
+        balls = balls({ "standard", "exploding", "bullet" }) })
+end })
+
 add({ name = "Sand ramp", text = "the hole is up on a cliff; sand barrels below", build = function()
     local G = 46
     local g = newLevel(130, 58, G)

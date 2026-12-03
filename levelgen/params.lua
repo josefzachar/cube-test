@@ -59,6 +59,8 @@ Params.SCHEMA = {
     { id = "boulders",   label = "Boulders",     type = "slider", min = 0, max = 6, step = 1, default = 1 },
     { id = "barrels",    label = "Barrels",      type = "slider", min = 0, max = 6, step = 1, default = 1,
       hint = "rooms: barrels put on the floor of ordinary rooms (gate rooms have their own)" },
+    { id = "goldVeins",  label = "Gold veins",   type = "slider", min = 0, max = 8, step = 1, default = 0,
+      hint = "rooms: gold ore in the rock by the chambers (blast it, fly through the nuggets: coins); half near a barrel" },
     { id = "barrelKinds", label = "Barrel kinds", type = "select", options = Params.BARREL_KINDS, default = "mixed",
       hint = "explosive: blasts terrain; sand: showers sand around; water: floods the area; mixed: half explosive, a quarter each sand/water" },
 

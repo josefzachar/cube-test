@@ -19,6 +19,7 @@ local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
 local STONE       = CellTypes.TYPES.STONE
 local DIRT        = CellTypes.TYPES.DIRT
 local ICE         = CellTypes.TYPES.ICE
+local GOLD        = CellTypes.TYPES.GOLD
 
 -- Side length (in cells) of a dirty-rect chunk
 local CHUNK_SIZE = 32
@@ -55,7 +56,7 @@ function Level.new(world, width, height)
     -- Cell bodies released this frame, reused by cells of the same kind that need
     -- one before being destroyed (moving a body is much cheaper than destroying +
     -- creating one). Flat lists of body, fixture, shape triples.
-    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {} }
+    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {}, gold = {} }
 
     -- Per-type sparse cell sets for fast renderer iteration (avoids scanning full grid)
     -- cellsByType[type][cell] = cell
@@ -385,11 +386,11 @@ end
 -- (Like Noita, which builds collision only where rigid bodies can reach.)
 local BODY_KIND = {
     [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water",
-    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice",
+    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold",
 }
-local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true }
+local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true }
 local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
-local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice" }
+local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold" }
 
 -- Does the cell at (x, y) of type t need a body?
 -- * cells within 12 cells of the ball (it can dig into sand / get buried)
@@ -534,7 +535,7 @@ end
 -- Count cells that currently have a physics body (debug stats only)
 function Level:countPhysicsBodies()
     local n = 0
-    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE}) do
+    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE, GOLD}) do
         for cell in pairs(self.cellsByType[t] or {}) do
             if cell.hasPhysicsBody then n = n + 1 end
         end

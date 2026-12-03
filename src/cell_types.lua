@@ -16,7 +16,9 @@ CellTypes.TYPES = {
     WIN_HOLE = 9,     -- Win hole that makes the player win when the ball enters it
     ICE = 10,         -- Frozen water (static, slippery)
     SPRAY_WATER = 11, -- Water sprayed by WaterBall; flows like WATER but doesn't trigger ball floating
-    LAVA = 12         -- Slow liquid that eats sand/dirt and burns the ball (src/lava.lua)
+    LAVA = 12,        -- Slow liquid that eats sand/dirt and burns the ball (src/lava.lua)
+    GOLD = 13,        -- Gold ore: hard as stone, explosions break it into nuggets (src/gold.lua)
+    NUGGET = 14       -- Loose gold: falls like sand, the ball picks it up for coins
 }
 
 -- Colors
@@ -33,7 +35,9 @@ CellTypes.COLORS = {
     [CellTypes.TYPES.SMOKE] = {0.45, 0.45, 0.45, 0.55}, -- Medium dark gray smoke
     [CellTypes.TYPES.WIN_HOLE] = {0.0, 0.0, 0.0, 1.0}, -- Black for the win hole
     [CellTypes.TYPES.ICE] = {0.6, 0.9, 1.0, 1.0},       -- Light cyan for ice
-    [CellTypes.TYPES.LAVA] = {1.0, 0.36, 0.06, 1.0}     -- Glowing orange (the renderer makes it flicker)
+    [CellTypes.TYPES.LAVA] = {1.0, 0.36, 0.06, 1.0},    -- Glowing orange (the renderer makes it flicker)
+    [CellTypes.TYPES.GOLD] = {0.78, 0.62, 0.22, 1.0},   -- Gold ore in the rock (the renderer makes it glint)
+    [CellTypes.TYPES.NUGGET] = {1.0, 0.84, 0.2, 1.0}    -- Bright gold
 }
 
 -- Material properties for physics and displacement

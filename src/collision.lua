@@ -60,7 +60,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                 Sound.playCollisionSound(CellTypes.TYPES.SAND, speed)
             elseif otherData == "dirt" then
                 Sound.playCollisionSound(CellTypes.TYPES.DIRT, speed)
-            elseif otherData == "stone" then
+            elseif otherData == "stone" or otherData == "gold" then
                 Sound.playCollisionSound(CellTypes.TYPES.STONE, speed)
             else
                 -- Default to grass sound for empty cells or other types
@@ -191,7 +191,7 @@ function Collision.beginContact(a, b, coll, level, ball)
         
         -- Handle sticky ball sticking - only stick to material cells if it doesn't have attached sand
         if ballObject and ballObject.ballType == Balls.TYPES.STICKY and 
-           (otherData == "sand" or otherData == "dirt" or otherData == "stone") then
+           (otherData == "sand" or otherData == "dirt" or otherData == "stone" or otherData == "gold") then
             
             -- Special case for sand cells - attach them to the sticky ball
             if otherData == "sand" then
@@ -587,7 +587,7 @@ function Collision.preSolve(a, b, coll)
         -- When NOT launched (ball resting on terrain) collisions are kept enabled.
         if ballObject and ballObject.ballType == Balls.TYPES.BULLET
                 and ballObject.isLaunched and (ballObject.penetrationEnergy or 0) > 0 then
-            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" then
+            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" then
                 coll:setEnabled(false)
                 return
             end
@@ -613,7 +613,7 @@ function Collision.preSolve(a, b, coll)
             local materialMode = ballObject.materialMode
             
             -- If in random mode, we need to check the current material
-            if materialMode == require("src.balls.spraying_ball").RANDOM_MODE then
+            if materialMode == require("src.balls.props.spray").RANDOM_MODE then
                 -- In random mode, we still need to collide with the ground
                 -- Only disable collisions if we're sure it's a material the ball just sprayed
                 -- This is a simplification - we'll only disable sand collisions in random mode

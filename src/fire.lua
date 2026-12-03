@@ -92,7 +92,8 @@ function Fire.createExplosion(level, x, y, radius)
                         -- Create steam where water was
                         Fire.createSteam(level, checkX, checkY)
                     end
-                elseif cellType ~= CellTypes.TYPES.EMPTY and cellType ~= CellTypes.TYPES.LAVA and 
+                elseif cellType ~= CellTypes.TYPES.EMPTY and cellType ~= CellTypes.TYPES.LAVA and
+                       cellType ~= CellTypes.TYPES.GOLD and cellType ~= CellTypes.TYPES.NUGGET and 
                        cellType ~= CellTypes.TYPES.FIRE and
                        cellType ~= CellTypes.TYPES.SMOKE then
                     -- Create fire at the center and edge of the explosion

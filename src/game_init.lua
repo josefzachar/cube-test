@@ -81,6 +81,7 @@ function GameInit.init(Game, mode, levelNumber)
         Game.winMessageTimer = 0
         Game.attempts = 0
         Game.lie, Game.tee = nil, nil
+        Game.goldCollected = 0
 
         -- Initialize editor
         Editor.init(Game.level, Game.world)
@@ -422,6 +423,8 @@ function GameInit.init(Game, mode, levelNumber)
     Game.winMessageTimer = 0
     Game.attempts = 0
     Game.lie, Game.tee = nil, nil -- (src/game_update.lua: where the ball goes back after lava)
+    Game.goldCollected = 0        -- gold nuggets picked up in this level (src/gold.lua)
+    require("src.gold").popups = {}
     Game.score = nil
     if mode ~= GameState.MODES.PLAY then Game.par = nil end
 

@@ -24,6 +24,55 @@ local Course = {}
 local ALL_BALLS = { "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 local PAD = 3 -- rock around the course
 
+-- Gold veins: blobs of 6-12 ore cells in the rock right by the chambers
+-- (1-3 cells deep, never designed cells). Every other vein goes within reach
+-- of a barrel's blast, so there is a way to break it.
+function Course.placeGold(grid, keep, depth, rng, count, barrels)
+    if count <= 0 then return 0 end
+    local w = grid.w
+    local function ok(i)
+        local t = grid.cells[i]
+        return (t == T.STONE or t == T.DIRT) and not keep[i] and depth[i] and depth[i] >= 1 and depth[i] <= 3
+    end
+    local all = {}
+    for i = 1, #grid.cells do if ok(i) then all[#all + 1] = i end end
+    if #all == 0 then return 0 end
+    local placed = 0
+    for v = 1, count do
+        local pool = all
+        if v % 2 == 1 and barrels and #barrels > 0 then
+            local b = barrels[rng:random(1, #barrels)]
+            local bx, by = math.floor(b.x / 10), math.floor(b.y / 10)
+            pool = {}
+            for _, i in ipairs(all) do
+                local x, y = (i - 1) % w, math.floor((i - 1) / w)
+                if (x - bx) ^ 2 + (y - by) ^ 2 <= 81 then pool[#pool + 1] = i end
+            end
+            if #pool == 0 then pool = all end
+        end
+        local seed = pool[rng:random(1, #pool)]
+        local size = rng:random(6, 12)
+        local blob, frontier, n = { [seed] = true }, { seed }, 0
+        while #frontier > 0 and n < size do
+            local i = table.remove(frontier, rng:random(1, #frontier))
+            if grid.cells[i] ~= T.GOLD and ok(i) then
+                grid.cells[i] = T.GOLD
+                n = n + 1
+                local x = (i - 1) % w
+                for _, j in ipairs({ i - 1, i + 1, i - w, i + w }) do
+                    local jx = (j - 1) % w
+                    if j >= 1 and j <= #grid.cells and math.abs(jx - x) <= 1 and not blob[j] then
+                        blob[j] = true
+                        frontier[#frontier + 1] = j
+                    end
+                end
+            end
+        end
+        placed = placed + n
+    end
+    return placed
+end
+
 -- Which rooms, in order. Returns a list of {name, build}
 function Course.plan(rng, p)
     local count = p.roomCount or 5
@@ -230,6 +279,8 @@ function Course.generate(p)
             grid.cells[i] = T.DIRT
         end
     end
+
+    Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
 
     -- Balls: standard, plus gate balls not hidden in chests
     local balls = {}

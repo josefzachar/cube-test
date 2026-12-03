@@ -130,7 +130,9 @@ function Props.smallBlast(level, wx, wy)
             local d = math.sqrt(dx * dx + dy * dy)
             local cx, cy = gx + dx, gy + dy
             local t = level:getCellType(cx, cy)
-            if d <= R and (t == T.SAND or t == T.DIRT or t == T.ICE) then
+            if d <= R and t == T.GOLD then
+                require("src.gold").breakOre(level, cx, cy)
+            elseif d <= R and (t == T.SAND or t == T.DIRT or t == T.ICE) then
                 level:setCellType(cx, cy, T.EMPTY)
                 if t ~= T.ICE then
                     local len = math.max(d, 0.5)

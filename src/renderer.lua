@@ -46,6 +46,8 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.WIN_HOLE]  = love.graphics.newSpriteBatch(cellTexture, 100, "dynamic")
     spriteBatches[CellTypes.TYPES.ICE]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.LAVA]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.GOLD]      = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
+    spriteBatches[CellTypes.TYPES.NUGGET]    = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -285,7 +287,9 @@ function Renderer.drawLevel(level, debug, noCull)
     local WIN_HOLE    = CellTypes.TYPES.WIN_HOLE
     -- Only these types need per-frame sprite batch rebuilding
     local LAVA        = CellTypes.TYPES.LAVA
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, FIRE, SMOKE}
+    local GOLD        = CellTypes.TYPES.GOLD
+    local NUGGET      = CellTypes.TYPES.NUGGET
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, FIRE, SMOKE}
     local now = love.timer.getTime()
 
     -- Clear only the dynamic batches
@@ -310,6 +314,9 @@ function Renderer.drawLevel(level, debug, noCull)
                         local v = cell.colorVariation.r
                         if cellType == LAVA then -- slow glow moving through the pool
                             v = 0.82 + 0.18 * math.sin(now * 2.5 + x * 0.55 + y * 0.9) + (v - 1) * 0.5
+                        elseif cellType == GOLD or cellType == NUGGET then -- a glint now and then
+                            local g = math.sin(now * 3 + x * 1.7 + y * 2.3)
+                            if g > 0.92 then v = v + (g - 0.92) * 6 end
                         end
                         batch:setColor(color[1]*v, color[2]*v, color[3]*v, color[4])
                         batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)

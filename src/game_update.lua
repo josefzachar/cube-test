@@ -14,6 +14,7 @@ local Events = require("src.events")
 local Scoring = require("src.scoring")
 local Discoveries = require("src.discoveries")
 local Lava = require("src.lava")
+local Gold = require("src.gold")
 
 local GameUpdate = {}
 
@@ -104,6 +105,13 @@ function GameUpdate.update(Game, dt)
             Game.ball = newBall
             if Game.ball and Game.ball.body then Game.ball.body:setUserData(Game.ball) end -- Set the ball as the user data for the ball body
             print("Switched to Standard Ball after explosion")
+        end
+
+        -- Gold nuggets the ball touches: coins
+        local gold = Gold.collect(Game.level, Game.ball)
+        if gold > 0 then
+            Game.goldCollected = (Game.goldCollected or 0) + gold
+            Sound.play("nice", 0.5, 1.3 + math.random() * 0.2)
         end
 
         -- Lava: the ball burns and goes back to where it last lay, +1 shot.
@@ -233,6 +241,7 @@ function GameUpdate.update(Game, dt)
 
     -- Update fire and smoke
     Fire.update(dt, Game.level)
+    Gold.update(dt)
 
     -- Chest "new ball" banner
     Chest.updatePopup(dt)

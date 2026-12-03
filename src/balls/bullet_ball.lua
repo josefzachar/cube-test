@@ -19,6 +19,7 @@ BulletBall.HARDNESS = {
     [CellTypes.TYPES.DIRT]  = 40,   -- Medium – punches several dirt cells
     [CellTypes.TYPES.ICE]   = 25,   -- Between sand and dirt – ice cracks but slows bullet
     [CellTypes.TYPES.STONE] = 1200, -- Very hard – only a max-power shot can crack it
+    [CellTypes.TYPES.GOLD]  = 300,  -- Gold ore: the bullet knocks the nuggets loose
 }
 
 -- Constructor
@@ -141,8 +142,10 @@ function BulletBall:update(dt)
 
                                 if hardness then
                                     if ct == CellTypes.TYPES.STONE then Events.emit("stone_drilled") end
-                                    level:setCellType(gx, gy, CellTypes.TYPES.EMPTY)
-                                    Fire.createSmoke(level, gx, gy)
+                                    if not require("src.gold").breakOre(level, gx, gy) then
+                                        level:setCellType(gx, gy, CellTypes.TYPES.EMPTY)
+                                        Fire.createSmoke(level, gx, gy)
+                                    end
                                     totalDrain = totalDrain + hardness
                                 end
                             end
@@ -161,7 +164,7 @@ function BulletBall:update(dt)
                         if fx >= 0 and fx < level.width and fy >= 0 and fy < level.height then
                             local fct = level:getCellType(fx, fy)
                             -- Only place fire in empty cells or penetrable material
-                            if fct == CellTypes.TYPES.EMPTY or BulletBall.HARDNESS[fct] then
+                            if fct == CellTypes.TYPES.EMPTY or (BulletBall.HARDNESS[fct] and fct ~= CellTypes.TYPES.GOLD) then
                                 Fire.createFire(level, fx, fy)
                             end
                         end

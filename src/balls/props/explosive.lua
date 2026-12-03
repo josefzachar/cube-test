@@ -127,10 +127,14 @@ function ExplodingBall:explode(level, sandToConvert)
                 
                 -- Get the cell type
                 local cellType = level:getCellType(checkX, checkY)
+                -- gold ore breaks into nuggets that stay where they are
+                if require("src.gold").breakOre(level, checkX, checkY) then cellType = CellTypes.TYPES.NUGGET end
                 
                 -- Only affect certain cell types (not empty, fire, smoke, water, or win hole)
                 if cellType ~= CellTypes.TYPES.EMPTY and 
                    cellType ~= CellTypes.TYPES.WATER and
+                   cellType ~= CellTypes.TYPES.LAVA and
+                   cellType ~= CellTypes.TYPES.NUGGET and
                    cellType ~= CellTypes.TYPES.FIRE and
                    cellType ~= CellTypes.TYPES.SMOKE and
                    cellType ~= CellTypes.TYPES.WIN_HOLE then

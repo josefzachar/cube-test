@@ -84,6 +84,8 @@ function Run.holeParams(seed, i)
     -- the first hole is short, so make it count: its middle room has
     -- something to play with (pond, bunker, boulder, a wall to blow up)
     p.featureFirst = i == 1
+    -- gold to blast loose for coins (docs/BALL_SLOTS.md)
+    p.goldVeins = 1 + math.floor(i / 2)
     return p
 end
 
@@ -197,7 +199,7 @@ function Run:holeWon(shots, score)
     local coins = score and score.coins or 10
     self.coins = self.coins + coins
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
-                  spare = par - shots }
+                  spare = par - shots, gold = self.goldThisHole or 0 }
     if self.hole >= self.holes then
         self.state = "complete"
     else
@@ -415,6 +417,7 @@ function Run:startHole()
     Game.run = self
     self.state = "playing"
     self.shotsTaken = 0
+    self.goldThisHole = 0
     love.window.setTitle("Square Golf - " .. data.name)
 end
 
@@ -431,6 +434,13 @@ end
 function Run:update()
     local Game = require("src.game")
     if self.state ~= "playing" or not Game.ball then return end
+    -- gold picked up in this hole is coins. A level reset puts the ore back:
+    -- only gold beyond what this hole already paid counts.
+    local gold = Game.goldCollected or 0
+    if gold > (self.goldThisHole or 0) then
+        self.coins = self.coins + gold - (self.goldThisHole or 0)
+        self.goldThisHole = gold
+    end
     if Game.gameWon then
         self:holeWon(Game.attempts, Game.score)
         return
@@ -557,8 +567,9 @@ function Run:draw()
         local l = self.last
         if self.state == "reward" or self.state == "place" or self.state == "fuse" then
             title = string.format("HOLE %d CLEARED", self.hole)
-            sub = string.format("%d shots%s%s   +%d coins%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
+            sub = string.format("%d shots%s%s   +%d coins%s%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
                 l.term and ("  " .. l.term) or "", l.coins,
+                (l.gold or 0) > 0 and string.format(" (+%d gold found)", l.gold) or "",
                 l.spare > 0 and ("   +" .. l.spare .. " spare strokes") or (l.spare < 0 and ("   " .. l.spare .. " spare strokes") or ""))
         elseif self.state == "complete" then
             title = "RUN COMPLETE!"

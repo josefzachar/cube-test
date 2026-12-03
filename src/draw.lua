@@ -87,6 +87,7 @@ function Draw.draw(Game)
     -- Draw the ball on top of everything
     Game.ball:draw(Game.debug) -- Pass debug flag to ball:draw
     if Game.ball.drawStatus then Game.ball:drawStatus() end
+    require("src.gold").drawPopups()
 
     -- While the ball is at rest (the player is about to shoot), show how far
     -- the blast of nearby armed barrels reaches

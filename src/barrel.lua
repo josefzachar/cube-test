@@ -399,11 +399,14 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
                cy >= 0 and cy < level.height then
 
                 local cellType = level:getCellType(cx, cy)
+                -- gold ore breaks into nuggets that stay where they are
+                if require("src.gold").breakOre(level, cx, cy) then cellType = CellTypes.TYPES.NUGGET end
 
                 -- Only blast material cells; leave water/fire/smoke/win_hole alone
                 if cellType ~= CellTypes.TYPES.EMPTY    and
                    cellType ~= CellTypes.TYPES.WATER    and
                    cellType ~= CellTypes.TYPES.LAVA     and
+                   cellType ~= CellTypes.TYPES.NUGGET   and
                    cellType ~= CellTypes.TYPES.FIRE     and
                    cellType ~= CellTypes.TYPES.SMOKE    and
                    cellType ~= CellTypes.TYPES.WIN_HOLE then

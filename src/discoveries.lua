@@ -24,6 +24,7 @@ Discoveries.LIST = {
     { id = "sand_stuck",        title = "STICKY SITUATION", text = "sand sticks to the sticky ball" },
     { id = "lava_cooled",       title = "OBSIDIAN",         text = "water (or frost) turns lava to stone" },
     { id = "lava_burned",       title = "TOO HOT",          text = "lava burns the ball: back to its last spot, +1 shot" },
+    { id = "gold_collected",    title = "GOLD RUSH",        text = "blast gold ore loose, fly through the nuggets: coins" },
     { id = "fire_doused",       title = "STEAM",            text = "a wet ball puts out fire" },
     { id = "hole_in_one",       title = "HOLE IN ONE",      text = "one shot!" },
     { id = "beat_bot",          title = "BEAT THE BOT",     text = "fewer shots than the level's par" },

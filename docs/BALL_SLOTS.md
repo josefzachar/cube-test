@@ -1,6 +1,6 @@
 # Míčky: tělo + vlastnosti, sloty, fúze, mince
 
-Návrh z 2026-12-03. Stav: kroky 1 a 2 hotové, 3–4 čekají.
+Návrh z 2026-12-03. Stav: kroky 1–3 hotové, 4 čeká.
 
 ## Proč
 
@@ -55,5 +55,8 @@ měnu, aby se hráč nebál utrácet.
 2. ✅ Sloty, zahazování a fúze v runu (`src/loadout.lua`, `levelgen/run.lua`); brány
    a truhly berou míček podle toho, co umí (`Loadout.satisfies`). Bot v labu
    zatím zkouší míčky podle jmen (stačí, par v runu je odhad).
-3. Zlato a mince v úrovních.
+3. ✅ Zlato (`src/gold.lua`): ruda tvrdá jako kámen, rozbijí ji výbuchy a bullet,
+   nugety padají jako písek, průletem 1 mince za kus. Generátor dává žíly
+   (`goldVeins`, v runu 1 + jamka/2, polovina u barelu). Mince na riskantních
+   místech a bonusy za triky zatím ne.
 4. Obchod a bonusy za triky.

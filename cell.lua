@@ -5,6 +5,7 @@ local Sand = require("src.sand")
 local Water = require("src.water")
 local Stone = require("src.stone")
 local Lava = require("src.lava")
+local Gold = require("src.gold")
 local Dirt = require("dirt") -- Use dirt.lua from root directory
 
 local Cell = {}
@@ -57,7 +58,8 @@ function Cell.new(world, x, y, type)
     
     -- Create physics bodies for stone and dirt (always need bodies)
     -- Sand and water bodies are created dynamically based on surface detection
-    if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE then
+    if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
+       or self.type == Cell.TYPES.GOLD then
         self:createPhysics(world)
     elseif self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         -- Skip body creation initially - will be created dynamically
@@ -72,7 +74,7 @@ end
 -- Level:updatePhysicsBodies).
 function Cell:createPhysics(world, skipBody)
     local t = self.type
-    if skipBody and (t == Cell.TYPES.STONE or t == Cell.TYPES.DIRT or t == Cell.TYPES.ICE) then
+    if skipBody and (t == Cell.TYPES.STONE or t == Cell.TYPES.DIRT or t == Cell.TYPES.ICE or t == Cell.TYPES.GOLD) then
         self.body, self.shape, self.fixture = nil, nil, nil
         self.hasPhysicsBody = false
         return
@@ -81,6 +83,9 @@ function Cell:createPhysics(world, skipBody)
     -- Create physics body based on cell type
     if self.type == Cell.TYPES.STONE then
         Stone.createPhysics(self, world)
+    elseif self.type == Cell.TYPES.GOLD then
+        Stone.createPhysics(self, world) -- gold ore is as hard as stone,
+        self.fixture:setUserData("gold") -- but the bullet ball drills it
     elseif self.type == Cell.TYPES.SAND then
         Sand.createPhysics(self, world, skipBody)
     elseif self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
@@ -187,6 +192,7 @@ local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
 local DIRT = CellTypes.TYPES.DIRT
 local WIN_HOLE = CellTypes.TYPES.WIN_HOLE
 local LAVA = CellTypes.TYPES.LAVA
+local NUGGET = CellTypes.TYPES.NUGGET
 
 function Cell:update(dt, level)
     local cellType = self.type
@@ -203,6 +209,9 @@ function Cell:update(dt, level)
     
     if cellType == LAVA then
         return Lava.update(self, dt, level)
+    end
+    if cellType == NUGGET then
+        return Gold.updateNugget(self, dt, level)
     end
 
     -- Handle water (SPRAY_WATER flows identically to WATER)
@@ -261,6 +270,7 @@ function Cell:setType(world, newType, skipBody)
     
     -- Create physics if needed
     if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
+       or self.type == Cell.TYPES.GOLD
        or self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         self:createPhysics(world, skipBody)
     end
