@@ -49,8 +49,13 @@ Barrel.KINDS = {
 }
 Barrel.KIND_NAMES = { "explosive", "sand", "water" }
 
--- Burst (sand / water barrels): radius in cells of the material shower
-Barrel.BURST_RADIUS = 5
+-- Burst (sand / water barrels): how much material comes out. The burst fills
+-- the open space around the barrel (it does not pass through walls) up to
+-- BURST_CELLS cells within BURST_RADIUS, and throws BURST_SPRAY more grains
+-- that land and settle as the same material.
+Barrel.BURST_RADIUS = 12
+Barrel.BURST_CELLS = 220
+Barrel.BURST_SPRAY = 70
 
 -- Constructor (kind: "explosive" (default), "sand" or "water")
 function Barrel.new(world, x, y, kind)
@@ -231,16 +236,44 @@ function Barrel:burst(level, ball)
     local gx, gy = math.floor(wx / Cell.SIZE), math.floor(wy / Cell.SIZE)
     local R = Barrel.BURST_RADIUS
     local T = CellTypes.TYPES
-    for dy = -R, R do
-        for dx = -R, R do
-            local cx, cy = gx + dx, gy + dy
+    local function inside(cx, cy) return cx >= 0 and cy >= 0 and cx < level.width and cy < level.height end
+    -- breadth-first through the open cells from the barrel outwards, so the
+    -- material fills the room around it and does not leak through walls
+    local seen, queue, head, placed = {}, { { gx, gy } }, 1, 0
+    seen[gy * level.width + gx] = true
+    while head <= #queue and placed < Barrel.BURST_CELLS do
+        local cx, cy = queue[head][1], queue[head][2]
+        head = head + 1
+        local t = level:getCellType(cx, cy)
+        local open = t == T.EMPTY or t == T.SMOKE
+        if t == T.FIRE and mat == T.WATER then
+            Fire.douse(level, cx, cy)
+            open = true
+        end
+        if open or (cx == gx and cy == gy) then -- (a half-buried barrel still bursts out)
+            local dx, dy = cx - gx, cy - gy
             local d = math.sqrt(dx * dx + dy * dy)
-            if d <= R and cx >= 0 and cy >= 0 and cx < level.width and cy < level.height then
-                local t = level:getCellType(cx, cy)
-                if t == T.FIRE and mat == T.WATER then
+            if (t == T.EMPTY or t == T.SMOKE) and math.random() < 0.95 - 0.35 * d / R then
+                level:setCellType(cx, cy, mat)
+                placed = placed + 1
+            end
+            for _, n in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+                local nx, ny = cx + n[1], cy + n[2]
+                local k = ny * level.width + nx
+                if inside(nx, ny) and not seen[k] and (nx - gx) ^ 2 + (ny - gy) ^ 2 <= R * R then
+                    seen[k] = true
+                    queue[#queue + 1] = { nx, ny }
+                end
+            end
+        end
+    end
+    -- water also puts out fire just beyond the flood
+    if mat == T.WATER then
+        for dy = -R, R do
+            for dx = -R, R do
+                local cx, cy = gx + dx, gy + dy
+                if inside(cx, cy) and dx * dx + dy * dy <= R * R and level:getCellType(cx, cy) == T.FIRE then
                     Fire.douse(level, cx, cy)
-                elseif (t == T.EMPTY or t == T.SMOKE) and math.random() < 0.85 - 0.5 * d / R then
-                    level:setCellType(cx, cy, mat)
                 end
             end
         end
@@ -248,8 +281,9 @@ function Barrel:burst(level, ball)
     -- the shower
     level.visualSandCells = level.visualSandCells or {}
     local col = kind.DANGER
-    for i = 1, 36 do
-        local a = (i / 36) * math.pi * 2 + math.random() * 0.2
+    local N = Barrel.BURST_SPRAY
+    for i = 1, N do
+        local a = (i / N) * math.pi * 2 + math.random() * 0.2
         local speed = 250 + math.random() * 350
         local p = Cell.new(level.world, gx, gy, T.VISUAL_SAND)
         p.visualX, p.visualY = wx, wy
@@ -265,7 +299,7 @@ function Barrel:burst(level, ball)
     if ball and ball.body then
         local bx, by = ball.body:getPosition()
         local dist = math.sqrt((bx - wx) ^ 2 + (by - wy) ^ 2)
-        local range = R * Cell.SIZE * 2.5
+        local range = 5 * Cell.SIZE * 2.5
         if dist < range and dist > 0 then
             local force = (1 - dist / range) * 1500
             ball.body:applyLinearImpulse((bx - wx) / dist * force, (by - wy) / dist * force - force * 0.3)
@@ -277,8 +311,11 @@ function Barrel:burst(level, ball)
     return true
 end
 
--- Blast radius in px (explode() uses 8 grid cells)
-Barrel.BLAST_RADIUS = 80
+-- Explosion radius in grid cells, and in px (the aiming hint, boulders)
+Barrel.EXPLOSION_RADIUS = 11
+Barrel.BLAST_RADIUS = Barrel.EXPLOSION_RADIUS * 10
+-- Push on the ball at the centre of the blast (falls off with distance)
+Barrel.BALL_PUSH = 5500
 
 -- Faint dashed ring showing how far the blast reaches (drawn while the
 -- player aims, for barrels near the ball)
@@ -327,7 +364,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
     local Cell    = require("cell")
     local gridX   = math.floor(wx / Cell.SIZE)
     local gridY   = math.floor(wy / Cell.SIZE)
-    local radius  = 8   -- explosion radius in grid cells
+    local radius  = Barrel.EXPLOSION_RADIUS
 
     -- ── Sound & camera shake ───────────────────────────────────────────────
     local Sound = require("src.sound")
@@ -366,6 +403,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
                 -- Only blast material cells; leave water/fire/smoke/win_hole alone
                 if cellType ~= CellTypes.TYPES.EMPTY    and
                    cellType ~= CellTypes.TYPES.WATER    and
+                   cellType ~= CellTypes.TYPES.LAVA     and
                    cellType ~= CellTypes.TYPES.FIRE     and
                    cellType ~= CellTypes.TYPES.SMOKE    and
                    cellType ~= CellTypes.TYPES.WIN_HOLE then
@@ -403,7 +441,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
         local dist       = math.sqrt((bx - wx) ^ 2 + (by - wy) ^ 2)
         local blastRange = radius * Cell.SIZE * 2.0
         if dist < blastRange and dist > 0 then
-            local force = (1 - dist / blastRange) * 3500
+            local force = (1 - dist / blastRange) * Barrel.BALL_PUSH
             local nx    = (bx - wx) / dist
             local ny    = (by - wy) / dist
             ball.body:applyLinearImpulse(nx * force, ny * force - force * 0.3)

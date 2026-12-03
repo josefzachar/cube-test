@@ -15,7 +15,8 @@ CellTypes.TYPES = {
     SMOKE = 8,        -- Visual effect for smoke from fire
     WIN_HOLE = 9,     -- Win hole that makes the player win when the ball enters it
     ICE = 10,         -- Frozen water (static, slippery)
-    SPRAY_WATER = 11  -- Water sprayed by WaterBall; flows like WATER but doesn't trigger ball floating
+    SPRAY_WATER = 11, -- Water sprayed by WaterBall; flows like WATER but doesn't trigger ball floating
+    LAVA = 12         -- Slow liquid that eats sand/dirt and burns the ball (src/lava.lua)
 }
 
 -- Colors
@@ -31,7 +32,8 @@ CellTypes.COLORS = {
     [CellTypes.TYPES.FIRE] = {1.0, 0.3, 0.1, 0.9}, -- Bright orange-red for fire with some transparency
     [CellTypes.TYPES.SMOKE] = {0.45, 0.45, 0.45, 0.55}, -- Medium dark gray smoke
     [CellTypes.TYPES.WIN_HOLE] = {0.0, 0.0, 0.0, 1.0}, -- Black for the win hole
-    [CellTypes.TYPES.ICE] = {0.6, 0.9, 1.0, 1.0}        -- Light cyan for ice
+    [CellTypes.TYPES.ICE] = {0.6, 0.9, 1.0, 1.0},       -- Light cyan for ice
+    [CellTypes.TYPES.LAVA] = {1.0, 0.36, 0.06, 1.0}     -- Glowing orange (the renderer makes it flicker)
 }
 
 -- Material properties for physics and displacement

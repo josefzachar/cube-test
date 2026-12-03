@@ -1,0 +1,173 @@
+-- tests/lava_test.lua - Lava (src/lava.lua): flows, eats sand and dirt but not
+-- stone, cools to stone with water / ice ball / frost, burns the ball (back to
+-- its last lie, +1 shot), and the generator's lava pit room
+
+local Arena = require("tests.arena")
+local CellTypes = require("src.cell_types")
+local Balls = require("src.balls")
+local Events = require("src.events")
+local Lava = require("src.lava")
+local Mutations = require("src.mutations")
+local Progress = require("src.progress")
+local Discoveries = require("src.discoveries")
+
+local T = CellTypes.TYPES
+local CS = CellTypes.SIZE
+
+local tests = {}
+local function test(name, fn) table.insert(tests, { name = name, fn = fn }) end
+
+local function assertTrue(cond, msg)
+    if not cond then error(msg or "assertion failed", 2) end
+end
+
+local seen = {}
+for _, name in ipairs({ "lava_cooled", "lava_burned" }) do
+    Events.on(name, function() seen[name] = (seen[name] or 0) + 1 end)
+end
+local function resetSeen() for k in pairs(seen) do seen[k] = nil end end
+
+local function withTestProgress(fn)
+    local realFile = Progress.FILE
+    Progress.FILE = "progress_test.json"
+    Progress.reset()
+    Discoveries.toasts = {}
+    local ok, err = pcall(fn)
+    love.filesystem.remove(Progress.FILE)
+    Progress.FILE = realFile
+    Progress.reset()
+    if not ok then error(err, 0) end
+end
+
+test("lava falls and spreads over a stone floor, more slowly than water", function()
+    local a = Arena.new(60, 40)
+    a:fill(25, 5, 34, 9, T.LAVA)
+    local n = a:count(T.LAVA)
+    a:run(60)
+    local fallenLava = 0
+    for x = 1, 58 do if a.level:getCellType(x, 37) == T.LAVA then fallenLava = fallenLava + 1 end end
+    local b = Arena.new(60, 40)
+    b:fill(25, 5, 34, 9, T.WATER)
+    b:run(60)
+    local fallenWater = 0
+    for x = 1, 58 do if b.level:getCellType(x, 37) == T.WATER then fallenWater = fallenWater + 1 end end
+    assertTrue(fallenWater > fallenLava, "lava should be slower: lava " .. fallenLava .. ", water " .. fallenWater)
+    a:run(600)
+    assertTrue(a:count(T.LAVA) == n, "lava on stone is not used up: " .. a:count(T.LAVA) .. " of " .. n)
+    local spread = 0
+    for x = 1, 58 do if a.level:getCellType(x, 37) == T.LAVA then spread = spread + 1 end end
+    assertTrue(spread >= 25, "lava should spread over the floor: " .. spread)
+end)
+
+test("lava eats dirt and sand but not stone, and is used up doing it", function()
+    local a = Arena.new(60, 50)
+    a:fill(1, 20, 58, 47, T.DIRT)   -- a block of dirt
+    a:fill(20, 20, 40, 47, T.STONE) -- with a stone column in it
+    a:fill(5, 15, 15, 19, T.LAVA)   -- lava on the dirt
+    a:fill(44, 17, 50, 19, T.SAND)  -- sand next to lava on the dirt
+    a:fill(42, 15, 52, 16, T.LAVA)
+    local dirt, stone, sand, lava = a:count(T.DIRT), a:count(T.STONE), a:count(T.SAND), a:count(T.LAVA)
+    a:run(3000)
+    assertTrue(a:count(T.DIRT) < dirt - 10, "dirt not eaten: " .. a:count(T.DIRT) .. " of " .. dirt)
+    assertTrue(a:count(T.SAND) < sand, "sand not eaten")
+    for y = 20, 47 do
+        for x = 20, 40 do
+            assertTrue(a.level:getCellType(x, y) == T.STONE, "stone eaten at " .. x .. "," .. y)
+        end
+    end
+    assertTrue(a:count(T.LAVA) < lava, "lava should be used up by eating")
+    assertTrue(a:count(T.STONE) > stone, "spent lava crusts to stone")
+end)
+
+test("water poured on lava turns it to stone", function()
+    resetSeen()
+    local a = Arena.new(60, 40)
+    a:fill(10, 33, 49, 37, T.LAVA)
+    a:run(5)
+    a:fill(20, 20, 30, 25, T.WATER)
+    a:run(300)
+    assertTrue(seen.lava_cooled and seen.lava_cooled > 0, "event")
+    local crust = 0
+    for x = 10, 49 do
+        for y = 30, 37 do if a.level:getCellType(x, y) == T.STONE then crust = crust + 1 end end
+    end
+    assertTrue(crust >= 10, "no stone crust: " .. crust)
+end)
+
+-- A fake Game for GameUpdate.burnBall
+local function burnSetup(ballType)
+    local a = Arena.new(60, 40)
+    a:fill(18, 30, 42, 37, T.STONE) -- basin, so the lava stays away from the lie
+    a:fill(20, 31, 40, 37, T.LAVA)
+    local ball = a:addBall(10, 36, ballType)
+    a:runUntilRest(200)
+    local bx, by = ball.body:getPosition()
+    local Game = { ball = ball, level = a.level, attempts = 2, lie = { x = bx, y = by } }
+    Game.tee = Game.lie
+    ball.body:setPosition(30 * CS, 33 * CS) -- dropped into the lava
+    return a, ball, Game, bx, by
+end
+
+test("a ball in lava burns: back to its last lie, +1 shot", function()
+    withTestProgress(function()
+        resetSeen()
+        local GameUpdate = require("src.game_update")
+        local a, ball, Game, bx, by = burnSetup()
+        assertTrue(Lava.ballBurns(a.level, ball), "should burn")
+        GameUpdate.burnBall(Game)
+        local x, y = ball.body:getPosition()
+        assertTrue(math.abs(x - bx) < 1 and math.abs(y - by) < 1, "not back at the lie")
+        assertTrue(Game.attempts == 3, "penalty shot")
+        assertTrue(seen.lava_burned == 1 and Progress.isDiscovered("lava_burned"), "event / discovery")
+        assertTrue(not Lava.ballBurns(a.level, ball), "still burning at the lie")
+    end)
+end)
+
+test("the ice ball and the frost mutation cool lava instead of burning", function()
+    local a, ball = burnSetup(Balls.TYPES.ICE_BALL)
+    assertTrue(not Lava.ballBurns(a.level, ball), "ice ball burned")
+    assertTrue(a.level:getCellType(30, 33) == T.STONE, "lava under the ice ball not cooled")
+    local b, ball2 = burnSetup()
+    Mutations.set({ "frost" })
+    local ok, burns = pcall(Lava.ballBurns, b.level, ball2)
+    Mutations.set({})
+    assertTrue(ok and not burns, "frost ball burned")
+end)
+
+test("a shot into lava is lost for the bot's simulation", function()
+    local Sim = require("levelgen.sim")
+    local Grid = require("levelgen.grid")
+    local g = Grid.new(60, 40, T.EMPTY)
+    for y = 0, 39 do
+        for x = 0, 59 do
+            if x == 0 or x == 59 or y == 0 or y >= 36 then g:set(x, y, T.STONE) end
+        end
+    end
+    for y = 33, 35 do for x = 20, 40 do g:set(x, y, T.LAVA) end end
+    local result = { grid = g, start = { x = 5, y = 34 }, hole = { x = 55, y = 36 }, boulders = {}, barrels = {}, chests = {},
+                     balls = { standard = true } }
+    local sim = Sim.newWorld(g, result)
+    local res = sim:shot({}, { ballType = Balls.TYPES.STANDARD, x = 30 * CS, y = 30 * CS, angle = math.pi / 2, power = 300 })
+    assertTrue(res.lost and not res.won, "should be lost")
+end)
+
+test("generator: the lava pit room has lava in a stone basin below the floor", function()
+    local Rooms = require("levelgen.rooms")
+    for seed = 1, 6 do
+        local room = Rooms.lavaPit(love.math.newRandomGenerator(seed))
+        local g, lava = room.grid, 0
+        for y = 0, room.h - 1 do
+            for x = 0, room.w - 1 do
+                if g:get(x, y) == T.LAVA then
+                    lava = lava + 1
+                    assertTrue(y > room.entry.y, "lava above the floor")
+                    local below = g:get(x, y + 1)
+                    assertTrue(below == T.LAVA or below == T.STONE, "lava on " .. tostring(below))
+                end
+            end
+        end
+        assertTrue(lava >= 40, "seed " .. seed .. ": only " .. lava .. " lava")
+    end
+end)
+
+return tests

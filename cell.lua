@@ -4,6 +4,7 @@ local CellTypes = require("src.cell_types")
 local Sand = require("src.sand")
 local Water = require("src.water")
 local Stone = require("src.stone")
+local Lava = require("src.lava")
 local Dirt = require("dirt") -- Use dirt.lua from root directory
 
 local Cell = {}
@@ -185,6 +186,7 @@ local WATER = CellTypes.TYPES.WATER
 local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
 local DIRT = CellTypes.TYPES.DIRT
 local WIN_HOLE = CellTypes.TYPES.WIN_HOLE
+local LAVA = CellTypes.TYPES.LAVA
 
 function Cell:update(dt, level)
     local cellType = self.type
@@ -199,6 +201,10 @@ function Cell:update(dt, level)
         return Dirt.update(self, dt, level)
     end
     
+    if cellType == LAVA then
+        return Lava.update(self, dt, level)
+    end
+
     -- Handle water (SPRAY_WATER flows identically to WATER)
     if cellType == WATER or cellType == SPRAY_WATER then
         return Water.update(self, dt, level)

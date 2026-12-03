@@ -12,6 +12,7 @@ local CellTypes = require("src.cell_types")
 local Collision = require("src.collision")
 local Effects = require("src.effects")
 local Fire = require("src.fire")
+local Lava = require("src.lava")
 local Balls = require("src.balls")
 local Boulder = require("src.boulder")
 local Barrel = require("src.barrel")
@@ -245,6 +246,7 @@ function Sim:shot(delta, opts)
         local bx, by = ball.body:getPosition()
         if path and frame % 3 == 0 then path[#path + 1] = bx; path[#path + 1] = by end
         if inHole(self, ball) then won = true; break end
+        if Lava.ballBurns(level, ball) then lost = true; break end
         if bx < 0 or by < 0 or bx > level.width * CS or by > level.height * CS then lost = true; break end
         if stopped then restFrames = restFrames + 1 else restFrames = 0 end
         if restFrames >= 20 and frame > 15 then break end

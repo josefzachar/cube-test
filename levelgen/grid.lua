@@ -40,7 +40,7 @@ end
 -- Cells the ball can travel through
 local PASSABLE = {
     [T.EMPTY] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.WIN_HOLE] = true,
-    [T.FIRE] = true, [T.SMOKE] = true, [T.VISUAL_SAND] = true, [T.VISUAL_DIRT] = true,
+    [T.LAVA] = true, [T.FIRE] = true, [T.SMOKE] = true, [T.VISUAL_SAND] = true, [T.VISUAL_DIRT] = true,
 }
 Grid.PASSABLE = PASSABLE
 

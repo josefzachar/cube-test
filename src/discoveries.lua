@@ -22,6 +22,8 @@ Discoveries.LIST = {
     { id = "boulder_destroyed", title = "RUBBLE",           text = "a boulder blown to bits" },
     { id = "stone_drilled",     title = "DRILL",            text = "the bullet ball bores through stone" },
     { id = "sand_stuck",        title = "STICKY SITUATION", text = "sand sticks to the sticky ball" },
+    { id = "lava_cooled",       title = "OBSIDIAN",         text = "water (or frost) turns lava to stone" },
+    { id = "lava_burned",       title = "TOO HOT",          text = "lava burns the ball: back to its last spot, +1 shot" },
     { id = "fire_doused",       title = "STEAM",            text = "a wet ball puts out fire" },
     { id = "hole_in_one",       title = "HOLE IN ONE",      text = "one shot!" },
     { id = "beat_bot",          title = "BEAT THE BOT",     text = "fewer shots than the level's par" },
@@ -53,6 +55,11 @@ function Discoveries.unlock(id)
         time = 0,
     }
     return true
+end
+
+-- A banner that is not a discovery (e.g. "burned in lava, +1 shot")
+function Discoveries.toast(text)
+    Discoveries.toasts[#Discoveries.toasts + 1] = { text = text, time = 0 }
 end
 
 -- Events that unlock discoveries

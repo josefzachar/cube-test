@@ -303,6 +303,28 @@ function Rooms.pond(rng)
     return room
 end
 
+-- A lava pit across the chamber floor: jump it (a fall burns the ball: back
+-- to the last spot, +1 shot), or cool a way across with water / ice / frost.
+-- The pit is lined with stone, so the lava burns into nothing it shouldn't.
+-- Sometimes a water barrel stands by the edge.
+function Rooms.lavaPit(rng)
+    local room = newRoom("lava pit", rng:random(30, 38))
+    local f = rng:random(r(22), r(28))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(13), r(17)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local depth = rng:random(3, 5)
+    local x0, x1 = 9, room.w - 10
+    -- stone basin (kept), lava one row below the floor
+    fillRect(room, x0 - 2, f, x1 + 2, f + depth + 1, T.STONE, true)
+    fillRect(room, x0, f, x1, f + depth - 1, T.EMPTY)
+    fillRect(room, x0, f + 1, x1, f + depth - 1, T.LAVA)
+    if rng:random() < 0.5 then
+        room.barrels[#room.barrels + 1] = { x = x0 - 4, y = f - 1, kind = "water" }
+    end
+    return room
+end
+
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
 function Rooms.treasure(rng, ball)
     local room = newRoom("treasure", rng:random(32, 40))
@@ -457,6 +479,7 @@ Rooms.PLAIN = {
     { name = "climb", build = Rooms.climb, weight = 2 },
     { name = "bunker", build = Rooms.bunker, weight = 2 },
     { name = "pond", build = Rooms.pond, weight = 2 },
+    { name = "lava pit", build = Rooms.lavaPit, weight = 2 },
     { name = "boulder slope", build = Rooms.boulderSlope, weight = 1 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
@@ -464,6 +487,7 @@ Rooms.PLAIN = {
 Rooms.FEATURES = {
     { name = "pond", build = Rooms.pond, weight = 2 },
     { name = "bunker", build = Rooms.bunker, weight = 1 },
+    { name = "lava pit", build = Rooms.lavaPit, weight = 1 },
     { name = "boulder slope", build = Rooms.boulderSlope, weight = 2 },
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },
 }

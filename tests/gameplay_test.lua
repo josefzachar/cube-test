@@ -205,6 +205,27 @@ local function barrelArena(kind)
     return a, b
 end
 
+-- An armed explosive barrel dropped from h cells onto a floor of `mat`
+local function dropBarrel(mat, h)
+    local a = Arena.new(60, 60)
+    a:fill(1, 50, 58, 57, mat)
+    local b = Barrel.new(a.world, 300, (50 - h) * 10 - 16, "explosive")
+    b.armed = true
+    a.level.barrels = { b }
+    for _ = 1, 200 do
+        a:step()
+        if b.exploded then break end
+    end
+    return b.exploded
+end
+
+test("an explosive barrel goes off when it falls; sand cushions short drops", function()
+    assertTrue(dropBarrel(T.STONE, 5), "5 cells onto stone")
+    assertTrue(dropBarrel(T.DIRT, 5), "5 cells onto dirt")
+    assertTrue(dropBarrel(T.SAND, 10), "10 cells into sand")
+    assertTrue(not dropBarrel(T.SAND, 5), "5 cells into sand should not")
+end)
+
 test("a sand barrel bursts into sand that piles up; terrain is not blasted", function()
     withTestProgress(function()
         resetSeen()
@@ -217,7 +238,7 @@ test("a sand barrel bursts into sand that piles up; terrain is not blasted", fun
         assertTrue(a:count(T.STONE) == stone, "stone was blasted")
         a:run(400)
         local sand = a:count(T.SAND)
-        assertTrue(sand >= 20, "only " .. sand .. " sand cells")
+        assertTrue(sand >= 150, "only " .. sand .. " sand cells")
         assertTrue(Progress.isDiscovered("barrel_burst_sand"), "discovery")
     end)
 end)
@@ -232,7 +253,7 @@ test("a water barrel floods the area and puts out fire", function()
         assertTrue(seen.barrel_burst_water == 1, "event")
         assertTrue(a.level:getCellType(32, 27) ~= T.FIRE and Fire.fireCells["32,27"] == nil, "fire still burns")
         a:run(400)
-        assertTrue(a:count(T.WATER) >= 20, "only " .. a:count(T.WATER) .. " water cells")
+        assertTrue(a:count(T.WATER) >= 150, "only " .. a:count(T.WATER) .. " water cells")
     end)
 end)
 

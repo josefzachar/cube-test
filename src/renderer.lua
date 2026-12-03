@@ -45,6 +45,7 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.SMOKE]     = love.graphics.newSpriteBatch(cellTexture, 1000, "dynamic")
     spriteBatches[CellTypes.TYPES.WIN_HOLE]  = love.graphics.newSpriteBatch(cellTexture, 100, "dynamic")
     spriteBatches[CellTypes.TYPES.ICE]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.LAVA]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -283,7 +284,9 @@ function Renderer.drawLevel(level, debug, noCull)
     local SMOKE       = CellTypes.TYPES.SMOKE
     local WIN_HOLE    = CellTypes.TYPES.WIN_HOLE
     -- Only these types need per-frame sprite batch rebuilding
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, FIRE, SMOKE}
+    local LAVA        = CellTypes.TYPES.LAVA
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, FIRE, SMOKE}
+    local now = love.timer.getTime()
 
     -- Clear only the dynamic batches
     for _, t in ipairs(dynamicTypes) do
@@ -304,8 +307,11 @@ function Renderer.drawLevel(level, debug, noCull)
                     local x, y = cd.x, cd.y
                     if x >= minX and x <= maxX and y >= minY and y <= maxY then
                         local cell = level.cells[y][x]
-                        batch:setColor(color[1]*cell.colorVariation.r, color[2]*cell.colorVariation.g,
-                                       color[3]*cell.colorVariation.b, color[4])
+                        local v = cell.colorVariation.r
+                        if cellType == LAVA then -- slow glow moving through the pool
+                            v = 0.82 + 0.18 * math.sin(now * 2.5 + x * 0.55 + y * 0.9) + (v - 1) * 0.5
+                        end
+                        batch:setColor(color[1]*v, color[2]*v, color[3]*v, color[4])
                         batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                         visCount = visCount + 1
                     end

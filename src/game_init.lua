@@ -80,6 +80,7 @@ function GameInit.init(Game, mode, levelNumber)
         Game.winFadeAlpha = 0
         Game.winMessageTimer = 0
         Game.attempts = 0
+        Game.lie, Game.tee = nil, nil
 
         -- Initialize editor
         Editor.init(Game.level, Game.world)
@@ -409,6 +410,7 @@ function GameInit.init(Game, mode, levelNumber)
     Game.winFadeAlpha = 0
     Game.winMessageTimer = 0
     Game.attempts = 0
+    Game.lie, Game.tee = nil, nil -- (src/game_update.lua: where the ball goes back after lava)
     Game.score = nil
     if mode ~= GameState.MODES.PLAY then Game.par = nil end
 

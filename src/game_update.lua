@@ -13,8 +13,34 @@ local CellTypes = require("src.cell_types")
 local Events = require("src.events")
 local Scoring = require("src.scoring")
 local Discoveries = require("src.discoveries")
+local Lava = require("src.lava")
 
 local GameUpdate = {}
+
+-- The ball fell into lava: a puff of smoke, back to its last lie (the tee if
+-- lava has flowed over that spot since), one penalty shot
+function GameUpdate.burnBall(Game)
+    local ball, level = Game.ball, Game.level
+    local CS = CellTypes.SIZE
+    local bx, by = ball.body:getPosition()
+    local gx, gy = math.floor(bx / CS), math.floor(by / CS)
+    for _ = 1, 5 do
+        local cx, cy = gx + math.random(-2, 2), gy - math.random(1, 3)
+        if level:getCellType(cx, cy) == CellTypes.TYPES.EMPTY then Fire.createSmoke(level, cx, cy) end
+    end
+    if ball.dropAttachedSandCells then ball:dropAttachedSandCells(level) end
+
+    local spot = Game.lie or Game.tee
+    if spot then
+        ball:reset(spot.x, spot.y)
+        if Lava.ballBurns(level, ball) and Game.tee then ball:reset(Game.tee.x, Game.tee.y) end
+    end
+    ball.wet = 0
+    Game.attempts = Game.attempts + 1
+    Sound.playCollisionSound(CellTypes.TYPES.FIRE, 600)
+    Events.emit("lava_burned")
+    Discoveries.toast("BURNED IN LAVA!  back to the last spot, +1 shot")
+end
 
 -- Update the game
 function GameUpdate.update(Game, dt)
@@ -78,6 +104,18 @@ function GameUpdate.update(Game, dt)
             Game.ball = newBall
             if Game.ball and Game.ball.body then Game.ball.body:setUserData(Game.ball) end -- Set the ball as the user data for the ball body
             print("Switched to Standard Ball after explosion")
+        end
+
+        -- Lava: the ball burns and goes back to where it last lay, +1 shot.
+        -- While it rests, its spot is the lie it goes back to.
+        if not Game.ball.hasWon then
+            if Lava.ballBurns(Game.level, Game.ball) then
+                GameUpdate.burnBall(Game)
+            elseif not Game.ball.isLaunched then
+                local bx, by = Game.ball.body:getPosition()
+                Game.lie = { x = bx, y = by }
+                Game.tee = Game.tee or Game.lie
+            end
         end
 
         -- Check for win condition — wait for the spiral animation to finish before showing the win screen

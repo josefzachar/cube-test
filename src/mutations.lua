@@ -143,9 +143,13 @@ function Mutations.update(ball, dt, level)
         local froze = false
         for cy = gy - 2, gy + 2 do
             for cx = gx - 2, gx + 2 do
-                if level:getCellType(cx, cy) == T.WATER then
+                local t = level:getCellType(cx, cy)
+                if t == T.WATER then
                     level:setCellType(cx, cy, T.ICE)
                     froze = true
+                elseif t == T.LAVA then
+                    level:setCellType(cx, cy, T.STONE)
+                    Events.emit("lava_cooled")
                 end
             end
         end

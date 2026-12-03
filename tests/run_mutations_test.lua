@@ -244,6 +244,21 @@ test("run: a hole loads in the game with the run's mutations and balls", functio
     Mutations.set({})
 end)
 
+test("run: resetting the level keeps the shots already taken", function()
+    local Game = require("src.game")
+    local run = Run.new(4)
+    run:startHole()
+    Game.attempts = 3
+    run:update()
+    Game.init(Game.MODES.PLAY, 1) -- the reset button / R
+    assertTrue(Game.attempts == 0 and Game.run == nil, "precondition: reset clears the counter")
+    run:levelReset()
+    assertTrue(Game.attempts == 3 and Game.run == run, "shots after reset: " .. Game.attempts)
+    run:startHole() -- a new hole starts from zero
+    assertTrue(run.shotsTaken == 0 and Game.attempts == 0, "new hole")
+    Mutations.set({})
+end)
+
 test("run: hole 1 starts with a feature room; the menu gets its levels back after the run", function()
     local Rooms = require("levelgen.rooms")
     local names = {}

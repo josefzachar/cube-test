@@ -480,11 +480,13 @@ function Collision.beginContact(a, b, coll, level, ball)
         local barrel    = barrelFixture:getUserData()
         local otherData = otherFixtureB:getUserData()
 
-        -- Sand, water, fire, smoke, and win-hole do NOT trigger the barrel.
-        -- Only hard collisions (ball, boulder, another barrel, or solid cells) do.
-        local isSoft = (otherData == "sand"     or otherData == "water" or
+        -- Water, fire, smoke and the win hole never trigger the barrel; sand
+        -- only cushions it (a hard landing in sand still sets it off).
+        -- Hard collisions (ball, boulder, another barrel, solid cells) do.
+        local isSoft = (otherData == "water" or
                         otherData == "fire"     or otherData == "smoke" or
                         otherData == "win_hole")
+        local threshold = otherData == "sand" and 320 or 160
 
         if not isSoft and barrel and not barrel.exploded and barrel.armed then
             -- Use relative velocity so a gently-resting barrel is not triggered
@@ -495,7 +497,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             local relVx, relVy = bvx - ovx, bvy - ovy
             local relSpeed     = math.sqrt(relVx * relVx + relVy * relVy)
 
-            if relSpeed > 200 then
+            if relSpeed > threshold then
                 barrel.pendingExplosion = true
             end
         end

@@ -17,7 +17,9 @@ function FileOperations.validateCellType(cellType)
         cellType == CellTypes.TYPES.VISUAL_DIRT or
         cellType == CellTypes.TYPES.FIRE or
         cellType == CellTypes.TYPES.SMOKE or
-        cellType == CellTypes.TYPES.WIN_HOLE) then
+        cellType == CellTypes.TYPES.WIN_HOLE or
+        cellType == CellTypes.TYPES.ICE or
+        cellType == CellTypes.TYPES.LAVA) then
         return cellType
     end
     

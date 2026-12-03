@@ -280,7 +280,17 @@ function Run:startHole()
     Game.init(Game.MODES.PLAY, 1)
     Game.run = self
     self.state = "playing"
+    self.shotsTaken = 0
     love.window.setTitle("Square Golf - " .. data.name)
+end
+
+-- The level was reset (Game.init cleared Game.run and the shot counter): the
+-- terrain comes back, but the shots already taken still count, otherwise a
+-- reset would get around the run's stroke limit
+function Run:levelReset()
+    local Game = require("src.game")
+    Game.run = self
+    if self.state == "playing" then Game.attempts = self.shotsTaken or 0 end
 end
 
 -- Called every frame after the game's update
@@ -294,6 +304,7 @@ function Run:update()
         self:holeWon(Game.attempts, Game.score)
         return
     end
+    self.shotsTaken = Game.attempts
     self:checkOutOfStrokes(Game.attempts, Game.ball.isLaunched, Game.ball.hasWon)
 end
 
@@ -442,7 +453,7 @@ function Run.start(seed, opts)
         if active() then
             local Game = require("src.game")
             if Game.currentMode == Game.MODES.PLAY then
-                Game.run = current -- (a level reset clears it)
+                if Game.run ~= current then current:levelReset() end -- (a level reset clears it)
                 current:update()
             end
         end

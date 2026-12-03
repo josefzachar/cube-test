@@ -96,6 +96,18 @@ add({ name = "Pond and the ice ball", text = "a wide pond under a low roof", bui
     return result(g, { x = 8, y = G - 2 }, hole(g, 118, G), { balls = balls({ "standard", "ice", "heavy" }) })
 end })
 
+add({ name = "Lava pit", text = "jump it, or cool a bridge: water barrel, ice ball", build = function()
+    local G = 40
+    local g = newLevel(130, 50, G)
+    box(g, 33, G, 87, G + 7, T.STONE)  -- stone basin
+    box(g, 35, G, 85, G + 5, T.EMPTY)
+    box(g, 35, G + 1, 85, G + 5, T.LAVA)
+    box(g, 25, 1, 95, 22, T.STONE)     -- roof
+    return result(g, { x = 8, y = G - 2 }, hole(g, 118, G), {
+        barrels = { barrel(28, G, "water"), barrel(31, G, "water") },
+        balls = balls({ "standard", "ice", "water" }) })
+end })
+
 add({ name = "Sand ramp", text = "the hole is up on a cliff; sand barrels below", build = function()
     local G = 46
     local g = newLevel(130, 58, G)
