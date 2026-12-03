@@ -55,8 +55,9 @@ měnu, aby se hráč nebál utrácet.
 2. ✅ Sloty, zahazování a fúze v runu (`src/loadout.lua`, `levelgen/run.lua`); brány
    a truhly berou míček podle toho, co umí (`Loadout.satisfies`). Bot v labu
    zatím zkouší míčky podle jmen (stačí, par v runu je odhad).
-3. ✅ Zlato (`src/gold.lua`): ruda tvrdá jako kámen, rozbijí ji výbuchy a bullet,
-   nugety padají jako písek, průletem 1 mince za kus. Generátor dává žíly
-   (`goldVeins`, v runu 1 + jamka/2, polovina u barelu). Mince na riskantních
-   místech a bonusy za triky zatím ne.
+3. ✅ Mince v úrovních (`src/coins.lua`): visí ve vzduchu, sebereš je průletem
+   (1 za kus). Generátor (`coins`, v runu 2 + jamka skupin): oblouky, mince nad
+   lávou, pod stropem. Zlatá ruda (`src/gold.lua`, `goldVeins`) zůstala jako
+   materiál, v runu se ale nepoužívá (hráč chtěl obyčejné mince).
+   Run nemá limit ran: par jen přidává mince (méně ran = víc mincí).
 4. Obchod a bonusy za triky.

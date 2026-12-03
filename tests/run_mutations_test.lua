@@ -215,40 +215,29 @@ test("run: holes get longer, carry par, the run's slots", function()
     assertTrue(d1.availableBalls.heavy and d1.availableBalls.ice and not d1.availableBalls.bullet, "balls the slots stand in for")
 end)
 
-test("run: spare strokes, coins, offers, reroll, out of strokes, complete", function()
+test("run: no shot limit; coins (more under par), offers, reroll, complete", function()
     local run = Run.new(7)
     local Scoring = require("src.scoring")
     assertTrue(#run.slots == 1 and run.slots[1].body == "standard", "start with a standard ball")
-    -- hole 1 in 3 shots, par 5: 2 under par earns 2 spare strokes
+    -- hole 1 in 3 shots, par 5: 10 coins + 5 per shot under par
     run.par = 5
     run:holeWon(3, Scoring.result(3, 5))
-    assertTrue(run.strokes == Run.START_STROKES + 2, "spare " .. run.strokes)
     assertTrue(run.coins == 20 and run.state == "reward", "coins " .. run.coins)
     assertTrue(#run.offers == 3, "offers " .. #run.offers)
     local keys = {}
     for _, o in ipairs(run.offers) do
-        local k = o.kind .. tostring(o.id or o.n)
+        local k = o.kind .. tostring(o.id)
         assertTrue(not keys[k], "duplicate offer " .. k)
         keys[k] = true
+        assertTrue(o.kind == "body" or o.kind == "prop", "offer " .. o.kind)
         assertTrue(not (o.kind == "body" and o.id == "standard"), "a body the slots have is offered")
     end
     assertTrue(run:reroll() and run.coins == 10, "reroll costs coins")
     assertTrue(run:reroll() and run.coins == 0 and not run:reroll(), "can't reroll without coins")
-    -- strokes are taken at once
-    run.offers = { { kind = "strokes", n = 3 } }
-    local spare = run.strokes
-    assertTrue(run:choose(1) and run.hole == 2 and run.state == "playing" and run.strokes == spare + 3, "strokes")
-    -- hole 2: par 4, 2 over par costs 2 spare strokes
-    run.par = 4
-    local before = run.strokes
-    run:holeWon(6, Scoring.result(6, 4))
-    assertTrue(run.strokes == before - 2, "over par should cost spare strokes")
-    -- out of strokes: allowed shots = par + spare, ball at rest and not in
-    run.state, run.par, run.strokes = "playing", 4, 3
-    assertTrue(run:shotsAllowed() == 7, "allowed " .. run:shotsAllowed())
-    assertTrue(not run:checkOutOfStrokes(7, true, false), "ball still moving")
-    assertTrue(not run:checkOutOfStrokes(6, false, false), "a shot is left")
-    assertTrue(run:checkOutOfStrokes(7, false, false) and run.state == "over", "should be over")
+    -- way over par: still fine, just the base coins
+    run.state, run.par = "playing", 4
+    run:holeWon(15, Scoring.result(15, 4))
+    assertTrue(run.state == "reward" and run.coins == 10, "over par " .. run.coins)
     -- last hole -> complete
     local done = Run.new(1)
     done.hole = done.holes
@@ -290,11 +279,11 @@ test("run: a body or property goes to a slot, onto a ball, or replaces one; fusi
 end)
 
 test("run: start anywhere (lab), skip a hole, typical loadout", function()
-    local run = Run.new(9, { hole = 3, holes = 8, strokes = 2, coins = 50, balls = { "ice" }, mutations = { "bouncy" } })
-    assertTrue(run.hole == 3 and run.holes == 8 and run.strokes == 2 and run.coins == 50, "opts")
+    local run = Run.new(9, { hole = 3, holes = 8, coins = 50, balls = { "ice" }, mutations = { "bouncy" } })
+    assertTrue(run.hole == 3 and run.holes == 8 and run.coins == 50, "opts")
     assertTrue(Loadout.name(run.slots[1]) == "ICE + BOUNCY", "old-style opts fill the slots: " .. Loadout.name(run.slots[1]))
     run.par = 5
-    assertTrue(run:skip() and run.state == "reward" and run.strokes == 2, "skip counts as par")
+    assertTrue(run:skip() and run.state == "reward" and run.coins == 60, "skip counts as par")
     local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--slots", "heavy:ice,exploding" })
     assertTrue(opts.hole == 4 and opts.slots[1].body == "heavy" and opts.slots[2].props[1] == "explosive", "args")
     local sim = Run.simulateTo(9, 4, 6)

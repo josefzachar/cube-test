@@ -69,7 +69,7 @@ test("generator: gold veins in the rock by the chambers, never in designed cells
     local Generator = require("levelgen.generator")
     for seed = 1, 4 do
         local p = Run.holeParams(seed, 3)
-        assertTrue(p.goldVeins >= 2, "hole 3 should have veins")
+        p.goldVeins = 3
         local r = Generator.generate(p)
         local gold = 0
         for _, t in ipairs(r.grid.cells) do if t == T.GOLD then gold = gold + 1 end end
@@ -78,21 +78,51 @@ test("generator: gold veins in the rock by the chambers, never in designed cells
     end
 end)
 
-test("run: gold is coins, paid once per hole (a reset puts the ore back)", function()
+test("coins: the ball takes the coins it passes close to", function()
+    local Coins = require("src.coins")
+    local a = Arena.new(60, 30)
+    a:fill(1, 26, 58, 27, T.STONE)
+    a.level.coins = Coins.load({ { x = 200, y = 250 }, { x = 300, y = 248 }, { x = 400, y = 100 } })
+    local ball = a:addBall(8, 24)
+    ball:shoot({ x = 1, y = 0 }, 1000)
+    local got = 0
+    for _ = 1, 120 do
+        a:step()
+        got = got + Coins.collect(a.level, ball)
+    end
+    assertTrue(got == 2, "took " .. got .. " (2 on the way, 1 high above)")
+    assertTrue(a.level.coins[1].taken and not a.level.coins[3].taken, "which")
+end)
+
+test("generator: coins hang in open air, never in terrain, water or lava", function()
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    for seed = 1, 5 do
+        local r = Generator.generate(Run.holeParams(seed, 4))
+        assertTrue(#r.coins >= 6, "seed " .. seed .. ": only " .. #r.coins .. " coins")
+        for _, c in ipairs(r.coins) do
+            local gx, gy = math.floor(c.x / CS), math.floor(c.y / CS)
+            assertTrue(r.grid:get(gx, gy) == T.EMPTY, "coin in " .. tostring(r.grid:get(gx, gy)))
+        end
+        assertTrue(Run.new(seed):buildHole().coins ~= nil, "coins in the level data")
+    end
+end)
+
+test("run: picked up coins are paid once per hole (a reset puts them back)", function()
     local Run = require("levelgen.run")
     local Game = require("src.game")
     local run = Run.new(11)
     run:startHole()
     local coins = run.coins
-    Game.goldCollected = 4
+    Game.coinsCollected = 4
     run:update()
     assertTrue(run.coins == coins + 4, "gold not paid")
     Game.init(Game.MODES.PLAY, 1) -- reset: counter back to 0, ore back
     run:levelReset()
-    Game.goldCollected = 3
+    Game.coinsCollected = 3
     run:update()
     assertTrue(run.coins == coins + 4, "gold paid twice")
-    Game.goldCollected = 6
+    Game.coinsCollected = 6
     run:update()
     assertTrue(run.coins == coins + 6, "more gold than before the reset pays the difference")
     require("src.mutations").set({})

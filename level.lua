@@ -38,6 +38,7 @@ function Level.new(world, width, height)
     self.boulders = {} -- Array to store boulders
     self.barrels  = {} -- Array to store explosive barrels
     self.chests   = {} -- Treasure chests (src/chest.lua)
+    self.coins    = {} -- Coins to pick up (src/coins.lua)
     self.pendingBlasts = {} -- Explosions to apply to rigid bodies (see queueBlast)
     
     -- Performance optimization variables
@@ -554,8 +555,9 @@ function Level:draw(debug, noCull)
         end
     end
 
-    -- Draw chests
+    -- Draw chests and coins
     for _, chest in ipairs(self.chests) do chest:draw() end
+    require("src.coins").draw(self)
 
     -- Draw barrels
     if self.barrels then
@@ -752,6 +754,7 @@ function Level:clearAllCells()
     end
 
     self.chests = {}
+    self.coins = {}
     
     -- Reset per-type sparse cell sets and invalidate static canvas
     self.cellsByType      = {}

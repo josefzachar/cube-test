@@ -13,7 +13,7 @@
 -- prototype (levelgen/run.lua) in a new window.
 --
 -- RUN SETUP tab: jump into any moment of a run - pick the hole to start at,
--- strokes, coins, owned balls and mutations (or "typical loadout": what a
+-- coins and ball slots (or "typical loadout": what a
 -- player would have by then), and see the whole run's progression (every
 -- hole with its par, rooms and gates) at a glance. In the run, S skips a hole.
 --
@@ -40,7 +40,7 @@ local S = {
     message = nil,
     input = { mx = 0, my = 0, down = false, pressed = false, released = false },
     tab = "levels",
-    run = { seed = 1, holes = 6, hole = 1, strokes = Run.START_STROKES, coins = 0,
+    run = { seed = 1, holes = 6, hole = 1, coins = 0,
             slots = { { body = "standard", props = {} } }, previews = nil, previewKey = nil },
 }
 
@@ -97,8 +97,7 @@ local function startRun(setup)
         for i = 1, Loadout.SLOTS do
             if setup.slots[i] then slots[#slots + 1] = Loadout.toString(setup.slots[i]) end
         end
-        cmd = cmd .. string.format(" --holes %d --hole %d --strokes %d --coins %d", setup.holes, setup.hole,
-            setup.strokes, setup.coins)
+        cmd = cmd .. string.format(" --holes %d --hole %d --coins %d", setup.holes, setup.hole, setup.coins)
         if #slots > 0 then cmd = cmd .. " --slots " .. table.concat(slots, ",") end
     end
     os.execute(cmd .. " &")
@@ -131,7 +130,7 @@ end
 local function typicalLoadout()
     local R = S.run
     local run = Run.simulateTo(R.seed, R.hole, R.holes)
-    R.strokes, R.coins = run.strokes, run.coins
+    R.coins = run.coins
     R.slots = {}
     for i, spec in pairs(run.slots) do R.slots[i] = Loadout.copy(spec) end
     S.message = string.format("typical loadout for hole %d: holes 1-%d at par, a random pick after each", R.hole, R.hole - 1)
@@ -139,7 +138,7 @@ end
 
 local function freshRun()
     local R = S.run
-    R.hole, R.strokes, R.coins = 1, Run.START_STROKES, 0
+    R.hole, R.coins = 1, 0
     R.slots = { { body = "standard", props = {} } }
 end
 
@@ -198,7 +197,6 @@ local function drawRunTab()
     R.holes = v; R.hole = math.min(R.hole, R.holes); y = y + 40
     y = y + UI.header("Where you are", x, y, w)
     R.hole = UI.slider("hole", { label = "Start at hole", min = 1, max = R.holes, step = 1, hint = "or click a hole on the right" }, R.hole, x, y, w); y = y + 40
-    R.strokes = UI.slider("strokes", { label = "Spare strokes", min = 0, max = 20, step = 1, hint = "shots allowed over par (the run's health)" }, R.strokes, x, y, w); y = y + 40
     R.coins = UI.slider("coins", { label = "Coins", min = 0, max = 200, step = 5 }, R.coins, x, y, w); y = y + 40
     y = drawSlotEditor(R, x, y, w)
     if UI.button("Typical loadout for this hole", x, y, w, 30, { hint = "simulate holes before it at par with a random pick after each" }) then typicalLoadout() end

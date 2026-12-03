@@ -3,14 +3,13 @@
 --   love . --run [seed]        (or "START RUN" in the lab)
 --
 -- * 5 holes from the room generator, getting longer and gated
--- * spare strokes are the run's "health": every hole gives you its par plus
---   your spare strokes; shots over par cost spare strokes, shots under par
---   earn them back; the run is over when a hole uses par + spare shots and
---   the ball is still out
+-- * no shot limit: take as many shots as you need. Par only pays: a hole
+--   gives coins, more for shots under par (Scoring.coins)
+-- * coins hang around the holes (src/coins.lua): fly through them
 -- * your balls are SLOTS (src/loadout.lua, docs/BALL_SLOTS.md): 2 balls, each
 --   a body + up to 2 properties; you start with a standard ball
 -- * after each hole: coins (Scoring.coins) and a pick of 1 of 3 offers - a
---   new body, a property, or extra strokes; reroll for coins. A body or a
+--   new body or a property; reroll for coins. A body or a
 --   property has to go somewhere: a free slot, onto a ball (a property), or
 --   in place of a ball. FUSE (coins) makes one ball of two: the body of one,
 --   the properties of both, and frees a slot
@@ -30,12 +29,10 @@ local Run = {}
 Run.__index = Run
 
 Run.HOLES = 6               -- default number of holes (a run can set its own)
-Run.START_STROKES = 6       -- spare strokes at the start (shots allowed over par)
 Run.REROLL_COST = 10
-Run.EXTRA_STROKES = 3
 
 -- opts (all optional, for the lab: start anywhere in a run):
---   hole, holes, strokes, coins, slots = {specs}
+--   hole, holes, coins, slots = {specs}
 --   (old style: balls = {names} and mutations = {property ids} fill the slots)
 function Run.new(seed, opts)
     opts = opts or {}
@@ -44,7 +41,6 @@ function Run.new(seed, opts)
     self.rng = love.math.newRandomGenerator(self.seed)
     self.holes = opts.holes or Run.HOLES
     self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
-    self.strokes = opts.strokes or Run.START_STROKES
     self.coins = opts.coins or 0
     self.slots = {}
     for i, spec in ipairs(opts.slots or {}) do
@@ -64,7 +60,7 @@ function Run.new(seed, opts)
             end
         end
     end
-    self.state = "playing"   -- playing | reward | place | fuse | over | complete
+    self.state = "playing"   -- playing | reward | place | fuse | complete
     self.offers = nil
     self.last = nil          -- result of the last hole
     return self
@@ -84,8 +80,8 @@ function Run.holeParams(seed, i)
     -- the first hole is short, so make it count: its middle room has
     -- something to play with (pond, bunker, boulder, a wall to blow up)
     p.featureFirst = i == 1
-    -- gold to blast loose for coins (docs/BALL_SLOTS.md)
-    p.goldVeins = 1 + math.floor(i / 2)
+    -- coins hanging around the hole (src/coins.lua)
+    p.coins = 2 + i
     return p
 end
 
@@ -162,7 +158,7 @@ function Run:skip()
     return true
 end
 
--- Options from the command line: --hole N --holes N --strokes N --coins N
+-- Options from the command line: --hole N --holes N --coins N
 -- --slots heavy:ice+bouncy,standard   (or old style --balls a,b --mutations a,b)
 function Run.optsFromArgs(args)
     local opts = {}
@@ -175,7 +171,6 @@ function Run.optsFromArgs(args)
         local v = args[i + 1]
         if a == "--hole" then opts.hole = tonumber(v)
         elseif a == "--holes" then opts.holes = tonumber(v)
-        elseif a == "--strokes" then opts.strokes = tonumber(v)
         elseif a == "--coins" then opts.coins = tonumber(v)
         elseif a == "--slots" then
             opts.slots = {}
@@ -186,20 +181,12 @@ function Run.optsFromArgs(args)
     return opts
 end
 
--- Shots you may take on the current hole
-function Run:shotsAllowed()
-    return (self.par or 4) + self.strokes
-end
-
--- Finished the hole: over par costs spare strokes, under par earns them back;
--- coins; then offers (or the end)
+-- Finished the hole: coins (more under par); then offers (or the end)
 function Run:holeWon(shots, score)
-    local par = score and score.par or self.par or shots
-    self.strokes = math.max(0, self.strokes - (shots - par))
     local coins = score and score.coins or 10
     self.coins = self.coins + coins
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
-                  spare = par - shots, gold = self.goldThisHole or 0 }
+                  found = self.goldThisHole or 0 }
     if self.hole >= self.holes then
         self.state = "complete"
     else
@@ -208,16 +195,7 @@ function Run:holeWon(shots, score)
     end
 end
 
--- Out of strokes: the ball is at rest, not in the hole, and every allowed shot is used
-function Run:checkOutOfStrokes(shots, ballMoving, won)
-    if self.state == "playing" and not won and not ballMoving and shots >= self:shotsAllowed() then
-        self.state = "over"
-        return true
-    end
-    return false
-end
-
--- 3 different offers from: bodies no slot has, properties, extra strokes
+-- 3 different offers from: bodies no slot has, properties
 function Run:makeOffers()
     local pool = {}
     local haveBody = {}
@@ -228,7 +206,6 @@ function Run:makeOffers()
     for _, p in ipairs(Props.LIST) do
         pool[#pool + 1] = { kind = "prop", id = p.id }
     end
-    pool[#pool + 1] = { kind = "strokes", n = Run.EXTRA_STROKES }
     local offers, taken = {}, {}
     while #offers < 3 and #pool > 0 do
         local k = self.rng:random(1, #pool)
@@ -255,19 +232,14 @@ local function nextHole(self)
     self.state = "playing"
 end
 
--- Pick offer i. Strokes are taken at once; a body or property goes to the
--- "place" screen (where does it go?)
+-- Pick offer i: a body or property goes to the "place" screen (where does
+-- it go?)
 function Run:choose(i)
     if self.state ~= "reward" then return false end
     local o = self.offers and self.offers[i]
     if not o then return false end
-    if o.kind == "strokes" then
-        self.strokes = self.strokes + o.n
-        nextHole(self)
-    else
-        self.pending = o
-        self.state = "place"
-    end
+    self.pending = o
+    self.state = "place"
     return true
 end
 
@@ -434,9 +406,9 @@ end
 function Run:update()
     local Game = require("src.game")
     if self.state ~= "playing" or not Game.ball then return end
-    -- gold picked up in this hole is coins. A level reset puts the ore back:
-    -- only gold beyond what this hole already paid counts.
-    local gold = Game.goldCollected or 0
+    -- coins picked up in this hole. A level reset puts them back: only
+    -- coins beyond what this hole already paid count.
+    local gold = Game.coinsCollected or 0
     if gold > (self.goldThisHole or 0) then
         self.coins = self.coins + gold - (self.goldThisHole or 0)
         self.goldThisHole = gold
@@ -446,7 +418,6 @@ function Run:update()
         return
     end
     self.shotsTaken = Game.attempts
-    self:checkOutOfStrokes(Game.attempts, Game.ball.isLaunched, Game.ball.hasWon)
 end
 
 local fonts = {}
@@ -550,12 +521,11 @@ function Run:draw()
 
     -- run status line (under the shots counter)
     love.graphics.setFont(font(16))
-    local left = self:shotsAllowed() - (self.state == "playing" and (Game.attempts or 0) or 0)
     love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 34, 560, 24)
+    love.graphics.rectangle("fill", 0, 34, 420, 24)
     love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.print(string.format("RUN  hole %d/%d   shots left %d (par %d + spare %d)   coins %d    S: skip",
-        self.hole, self.holes, math.max(0, left), self.par or 0, self.strokes, self.coins), 6, 38)
+    love.graphics.print(string.format("RUN  hole %d/%d   par %d   coins %d    S: skip",
+        self.hole, self.holes, self.par or 0, self.coins), 6, 38)
 
     if self.state == "playing" then drawSlotBar() end
 
@@ -567,16 +537,12 @@ function Run:draw()
         local l = self.last
         if self.state == "reward" or self.state == "place" or self.state == "fuse" then
             title = string.format("HOLE %d CLEARED", self.hole)
-            sub = string.format("%d shots%s%s   +%d coins%s%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
+            sub = string.format("%d shots%s%s   +%d coins for the hole%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
                 l.term and ("  " .. l.term) or "", l.coins,
-                (l.gold or 0) > 0 and string.format(" (+%d gold found)", l.gold) or "",
-                l.spare > 0 and ("   +" .. l.spare .. " spare strokes") or (l.spare < 0 and ("   " .. l.spare .. " spare strokes") or ""))
-        elseif self.state == "complete" then
-            title = "RUN COMPLETE!"
-            sub = string.format("all %d holes - %d spare strokes left - %d coins.  N: new run", self.holes, self.strokes, self.coins)
+                (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "")
         else
-            title = "OUT OF STROKES"
-            sub = string.format("you reached hole %d of %d with %d coins.  N: new run", self.hole, self.holes, self.coins)
+            title = "RUN COMPLETE!"
+            sub = string.format("all %d holes - %d coins.  N: new run", self.holes, self.coins)
         end
         love.graphics.setColor(1, 0.85, 0.2, 1)
         love.graphics.printf(title, 0, sh / 2 - 190, sw, "center")
@@ -717,7 +683,7 @@ function Run:key(key)
         if i then self:pickListed(i) end
         if key == "backspace" then self:back() end
         return true
-    elseif self.state == "over" or self.state == "complete" then
+    elseif self.state == "complete" then
         if key == "n" then Run.start(os.time()) end
         return true
     end

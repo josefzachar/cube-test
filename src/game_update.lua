@@ -15,6 +15,7 @@ local Scoring = require("src.scoring")
 local Discoveries = require("src.discoveries")
 local Lava = require("src.lava")
 local Gold = require("src.gold")
+local Coins = require("src.coins")
 
 local GameUpdate = {}
 
@@ -108,9 +109,9 @@ function GameUpdate.update(Game, dt)
         end
 
         -- Gold nuggets the ball touches: coins
-        local gold = Gold.collect(Game.level, Game.ball)
+        local gold = Gold.collect(Game.level, Game.ball) + Coins.collect(Game.level, Game.ball)
         if gold > 0 then
-            Game.goldCollected = (Game.goldCollected or 0) + gold
+            Game.coinsCollected = (Game.coinsCollected or 0) + gold
             Sound.play("nice", 0.5, 1.3 + math.random() * 0.2)
         end
 
@@ -242,6 +243,7 @@ function GameUpdate.update(Game, dt)
     -- Update fire and smoke
     Fire.update(dt, Game.level)
     Gold.update(dt)
+    Coins.update(dt)
 
     -- Chest "new ball" banner
     Chest.updatePopup(dt)

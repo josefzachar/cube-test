@@ -32,6 +32,7 @@ function Export.toTable(grid, result, extra)
         boulders = result.boulders,
         barrels = result.barrels,
         chests = result.chests or {},
+        coins = result.coins or {},
         cells = cells,
     }
     for k, v in pairs(extra or {}) do data[k] = v end

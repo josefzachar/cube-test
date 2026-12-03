@@ -80,6 +80,12 @@ function Preview.draw(image, result, ox, oy, s, bot)
         love.graphics.rectangle("fill", x - 1 * s, y - 1.35 * s, 2 * s, 2.7 * s)
     end
 
+    love.graphics.setColor(1, 0.82, 0.2, 1)
+    for _, c in ipairs(result.coins or {}) do
+        local x, y = px(c.x, c.y)
+        love.graphics.circle("fill", x, y, math.max(1.5, 0.7 * s))
+    end
+
     local Chest = require("src.chest")
     for _, c in ipairs(result.chests or {}) do
         local x, y = px(c.x, c.y)

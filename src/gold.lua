@@ -4,7 +4,7 @@
 --   the explosive ball, blast on impact) and the bullet ball break it
 -- * broken ore turns into NUGGET cells that fall like sand
 -- * a ball that touches nuggets picks them up: 1 coin each
---   (Game.goldCollected; the run adds it to its coins)
+--   (Game.coinsCollected; the run adds it to its coins)
 
 local CellTypes = require("src.cell_types")
 local Events = require("src.events")

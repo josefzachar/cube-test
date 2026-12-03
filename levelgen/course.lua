@@ -73,6 +73,67 @@ function Course.placeGold(grid, keep, depth, rng, count, barrels)
     return placed
 end
 
+-- Coins: `groups` groups hanging in the air, each one of
+-- * an arc of up to 5 coins in open air (fly through it)
+-- * 3 coins a few cells above a lava pool
+-- * 1-2 coins right under the ceiling
+-- Never inside terrain, water or lava, nor next to the tee.
+function Course.placeCoins(grid, rng, groups, tee)
+    local coins = {}
+    if groups <= 0 then return coins end
+    local w, h = grid.w, grid.h
+    local taken = {}
+    local function clear(x, y)
+        for dy = -1, 1 do
+            for dx = -1, 1 do
+                if grid:get(x + dx, y + dy) ~= T.EMPTY then return false end
+            end
+        end
+        if tee and (x - tee.x) ^ 2 + (y - tee.y) ^ 2 < 36 then return false end
+        return not taken[y * w + x]
+    end
+    local function put(x, y)
+        taken[y * w + x] = true
+        coins[#coins + 1] = { x = (x + 0.5) * 10, y = (y + 0.5) * 10 }
+    end
+    -- open cells, lava surface, cells under a ceiling
+    local open, lava, ceiling = {}, {}, {}
+    for y = 2, h - 3 do
+        for x = 2, w - 3 do
+            local t = grid:get(x, y)
+            if t == T.EMPTY and clear(x, y) then
+                open[#open + 1] = { x, y }
+                if grid:isSolid(x, y - 2) then ceiling[#ceiling + 1] = { x, y } end
+            elseif t == T.LAVA and grid:get(x, y - 1) == T.EMPTY then
+                lava[#lava + 1] = { x, y }
+            end
+        end
+    end
+    if #open == 0 then return coins end
+    for _ = 1, groups do
+        local roll = rng:random()
+        if roll < 0.3 and #lava > 0 then
+            local c = lava[rng:random(1, #lava)]
+            local y = c[2] - rng:random(3, 5)
+            for k = -1, 1 do
+                if clear(c[1] + k * 3, y) then put(c[1] + k * 3, y) end
+            end
+        elseif roll < 0.5 and #ceiling > 0 then
+            local c = ceiling[rng:random(1, #ceiling)]
+            put(c[1], c[2])
+            if clear(c[1] + 3, c[2]) then put(c[1] + 3, c[2]) end
+        else
+            local c = open[rng:random(1, #open)]
+            local dir = rng:random() < 0.5 and -1 or 1
+            for k = -2, 2 do
+                local x, y = c[1] + k * 3 * dir, c[2] + math.floor(0.5 * k * k + 0.5)
+                if clear(x, y) then put(x, y) end
+            end
+        end
+    end
+    return coins
+end
+
 -- Which rooms, in order. Returns a list of {name, build}
 function Course.plan(rng, p)
     local count = p.roomCount or 5
@@ -281,6 +342,7 @@ function Course.generate(p)
     end
 
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
+    result.coins = Course.placeCoins(grid, rng, p.coins or 0, result.start)
 
     -- Balls: standard, plus gate balls not hidden in chests
     local balls = {}
