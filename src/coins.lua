@@ -11,6 +11,7 @@ local Coins = {}
 
 Coins.RADIUS = 7        -- drawn size
 Coins.PICK_RADIUS = 20  -- generous: brushing past is enough
+Coins.MAGNET_RANGE = 120
 
 function Coins.load(list)
     local coins = {}
@@ -27,6 +28,19 @@ function Coins.collect(level, ball)
     local r = Coins.PICK_RADIUS + ((ball.size or 20) - 20) / 2
     local r2 = r * r
     local n = 0
+    -- the magnet property pulls coins in from up to MAGNET_RANGE away
+    local magnet = ball.props and ball.props.magnet
+    local dt = love.timer.getDelta()
+    for _, c in ipairs(level.coins) do
+        if magnet and not c.taken then
+            local dx, dy = bx - c.x, by - c.y
+            local d = math.sqrt(dx * dx + dy * dy)
+            if d < Coins.MAGNET_RANGE and d > 1 then
+                local step = math.min(d, (Coins.MAGNET_RANGE - d + 60) * 4 * dt)
+                c.x, c.y = c.x + dx / d * step, c.y + dy / d * step
+            end
+        end
+    end
     for _, c in ipairs(level.coins) do
         if not c.taken and (c.x - bx) ^ 2 + (c.y - by) ^ 2 <= r2 then
             c.taken = true

@@ -63,6 +63,7 @@ end
 -- Status icons above the ball (screen-aligned, not rotated with the ball)
 function Ball:drawStatus()
     if not self.body or (self.scale and self.scale <= 0) then return end
+    if self.drawJump then self:drawJump() end
     local wet = self.wet or 0
     if wet <= 0 then return end
     local x, y = self.body:getPosition()

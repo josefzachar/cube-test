@@ -145,7 +145,8 @@ end
 -- The run's ball slots: a body and up to 2 properties each
 local BODY_SHORT = { standard = "Std", heavy = "Heavy", sticky = "Sticky", bullet = "Bullet", growing = "Grow" }
 local PROP_SHORT = { ice = "Ice", water = "Water", explosive = "Boom", spray = "Spray", bouncy = "Bouncy",
-                     sand_trail = "Sand", blast_impact = "Blast", digger = "Digger" }
+                     sand_trail = "Sand", blast_impact = "Blast", digger = "Digger", jump = "Jump",
+                     floaty = "Float", acid = "Acid", lava_trail = "Lava", magnet = "Magnet" }
 local function drawSlotEditor(R, x, y, w)
     for i = 1, Loadout.SLOTS do
         local spec = R.slots[i]
@@ -178,7 +179,7 @@ local function drawSlotEditor(R, x, y, w)
                     end
                 end
             end
-            y = y + 56
+            y = y + math.ceil(#Props.LIST / 4) * 26 + 4
         end
     end
     return y + 4
@@ -341,11 +342,11 @@ function Lab.run(args)
             UI.text("Mutations (every ball):", 14, 64, UI.COL.dim)
             mx = 14 + UI.font:getWidth("Mutations (every ball):") + 12
             for _, m in ipairs(Mutations.LIST) do
-                local w = UI.font:getWidth(m.name) + 24
+                local w = UI.font:getWidth(m.name) + 14
                 if UI.button(m.name, mx, 58, w, 26, { active = S.mutations[m.id], hint = m.text }) then
                     S.mutations[m.id] = not S.mutations[m.id] or nil
                 end
-                mx = mx + w + 8
+                mx = mx + w + 4
             end
         end
         if UI.hint() then UI.text(UI.hint(), mx + 10, 64, UI.COL.accent) end

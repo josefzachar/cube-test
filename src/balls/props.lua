@@ -47,6 +47,16 @@ Props.LIST = {
       mutation = true },
     { id = "digger",       name = "Digger",          text = "knocks out sand and dirt more easily",           color = { 0.7, 0.5, 0.3 },
       mutation = true },
+    { id = "jump",         name = "Double jump",     text = "click while it flies: one more kick, towards the click", color = { 0.6, 1.0, 0.6 },
+      module = "src.balls.props.jump", mutation = true },
+    { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 },
+      mutation = true },
+    { id = "acid",         name = "Acid",            text = "eats the sand and dirt it touches",              color = { 0.55, 1.0, 0.2 },
+      mutation = true },
+    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone)", color = { 1.0, 0.36, 0.06 },
+      mutation = true },
+    { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 },
+      mutation = true },
 }
 local byId = {}
 for i, p in ipairs(Props.LIST) do p.index = i; byId[p.id] = p end
@@ -91,6 +101,10 @@ function Props.apply(ball, id)
             end
         end
         m.apply(ball)
+    end
+    if id == "floaty" then
+        ball.body:setGravityScale(0.35)
+        ball.body:setLinearDamping(math.max(ball.body:getLinearDamping(), 0.35))
     end
     -- (after any fixture a property made)
     if ball.props.bouncy then
@@ -177,16 +191,48 @@ function Props.update(ball, dt, level)
     end
 
     if not ball.isLaunched then return end
-    if ball.props.sand_trail then
+    local trail = (ball.props.sand_trail and T.SAND) or (ball.props.lava_trail and T.LAVA)
+    if trail then
         ball.trailTimer = (ball.trailTimer or 0) - dt
         if ball.trailTimer <= 0 then
             local cx, cy = cellBehind(ball)
             if cx and level:getCellType(cx, cy) == T.EMPTY then
-                level:setCellType(cx, cy, T.SAND)
-                ball.trailTimer = 0.04
+                -- both trails: alternate
+                if ball.props.sand_trail and ball.props.lava_trail then
+                    ball.trailFlip = not ball.trailFlip
+                    trail = ball.trailFlip and T.LAVA or T.SAND
+                end
+                ball.trailTimer = trail == T.LAVA and 0.06 or 0.04
+                -- an icy ball cools its own lava at once: a stone trail
+                if trail == T.LAVA and ball.props.ice then
+                    trail = T.STONE
+                    Events.emit("lava_cooled")
+                end
+                level:setCellType(cx, cy, trail)
             end
         end
     end
+    if ball.props.acid then Props.dissolve(ball, level) end
+end
+
+-- Acid: the sand and dirt right around the ball dissolve (a few cells a frame,
+-- with a puff of smoke), so it eats its way through
+Props.ACID_PER_FRAME = 3
+local ACID = { [T.SAND] = true, [T.DIRT] = true }
+function Props.dissolve(ball, level)
+    local x, y = ball.body:getPosition()
+    local r = (ball.size or 20) / 2 + CS * 0.8
+    local n = 0
+    for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do
+        for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
+            if n < Props.ACID_PER_FRAME and ACID[level:getCellType(gx, gy)] then
+                level:setCellType(gx, gy, T.EMPTY)
+                if math.random() < 0.3 then require("src.fire").createSmoke(level, gx, gy) end
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then Events.emit("acid_ate") end
 end
 
 return Props

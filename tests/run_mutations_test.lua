@@ -94,6 +94,74 @@ test("sand trail / water: the ball leaves material behind in flight", function()
     end
 end)
 
+test("double jump: one kick towards the click per shot", function()
+    local Props = require("src.balls.props")
+    local a = Arena.new(80, 50)
+    a:fill(1, 45, 78, 47, T.STONE)
+    local ball = a:addBall(10, 40)
+    Props.apply(ball, "jump")
+    assertTrue(not ball:onAirClick(500, 100), "no jump before the shot")
+    ball:shoot({ x = 1, y = 0 }, 800)
+    a:run(5)
+    local bx, by = ball.body:getPosition()
+    assertTrue(ball:onAirClick(bx, by - 200), "jump")
+    a:run(1)
+    local _, vy = ball.body:getLinearVelocity()
+    assertTrue(vy < -100, "kicked up: vy " .. vy)
+    assertTrue(not ball:onAirClick(bx, by - 200), "only one jump per shot")
+end)
+
+test("floaty falls slower; acid eats dirt it flies through; lava trail (+ ice = stone)", function()
+    local Props = require("src.balls.props")
+    local a = Arena.new(80, 60)
+    local heavyFall = a:addBall(20, 5)
+    local floaty = Balls.createBall(a.world, 400, 55)
+    Props.apply(floaty, "floaty")
+    a:run(30)
+    local _, y1 = heavyFall.body:getPosition()
+    local _, y2 = floaty.body:getPosition()
+    assertTrue(y2 - 55 < (y1 - 55) * 0.6, "floaty fell " .. (y2 - 55) .. " vs " .. (y1 - 55))
+
+    local b = Arena.new(80, 40)
+    b:fill(1, 36, 78, 38, T.STONE)
+    b:fill(30, 20, 34, 35, T.DIRT) -- a dirt wall
+    local dirt = b:count(T.DIRT)
+    local acid = b:addBall(10, 33)
+    Props.apply(acid, "acid")
+    acid:shoot({ x = 1, y = 0 }, 900)
+    b:run(90)
+    assertTrue(b:count(T.DIRT) < dirt - 5, "acid ate " .. (dirt - b:count(T.DIRT)))
+
+    for _, withIce in ipairs({ false, true }) do
+        local c = Arena.new(80, 50)
+        c:fill(1, 45, 78, 47, T.STONE)
+        local ball = c:addBall(10, 40)
+        Props.apply(ball, "lava_trail")
+        if withIce then Props.apply(ball, "ice") end
+        local stone = c:count(T.STONE)
+        ball:shoot({ x = 0.8, y = -0.6 }, 1500)
+        c:run(25)
+        if withIce then
+            assertTrue(c:count(T.STONE) > stone, "ice should turn the trail to stone")
+        else
+            assertTrue(c:count(T.LAVA) >= 3, "lava trail " .. c:count(T.LAVA))
+        end
+    end
+end)
+
+test("magnet pulls coins in", function()
+    local Props = require("src.balls.props")
+    local Coins = require("src.coins")
+    local a = Arena.new(40, 30)
+    local ball = a:addBall(20, 15)
+    ball.body:setGravityScale(0)
+    Props.apply(ball, "magnet")
+    a.level.coins = Coins.load({ { x = 205 + 90, y = 155 } })
+    local got = 0
+    for _ = 1, 60 do got = got + Coins.collect(a.level, ball); a:step() end
+    assertTrue(got == 1, "magnet coin not taken")
+end)
+
 test("blast on impact: a hard hit blows a crater into dirt", function()
     local function removed(list)
         local n

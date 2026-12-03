@@ -332,6 +332,12 @@ function GameInput.handleMousePressed(Game, x, y, button)
     -- Convert screen coordinates to game coordinates
     local gameX, gameY = GameInput.screenToGameCoords(x, y)
 
+    -- A ball that can do something in the air (double jump) gets the click
+    if Game.ball and Game.ball.isLaunched and Game.ball.onAirClick then
+        local wx, wy = GameInput.screenToGameCoords(x, y)
+        if Game.ball:onAirClick(wx, wy) then return end
+    end
+
     -- Otherwise, let the input system handle it with converted coordinates
     if Game.input and Game.input.handleMousePressed then
         if Game.input:handleMousePressed(button, Game.ball, gameX, gameY) then
