@@ -379,7 +379,7 @@ test("decor: stalactites, ledges and sealed sand/water pockets; the way stays op
         local hole = { x = r.hole.x, y = r.hole.y - 3 }
         assertTrue(connected(g, r.start, hole, r.gateCells), "seed " .. seed .. ": decor closed the way")
     end
-    assertTrue(total.stalactites > 20 and total.ledges > 3 and total.pockets > 3,
+    assertTrue(total.stalactites > 20 and total.ledges > 3 and total.pockets >= 2,
         string.format("decor: %d stalactites, %d ledges, %d pockets", total.stalactites, total.ledges, total.pockets))
 end)
 

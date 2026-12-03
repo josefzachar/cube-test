@@ -2,6 +2,7 @@
 --
 -- After the rooms are pasted (levelgen/course.lua), before rock near the
 -- chambers turns to dirt:
+-- * uneven walls and ceilings (dents and bumps along noise)
 -- * stalactites hanging from high ceilings
 -- * rocks and small sand piles on the floors
 -- * ledges in big open chambers (something to bank off, land on, hide coins on)
@@ -29,6 +30,60 @@ local function runUp(grid, x, y, max)
     local n = 0
     while n < max and grid:get(x, y - n) == T.EMPTY do n = n + 1 end
     return n
+end
+
+local function rockAt(grid, x, y)
+    local t = grid:get(x, y)
+    return t == T.STONE or t == T.DIRT
+end
+
+-- Make the chambers' walls and ceilings uneven. A rock cell with air below
+-- (ceiling) or beside it (wall), but not above (floor), may be carved out
+-- where the noise is high, if there is rock behind it; an air cell under a
+-- ceiling or beside a wall may be filled where the noise is low, if there
+-- is still room past it. Two rounds, so dents and bumps can be 2 deep.
+function Decor.roughen(grid, keep, avoid, rng, amount)
+    local w, h = grid.w, grid.h
+    local seed = rng:random() * 100
+    local changed = 0
+    local function ok(x, y) return not keep[y * w + x + 1] and not avoid[y * w + x] end
+    for round = 1, 2 do
+        local carve, fill = {}, {}
+        local cut = 0.72 + 0.08 * round - 0.12 * amount
+        local grow = 0.28 - 0.08 * round + 0.12 * amount
+        for y = 3, h - 4 do
+            for x = 3, w - 4 do
+                local n = love.math.noise(x * 0.17 + seed, y * 0.17 + seed * 0.5)
+                local t = grid:get(x, y)
+                if (t == T.STONE or t == T.DIRT) and ok(x, y) and not isOpen(grid:get(x, y - 1)) then
+                    if n > cut then
+                        if isOpen(grid:get(x, y + 1)) and rockAt(grid, x, y - 1) and rockAt(grid, x, y - 2) then
+                            carve[#carve + 1] = { x, y } -- dent in a ceiling
+                        elseif isOpen(grid:get(x - 1, y)) and rockAt(grid, x + 1, y) and rockAt(grid, x + 2, y)
+                               and not isOpen(grid:get(x, y + 1)) then
+                            carve[#carve + 1] = { x, y } -- dent in a wall (left side open)
+                        elseif isOpen(grid:get(x + 1, y)) and rockAt(grid, x - 1, y) and rockAt(grid, x - 2, y)
+                               and not isOpen(grid:get(x, y + 1)) then
+                            carve[#carve + 1] = { x, y }
+                        end
+                    end
+                elseif isOpen(t) and ok(x, y) and n < grow then
+                    if rockAt(grid, x, y - 1) and runDown(grid, x, y, 9) >= 9 then
+                        fill[#fill + 1] = { x, y } -- bump under a ceiling
+                    elseif rockAt(grid, x - 1, y) and not rockAt(grid, x, y + 1) and isOpen(grid:get(x + 1, y))
+                           and isOpen(grid:get(x + 2, y)) and isOpen(grid:get(x + 3, y)) and isOpen(grid:get(x + 4, y)) then
+                        fill[#fill + 1] = { x, y } -- bump out of a wall
+                    elseif rockAt(grid, x + 1, y) and not rockAt(grid, x, y + 1) and isOpen(grid:get(x - 1, y))
+                           and isOpen(grid:get(x - 2, y)) and isOpen(grid:get(x - 3, y)) and isOpen(grid:get(x - 4, y)) then
+                        fill[#fill + 1] = { x, y }
+                    end
+                end
+            end
+        end
+        for _, c in ipairs(carve) do grid:set(c[1], c[2], T.EMPTY); changed = changed + 1 end
+        for _, c in ipairs(fill) do grid:set(c[1], c[2], T.STONE); changed = changed + 1 end
+    end
+    return changed
 end
 
 function Decor.apply(grid, keep, rng, p, result)
@@ -61,6 +116,10 @@ function Decor.apply(grid, keep, rng, p, result)
             for dx = -1, 1 do avoid[(y + dy) * w + x + dx] = true end
         end
     end
+
+    -- Rough walls and ceilings: dents into the rock and bumps out of it
+    -- along smooth noise (floors stay as they are: the ball rolls there)
+    stats.rough = Decor.roughen(grid, keep, avoid, rng, amount)
 
     for y = 2, h - 3 do
         for x = 2, w - 3 do
