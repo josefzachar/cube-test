@@ -87,8 +87,8 @@ function Decor.roughen(grid, keep, avoid, rng, amount)
 end
 
 -- The rock around the chambers, after the decorations:
--- * dirt near the chambers, 2-6 cells deep along smooth noise, and dirt
---   patches deeper in the rock (only stone that isn't designed)
+-- * dirt near the chambers, 2-5 cells deep along smooth noise (only stone
+--   that isn't designed)
 -- * now and then a sealed crevice deep in the rock: a jagged crack 1-2
 --   cells wide that no way leads to. Some hold a coin - for a ghost, a
 --   digger or a blast to get.
@@ -102,9 +102,8 @@ function Decor.underground(grid, keep, rng, p, result)
     for i = 1, w * h do
         if cells[i] == T.STONE and not keep[i] and depth[i] then
             local x, y = (i - 1) % w, math.floor((i - 1) / w)
-            local band = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 5) -- 2..6
-            local patch = depth[i] > 3 and love.math.noise(x * 0.045 - seed, y * 0.06 + seed * 0.7) > 0.66
-            if depth[i] <= band or patch then
+            local band = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4) -- 2..5
+            if depth[i] <= band then
                 cells[i] = T.DIRT
                 stats.dirt = stats.dirt + 1
             end

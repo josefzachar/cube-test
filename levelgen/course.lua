@@ -336,7 +336,7 @@ function Course.generate(p)
     -- Stalactites, rocks, sand piles, ledges (levelgen/decor.lua)
     result.decor = require("levelgen.decor").apply(grid, keep, rng, p, result)
 
-    -- Rock near the chambers becomes dirt (2-6 cells deep), dirt patches,
+    -- Rock near the chambers becomes dirt (2-5 cells deep),
     -- sealed crevices (some with a coin); designed cells stay
     local secret = {}
     local under, depth = require("levelgen.decor").underground(grid, keep, rng, p, { rooms = result.rooms, coins = secret })
