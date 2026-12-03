@@ -1,0 +1,178 @@
+-- src/loadout.lua - The balls a run gives you: a few slots, each a ball
+-- spec = a body + up to MAX_PROPS properties (see src/balls/props.lua and
+-- docs/BALL_SLOTS.md). Plain data, no physics: the run keeps the slots, the
+-- game builds the ball from a spec (Balls.createSpec).
+--
+--   spec = { body = "standard" | "heavy" | "sticky" | "bullet" | "growing",
+--            props = { property ids } }
+
+local Props = require("src.balls.props")
+
+local Loadout = {}
+
+Loadout.SLOTS = 2
+Loadout.MAX_PROPS = 2
+Loadout.FUSE_COST = 15
+
+Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing" }
+local IS_BODY = {}
+for _, b in ipairs(Loadout.BODIES) do IS_BODY[b] = true end
+
+-- The game's ball names (levels, chests, gates, the bot) as specs
+Loadout.FROM_NAME = {
+    standard = { body = "standard" }, heavy = { body = "heavy" }, sticky = { body = "sticky" },
+    bullet = { body = "bullet" }, growing = { body = "growing" },
+    ice = { body = "standard", props = { "ice" } }, water = { body = "standard", props = { "water" } },
+    exploding = { body = "standard", props = { "explosive" } }, spraying = { body = "standard", props = { "spray" } },
+}
+Loadout.NAMES = { "standard", "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
+
+Loadout.BODY_COLORS = {
+    standard = { 1, 1, 1 }, heavy = { 0.6, 0.6, 0.8 }, sticky = { 0.3, 0.8, 0.3 },
+    bullet = { 0.55, 0.55, 0.6 }, growing = { 0.5, 1.0, 0.1 },
+}
+
+function Loadout.copy(spec)
+    if not spec then return nil end
+    local props = {}
+    for i, p in ipairs(spec.props or {}) do props[i] = p end
+    return { body = spec.body or "standard", props = props }
+end
+
+function Loadout.fromName(name)
+    return Loadout.copy(Loadout.FROM_NAME[name])
+end
+
+function Loadout.isBody(id) return IS_BODY[id] == true end
+
+function Loadout.hasProp(spec, id)
+    for _, p in ipairs(spec.props or {}) do if p == id then return true end end
+    return false
+end
+
+-- Can property `id` be added? Returns ok, reason
+function Loadout.canAddProp(spec, id)
+    if Loadout.hasProp(spec, id) then return false, "already has it" end
+    if #(spec.props or {}) >= Loadout.MAX_PROPS then return false, "full (" .. Loadout.MAX_PROPS .. " properties)" end
+    return true
+end
+
+-- A copy of spec with property id added (props kept in Props.LIST order)
+function Loadout.withProp(spec, id)
+    local s = Loadout.copy(spec)
+    s.props[#s.props + 1] = id
+    table.sort(s.props, function(a, b) return Props.byId[a].index < Props.byId[b].index end)
+    return s
+end
+
+-- "HEAVY + ICE", "ICE" (a standard ball with ice), "STANDARD"
+function Loadout.name(spec)
+    if not spec then return "-" end
+    local parts = {}
+    if spec.body ~= "standard" or #(spec.props or {}) == 0 then parts[1] = string.upper(spec.body) end
+    for _, p in ipairs(spec.props or {}) do parts[#parts + 1] = string.upper(Props.byId[p].name) end
+    return table.concat(parts, " + ")
+end
+
+function Loadout.color(spec)
+    if spec and spec.props and spec.props[1] then return Props.byId[spec.props[1]].color end
+    return Loadout.BODY_COLORS[spec and spec.body or "standard"]
+end
+
+-- Does the ball do what the game's ball `name` does (a gate that needs the
+-- ice ball is opened by anything with "ice")?
+function Loadout.satisfies(spec, name)
+    local need = Loadout.FROM_NAME[name]
+    if not (spec and need) then return false end
+    if need.body ~= "standard" and spec.body ~= need.body then return false end
+    for _, p in ipairs(need.props or {}) do
+        if not Loadout.hasProp(spec, p) then return false end
+    end
+    return true
+end
+
+-- name -> true for every game ball some slot can stand in for
+function Loadout.names(slots)
+    local set = { standard = true }
+    for _, spec in pairs(slots) do
+        for _, n in ipairs(Loadout.NAMES) do
+            if Loadout.satisfies(spec, n) then set[n] = true end
+        end
+    end
+    return set
+end
+
+-- Fuse two balls: the body of `keep`, the properties of both.
+-- Returns the spec, or nil and why not.
+function Loadout.fuse(keep, other)
+    local s = Loadout.copy(keep)
+    for _, p in ipairs(other.props or {}) do
+        if not Loadout.hasProp(s, p) then
+            if #s.props >= Loadout.MAX_PROPS then
+                return nil, "too many properties (max " .. Loadout.MAX_PROPS .. ")"
+            end
+            s = Loadout.withProp(s, p)
+        end
+    end
+    return s
+end
+
+-- "heavy:ice+bouncy" <-> spec (command line, lab)
+function Loadout.toString(spec)
+    local s = spec.body
+    if #(spec.props or {}) > 0 then s = s .. ":" .. table.concat(spec.props, "+") end
+    return s
+end
+
+function Loadout.parse(str)
+    local body, rest = str:match("^([%w_]+):?(.*)$")
+    if not body then return nil end
+    if not IS_BODY[body] then
+        -- a game ball name ("ice") is fine too
+        local s = Loadout.fromName(body)
+        if not s then return nil end
+        body = s.body
+        rest = table.concat(s.props, "+") .. (rest ~= "" and ("+" .. rest) or "")
+    end
+    local spec = { body = body, props = {} }
+    for id in rest:gmatch("[^+]+") do
+        id = Props.resolve(id)
+        if id and Loadout.canAddProp(spec, id) then spec = Loadout.withProp(spec, id) end
+    end
+    return spec
+end
+
+---------------------------------------------------------------------------
+-- In the game (a run's hole): Game.session.slots, Game.session.slot,
+-- Game.session.chestBall (a ball from a chest, for this hole only)
+---------------------------------------------------------------------------
+
+-- The balls to pick from in this hole: the slots, then the chest's ball
+function Loadout.gameBalls(Game)
+    local s = Game.session
+    if not (s and s.slots) then return nil end
+    local list = {}
+    for i = 1, Loadout.SLOTS do if s.slots[i] then list[#list + 1] = { spec = s.slots[i], index = i } end end
+    if s.chestBall then list[#list + 1] = { spec = s.chestBall, index = "chest" } end
+    return list
+end
+
+-- Switch the ball to slot i (a number, or "chest"); only while the ball is
+-- at rest unless force. Returns true if switched.
+function Loadout.selectSlot(Game, i, force)
+    local s = Game.session
+    if not (s and s.slots and Game.ball and Game.ball.body) then return false end
+    local spec = i == "chest" and s.chestBall or s.slots[i]
+    if not spec then return false end
+    if not force and (Game.ball.isLaunched or Game.ball.hasWon) then return false end
+    local Balls = require("src.balls")
+    local newBall = Balls.changeToSpec(Game.ball, Game.world, spec)
+    Game.ball.body:destroy()
+    Game.ball = newBall
+    Game.ball.body:setUserData(Game.ball)
+    Game.currentBallType = newBall.ballType
+    s.slot = i
+    return true
+end
+
+return Loadout

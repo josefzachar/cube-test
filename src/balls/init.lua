@@ -93,4 +93,48 @@ end
 
 function Balls.has(ball, id) return Props.has(ball, id) end
 
+-- Body names (src/loadout.lua specs) -> types
+Balls.BODY_TYPES = {
+    standard = TYPES.STANDARD, heavy = TYPES.HEAVY, sticky = TYPES.STICKY,
+    bullet = TYPES.BULLET, growing = TYPES.GROWING_BALL,
+}
+
+-- The preset that is exactly this spec, if any
+local function presetFor(spec)
+    local body = Balls.BODY_TYPES[spec.body]
+    local props = spec.props or {}
+    for ballType, preset in pairs(PRESETS) do
+        local pp = preset.props or {}
+        if preset.body == body and #pp == #props then
+            local same = true
+            for i = 1, #pp do if pp[i] ~= props[i] then same = false end end
+            if same then return ballType end
+        end
+    end
+end
+
+-- A ball from a spec {body = "heavy", props = {"ice"}} (src/loadout.lua).
+-- A spec that is a preset makes exactly that ball; otherwise the body with
+-- the properties (ballType = the body's type).
+function Balls.createSpec(world, x, y, spec)
+    local preset = presetFor(spec)
+    if preset then return Balls.createBall(world, x, y, preset) end
+    local bodyType = Balls.BODY_TYPES[spec.body] or TYPES.STANDARD
+    local ball = Balls.createBall(world, x, y, bodyType)
+    for _, id in ipairs(spec.props or {}) do Props.apply(ball, id) end
+    return ball
+end
+
+-- Replace a ball by one made from a spec, at the same place and speed
+function Balls.changeToSpec(ball, world, spec)
+    local x, y = ball.body:getPosition()
+    local vx, vy = ball.body:getLinearVelocity()
+    local newBall = Balls.createSpec(world, x, y, spec)
+    newBall.body:setAngle(ball.body:getAngle())
+    newBall.body:setLinearVelocity(vx, vy)
+    newBall.body:setAngularVelocity(ball.body:getAngularVelocity())
+    newBall.isLaunched = ball.isLaunched
+    return newBall
+end
+
 return Balls

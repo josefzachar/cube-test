@@ -1,6 +1,6 @@
 # Míčky: tělo + vlastnosti, sloty, fúze, mince
 
-Návrh z 2026-12-03. Stav: krok 1 hotový, kroky 2–4 čekají.
+Návrh z 2026-12-03. Stav: kroky 1 a 2 hotové, 3–4 čekají.
 
 ## Proč
 
@@ -52,6 +52,8 @@ měnu, aby se hráč nebál utrácet.
 ## Pořadí
 
 1. ✅ Sjednotit míčky a mutace (tělo + vlastnosti).
-2. Sloty, zahazování a fúze v runu; brány podle vlastností; bot hraje se sloty.
+2. ✅ Sloty, zahazování a fúze v runu (`src/loadout.lua`, `levelgen/run.lua`); brány
+   a truhly berou míček podle toho, co umí (`Loadout.satisfies`). Bot v labu
+   zatím zkouší míčky podle jmen (stačí, par v runu je odhad).
 3. Zlato a mince v úrovních.
 4. Obchod a bonusy za triky.

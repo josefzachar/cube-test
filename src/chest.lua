@@ -142,7 +142,25 @@ function Chest.grant(chest)
     local Balls = require("src.balls")
     local Game = require("src.game")
     local name, isNew
-    if Game.session then
+    if Game.session and Game.session.slots then
+        -- a run's hole: the chest's ball is yours for this hole (an extra slot)
+        local Loadout = require("src.loadout")
+        name = chest.ball
+        if not name then
+            local missing = {}
+            for _, b in ipairs(Progress.BALL_NAMES) do
+                if b ~= "standard" and not Loadout.names(Game.session.slots)[b] then missing[#missing + 1] = b end
+            end
+            name = #missing > 0 and missing[math.random(1, #missing)] or "heavy"
+        end
+        chest.content = name
+        Game.session.chestBall = Loadout.fromName(name)
+        Game.session.owned[name] = true
+        Chest.popup = { text = "BALL FOR THIS HOLE: " .. Loadout.name(Game.session.chestBall) .. "  (key 3)",
+                        color = Chest.BALL_COLORS[name] or { 1, 1, 1 }, time = 0 }
+        require("src.sound").playNice()
+        return
+    elseif Game.session then
         -- lab / run: the ball is yours for this level / run, nothing is saved
         name = chest.ball
         if not name then

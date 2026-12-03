@@ -26,8 +26,9 @@ local UI = require("levelgen.ui")
 
 local Mutations = require("src.mutations")
 local Run = require("levelgen.run")
+local Loadout = require("src.loadout")
+local Props = require("src.balls.props")
 
-local BALL_NAMES = { "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
 
 local Lab = {}
 
@@ -39,8 +40,8 @@ local S = {
     message = nil,
     input = { mx = 0, my = 0, down = false, pressed = false, released = false },
     tab = "levels",
-    run = { seed = 1, holes = 6, hole = 1, strokes = Run.START_STROKES, coins = 0, balls = {},
-            previews = nil, previewKey = nil },
+    run = { seed = 1, holes = 6, hole = 1, strokes = Run.START_STROKES, coins = 0,
+            slots = { { body = "standard", props = {} } }, previews = nil, previewKey = nil },
 }
 
 local TOP = 96
@@ -92,13 +93,13 @@ local function startRun(setup)
     local seed = setup and setup.seed or os.time()
     local cmd = string.format('"%s" "%s" --run %d', exe, love.filesystem.getSource(), seed)
     if setup then
-        local balls, muts = {}, {}
-        for _, b in ipairs(BALL_NAMES) do if setup.balls[b] then balls[#balls + 1] = b end end
-        for _, m in ipairs(Mutations.LIST) do if S.mutations[m.id] then muts[#muts + 1] = m.id end end
+        local slots = {}
+        for i = 1, Loadout.SLOTS do
+            if setup.slots[i] then slots[#slots + 1] = Loadout.toString(setup.slots[i]) end
+        end
         cmd = cmd .. string.format(" --holes %d --hole %d --strokes %d --coins %d", setup.holes, setup.hole,
             setup.strokes, setup.coins)
-        if #balls > 0 then cmd = cmd .. " --balls " .. table.concat(balls, ",") end
-        if #muts > 0 then cmd = cmd .. " --mutations " .. table.concat(muts, ",") end
+        if #slots > 0 then cmd = cmd .. " --slots " .. table.concat(slots, ",") end
     end
     os.execute(cmd .. " &")
     S.message = setup and string.format("run %d started at hole %d/%d in a new window", seed, setup.hole, setup.holes)
@@ -131,17 +132,57 @@ local function typicalLoadout()
     local R = S.run
     local run = Run.simulateTo(R.seed, R.hole, R.holes)
     R.strokes, R.coins = run.strokes, run.coins
-    R.balls = {}
-    for b in pairs(run.owned) do if b ~= "standard" then R.balls[b] = true end end
-    S.mutations = {}
-    for m in pairs(run.mutations) do S.mutations[m] = true end
+    R.slots = {}
+    for i, spec in pairs(run.slots) do R.slots[i] = Loadout.copy(spec) end
     S.message = string.format("typical loadout for hole %d: holes 1-%d at par, a random pick after each", R.hole, R.hole - 1)
 end
 
 local function freshRun()
     local R = S.run
-    R.hole, R.strokes, R.coins, R.balls = 1, Run.START_STROKES, 0, {}
-    S.mutations = {}
+    R.hole, R.strokes, R.coins = 1, Run.START_STROKES, 0
+    R.slots = { { body = "standard", props = {} } }
+end
+
+-- The run's ball slots: a body and up to 2 properties each
+local BODY_SHORT = { standard = "Std", heavy = "Heavy", sticky = "Sticky", bullet = "Bullet", growing = "Grow" }
+local PROP_SHORT = { ice = "Ice", water = "Water", explosive = "Boom", spray = "Spray", bouncy = "Bouncy",
+                     sand_trail = "Sand", blast_impact = "Blast", digger = "Digger" }
+local function drawSlotEditor(R, x, y, w)
+    for i = 1, Loadout.SLOTS do
+        local spec = R.slots[i]
+        UI.text(string.format("Ball %d: %s", i, spec and Loadout.name(spec) or "(empty)"), x, y + 4, UI.COL.header)
+        if i > 1 then
+            if UI.button(spec and "remove" or "add", x + w - 70, y, 70, 22) then
+                R.slots[i] = not spec and { body = "standard", props = {} } or nil
+            end
+        end
+        y = y + 26
+        if spec then
+            local bw = (w - 4 * 4) / 5
+            for k, b in ipairs(Loadout.BODIES) do
+                if UI.button(BODY_SHORT[b], x + (k - 1) * (bw + 4), y, bw, 22, { active = spec.body == b }) then
+                    spec.body = b
+                end
+            end
+            y = y + 26
+            local pw = (w - 3 * 4) / 4
+            for k, p in ipairs(Props.LIST) do
+                local px, py = x + ((k - 1) % 4) * (pw + 4), y + math.floor((k - 1) / 4) * 26
+                local on = Loadout.hasProp(spec, p.id)
+                if UI.button(PROP_SHORT[p.id] or p.name, px, py, pw, 22, { active = on, hint = p.text }) then
+                    if on then
+                        for j, q in ipairs(spec.props) do if q == p.id then table.remove(spec.props, j) end end
+                    elseif Loadout.canAddProp(spec, p.id) then
+                        R.slots[i] = Loadout.withProp(spec, p.id)
+                    else
+                        S.message = "a ball has at most " .. Loadout.MAX_PROPS .. " properties"
+                    end
+                end
+            end
+            y = y + 56
+        end
+    end
+    return y + 4
 end
 
 local function drawRunTab()
@@ -159,14 +200,7 @@ local function drawRunTab()
     R.hole = UI.slider("hole", { label = "Start at hole", min = 1, max = R.holes, step = 1, hint = "or click a hole on the right" }, R.hole, x, y, w); y = y + 40
     R.strokes = UI.slider("strokes", { label = "Spare strokes", min = 0, max = 20, step = 1, hint = "shots allowed over par (the run's health)" }, R.strokes, x, y, w); y = y + 40
     R.coins = UI.slider("coins", { label = "Coins", min = 0, max = 200, step = 5 }, R.coins, x, y, w); y = y + 40
-    UI.text("Balls owned (standard always):", x, y + 4, UI.COL.dim); y = y + 24
-    for i, b in ipairs(BALL_NAMES) do
-        local bx = x + ((i - 1) % 2) * 150
-        local on = UI.toggle({ label = b }, R.balls[b] == true, bx, y, 140)
-        R.balls[b] = on or nil
-        if i % 2 == 0 then y = y + 28 end
-    end
-    UI.text("Mutations: the toggles at the top", x, y + 6, UI.COL.dim); y = y + 30
+    y = drawSlotEditor(R, x, y, w)
     if UI.button("Typical loadout for this hole", x, y, w, 30, { hint = "simulate holes before it at par with a random pick after each" }) then typicalLoadout() end
     y = y + 38
     if UI.button("Fresh run (hole 1)", x, y, w, 30) then freshRun() end
@@ -303,15 +337,18 @@ function Lab.run(args)
                      { active = S.allBalls }) then
             S.allBalls = not S.allBalls
         end
-        -- mutation toggles for the level you open
-        UI.text("Mutations:", 14, 64, UI.COL.dim)
-        local mx = 90
-        for _, m in ipairs(Mutations.LIST) do
-            local w = UI.font:getWidth(m.name) + 24
-            if UI.button(m.name, mx, 58, w, 26, { active = S.mutations[m.id], hint = m.text }) then
-                S.mutations[m.id] = not S.mutations[m.id] or nil
+        -- mutation toggles for the level you open (a run has its ball slots instead)
+        local mx = 14
+        if S.tab == "levels" then
+            UI.text("Mutations (every ball):", 14, 64, UI.COL.dim)
+            mx = 14 + UI.font:getWidth("Mutations (every ball):") + 12
+            for _, m in ipairs(Mutations.LIST) do
+                local w = UI.font:getWidth(m.name) + 24
+                if UI.button(m.name, mx, 58, w, 26, { active = S.mutations[m.id], hint = m.text }) then
+                    S.mutations[m.id] = not S.mutations[m.id] or nil
+                end
+                mx = mx + w + 8
             end
-            mx = mx + w + 8
         end
         if UI.hint() then UI.text(UI.hint(), mx + 10, 64, UI.COL.accent) end
         UI.endFrame()

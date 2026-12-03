@@ -7,9 +7,15 @@
 --   your spare strokes; shots over par cost spare strokes, shots under par
 --   earn them back; the run is over when a hole uses par + spare shots and
 --   the ball is still out
+-- * your balls are SLOTS (src/loadout.lua, docs/BALL_SLOTS.md): 2 balls, each
+--   a body + up to 2 properties; you start with a standard ball
 -- * after each hole: coins (Scoring.coins) and a pick of 1 of 3 offers - a
---   ball for the rest of the run, a mutation, or extra strokes; reroll for coins
--- * balls come only from the run (and chests in its holes), nothing is saved
+--   new body, a property, or extra strokes; reroll for coins. A body or a
+--   property has to go somewhere: a free slot, onto a ball (a property), or
+--   in place of a ball. FUSE (coins) makes one ball of two: the body of one,
+--   the properties of both, and frees a slot
+-- * a chest in a hole gives a ball for that hole only
+-- * nothing is saved
 --
 -- Run state and logic are plain Lua (tested in levelgen/tests.lua); the
 -- overlay screens are drawn on top of the game and take the input while shown.
@@ -17,7 +23,8 @@
 local Generator = require("levelgen.generator")
 local Params = require("levelgen.params")
 local Export = require("levelgen.export")
-local Mutations = require("src.mutations")
+local Loadout = require("src.loadout")
+local Props = require("src.balls.props")
 
 local Run = {}
 Run.__index = Run
@@ -27,10 +34,9 @@ Run.START_STROKES = 6       -- spare strokes at the start (shots allowed over pa
 Run.REROLL_COST = 10
 Run.EXTRA_STROKES = 3
 
-local BALLS = { "heavy", "exploding", "sticky", "spraying", "bullet", "ice", "water", "growing" }
-
 -- opts (all optional, for the lab: start anywhere in a run):
---   hole, holes, strokes, coins, balls = {names}, mutations = {ids}
+--   hole, holes, strokes, coins, slots = {specs}
+--   (old style: balls = {names} and mutations = {property ids} fill the slots)
 function Run.new(seed, opts)
     opts = opts or {}
     local self = setmetatable({}, Run)
@@ -40,14 +46,25 @@ function Run.new(seed, opts)
     self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
     self.strokes = opts.strokes or Run.START_STROKES
     self.coins = opts.coins or 0
-    self.owned = { standard = true }
-    for _, b in ipairs(opts.balls or {}) do self.owned[b] = true end
-    self.mutations = {}
-    for _, m in ipairs(opts.mutations or {}) do
-        local id = require("src.balls.props").resolve(m) -- (old ids: frost -> ice)
-        if id then self.mutations[id] = true end
+    self.slots = {}
+    for i, spec in ipairs(opts.slots or {}) do
+        if i <= Loadout.SLOTS then self.slots[i] = Loadout.copy(spec) end
     end
-    self.state = "playing"   -- playing | reward | over | complete
+    for _, b in ipairs(opts.balls or {}) do
+        local spec = Loadout.fromName(b)
+        if spec and #self.slots < Loadout.SLOTS then self.slots[#self.slots + 1] = spec end
+    end
+    if #self.slots == 0 then self.slots[1] = { body = "standard", props = {} } end
+    for _, m in ipairs(opts.mutations or {}) do
+        local id = Props.resolve(m) -- (old ids: frost -> ice)
+        for i = 1, #self.slots do
+            if id and Loadout.canAddProp(self.slots[i], id) then
+                self.slots[i] = Loadout.withProp(self.slots[i], id)
+                break
+            end
+        end
+    end
+    self.state = "playing"   -- playing | reward | place | fuse | over | complete
     self.offers = nil
     self.last = nil          -- result of the last hole
     return self
@@ -84,15 +101,16 @@ end
 -- Level data (game format) for the current hole
 function Run:buildHole()
     local r = Generator.generate(Run.holeParams(self.seed, self.hole))
-    local mutationList = {}
-    for _, m in ipairs(Mutations.LIST) do if self.mutations[m.id] then mutationList[#mutationList + 1] = m.id end end
+    -- the game balls the slots stand in for (gates, chests)
+    local names = Loadout.names(self.slots)
     local balls = {}
-    balls.standard = true
-    for _, b in ipairs(BALLS) do balls[b] = self.owned[b] == true end
+    for _, b in ipairs(Loadout.NAMES) do balls[b] = names[b] == true end
     r.balls = balls
+    local slots = {}
+    for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
         name = string.format("Run %d - hole %d/%d", self.seed, self.hole, self.holes),
-        par = Run.estimatePar(r), session = true, mutations = mutationList,
+        par = Run.estimatePar(r), session = true, mutations = {}, slots = slots,
     })
 end
 
@@ -121,6 +139,15 @@ function Run.simulateTo(seed, n, holes)
         run:holeWon(par, Scoring.result(par, par))
         if run.state ~= "reward" then break end
         run:choose(run.rng:random(1, #run.offers))
+        if run.state == "place" then
+            -- take the first place that adds something, else let it go
+            local opts = run:placeOptions()
+            local pick = #opts
+            for i, o in ipairs(opts) do
+                if o.kind == "add" or o.kind == "new" then pick = i; break end
+            end
+            run:place(pick)
+        end
     end
     return run
 end
@@ -134,7 +161,7 @@ function Run:skip()
 end
 
 -- Options from the command line: --hole N --holes N --strokes N --coins N
--- --balls a,b --mutations a,b
+-- --slots heavy:ice+bouncy,standard   (or old style --balls a,b --mutations a,b)
 function Run.optsFromArgs(args)
     local opts = {}
     local function list(v)
@@ -148,6 +175,9 @@ function Run.optsFromArgs(args)
         elseif a == "--holes" then opts.holes = tonumber(v)
         elseif a == "--strokes" then opts.strokes = tonumber(v)
         elseif a == "--coins" then opts.coins = tonumber(v)
+        elseif a == "--slots" then
+            opts.slots = {}
+            for _, str in ipairs(list(v)) do opts.slots[#opts.slots + 1] = Loadout.parse(str) end
         elseif a == "--balls" then opts.balls = list(v)
         elseif a == "--mutations" then opts.mutations = list(v) end
     end
@@ -185,17 +215,16 @@ function Run:checkOutOfStrokes(shots, ballMoving, won)
     return false
 end
 
--- 3 different offers from: balls not owned, mutations not active, extra strokes
+-- 3 different offers from: bodies no slot has, properties, extra strokes
 function Run:makeOffers()
     local pool = {}
-    for _, b in ipairs(BALLS) do
-        if not self.owned[b] then pool[#pool + 1] = { kind = "ball", id = b } end
+    local haveBody = {}
+    for _, spec in pairs(self.slots) do haveBody[spec.body] = true end
+    for _, b in ipairs(Loadout.BODIES) do
+        if not haveBody[b] then pool[#pool + 1] = { kind = "body", id = b } end
     end
-    for _, m in ipairs(Mutations.LIST) do
-        if not self.mutations[m.id] then
-            pool[#pool + 1] = { kind = "mutation", id = m.id }
-            pool[#pool + 1] = { kind = "mutation", id = m.id } -- mutations twice as likely
-        end
+    for _, p in ipairs(Props.LIST) do
+        pool[#pool + 1] = { kind = "prop", id = p.id }
     end
     pool[#pool + 1] = { kind = "strokes", n = Run.EXTRA_STROKES }
     local offers, taken = {}, {}
@@ -218,27 +247,129 @@ function Run:reroll()
     return true
 end
 
+local function nextHole(self)
+    self.hole = self.hole + 1
+    self.offers, self.pending = nil, nil
+    self.state = "playing"
+end
+
+-- Pick offer i. Strokes are taken at once; a body or property goes to the
+-- "place" screen (where does it go?)
 function Run:choose(i)
     if self.state ~= "reward" then return false end
     local o = self.offers and self.offers[i]
     if not o then return false end
-    if o.kind == "ball" then self.owned[o.id] = true
-    elseif o.kind == "mutation" then self.mutations[o.id] = true
-    elseif o.kind == "strokes" then self.strokes = self.strokes + o.n end
-    self.hole = self.hole + 1
-    self.offers = nil
-    self.state = "playing"
+    if o.kind == "strokes" then
+        self.strokes = self.strokes + o.n
+        nextHole(self)
+    else
+        self.pending = o
+        self.state = "place"
+    end
+    return true
+end
+
+-- Where the pending body / property can go: list of
+-- {kind = "add" | "new" | "replace" | "skip", slot, spec, label}
+function Run:placeOptions()
+    local o = self.pending
+    if not o then return {} end
+    local list = {}
+    local new = o.kind == "body" and { body = o.id, props = {} } or Loadout.withProp({ body = "standard", props = {} }, o.id)
+    if o.kind == "prop" then
+        for i = 1, Loadout.SLOTS do
+            local spec = self.slots[i]
+            if spec and Loadout.canAddProp(spec, o.id) then
+                local s = Loadout.withProp(spec, o.id)
+                list[#list + 1] = { kind = "add", slot = i, spec = s,
+                                    label = string.format("ADD TO BALL %d:  %s  ->  %s", i, Loadout.name(spec), Loadout.name(s)) }
+            end
+        end
+    end
+    local free
+    for i = 1, Loadout.SLOTS do if not self.slots[i] then free = free or i end end
+    if free then
+        list[#list + 1] = { kind = "new", slot = free, spec = new,
+                            label = string.format("NEW BALL %d:  %s", free, Loadout.name(new)) }
+    else
+        for i = 1, Loadout.SLOTS do
+            list[#list + 1] = { kind = "replace", slot = i, spec = new,
+                                label = string.format("THROW AWAY BALL %d (%s) FOR %s", i, Loadout.name(self.slots[i]), Loadout.name(new)) }
+        end
+    end
+    list[#list + 1] = { kind = "skip", label = "LEAVE IT" }
+    return list
+end
+
+function Run:place(i)
+    if self.state ~= "place" then return false end
+    local opt = self:placeOptions()[i]
+    if not opt then return false end
+    if opt.spec then self.slots[opt.slot] = opt.spec end
+    nextHole(self)
+    return true
+end
+
+-- Back from the place screen to the offers
+function Run:back()
+    if self.state == "place" or self.state == "fuse" then
+        self.state, self.pending = "reward", nil
+        return true
+    end
+    return false
+end
+
+-- Fusion: both slots full and enough coins? Returns ok, reason
+function Run:canFuse()
+    if not (self.slots[1] and self.slots[2]) then return false, "needs two balls" end
+    if self.coins < Loadout.FUSE_COST then return false, "needs " .. Loadout.FUSE_COST .. " coins" end
+    if not (Loadout.fuse(self.slots[1], self.slots[2]) or Loadout.fuse(self.slots[2], self.slots[1])) then
+        local _, why = Loadout.fuse(self.slots[1], self.slots[2])
+        return false, why
+    end
+    return true
+end
+
+function Run:startFuse()
+    if self.state ~= "reward" or not self:canFuse() then return false end
+    self.state = "fuse"
+    return true
+end
+
+-- The two ways to fuse: keep the body of ball 1 or of ball 2
+function Run:fuseOptions()
+    local list = {}
+    for k = 1, 2 do
+        local keep, other = self.slots[k], self.slots[3 - k]
+        local spec, why = Loadout.fuse(keep, other)
+        list[k] = { spec = spec, keep = k,
+                    label = spec and string.format("BODY OF BALL %d:  %s", k, Loadout.name(spec))
+                        or string.format("BODY OF BALL %d: %s", k, why) }
+    end
+    list[3] = { label = "BACK" }
+    return list
+end
+
+function Run:fuse(i)
+    if self.state ~= "fuse" then return false end
+    local opt = self:fuseOptions()[i]
+    if not opt then return false end
+    if opt.spec then
+        self.coins = self.coins - Loadout.FUSE_COST
+        self.slots = { opt.spec }
+    end
+    self.state = "reward"
     return true
 end
 
 -- How an offer is shown: title, text, colour
 function Run.describe(o)
-    if o.kind == "ball" then
-        local Chest = require("src.chest")
-        return "BALL: " .. string.upper(o.id), "yours for the rest of the run", Chest.BALL_COLORS[o.id] or { 1, 1, 1 }
-    elseif o.kind == "mutation" then
-        local m = Mutations.byId[o.id]
-        return "MUTATION: " .. m.name, m.text .. " (every ball)", m.color
+    if o.kind == "body" then
+        return "BALL: " .. string.upper(o.id), "a new body (how the ball moves); keeps no properties",
+            Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
+    elseif o.kind == "prop" then
+        local p = Props.byId[o.id]
+        return "PROPERTY: " .. string.upper(p.name), p.text .. " - put it on a ball or start a new one", p.color
     else
         return "+" .. o.n .. " SPARE STROKES", "more shots over par allowed for the rest of the run", { 0.6, 1, 0.6 }
     end
@@ -301,9 +432,6 @@ function Run:update()
     local Game = require("src.game")
     if self.state ~= "playing" or not Game.ball then return end
     if Game.gameWon then
-        if Game.session then
-            for b in pairs(Game.session.owned) do self.owned[b] = true end -- balls from chests
-        end
         self:holeWon(Game.attempts, Game.score)
         return
     end
@@ -334,7 +462,74 @@ local function rerollRect()
     return { x = sw / 2 - 130, y = sh / 2 + 150, w = 260, h = 44 }
 end
 
+local function fuseRect()
+    local sw, sh = love.graphics.getDimensions()
+    return { x = sw / 2 - 130, y = sh / 2 + 202, w = 260, h = 44 }
+end
+
+-- Buttons of the place / fuse screens, one under the other
+local function listRects(n)
+    local sw, sh = love.graphics.getDimensions()
+    local w = math.min(620, sw - 40)
+    local rects = {}
+    for i = 1, n do rects[i] = { x = (sw - w) / 2, y = sh / 2 - 60 + (i - 1) * 54, w = w, h = 44 } end
+    return rects
+end
+
+-- The ball buttons while playing a hole (bottom left)
+local function slotRects(n)
+    local _, sh = love.graphics.getDimensions()
+    local rects = {}
+    for i = 1, n do rects[i] = { x = 16 + (i - 1) * 222, y = sh - 72, w = 210, h = 56 } end
+    return rects
+end
+
 local function inside(r, x, y) return x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
+
+local function drawButton(r, label, col, hot, enabled)
+    if enabled == nil then enabled = true end
+    love.graphics.setColor(hot and enabled and 0.24 or 0.13, hot and enabled and 0.24 or 0.13, hot and enabled and 0.32 or 0.18, 0.95)
+    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+    col = col or { 1, 1, 1 }
+    local a = enabled and 1 or 0.4
+    love.graphics.setColor(col[1], col[2], col[3], a)
+    love.graphics.rectangle("fill", r.x, r.y, 6, r.h, 6, 6)
+    love.graphics.setLineWidth(hot and enabled and 2 or 1)
+    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+    love.graphics.setLineWidth(1)
+    love.graphics.setColor(1, 1, 1, a)
+    love.graphics.printf(label, r.x + 14, r.y + (r.h - love.graphics.getFont():getHeight()) / 2, r.w - 22, "left")
+end
+
+-- Your balls, for the reward screens
+function Run:slotsText()
+    local parts = {}
+    for i = 1, Loadout.SLOTS do
+        parts[#parts + 1] = i .. ": " .. (self.slots[i] and Loadout.name(self.slots[i]) or "(empty)")
+    end
+    return "YOUR BALLS   " .. table.concat(parts, "     ")
+end
+
+-- Ball bar while playing: the slots (and a chest's ball), click or 1/2/3
+local function drawSlotBar()
+    local Game = require("src.game")
+    local list = Loadout.gameBalls(Game)
+    if not list then return end
+    local mx, my = love.mouse.getPosition()
+    love.graphics.setFont(font(16))
+    for i, r in ipairs(slotRects(#list)) do
+        local item = list[i]
+        local sel = Game.session.slot == item.index
+        local label = i .. ". " .. Loadout.name(item.spec) .. (item.index == "chest" and "  (this hole)" or "")
+        drawButton(r, label, Loadout.color(item.spec), sel or inside(r, mx, my), true)
+        if sel then
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.setLineWidth(3)
+            love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+            love.graphics.setLineWidth(1)
+        end
+    end
+end
 
 function Run:draw()
     local Game = require("src.game")
@@ -352,13 +547,15 @@ function Run:draw()
     love.graphics.print(string.format("RUN  hole %d/%d   shots left %d (par %d + spare %d)   coins %d    S: skip",
         self.hole, self.holes, math.max(0, left), self.par or 0, self.strokes, self.coins), 6, 38)
 
+    if self.state == "playing" then drawSlotBar() end
+
     if self.state ~= "playing" then
         love.graphics.setColor(0, 0, 0, 0.8)
         love.graphics.rectangle("fill", 0, 0, sw, sh)
         love.graphics.setFont(font(28))
         local title, sub
         local l = self.last
-        if self.state == "reward" then
+        if self.state == "reward" or self.state == "place" or self.state == "fuse" then
             title = string.format("HOLE %d CLEARED", self.hole)
             sub = string.format("%d shots%s%s   +%d coins%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
                 l.term and ("  " .. l.term) or "", l.coins,
@@ -403,6 +600,35 @@ function Run:draw()
             love.graphics.rectangle("fill", rr.x, rr.y, rr.w, rr.h, 6, 6)
             love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
             love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 12, rr.w, "center")
+            local fr = fuseRect()
+            local okF, why = self:canFuse()
+            love.graphics.setColor(okF and 0.25 or 0.15, okF and 0.25 or 0.15, okF and 0.32 or 0.18, 1)
+            love.graphics.rectangle("fill", fr.x, fr.y, fr.w, fr.h, 6, 6)
+            love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
+            love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 5, fr.w, "center")
+            love.graphics.setColor(0.7, 0.7, 0.75, 1)
+            love.graphics.printf(okF and "one ball from both: frees a slot" or why, fr.x, fr.y + 24, fr.w, "center")
+        elseif self.state == "place" or self.state == "fuse" then
+            local opts, head
+            if self.state == "place" then
+                local t = Run.describe(self.pending)
+                opts, head = self:placeOptions(), "WHERE DOES IT GO?   " .. t
+            else
+                opts, head = self:fuseOptions(), string.format("FUSE YOUR BALLS (%d coins): KEEP WHICH BODY?", Loadout.FUSE_COST)
+            end
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.printf(head .. "   (click or 1-" .. #opts .. ", Esc/Backspace: back)", 20, sh / 2 - 100, sw - 40, "center")
+            local mx, my = love.mouse.getPosition()
+            for i, r in ipairs(listRects(#opts)) do
+                local o = opts[i]
+                local enabled = o.spec ~= nil or o.kind == "skip" or o.label == "BACK"
+                drawButton(r, i .. ".  " .. o.label, o.spec and Loadout.color(o.spec) or { 0.5, 0.5, 0.55 },
+                    inside(r, mx, my), enabled)
+            end
+        end
+        if self.state == "reward" or self.state == "place" or self.state == "fuse" then
+            love.graphics.setColor(0.85, 0.85, 0.9, 1)
+            love.graphics.printf(self:slotsText(), 20, sh / 2 - 118, sw - 40, "center")
         end
     end
     love.graphics.setFont(prev)
@@ -414,14 +640,44 @@ function Run:pressed(x, y)
     if self.state == "reward" then
         for i, r in ipairs(cardRects()) do
             if inside(r, x, y) then
-                if self:choose(i) then self:startHole() end
+                if self:choose(i) and self.state == "playing" then self:startHole() end
                 return true
             end
         end
         if inside(rerollRect(), x, y) then self:reroll() end
+        if inside(fuseRect(), x, y) then self:startFuse() end
         return true
+    elseif self.state == "place" or self.state == "fuse" then
+        local n = self.state == "place" and #self:placeOptions() or #self:fuseOptions()
+        for i, r in ipairs(listRects(n)) do
+            if inside(r, x, y) then self:pickListed(i); return true end
+        end
+        return true
+    elseif self.state == "playing" then
+        -- the ball bar
+        local Game = require("src.game")
+        local list = Loadout.gameBalls(Game)
+        if list then
+            for i, r in ipairs(slotRects(#list)) do
+                if inside(r, x, y) then
+                    Loadout.selectSlot(Game, list[i].index)
+                    return true
+                end
+            end
+        end
+        return false
     end
-    return self.state ~= "playing"
+    return true
+end
+
+-- Option i of the place / fuse screen
+function Run:pickListed(i)
+    if self.state == "place" then
+        if self:place(i) then self:startHole() end
+    elseif self.state == "fuse" then
+        local opt = self:fuseOptions()[i]
+        if opt and (opt.spec or opt.label == "BACK") then self:fuse(i) end
+    end
 end
 
 function Run:key(key)
@@ -429,10 +685,26 @@ function Run:key(key)
         self:skip()
         return true
     end
+    if self.state == "playing" then
+        local i = tonumber(key)
+        local Game = require("src.game")
+        local list = Loadout.gameBalls(Game)
+        if i and list and list[i] then
+            Loadout.selectSlot(Game, list[i].index)
+            return true
+        end
+        return false
+    end
     if self.state == "reward" then
         local i = tonumber(key)
-        if i and self:choose(i) then self:startHole() end
+        if i and self:choose(i) and self.state == "playing" then self:startHole() end
         if key == "r" then self:reroll() end
+        if key == "f" then self:startFuse() end
+        return true
+    elseif self.state == "place" or self.state == "fuse" then
+        local i = tonumber(key)
+        if i then self:pickListed(i) end
+        if key == "backspace" then self:back() end
         return true
     elseif self.state == "over" or self.state == "complete" then
         if key == "n" then Run.start(os.time()) end
@@ -470,15 +742,19 @@ function Run.start(seed, opts)
             if button == 1 and not istouch then current:pressed(x, y) end
             return
         end
+        if active() and button == 1 and not istouch and current:pressed(x, y) then return end -- (the ball bar)
         if mousepressed then mousepressed(x, y, button, istouch, presses) end
     end
     function love.touchpressed(id, x, y, ...)
         if active() and current.state ~= "playing" then current:pressed(x, y); return end
+        if active() and current:pressed(x, y) then return end -- (the ball bar)
         if touchpressed then touchpressed(id, x, y, ...) end
     end
     function love.keypressed(key, ...)
         if active() then
-            if key == "escape" then
+            if key == "escape" and current:back() then
+                return
+            elseif key == "escape" then
                 current.inGame = false -- back to the menu: the run stops
             elseif current:key(key) then
                 return

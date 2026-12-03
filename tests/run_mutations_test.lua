@@ -175,23 +175,50 @@ end)
 
 local Run = require("levelgen.run")
 
-test("run: holes get longer, carry par, the run's balls and mutations", function()
-    local run = Run.new(42)
-    run.mutations.ice = true
-    run.owned.heavy = true
+local Loadout = require("src.loadout")
+
+test("loadout: names, properties cap, gates by property, fusion, parse", function()
+    local ice = Loadout.fromName("ice")
+    assertTrue(Loadout.name(ice) == "ICE" and Loadout.name({ body = "heavy", props = {} }) == "HEAVY", "names")
+    local heavyIce = Loadout.withProp({ body = "heavy", props = {} }, "ice")
+    assertTrue(Loadout.name(heavyIce) == "HEAVY + ICE", Loadout.name(heavyIce))
+    assertTrue(Loadout.satisfies(heavyIce, "ice") and Loadout.satisfies(heavyIce, "heavy"), "heavy ice opens ice and heavy gates")
+    assertTrue(not Loadout.satisfies(ice, "heavy") and not Loadout.satisfies(heavyIce, "exploding"), "satisfies")
+    local full = Loadout.withProp(heavyIce, "bouncy")
+    assertTrue(not Loadout.canAddProp(full, "digger") and not Loadout.canAddProp(full, "ice"), "cap / duplicate")
+    local fused = Loadout.fuse({ body = "sticky", props = {} }, ice)
+    assertTrue(fused.body == "sticky" and Loadout.hasProp(fused, "ice"), "fuse")
+    assertTrue(Loadout.fuse(full, Loadout.fromName("exploding")) == nil, "fuse over the cap")
+    local p = Loadout.parse("heavy:frost+bouncy")
+    assertTrue(p.body == "heavy" and Loadout.hasProp(p, "ice") and Loadout.hasProp(p, "bouncy"), "parse (old id)")
+    assertTrue(Loadout.parse("exploding").props[1] == "explosive", "parse a ball name")
+    assertTrue(Loadout.toString(p) == "heavy:ice+bouncy", Loadout.toString(p))
+end)
+
+test("balls from specs: a preset spec is the preset ball; others combine body + properties", function()
+    local a = Arena.new(40, 30)
+    local b1 = Balls.createSpec(a.world, 100, 100, Loadout.fromName("ice"))
+    assertTrue(b1.ballType == Balls.TYPES.ICE_BALL, "ice spec is the ice ball")
+    local b2 = Balls.createSpec(a.world, 100, 100, { body = "heavy", props = { "ice", "bouncy" } })
+    assertTrue(b2.ballType == Balls.TYPES.HEAVY and b2.props.ice and b2.props.bouncy, "heavy + ice + bouncy")
+end)
+
+test("run: holes get longer, carry par, the run's slots", function()
+    local run = Run.new(42, { slots = { { body = "heavy", props = { "ice" } } } })
     local d1 = run:buildHole()
     run.hole = 5
     local d5 = run:buildHole()
     assertTrue(d1.session and d1.par and d1.par >= 3, "hole 1 data")
     assertTrue(d5.width > d1.width or d5.height > d1.height, "hole 5 should be bigger")
     assertTrue(d5.par > d1.par, "par " .. d1.par .. " -> " .. d5.par)
-    assertTrue(d1.availableBalls.heavy and not d1.availableBalls.bullet, "balls")
-    assertTrue(d1.mutations[1] == "ice", "mutations")
+    assertTrue(d1.slots[1] == "heavy:ice" and #d1.mutations == 0, "slots")
+    assertTrue(d1.availableBalls.heavy and d1.availableBalls.ice and not d1.availableBalls.bullet, "balls the slots stand in for")
 end)
 
-test("run: spare strokes, coins, offers, reroll, pick, out of strokes, complete", function()
+test("run: spare strokes, coins, offers, reroll, out of strokes, complete", function()
     local run = Run.new(7)
     local Scoring = require("src.scoring")
+    assertTrue(#run.slots == 1 and run.slots[1].body == "standard", "start with a standard ball")
     -- hole 1 in 3 shots, par 5: 2 under par earns 2 spare strokes
     run.par = 5
     run:holeWon(3, Scoring.result(3, 5))
@@ -203,28 +230,17 @@ test("run: spare strokes, coins, offers, reroll, pick, out of strokes, complete"
         local k = o.kind .. tostring(o.id or o.n)
         assertTrue(not keys[k], "duplicate offer " .. k)
         keys[k] = true
-        assertTrue(not (o.kind == "ball" and o.id == "standard"), "standard offered")
+        assertTrue(not (o.kind == "body" and o.id == "standard"), "a body the slots have is offered")
     end
     assertTrue(run:reroll() and run.coins == 10, "reroll costs coins")
     assertTrue(run:reroll() and run.coins == 0 and not run:reroll(), "can't reroll without coins")
-    local o = run.offers[2]
+    -- strokes are taken at once
+    run.offers = { { kind = "strokes", n = 3 } }
     local spare = run.strokes
-    assertTrue(run:choose(2) and run.hole == 2 and run.state == "playing", "choose")
-    if o.kind == "ball" then assertTrue(run.owned[o.id], "ball not owned")
-    elseif o.kind == "mutation" then assertTrue(run.mutations[o.id], "mutation not active")
-    else assertTrue(run.strokes == spare + o.n, "strokes not added") end
-    -- an owned ball / active mutation is not offered again
-    run.owned.heavy, run.mutations.frost = true, true
-    for _ = 1, 30 do
-        for _, of in ipairs(run:makeOffers()) do
-            assertTrue(not (of.kind == "ball" and of.id == "heavy") and not (of.kind == "mutation" and of.id == "frost"),
-                "owned/active offered again")
-        end
-    end
+    assertTrue(run:choose(1) and run.hole == 2 and run.state == "playing" and run.strokes == spare + 3, "strokes")
     -- hole 2: par 4, 2 over par costs 2 spare strokes
     run.par = 4
     local before = run.strokes
-    run.state = "playing"
     run:holeWon(6, Scoring.result(6, 4))
     assertTrue(run.strokes == before - 2, "over par should cost spare strokes")
     -- out of strokes: allowed shots = par + spare, ball at rest and not in
@@ -240,35 +256,72 @@ test("run: spare strokes, coins, offers, reroll, pick, out of strokes, complete"
     assertTrue(done.state == "complete", "state " .. done.state)
 end)
 
+test("run: a body or property goes to a slot, onto a ball, or replaces one; fusion", function()
+    local run = Run.new(8)
+    local function offer(o)
+        run.state, run.offers = "reward", { o }
+        assertTrue(run:choose(1) and run.state == "place", "place screen")
+    end
+    local function pickKind(kind, slot)
+        for i, o in ipairs(run:placeOptions()) do
+            if o.kind == kind and (not slot or o.slot == slot) then return run:place(i) end
+        end
+        error("no option " .. kind .. " " .. tostring(slot))
+    end
+    -- a property onto the standard ball
+    offer({ kind = "prop", id = "ice" })
+    pickKind("add", 1)
+    assertTrue(Loadout.name(run.slots[1]) == "ICE" and run.state == "playing" and run.hole == 2, "ice onto ball 1")
+    -- a body into the free slot
+    offer({ kind = "body", id = "heavy" })
+    pickKind("new", 2)
+    assertTrue(run.slots[2].body == "heavy", "heavy in slot 2")
+    -- slots full: a new body can only replace a ball (or be left)
+    offer({ kind = "body", id = "bullet" })
+    for _, o in ipairs(run:placeOptions()) do assertTrue(o.kind == "replace" or o.kind == "skip", "full: " .. o.kind) end
+    assertTrue(run:back() and run.state == "reward", "back to the offers")
+    -- fusion: body of ball 2 (heavy), properties of both
+    run.coins = Loadout.FUSE_COST
+    assertTrue(run:canFuse() and run:startFuse(), "can fuse")
+    local opts = run:fuseOptions()
+    assertTrue(Loadout.name(opts[2].spec) == "HEAVY + ICE", opts[2].label)
+    assertTrue(run:fuse(2) and #run.slots == 1 and run.coins == 0 and run.state == "reward", "fused")
+    assertTrue(not run:canFuse(), "one ball can't fuse")
+end)
+
 test("run: start anywhere (lab), skip a hole, typical loadout", function()
     local run = Run.new(9, { hole = 3, holes = 8, strokes = 2, coins = 50, balls = { "ice" }, mutations = { "bouncy" } })
     assertTrue(run.hole == 3 and run.holes == 8 and run.strokes == 2 and run.coins == 50, "opts")
-    assertTrue(run.owned.ice and run.mutations.bouncy, "loadout")
+    assertTrue(Loadout.name(run.slots[1]) == "ICE + BOUNCY", "old-style opts fill the slots: " .. Loadout.name(run.slots[1]))
     run.par = 5
     assertTrue(run:skip() and run.state == "reward" and run.strokes == 2, "skip counts as par")
-    local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--balls", "ice,heavy", "--mutations", "frost" })
-    assertTrue(opts.hole == 4 and opts.balls[2] == "heavy" and opts.mutations[1] == "frost", "args")
+    local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--slots", "heavy:ice,exploding" })
+    assertTrue(opts.hole == 4 and opts.slots[1].body == "heavy" and opts.slots[2].props[1] == "explosive", "args")
     local sim = Run.simulateTo(9, 4, 6)
-    assertTrue(sim.hole == 4 and sim.state == "playing", "simulated to hole 4")
-    local picks = 0
-    for b in pairs(sim.owned) do if b ~= "standard" then picks = picks + 1 end end
-    for _ in pairs(sim.mutations) do picks = picks + 1 end
-    assertTrue(picks + (sim.strokes - Run.START_STROKES) / Run.EXTRA_STROKES == 3, "three picks")
+    assertTrue(sim.hole == 4 and sim.state == "playing" and #sim.slots >= 1, "simulated to hole 4")
     local pv = Run.preview(9, 2)
     assertTrue(pv.par > 0 and #pv.rooms >= 3 and pv.result.grid, "preview")
 end)
 
-test("run: a hole loads in the game with the run's mutations and balls", function()
-    local run = Run.new(3)
-    run.mutations.sand_trail = true
+test("run: a hole loads with the run's slots; 1/2 switch balls; a chest gives a ball for the hole", function()
+    local run = Run.new(3, { slots = { { body = "standard", props = {} }, { body = "heavy", props = { "sand_trail" } } } })
     run:startHole()
     local Game = require("src.game")
     local UI = require("src.ui")
-    assertTrue(Game.run == run and Game.session, "run not attached")
-    assertTrue(Mutations.has("sand_trail"), "mutation not active")
-    assertTrue(not UI.availableBalls[Balls.TYPES.BULLET], "ball not owned by the run is available")
+    assertTrue(Game.run == run and Game.session and Game.session.slots, "run not attached")
+    assertTrue(Game.ball.ballType == Balls.TYPES.STANDARD and Game.session.slot == 1, "starts with ball 1")
+    for _, on in pairs(UI.availableBalls) do assertTrue(not on, "ball buttons should be hidden") end
+    assertTrue(run:key("2") and Game.ball.bodyType == Balls.TYPES.HEAVY and Game.ball.props.sand_trail, "key 2")
     assertTrue(Game.par and Game.par > 0, "par")
+    -- a chest
+    local Chest = require("src.chest")
+    Chest.grant({ ball = "ice" })
+    assertTrue(Game.session.chestBall and Loadout.name(Game.session.chestBall) == "ICE", "chest ball")
+    assertTrue(run:key("3") and Game.ball.ballType == Balls.TYPES.ICE_BALL, "key 3: the chest's ball")
     run:draw()
+    -- the chest's ball stays in the hole
+    run:holeWon(4, require("src.scoring").result(4, 4))
+    assertTrue(#run.slots == 2 and not Loadout.hasProp(run.slots[1], "ice"), "chest ball kept")
     Mutations.set({})
 end)
 

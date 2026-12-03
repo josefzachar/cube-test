@@ -278,6 +278,17 @@ function GameInit.init(Game, mode, levelNumber)
             }
         end
         
+        -- A run's hole: the balls are the run's slots (src/loadout.lua); the
+        -- run draws its own slot bar, so the ball buttons are hidden
+        if Game.session and levelData.slots then
+            local Loadout = require("src.loadout")
+            Game.session.slots = {}
+            for i, str in ipairs(levelData.slots) do Game.session.slots[i] = Loadout.parse(str) end
+            Game.session.slot = 1
+            for t in pairs(UI.availableBalls) do UI.availableBalls[t] = false end
+            Loadout.selectSlot(Game, 1, true)
+        end
+
         -- Debug logging for UI.availableBalls
         print("UI.availableBalls set to:", UI.availableBalls)
         for ballType, isAvailable in pairs(UI.availableBalls) do
