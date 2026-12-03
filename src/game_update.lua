@@ -244,6 +244,7 @@ function GameUpdate.update(Game, dt)
     Fire.update(dt, Game.level)
     Gold.update(dt)
     Coins.update(dt)
+    require("src.ambient").update(dt, Game.level)
 
     -- Chest "new ball" banner
     Chest.updatePopup(dt)

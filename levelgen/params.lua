@@ -59,6 +59,8 @@ Params.SCHEMA = {
     { id = "boulders",   label = "Boulders",     type = "slider", min = 0, max = 6, step = 1, default = 1 },
     { id = "barrels",    label = "Barrels",      type = "slider", min = 0, max = 6, step = 1, default = 1,
       hint = "rooms: barrels put on the floor of ordinary rooms (gate rooms have their own)" },
+    { id = "decor",      label = "Decoration",   type = "slider", min = 0, max = 1, step = 0.05, default = 0.6,
+      hint = "rooms: stalactites, rocks, sand piles on the floor, stone ledges in big chambers" },
     { id = "coins",      label = "Coin groups",  type = "slider", min = 0, max = 10, step = 1, default = 0,
       hint = "rooms: coins hanging in the air - arcs to fly through, coins over lava, coins under the ceiling" },
     { id = "goldVeins",  label = "Gold veins",   type = "slider", min = 0, max = 8, step = 1, default = 0,

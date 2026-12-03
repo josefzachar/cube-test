@@ -333,6 +333,9 @@ function Course.generate(p)
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
     end
 
+    -- Stalactites, rocks, sand piles, ledges (levelgen/decor.lua)
+    result.decor = require("levelgen.decor").apply(grid, keep, rng, p, result)
+
     -- Rock near the chambers becomes dirt (2 cells deep); designed cells stay
     local depth = grid:depthField()
     for i = 1, w * h do

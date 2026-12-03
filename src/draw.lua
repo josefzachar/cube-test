@@ -59,10 +59,8 @@ function Draw.draw(Game)
     local levelWidth = Game.level.width * Cell.SIZE
     local levelHeight = Game.level.height * Cell.SIZE
     
-    -- Draw solid level background color
-    love.graphics.setColor(Game.LEVEL_BACKGROUND_COLOR[1], Game.LEVEL_BACKGROUND_COLOR[2], 
-                          Game.LEVEL_BACKGROUND_COLOR[3], Game.LEVEL_BACKGROUND_COLOR[4])
-    love.graphics.rectangle("fill", 0, 0, levelWidth, levelHeight)
+    -- The cave wall behind the level (src/backdrop.lua)
+    require("src.backdrop").draw(Game.level)
     
     
     -- If editor is active, draw editor
@@ -77,6 +75,7 @@ function Draw.draw(Game)
     Renderer.setBall(Game.ball)
     -- Draw the level (only if editor is not active)
     Game.level:draw(Game.debug) -- Pass debug flag to level:draw
+    require("src.ambient").draw()
     
     -- Draw input (aim line, power indicator) BEFORE the ball so ball appears on top
     Game.input:draw(Game.ball, Game.attempts)

@@ -74,7 +74,8 @@ function Run.holeParams(seed, i)
     p.roomCount = math.min(8, 1 + i)
     p.roomGates = (i >= 7 and 3) or (i >= 5 and 2) or (i >= 3 and 1) or 0
     p.width = 160 + math.min(80, i * 10)
-    p.barrels = 1 + math.floor(i / 2)
+    p.barrels = 2 + math.floor(i / 2)
+    p.decor = 0.8                -- stalactites, rocks, sand piles, ledges
     p.barrelKinds = "mixed"
     p.chestContent = "gate ball"
     -- the first hole is short, so make it count: its middle room has
