@@ -149,6 +149,88 @@ test("floaty falls slower; acid eats dirt it flies through; lava trail (+ ice = 
     end
 end)
 
+test("ghost: through a thin wall once a shot, not through a thick one", function()
+    local Props = require("src.balls.props")
+    local function shootAt(thick, shots)
+        local a = Arena.new(90, 40)
+        a:fill(1, 36, 88, 38, T.STONE)
+        a:fill(40, 10, 39 + thick, 35, T.STONE)
+        local ball = a:addBall(30, 30)
+        ball.body:setGravityScale(0)
+        Props.apply(ball, "ghost")
+        local passed = 0
+        for _ = 1, shots do
+            local x = ball.body:getPosition()
+            ball.body:setPosition(math.min(x, 395) - 60, 305)
+            ball.body:setLinearVelocity(0, 0)
+            ball:shoot({ x = 1, y = 0 }, 700)
+            a:run(60)
+            if ball.body:getX() > (40 + thick) * 10 then passed = passed + 1; ball.body:setPosition(300, 305) end
+        end
+        return passed
+    end
+    assertTrue(shootAt(3, 1) == 1, "a 3-cell wall should let it through")
+    assertTrue(shootAt(12, 1) == 0, "a 12-cell wall should stop it")
+end)
+
+test("grip stops the ball near its first hit; seeker pulls towards the hole", function()
+    local Props = require("src.balls.props")
+    local rest = {}
+    for _, grip in ipairs({ false, true }) do
+        local a = Arena.new(120, 40)
+        a:fill(1, 36, 118, 38, T.STONE)
+        local ball = a:addBall(10, 30)
+        if grip then Props.apply(ball, "grip") end
+        ball:shoot({ x = 0.7, y = -0.7 }, 500)
+        a:run(240)
+        rest[#rest + 1] = ball.body:getX()
+    end
+    assertTrue(rest[2] < rest[1] - 60, string.format("grip rolled to %d vs %d", rest[2], rest[1]))
+
+    local near = {}
+    for _, seek in ipairs({ false, true }) do
+        local a = Arena.new(80, 50)
+        a:fill(1, 46, 78, 48, T.STONE)
+        a:fill(50, 45, 52, 45, T.WIN_HOLE)
+        local ball = a:addBall(30, 30)
+        if seek then Props.apply(ball, "seeker") end
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(0, 0)
+        a:run(20)
+        near[#near + 1] = ball.body:getX()
+    end
+    assertTrue(near[2] > near[1] + 10, string.format("seeker moved to %d vs %d", near[2], near[1]))
+end)
+
+test("fiery melts ice, boils water and is safe in lava; greedy coins count twice", function()
+    local Props = require("src.balls.props")
+    local Lava = require("src.lava")
+    local Coins = require("src.coins")
+    local a = Arena.new(40, 30)
+    a:fill(1, 26, 38, 28, T.STONE)
+    a:fill(16, 23, 24, 25, T.ICE)
+    local ball = a:addBall(20, 21)
+    Props.apply(ball, "fiery")
+    local ice = a:count(T.ICE)
+    a:run(60)
+    assertTrue(a:count(T.ICE) < ice, "fiery melted no ice")
+
+    local b = Arena.new(40, 30)
+    b:fill(1, 26, 38, 28, T.STONE)
+    b:fill(10, 20, 30, 25, T.LAVA)
+    local hot = b:addBall(20, 21)
+    Props.apply(hot, "fiery")
+    b:run(5)
+    assertTrue(not Lava.ballBurns(b.level, hot), "fiery ball burnt in lava")
+
+    local c = Arena.new(40, 30)
+    local g = c:addBall(20, 15)
+    g.body:setGravityScale(0)
+    Props.apply(g, "greedy")
+    c.level.coins = Coins.load({ { x = 205, y = 155 } })
+    assertTrue(Coins.collect(c.level, g) == 2, "greedy coin should count 2")
+end)
+
 test("magnet pulls coins in", function()
     local Props = require("src.balls.props")
     local Coins = require("src.coins")

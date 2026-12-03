@@ -30,6 +30,12 @@ Looks.BY_PROP = {
     acid         = { aura = { rate = 7, color = { 0.55, 1, 0.2 }, vx = { -4, 4 }, vy = { 35, 70 }, g = 200, life = 0.5, from = "sides" } },
     lava_trail   = { aura = { rate = 9, color = { 1, 0.42, 0.05 }, vx = { -15, 15 }, vy = { -55, -20 }, life = 0.45, flicker = true } },
     magnet       = { mark = "orbit" },
+    ghost        = { aura = { rate = 4, color = { 0.88, 0.85, 1 }, vx = { -6, 6 }, vy = { -22, -8 }, life = 0.8 } },
+    seeker       = { mark = "antenna" },
+    grip         = { mark = "studs" },
+    fiery        = { aura = { rate = 14, color = { 1, 0.8, 0.2 }, vx = { -10, 10 }, vy = { -90, -45 }, life = 0.22, flicker = true } },
+    greedy       = { aura = { rate = 3, color = { 1, 0.92, 0.35 }, vx = { -14, 14 }, vy = { -14, 14 }, life = 0.35, flicker = true },
+                     mark = "coin" },
 }
 
 local function propColor(ball, id)
@@ -105,6 +111,26 @@ function Looks.drawOnBall(ball)
             love.graphics.rectangle("fill", -2, -18 + lift, P, P)
             love.graphics.rectangle("fill", -6, -14 + lift, P, P)
             love.graphics.rectangle("fill", 2, -14 + lift, P, P)
+        elseif mark == "antenna" then
+            -- a stalk on the top right with a blinking tip (bright while it seeks)
+            love.graphics.rectangle("fill", 6, -14, P, P)
+            local on = ball.seeking or math.sin(t * 5) > 0
+            love.graphics.setColor(on and 1 or c[1] * 0.5, on and 1 or c[2] * 0.5, on and 1 or c[3] * 0.5, 1)
+            love.graphics.rectangle("fill", 6, -18, P, P)
+        elseif mark == "studs" then
+            -- rubber studs on both sides
+            love.graphics.setColor(0.25, 0.25, 0.28, 1)
+            for _, o in ipairs({ { -14, -6 }, { -14, 2 }, { 10, -6 }, { 10, 2 } }) do
+                love.graphics.rectangle("fill", o[1], o[2], P, P)
+            end
+        elseif mark == "coin" then
+            -- a gold coin pixel on the bottom left, glinting
+            love.graphics.setColor(1, 0.8, 0.15, 1)
+            love.graphics.rectangle("fill", -14, 10, P, P)
+            if math.sin(t * 3) > 0.7 then
+                love.graphics.setColor(1, 1, 0.8, 1)
+                love.graphics.rectangle("fill", -14, 10, P / 2, P / 2)
+            end
         elseif mark == "shine" then
             -- a rubber ball's highlight, inside the frame at the top left
             love.graphics.setColor(1, 1, 1, 0.9)

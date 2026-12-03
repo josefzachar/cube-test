@@ -27,6 +27,7 @@ function Coins.collect(level, ball)
     local r = Coins.PICK_RADIUS + ((ball.size or 20) - 20) / 2
     local r2 = r * r
     local n = 0
+    local value = (ball.props and ball.props.greedy) and 2 or 1 -- greedy: each coin counts twice
     -- the magnet property pulls coins in from up to MAGNET_RANGE away
     local magnet = ball.props and ball.props.magnet
     local dt = love.timer.getDelta()
@@ -43,8 +44,8 @@ function Coins.collect(level, ball)
     for _, c in ipairs(level.coins) do
         if not c.taken and (c.x - bx) ^ 2 + (c.y - by) ^ 2 <= r2 then
             c.taken = true
-            n = n + 1
-            Coins.popups[#Coins.popups + 1] = { x = c.x, y = c.y - 10, time = 0 }
+            n = n + value
+            Coins.popups[#Coins.popups + 1] = { x = c.x, y = c.y - 10, time = 0, n = value }
         end
     end
     if n > 0 then Events.emit("coin_collected", n) end
@@ -102,9 +103,10 @@ function Coins.draw(level)
         for _, p in ipairs(Coins.popups) do
             local a = 1 - p.time / POPUP_TIME
             love.graphics.setColor(0, 0, 0, 0.6 * a)
-            love.graphics.print("+1", p.x - 7, p.y + 1)
+            local txt = "+" .. (p.n or 1)
+            love.graphics.print(txt, p.x - 7, p.y + 1)
             love.graphics.setColor(1, 0.85, 0.2, a)
-            love.graphics.print("+1", p.x - 8, p.y)
+            love.graphics.print(txt, p.x - 8, p.y)
         end
         love.graphics.setFont(prev)
     end

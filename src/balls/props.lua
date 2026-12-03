@@ -57,6 +57,16 @@ Props.LIST = {
       mutation = true },
     { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 },
       mutation = true },
+    { id = "ghost",        name = "Ghost",           text = "once a shot it flies through a thin wall",       color = { 0.78, 0.72, 1.0 },
+      module = "src.balls.props.ghost", mutation = true },
+    { id = "seeker",       name = "Seeker",          text = "curves towards the hole when it flies near it",  color = { 0.3, 1.0, 0.85 },
+      mutation = true },
+    { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 },
+      module = "src.balls.props.grip", mutation = true },
+    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, boils water, lights barrels; lava can't burn it", color = { 1.0, 0.22, 0.3 },
+      mutation = true },
+    { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 },
+      mutation = true },
 }
 local byId = {}
 for i, p in ipairs(Props.LIST) do p.index = i; byId[p.id] = p end
@@ -125,6 +135,9 @@ end
 
 -- Called from the collision callback (world locked): only remember the hit
 function Props.onImpact(ball, speed, x, y, vx, vy)
+    if Props.has(ball, "grip") and ball.isLaunched and not ball.gripActive and speed > 60 then
+        ball.gripHit = true
+    end
     if not Props.has(ball, "blast_impact") then return end
     if speed > 320 and (ball.blastCooldown or 0) <= 0 then
         -- centre the blast where the ball hit (a ball half-size ahead)
@@ -184,7 +197,21 @@ end
 
 function Props.update(ball, dt, level)
     if not level or not ball.body or not ball.props then return end
+    ball.level = level -- (the contact callbacks need it: ghost)
     ball.blastCooldown = math.max(0, (ball.blastCooldown or 0) - dt)
+
+    if ball.gripHit then
+        -- grip: the first hit takes the speed, damping holds the ball there
+        ball.gripHit, ball.gripActive = false, true
+        ball.gripBase = { ball.body:getLinearDamping(), ball.body:getAngularDamping() }
+        local vx, vy = ball.body:getLinearVelocity()
+        ball.body:setLinearVelocity(vx * 0.2, math.max(vy * 0.2, -40))
+        ball.body:setAngularVelocity(ball.body:getAngularVelocity() * 0.2)
+        ball.body:setLinearDamping(5)
+        ball.body:setAngularDamping(8)
+    end
+    if ball.ghosting then Props.ghostUpdate(ball, level, dt) end
+    if ball.props.fiery then Props.heat(ball, level) end
 
     if ball.pendingBlast then
         local b = ball.pendingBlast
@@ -194,6 +221,7 @@ function Props.update(ball, dt, level)
 
     require("src.balls.looks").update(ball, dt)
 
+    ball.seeking = false
     if not ball.isLaunched then return end
     local trail = (ball.props.sand_trail and T.SAND) or (ball.props.lava_trail and T.LAVA)
     if trail then
@@ -217,6 +245,142 @@ function Props.update(ball, dt, level)
         end
     end
     if ball.props.acid then Props.dissolve(ball, level) end
+    if ball.props.seeker then Props.seek(ball, level) end
+end
+
+---------------------------------------------------------------------------
+-- Ghost: once a shot, through a thin wall
+---------------------------------------------------------------------------
+
+Props.GHOST_THICK = 5   -- the thickest wall it goes through, in cells
+local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true }
+local GHOST_DATA = { stone = true, dirt = true, ice = true, gold = true }
+
+local function solidAround(level, x, y, half)
+    for gy = math.floor((y - half) / CS), math.floor((y + half - 0.01) / CS) do
+        for gx = math.floor((x - half) / CS), math.floor((x + half - 0.01) / CS) do
+            if GHOST_SOLID[level:getCellType(gx, gy)] then return true end
+        end
+    end
+    return false
+end
+
+-- From the contact callbacks: should the ball pass through this terrain?
+-- Starts a pass when the wall ahead is thin and there is room behind it.
+function Props.ghostPasses(ball, otherData)
+    if not (ball and ball.props and ball.props.ghost and GHOST_DATA[otherData]) then return false end
+    if ball.ghosting then return true end
+    local level = ball.level
+    if not (level and ball.isLaunched and (ball.ghostLeft or 0) > 0) then return false end
+    local x, y = ball.body:getPosition()
+    local vx, vy = ball.body:getLinearVelocity()
+    local sp = math.sqrt(vx * vx + vy * vy)
+    if sp < 120 then return false end
+    local dx, dy = vx / sp, vy / sp
+    local half = (ball.size or 20) / 2
+    -- walk ahead in half-cell steps: wall, then room for the whole ball
+    local step, inWall, wallLen, room = CS / 2, false, 0, 0
+    for k = 1, (Props.GHOST_THICK + 6) * 2 do
+        local px, py = x + dx * k * step, y + dy * k * step
+        if solidAround(level, px, py, half) then
+            if room > 0 then return false end -- a second wall
+            inWall, wallLen = true, wallLen + step
+            if wallLen > (Props.GHOST_THICK + 2) * CS then return false end
+        elseif inWall then
+            room = room + step
+            if room >= CS * 2 then
+                ball.ghosting, ball.ghostLeft, ball.ghostDir = true, ball.ghostLeft - 1, { dx, dy, math.max(sp, 200) }
+                ball.ghostEntered, ball.ghostTime = false, 0
+                Events.emit("ball_ghosted")
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- While passing: keep it moving through, stop when it is out on the other
+-- side (or if it never got in)
+function Props.ghostUpdate(ball, level, dt)
+    local x, y = ball.body:getPosition()
+    ball.ghostTime = (ball.ghostTime or 0) + (dt or 0)
+    if solidAround(level, x, y, (ball.size or 20) / 2) then
+        ball.ghostEntered = true
+    elseif ball.ghostEntered or ball.ghostTime > 0.4 then
+        ball.ghosting = false
+        return
+    end
+    local d = ball.ghostDir
+    local vx, vy = ball.body:getLinearVelocity()
+    if vx * d[1] + vy * d[2] < d[3] * 0.8 then
+        ball.body:setLinearVelocity(d[1] * d[3], d[2] * d[3])
+    end
+end
+
+---------------------------------------------------------------------------
+-- Seeker: a pull towards the hole
+---------------------------------------------------------------------------
+
+Props.SEEK_RANGE = 260
+Props.SEEK_ACCEL = 900
+
+-- The hole's centre in pixels (cached per level)
+function Props.holeCenter(level)
+    if level.holeCenterCache == nil then
+        local sx, sy, n = 0, 0, 0
+        for y = 0, level.height - 1 do
+            local row = level.cells[y]
+            for x = 0, level.width - 1 do
+                if row and row[x] and row[x].type == T.WIN_HOLE then sx, sy, n = sx + x, sy + y, n + 1 end
+            end
+        end
+        level.holeCenterCache = n > 0 and { (sx / n + 0.5) * CS, (sy / n + 0.5) * CS } or false
+    end
+    return level.holeCenterCache or nil
+end
+
+function Props.seek(ball, level)
+    local h = Props.holeCenter(level)
+    if not h then return end
+    local x, y = ball.body:getPosition()
+    local dx, dy = h[1] - x, h[2] - y
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d < 4 or d > Props.SEEK_RANGE then return end
+    local m = ball.body:getMass()
+    local a = Props.SEEK_ACCEL * (0.4 + 0.6 * (1 - d / Props.SEEK_RANGE))
+    ball.body:applyForce(dx / d * a * m, dy / d * a * m)
+    ball.seeking = true
+end
+
+---------------------------------------------------------------------------
+-- Fiery: heat around the ball
+---------------------------------------------------------------------------
+
+Props.HEAT_PER_FRAME = 4
+function Props.heat(ball, level)
+    local x, y = ball.body:getPosition()
+    local r = (ball.size or 20) / 2 + CS * 0.8
+    local n = 0
+    local Fire = require("src.fire")
+    for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do
+        for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
+            if n < Props.HEAT_PER_FRAME then
+                local t = level:getCellType(gx, gy)
+                if t == T.ICE then
+                    level:setCellType(gx, gy, T.WATER); n = n + 1
+                elseif t == T.WATER or t == T.SPRAY_WATER then
+                    Fire.createSteam(level, gx, gy); n = n + 1
+                end
+            end
+        end
+    end
+    if n > 0 then Events.emit("ball_heated") end
+    for _, barrel in ipairs(level.barrels or {}) do
+        if barrel.body and not barrel.exploded and barrel.armed then
+            local bx, by = barrel.body:getPosition()
+            if (bx - x) ^ 2 + (by - y) ^ 2 < (r + 16) ^ 2 then barrel.pendingExplosion = true end
+        end
+    end
 end
 
 -- Acid: the sand and dirt right around the ball dissolve (a few cells a frame,

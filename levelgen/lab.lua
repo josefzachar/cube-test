@@ -146,7 +146,8 @@ end
 local BODY_SHORT = { standard = "Std", heavy = "Heavy", sticky = "Sticky", bullet = "Bullet", growing = "Grow" }
 local PROP_SHORT = { ice = "Ice", water = "Water", explosive = "Boom", spray = "Spray", bouncy = "Bouncy",
                      sand_trail = "Sand", blast_impact = "Blast", digger = "Digger", jump = "Jump",
-                     floaty = "Float", acid = "Acid", lava_trail = "Lava", magnet = "Magnet" }
+                     floaty = "Float", acid = "Acid", lava_trail = "Lava", magnet = "Magnet",
+                     ghost = "Ghost", seeker = "Seek", grip = "Grip", fiery = "Fiery", greedy = "Greedy" }
 local function drawSlotEditor(R, x, y, w)
     for i = 1, Loadout.SLOTS do
         local spec = R.slots[i]

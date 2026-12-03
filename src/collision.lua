@@ -47,6 +47,9 @@ function Collision.beginContact(a, b, coll, level, ball)
         -- Get the ball object to check if it's in water
         local ballObject = ballBody:getUserData()
         local inWater = ballObject and ballObject.inWater
+
+        -- ghost: through a thin wall, no sound, no crater
+        if Props.ghostPasses(ballObject, otherData) then return end
         
         -- Play sound based on the cell type, but only if not in water
         if otherData == "water" and not inWater then
@@ -581,6 +584,11 @@ function Collision.preSolve(a, b, coll)
         local ballBody = ballFixture:getBody()
         local ballObject = ballBody:getUserData() -- Get the ball object
         local otherData = otherFixture:getUserData()
+
+        if Props.ghostPasses(ballObject, otherData) then
+            coll:setEnabled(false)
+            return
+        end
         
         -- If it's a bullet ball that has been launched, disable collisions with
         -- sand, dirt and water so it physically passes through them.

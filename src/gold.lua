@@ -65,6 +65,7 @@ function Gold.collect(level, ball)
             end
         end
     end
+    if n > 0 and ball.props and ball.props.greedy then n = n * 2 end
     if n > 0 then
         Events.emit("gold_collected", n)
         Gold.popups[#Gold.popups + 1] = { x = bx, y = by - 16, n = n, time = 0 }
