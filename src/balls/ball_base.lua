@@ -362,7 +362,8 @@ function Ball:draw(debug)
     end
 
     -- Draw the ball
-    love.graphics.rectangle("fill", -10, -10, 20, 20) -- Draw a filled 20x20 square centered at the body position
+    local Looks = require("src.balls.looks")
+    Looks.face(self, function() love.graphics.rectangle("fill", -10, -10, 20, 20) end) -- a filled 20x20 square
     
     -- Draw special indicators based on ball type
     self:drawSpecialIndicator()

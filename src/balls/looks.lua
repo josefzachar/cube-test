@@ -4,7 +4,7 @@
 --   properties: the first takes the top and left sides, the second the
 --   bottom and right)
 -- * a few properties add a mark on the ball (rotates with it): fuse,
---   spikes, teeth, an arrow
+--   spikes, teeth, an arrow, a shine; the bouncy ball is drawn round
 -- * most properties give off particles in their colour (snow, drips,
 --   sparks, embers ...); with two properties both stream out
 -- The body keeps its own look (image, colour, marker) inside the frame.
@@ -21,7 +21,7 @@ Looks.BY_PROP = {
     explosive    = { aura = { rate = 12, color = { 1, 0.65, 0.1 }, vx = { -25, 25 }, vy = { -70, -35 }, life = 0.3, from = "top", flicker = true },
                      mark = "fuse" },
     spray        = { aura = { rate = 6, color = { 0.95, 0.85, 0.3 }, vx = { -40, 40 }, vy = { -25, 25 }, life = 0.35 } },
-    bouncy       = { mark = "springs" },
+    bouncy       = { mark = "shine", round = true },
     sand_trail   = { aura = { rate = 5, color = { 0.9, 0.8, 0.5 }, vx = { -6, 6 }, vy = { 30, 60 }, g = 300, life = 0.5, from = "bottom" } },
     blast_impact = { mark = "spikes" },
     digger       = { mark = "teeth" },
@@ -41,6 +41,26 @@ local function propColor(ball, id)
     return Props.byId[id].color
 end
 
+-- Is the ball drawn round (its corner pixels cut off)? The bouncy ball is:
+-- a rubber ball. (Only the look: the body stays a square.)
+function Looks.isRound(ball)
+    return ball and ball.props and ball.props.bouncy == true
+end
+
+-- Draw the body's face (fn) clipped to the ball's shape: a round ball loses
+-- its four corner pixels
+local function roundMask()
+    love.graphics.rectangle("fill", -10 + P, -10, 20 - 2 * P, 20)
+    love.graphics.rectangle("fill", -10, -10 + P, 20, 20 - 2 * P)
+end
+function Looks.face(ball, fn)
+    if not Looks.isRound(ball) then return fn() end
+    love.graphics.stencil(roundMask, "replace", 1)
+    love.graphics.setStencilTest("greater", 0)
+    fn()
+    love.graphics.setStencilTest()
+end
+
 -- In the ball's own (rotated) frame, centred on the ball, after its face
 function Looks.drawOnBall(ball)
     local Props = require("src.balls.props")
@@ -49,7 +69,8 @@ function Looks.drawOnBall(ball)
     -- the frame: outer ring of the 5 x 5 pixel face
     for i = 0, 4 do
         for j = 0, 4 do
-            if i == 0 or j == 0 or i == 4 or j == 4 then
+            local corner = (i == 0 or i == 4) and (j == 0 or j == 4)
+            if (i == 0 or j == 0 or i == 4 or j == 4) and not (corner and Looks.isRound(ball)) then
                 local id = list[1]
                 if list[2] and (i == 4 or j == 4) and not (i == 0 or j == 0) then id = list[2] end
                 if list[2] and (i == 4 and j == 0 or i == 0 and j == 4) then id = (i == 0) and list[1] or list[2] end
@@ -84,12 +105,10 @@ function Looks.drawOnBall(ball)
             love.graphics.rectangle("fill", -2, -18 + lift, P, P)
             love.graphics.rectangle("fill", -6, -14 + lift, P, P)
             love.graphics.rectangle("fill", 2, -14 + lift, P, P)
-        elseif mark == "springs" then
-            local squash = math.floor(math.abs(math.sin(t * 6)) * 2 + 0.5)
-            love.graphics.rectangle("fill", -14, -6 + squash, P, P)
-            love.graphics.rectangle("fill", 10, -6 + squash, P, P)
-            love.graphics.rectangle("fill", -14, 2 - squash, P, P)
-            love.graphics.rectangle("fill", 10, 2 - squash, P, P)
+        elseif mark == "shine" then
+            -- a rubber ball's highlight, inside the frame at the top left
+            love.graphics.setColor(1, 1, 1, 0.9)
+            love.graphics.rectangle("fill", -10 + P, -10 + P, P, P)
         end
     end
 end

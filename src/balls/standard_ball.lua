@@ -66,7 +66,7 @@ function StandardBall:draw(debug)
     local imgWidth, imgHeight = ballImage:getDimensions()
     local scaleX = 20 / imgWidth  -- Scale to fit 20x20 square (ball size)
     local scaleY = 20 / imgHeight
-    love.graphics.draw(ballImage, -10, -10, 0, scaleX, scaleY)
+    require("src.balls.looks").face(self, function() love.graphics.draw(ballImage, -10, -10, 0, scaleX, scaleY) end)
     require("src.balls.looks").drawOnBall(self)
     
     -- Draw debug info

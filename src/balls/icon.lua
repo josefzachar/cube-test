@@ -76,18 +76,23 @@ function BallIcon.draw(spec, cx, cy, scale, opts)
     love.graphics.scale(scale, scale)
     -- shadow
     love.graphics.setColor(0, 0, 0, 0.35 * (opts.alpha or 1))
-    love.graphics.rectangle("fill", -10 + 2, -10 + 2, 20, 20)
+    love.graphics.push()
+    love.graphics.translate(2, 2)
+    Looks.face(ball, function() love.graphics.rectangle("fill", -10, -10, 20, 20) end)
+    love.graphics.pop()
     -- the body's face
     if spec.body == "standard" or not spec.body then
         love.graphics.setColor(1, 1, 1, opts.alpha or 1)
         local img = class.image
         local w, h = img:getDimensions()
-        love.graphics.draw(img, -10, -10, 0, 20 / w, 20 / h)
+        Looks.face(ball, function() love.graphics.draw(img, -10, -10, 0, 20 / w, 20 / h) end)
     else
         local c = ball:getColor()
         love.graphics.setColor(c[1], c[2], c[3], opts.alpha or 1)
-        love.graphics.rectangle("fill", -10, -10, 20, 20)
-        ball:drawSpecialIndicator()
+        Looks.face(ball, function()
+            love.graphics.rectangle("fill", -10, -10, 20, 20)
+            ball:drawSpecialIndicator()
+        end)
     end
     Looks.drawOnBall(ball)
     if not opts.still then
