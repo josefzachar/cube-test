@@ -59,6 +59,7 @@ function Balls.createBall(world, x, y, ballType)
         -- the former special balls were built on the plain base ball, whose
         -- drag differs a little from the standard ball's: keep them as they were
         ball = BaseBall.new(world, x, y, ballType)
+        ball.draw, ball.getColor = StandardBall.draw, StandardBall.getColor -- (looks like the standard ball)
     else
         ball = BODIES[preset.body].new(world, x, y)
     end

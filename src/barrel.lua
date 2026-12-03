@@ -49,12 +49,9 @@ Barrel.KINDS = {
 }
 Barrel.KIND_NAMES = { "explosive", "sand", "water" }
 
--- Pixel sprites (4 px pixels): c cap, b body, h highlight, k hoop, m marker
-Barrel.SPRITES = {
-    explosive = { "cccccc", "hbbbbb", "hmbbmb", "hbmmbb", "hmbbmb", "kkkkkk", "hbbbbb", "cccccc" },
-    sand      = { "cccccc", "hbmbbb", "hbbbmb", "hmbmbb", "hbbbbm", "kkkkkk", "hbbbbb", "cccccc" },
-    water     = { "cccccc", "hbbmbb", "hbmmbb", "hmmmmb", "hbmmbb", "kkkkkk", "hbbbbb", "cccccc" },
-}
+-- Pixel sprite (6 x 8 pixels of 4 px): c cap, b body, m a stripe in the
+-- kind's colour. The body colour says what is inside.
+Barrel.SPRITE = { "cccccc", "bbbbbb", "bbbbbb", "mmmmmm", "bbbbbb", "bbbbbb", "bbbbbb", "cccccc" }
 
 -- Burst (sand / water barrels): how much material comes out. The burst fills
 -- the open space around the barrel (it does not pass through walls) up to
@@ -158,8 +155,8 @@ function Barrel:draw(debug)
 
     -- ── the barrel, in 4 px pixels (6 x 8 = 24 x 32) ──────────────────────
     local PixelArt = require("src.pixelart")
-    local palette = { c = COLORS.CAP, b = COLORS.BODY, h = COLORS.HIGHLIGHT, k = COLORS.BAND, m = COLORS.DANGER }
-    PixelArt.draw(Barrel.SPRITES[self.kind], -hw, -hh, palette, 4, { tr, tg, tb })
+    local palette = { c = COLORS.CAP, b = COLORS.BODY, m = COLORS.DANGER }
+    PixelArt.draw(Barrel.SPRITE, -hw, -hh, palette, 4, { tr, tg, tb })
 
     -- ── debug physics shape ────────────────────────────────────────────────
     if debug and self.body then

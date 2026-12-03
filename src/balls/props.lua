@@ -68,6 +68,8 @@ function Props.resolve(id) return byId[id] and id or Props.ALIASES[id] end
 
 -- The methods a module property wraps around the body's own
 local WRAPPED = { update = true, shoot = true, reset = true }
+-- The body keeps its own look; properties show through src/balls/looks.lua
+local VISUAL = { draw = true, getColor = true, drawSpecialIndicator = true, drawDebugInfo = true }
 
 function Props.has(ball, id)
     return ball ~= nil and type(ball) == "table" and ball.props ~= nil and ball.props[id] == true
@@ -93,7 +95,7 @@ function Props.apply(ball, id)
     if def.module then
         local m = require(def.module)
         for name, fn in pairs(m) do
-            if type(fn) == "function" and name ~= "apply" then
+            if type(fn) == "function" and name ~= "apply" and not VISUAL[name] then
                 if WRAPPED[name] then
                     ball["_" .. id .. "_" .. name] = ball[name] -- the body's version (or a previous property's)
                 end
@@ -189,6 +191,8 @@ function Props.update(ball, dt, level)
         ball.pendingBlast = nil
         Props.smallBlast(level, b.x, b.y)
     end
+
+    require("src.balls.looks").update(ball, dt)
 
     if not ball.isLaunched then return end
     local trail = (ball.props.sand_trail and T.SAND) or (ball.props.lava_trail and T.LAVA)

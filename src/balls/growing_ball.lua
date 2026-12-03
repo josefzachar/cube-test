@@ -111,6 +111,7 @@ function GrowingBall:draw(debug)
     end
 
     self:drawSpecialIndicator()
+    require("src.balls.looks").drawOnBall(self)
 
     if debug then
         love.graphics.setColor(1, 0, 0, 1)

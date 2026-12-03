@@ -7,8 +7,6 @@ local Fire = require("src.fire")
 
 local ExplodingBall = {}
 
--- Drawn as a coloured square with its marker, not the standard ball's image
-ExplodingBall.draw = BaseBall.draw
 
 -- Turn an existing ball (any body) into this kind
 function ExplodingBall.apply(self)
@@ -27,19 +25,8 @@ function ExplodingBall.apply(self)
 end
 
 -- Override methods to provide exploding ball behavior
-function ExplodingBall:getColor()
-    return BaseBall.COLORS.EXPLODING_COLOR
-end
 
-function ExplodingBall:drawSpecialIndicator()
-    -- an X (4 px pixels)
-    require("src.pixelart").draw({ ".....", ".x.x.", "..x..", ".x.x.", "....." }, -10, -10, { x = { 0.9, 0.1, 0.1, 1 } }, 4)
-end
 
-function ExplodingBall:drawDebugInfo(x, y, yOffset)
-    love.graphics.setColor(BaseBall.COLORS.EXPLODING_COLOR)
-    love.graphics.print("Exploding Ball", x + 15, y + yOffset)
-end
 
 function ExplodingBall:getPowerMultiplier()
     return 1.2 -- Slightly more power

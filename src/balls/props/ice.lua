@@ -8,8 +8,6 @@ local Events    = require("src.events")
 
 local IceBall = {}
 
--- Drawn as a coloured square with its marker, not the standard ball's image
-IceBall.draw = BaseBall.draw
 
 -- Radius (in cells) around the ball that gets frozen each update while launched
 IceBall.FREEZE_RADIUS = 2
@@ -31,19 +29,8 @@ end
 
 -- ── Appearance ────────────────────────────────────────────────────────────────
 
-function IceBall:getColor()
-    return BaseBall.COLORS.ICE_COLOR
-end
 
-function IceBall:drawSpecialIndicator()
-    -- snowflake (4 px pixels)
-    require("src.pixelart").draw({ ".x.x.", "..x..", ".xxx.", "..x..", ".x.x." }, -10, -10, { x = { 1, 1, 1, 0.85 } }, 4)
-end
 
-function IceBall:drawDebugInfo(x, y, yOffset)
-    love.graphics.setColor(BaseBall.COLORS.ICE_COLOR)
-    love.graphics.print("Ice Ball", x + 15, y + yOffset)
-end
 
 -- ── Physics overrides ─────────────────────────────────────────────────────────
 

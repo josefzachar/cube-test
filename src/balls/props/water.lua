@@ -10,8 +10,6 @@ local CellTypes = require("src.cell_types")
 
 local WaterBall = {}
 
--- Drawn as a coloured square with its marker, not the standard ball's image
-WaterBall.draw = BaseBall.draw
 
 -- How many WATER cells must be in the scan window to count as "in water"
 WaterBall.WATER_THRESHOLD = 2
@@ -43,27 +41,8 @@ end
 
 -- ── Appearance ────────────────────────────────────────────────────────────────
 
-function WaterBall:getColor()
-    return BaseBall.COLORS.WATER_COLOR
-end
 
-function WaterBall:drawSpecialIndicator()
-    -- water drops at the bottom of the ball (4 px pixels)
-    require("src.pixelart").draw({ ".....", ".....", "x.x.x", ".x.x.", "....." }, -10, -10, { x = { 0.4, 0.8, 1, 0.9 } }, 4)
-    -- ripple pixels under it while floating on real water
-    if self.inWater then
-        local wave = math.floor(math.sin(self.bobTimer * 5) * 2 + 0.5)
-        love.graphics.setColor(0.5, 0.9, 1, 0.55)
-        for k = -2, 2 do
-            if k ~= 0 then love.graphics.rectangle("fill", k * 5 - 2, 12 + wave + math.abs(k) * 2, 4, 4) end
-        end
-    end
-end
 
-function WaterBall:drawDebugInfo(x, y, yOffset)
-    love.graphics.setColor(BaseBall.COLORS.WATER_COLOR)
-    love.graphics.print("Water Ball", x + 15, y + yOffset)
-end
 
 -- ── Physics overrides ─────────────────────────────────────────────────────────
 

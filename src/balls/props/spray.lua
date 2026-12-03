@@ -7,8 +7,6 @@ local Cell = require("cell")
 
 local SprayingBall = {}
 
--- Drawn as a coloured square with its marker, not the standard ball's image
-SprayingBall.draw = BaseBall.draw
 
 -- Available material types for spraying
 SprayingBall.MATERIALS = {
@@ -32,49 +30,8 @@ SprayingBall.MATERIAL_NAMES = {
 SprayingBall.RANDOM_MODE = "RANDOM"
 
 -- Override methods to provide spraying ball behavior
-function SprayingBall:getColor()
-    -- Base color is yellow-orange
-    local baseColor = {0.9, 0.8, 0.3, 1}
-    
-    -- If we have a current material, tint the color based on the material
-    if self.currentMaterial and CellTypes.COLORS[self.currentMaterial] then
-        local materialColor = CellTypes.COLORS[self.currentMaterial]
-        -- Mix the base color with the material color
-        return {
-            baseColor[1] * 0.7 + materialColor[1] * 0.3,
-            baseColor[2] * 0.7 + materialColor[2] * 0.3,
-            baseColor[3] * 0.7 + materialColor[3] * 0.3,
-            baseColor[4]
-        }
-    end
-    
-    return baseColor
-end
 
-function SprayingBall:drawSpecialIndicator()
-    local PixelArt = require("src.pixelart")
-    -- spray dots (4 px pixels)
-    PixelArt.draw({ ".....", ".....", "x.x.x" }, -10, -10, { x = { 0.9, 0.7, 0.2, 1 } }, 4)
-    -- the current material as a bar under them (random mode: a rainbow)
-    if self.currentMaterial and CellTypes.COLORS[self.currentMaterial] then
-        PixelArt.draw({ ".mmm." }, -10, 6, { m = CellTypes.COLORS[self.currentMaterial] }, 4)
-    elseif self.materialMode == SprayingBall.RANDOM_MODE then
-        PixelArt.draw({ "rygbp" }, -10, 6, { r = { 1, 0, 0 }, y = { 1, 1, 0 }, g = { 0, 1, 0 }, b = { 0, 0, 1 }, p = { 0.5, 0, 1 } }, 4)
-    end
-end
 
-function SprayingBall:drawDebugInfo(x, y, yOffset)
-    love.graphics.setColor(0.9, 0.8, 0.3, 1)
-    
-    local materialText = ""
-    if self.materialMode == SprayingBall.RANDOM_MODE then
-        materialText = " (RANDOM)"
-    elseif self.currentMaterial and SprayingBall.MATERIAL_NAMES[self.currentMaterial] then
-        materialText = " (" .. SprayingBall.MATERIAL_NAMES[self.currentMaterial] .. ")"
-    end
-    
-    love.graphics.print("Spraying Ball" .. materialText, x + 15, y + yOffset)
-end
 
 -- Cycle to the next material type
 function SprayingBall:cycleMaterial()
