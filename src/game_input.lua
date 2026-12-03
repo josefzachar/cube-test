@@ -140,14 +140,14 @@ function GameInput.handleKeyPressed(Game, key)
         print("Switched to Spraying Ball")
     elseif key == "m" then
         -- Cycle through material types for the spraying ball
-        if Game.ball.ballType == Balls.TYPES.SPRAYING and Game.ball.cycleMaterial then
+        if Game.ball.cycleMaterial then
             Game.ball:cycleMaterial()
         else
             print("Material cycling only works with the Spraying Ball")
         end
     elseif key == "e" then
         -- Always switch to exploding ball and trigger explosion immediately
-        if Game.ball.ballType ~= Balls.TYPES.EXPLODING then
+        if not Balls.has(Game.ball, "explosive") then
             -- Switch to exploding ball first
             Game.currentBallType = Balls.TYPES.EXPLODING
             local newBall = Balls.changeBallType(Game.ball, Game.world, Game.currentBallType)

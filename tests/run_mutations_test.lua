@@ -41,7 +41,35 @@ test("bouncy: every new ball (also after switching type) is bouncy", function()
     assertTrue(a:addBall(10, 10).body:getFixtures()[1]:getRestitution() < 0.8, "no mutation: normal bounce")
 end)
 
-test("frost: a standard ball freezes the water it flies over", function()
+test("ball model: special balls are a body + properties; properties combine with any body", function()
+    local Props = require("src.balls.props")
+    local a = Arena.new(60, 40)
+    local presets = {
+        [Balls.TYPES.ICE_BALL] = "ice", [Balls.TYPES.WATER_BALL] = "water",
+        [Balls.TYPES.EXPLODING] = "explosive", [Balls.TYPES.SPRAYING] = "spray",
+    }
+    for ballType, id in pairs(presets) do
+        local ball = Balls.createBall(a.world, 100, 100, ballType)
+        assertTrue(ball.ballType == ballType and ball.bodyType == Balls.TYPES.STANDARD, "preset " .. id)
+        assertTrue(Props.has(ball, id) and #Props.list(ball) == 1, "props of " .. id)
+        ball.body:destroy()
+    end
+    -- a heavy ice ball: heavy body, freezes water
+    a:fill(1, 30, 58, 37, T.STONE)
+    a:fill(20, 27, 45, 29, T.WATER)
+    local ball = a:addBall(10, 25, Balls.TYPES.HEAVY)
+    Props.apply(ball, "ice")
+    assertTrue(ball.bodyType == Balls.TYPES.HEAVY and Props.has(ball, "ice"), "heavy + ice")
+    ball:shoot({ x = 1, y = 0 }, 1200)
+    a:run(120)
+    assertTrue(a:count(T.ICE) > 0, "heavy ice ball froze nothing")
+    -- explosive + bouncy: bouncy is applied after the explosive's fixture
+    local b = Balls.createBall(a.world, 100, 100, Balls.TYPES.EXPLODING)
+    Props.apply(b, "bouncy")
+    assertTrue(b.body:getFixtures()[1]:getRestitution() > 0.8 and b.explode, "explosive + bouncy")
+end)
+
+test("ice (old id: frost): a standard ball freezes the water it flies over", function()
     withMutations({ "frost" }, function()
         local a = Arena.new(60, 40)
         a:fill(1, 30, 58, 37, T.STONE)
@@ -53,8 +81,8 @@ test("frost: a standard ball freezes the water it flies over", function()
     end)
 end)
 
-test("sand trail / water trail: the ball leaves material behind in flight", function()
-    for _, case in ipairs({ { "sand_trail", T.SAND }, { "water_trail", T.WATER } }) do
+test("sand trail / water: the ball leaves material behind in flight", function()
+    for _, case in ipairs({ { "sand_trail", T.SAND }, { "water", T.SPRAY_WATER } }) do
         withMutations({ case[1] }, function()
             local a = Arena.new(80, 50)
             a:fill(1, 45, 78, 47, T.STONE)
@@ -149,7 +177,7 @@ local Run = require("levelgen.run")
 
 test("run: holes get longer, carry par, the run's balls and mutations", function()
     local run = Run.new(42)
-    run.mutations.frost = true
+    run.mutations.ice = true
     run.owned.heavy = true
     local d1 = run:buildHole()
     run.hole = 5
@@ -158,7 +186,7 @@ test("run: holes get longer, carry par, the run's balls and mutations", function
     assertTrue(d5.width > d1.width or d5.height > d1.height, "hole 5 should be bigger")
     assertTrue(d5.par > d1.par, "par " .. d1.par .. " -> " .. d5.par)
     assertTrue(d1.availableBalls.heavy and not d1.availableBalls.bullet, "balls")
-    assertTrue(d1.mutations[1] == "frost", "mutations")
+    assertTrue(d1.mutations[1] == "ice", "mutations")
 end)
 
 test("run: spare strokes, coins, offers, reroll, pick, out of strokes, complete", function()

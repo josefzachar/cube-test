@@ -1,16 +1,17 @@
--- exploding_ball.lua - Exploding ball implementation
+-- src/balls/props/explosive.lua - Property "explosive" (the exploding ball =
+-- standard + explosive): one big explosion on a hard hit (or on demand)
 
 local BaseBall = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
 local Fire = require("src.fire")
 
 local ExplodingBall = {}
-ExplodingBall.__index = ExplodingBall
-setmetatable(ExplodingBall, BaseBall) -- Inherit from BaseBall
 
--- Constructor
-function ExplodingBall.new(world, x, y)
-    local self = BaseBall.new(world, x, y, BaseBall.TYPES.EXPLODING)
+-- Drawn as a coloured square with its marker, not the standard ball's image
+ExplodingBall.draw = BaseBall.draw
+
+-- Turn an existing ball (any body) into this kind
+function ExplodingBall.apply(self)
     
     -- Override physics properties for exploding ball
     self.fixture:destroy() -- Remove default fixture
@@ -22,7 +23,7 @@ function ExplodingBall.new(world, x, y)
     -- Add exploding ball specific properties
     self.exploded = false -- Track if the ball has exploded
     
-    return setmetatable(self, ExplodingBall)
+    return self
 end
 
 -- Override methods to provide exploding ball behavior
@@ -51,7 +52,7 @@ function ExplodingBall:shoot(direction, power)
     self.exploded = false
     
     -- Call parent method
-    BaseBall.shoot(self, direction, power)
+    self._explosive_shoot(self, direction, power)
 end
 
 function ExplodingBall:reset(x, y)
@@ -59,7 +60,7 @@ function ExplodingBall:reset(x, y)
     self.exploded = false
     
     -- Call parent method
-    BaseBall.reset(self, x, y)
+    self._explosive_reset(self, x, y)
 end
 
 -- Handle explosion for exploding ball

@@ -1,12 +1,14 @@
--- spraying_ball.lua - Spraying ball implementation
+-- src/balls/props/spray.lua - Property "spray" (the spraying ball = standard +
+-- spray): sprays a chosen material behind it in flight
 
 local BaseBall = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
 local Cell = require("cell")
 
 local SprayingBall = {}
-SprayingBall.__index = SprayingBall
-setmetatable(SprayingBall, BaseBall) -- Inherit from BaseBall
+
+-- Drawn as a coloured square with its marker, not the standard ball's image
+SprayingBall.draw = BaseBall.draw
 
 -- Available material types for spraying
 SprayingBall.MATERIALS = {
@@ -122,7 +124,7 @@ end
 -- Override update method to add spraying functionality
 function SprayingBall:update(dt)
     -- Call parent update method first
-    local isStopped = BaseBall.update(self, dt)
+    local isStopped = self._spray_update(self, dt)
     
     -- If the ball was moving but is now stopped, and we're in random mode, select a new random material
     if isStopped and self.isLaunched and self.materialMode == SprayingBall.RANDOM_MODE then
@@ -238,8 +240,8 @@ function SprayingBall:getAngularMultiplier()
 end
 
 -- Constructor (modified to override physics properties)
-function SprayingBall.new(world, x, y)
-    local self = BaseBall.new(world, x, y, BaseBall.TYPES.SPRAYING)
+-- Turn an existing ball (any body) into this kind
+function SprayingBall.apply(self)
     
     -- Add spraying ball specific properties
     self.sprayTimer = 0
@@ -259,7 +261,7 @@ function SprayingBall.new(world, x, y)
     self.fixture:setFriction(0.3) -- Lower friction (was 0.5)
     self.fixture:setUserData("ball")
     
-    return setmetatable(self, SprayingBall)
+    return self
 end
 
 -- Override shoot method to handle random material selection on shoot
@@ -271,7 +273,7 @@ function SprayingBall:shoot(direction, power)
     end
     
     -- Call parent method
-    BaseBall.shoot(self, direction, power)
+    self._spray_shoot(self, direction, power)
 end
 
 return SprayingBall

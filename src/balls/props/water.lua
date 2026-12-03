@@ -1,4 +1,4 @@
--- water_ball.lua - Water ball implementation
+-- src/balls/props/water.lua - Property "water" (the water ball = standard + water)
 -- Sprays water cells behind it while flying through air (like spraying ball sprays sand).
 -- Detects "real" water by grid-scanning cells around itself each frame (like ice ball).
 -- Self-placed cells are always 3+ cells behind the ball and fall away, so they
@@ -9,8 +9,9 @@ local BaseBall  = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
 
 local WaterBall = {}
-WaterBall.__index = WaterBall
-setmetatable(WaterBall, BaseBall)
+
+-- Drawn as a coloured square with its marker, not the standard ball's image
+WaterBall.draw = BaseBall.draw
 
 -- How many WATER cells must be in the scan window to count as "in water"
 WaterBall.WATER_THRESHOLD = 2
@@ -18,8 +19,8 @@ WaterBall.WATER_THRESHOLD = 2
 WaterBall.SCAN_RADIUS = 1
 
 -- Constructor
-function WaterBall.new(world, x, y)
-    local self = BaseBall.new(world, x, y, BaseBall.TYPES.WATER_BALL)
+-- Turn an existing ball (any body) into this kind
+function WaterBall.apply(self)
 
     self.fixture:destroy()
     self.fixture = love.physics.newFixture(self.body, self.shape, 1.5)
@@ -37,7 +38,7 @@ function WaterBall.new(world, x, y)
     -- Floating animation timer
     self.bobTimer = 0
 
-    return setmetatable(self, WaterBall)
+    return self
 end
 
 -- ── Appearance ────────────────────────────────────────────────────────────────
@@ -195,19 +196,19 @@ function WaterBall:update(dt)
         self.body:setAngularVelocity(self.body:getAngularVelocity() * 0.6)
     end
 
-    return BaseBall.update(self, dt)
+    return self._water_update(self, dt)
 end
 
 -- Reset on new shot
 function WaterBall:shoot(direction, power)
     self.sprayTimer = 0
-    BaseBall.shoot(self, direction, power)
+    self._water_shoot(self, direction, power)
 end
 
 function WaterBall:reset(x, y)
     self.sprayTimer = 0
     self.bobTimer   = 0
-    BaseBall.reset(self, x, y)
+    self._water_reset(self, x, y)
 end
 
 return WaterBall

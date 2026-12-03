@@ -4,7 +4,7 @@ local Cell = require("cell")
 local CellTypes = require("src.cell_types")
 local Balls = require("src.balls")
 local Sound = require("src.sound")
-local Mutations = require("src.mutations")
+local Props = require("src.balls.props")
 
 local Collision = {}
 
@@ -114,7 +114,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- Tell the ball it's in water
             -- Special case for water ball - it manages its own water detection via grid scan
             if ball and ball.enterWater then
-                if not (ball.ballType == Balls.TYPES.WATER_BALL) then
+                if not (Props.has(ball, "water")) then
                     ball:enterWater(gridX, gridY, waterBody)
                 end
             end
@@ -128,7 +128,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- Tell the ball it's in sand
             if ball and ball.enterSand then
                 -- Special case for spraying ball - don't enter sand if it's a spraying ball
-                if not (ball.ballType == Balls.TYPES.SPRAYING) then
+                if not (Props.has(ball, "spray")) then
                     ball:enterSand(gridX, gridY, sandBody)
                 end
             end
@@ -156,9 +156,9 @@ function Collision.beginContact(a, b, coll, level, ball)
         -- crater threshold (same as hitting harder)
         if cellType then
             local bx, by = ballBody:getPosition()
-            Mutations.onImpact(ballObject, speed, bx, by, vx, vy)
+            Props.onImpact(ballObject, speed, bx, by, vx, vy)
         end
-        speed = speed / Mutations.craterFactor()
+        speed = speed / Props.craterFactor(ballObject)
         
         -- Check if the material has properties
         if cellType and CellTypes.PROPERTIES[cellType] then
@@ -219,7 +219,7 @@ function Collision.beginContact(a, b, coll, level, ball)
         end
         
         -- Handle exploding ball explosion
-        if ballObject and ballObject.ballType == Balls.TYPES.EXPLODING and speed > 100 then
+        if ballObject and Props.has(ballObject, "explosive") and speed > 100 then
             -- Exploding ball explodes on high-speed impact
             local result = ballObject:explode(level, Collision.sandToConvert)
             
@@ -297,7 +297,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- Slow down the ball more when it hits sand
             if otherData == "sand" then
                 -- Special case for spraying/bullet balls - don't slow down
-                if not (ballObject and (ballObject.ballType == Balls.TYPES.SPRAYING or
+                if not (ballObject and (Props.has(ballObject, "spray") or
                                         ballObject.ballType == Balls.TYPES.BULLET)) then
                     -- Damping amount is ball-type specific (heavy ball carries more momentum)
                     local dampingFactor = (ballObject and ballObject.getSandCollisionDamping)
@@ -539,7 +539,7 @@ function Collision.endContact(a, b, coll, level)
             -- Tell the ball it's exiting water
             -- Special case for water ball - it manages its own water detection via grid scan
             if ball and ball.exitWater then
-                if not (ball.ballType == Balls.TYPES.WATER_BALL) then
+                if not (Props.has(ball, "water")) then
                     ball:exitWater(gridX, gridY, waterBody)
                 end
             end
@@ -607,7 +607,7 @@ function Collision.preSolve(a, b, coll)
         end
 
         -- If it's a spraying ball, only disable collisions with the material it's currently spraying
-        if ballObject and ballObject.ballType == Balls.TYPES.SPRAYING then
+        if ballObject and Props.has(ballObject, "spray") then
             -- Get the current material the ball is spraying
             local currentMaterial = ballObject.currentMaterial
             local materialMode = ballObject.materialMode

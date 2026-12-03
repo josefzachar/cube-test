@@ -43,7 +43,10 @@ function Run.new(seed, opts)
     self.owned = { standard = true }
     for _, b in ipairs(opts.balls or {}) do self.owned[b] = true end
     self.mutations = {}
-    for _, m in ipairs(opts.mutations or {}) do self.mutations[m] = true end
+    for _, m in ipairs(opts.mutations or {}) do
+        local id = require("src.balls.props").resolve(m) -- (old ids: frost -> ice)
+        if id then self.mutations[id] = true end
+    end
     self.state = "playing"   -- playing | reward | over | complete
     self.offers = nil
     self.last = nil          -- result of the last hole

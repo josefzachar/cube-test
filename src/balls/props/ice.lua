@@ -1,20 +1,22 @@
--- ice_ball.lua - Ice ball implementation
--- Slides on surfaces (very low friction), freezes water cells it touches into ICE.
+-- src/balls/props/ice.lua - Property "ice" (the ice ball = standard + ice)
+-- Slides on surfaces (very low friction), freezes water it touches into ICE
+-- and cools lava it touches to stone. Applied to a ball by src/balls/props.lua.
 
 local BaseBall  = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
 local Events    = require("src.events")
 
 local IceBall = {}
-IceBall.__index = IceBall
-setmetatable(IceBall, BaseBall)
+
+-- Drawn as a coloured square with its marker, not the standard ball's image
+IceBall.draw = BaseBall.draw
 
 -- Radius (in cells) around the ball that gets frozen each update while launched
 IceBall.FREEZE_RADIUS = 2
 
 -- Constructor
-function IceBall.new(world, x, y)
-    local self = BaseBall.new(world, x, y, BaseBall.TYPES.ICE_BALL)
+-- Turn an existing ball (any body) into this kind
+function IceBall.apply(self)
 
     self.fixture:destroy()
     self.fixture = love.physics.newFixture(self.body, self.shape, 1.2)
@@ -24,7 +26,7 @@ function IceBall.new(world, x, y)
 
     self.body:setLinearDamping(0.0)
 
-    return setmetatable(self, IceBall)
+    return self
 end
 
 -- ── Appearance ────────────────────────────────────────────────────────────────
@@ -90,9 +92,13 @@ function IceBall:update(dt)
                 for dx = -r, r do
                     local cx, cy = gx + dx, gy + dy
                     if cx >= 0 and cx < level.width and cy >= 0 and cy < level.height then
-                        if level:getCellType(cx, cy) == CellTypes.TYPES.WATER then
+                        local t = level:getCellType(cx, cy)
+                        if t == CellTypes.TYPES.WATER then
                             level:setCellType(cx, cy, CellTypes.TYPES.ICE)
                             Events.emit("water_frozen")
+                        elseif t == CellTypes.TYPES.LAVA then
+                            level:setCellType(cx, cy, CellTypes.TYPES.STONE)
+                            Events.emit("lava_cooled")
                         end
                     end
                 end
@@ -100,7 +106,7 @@ function IceBall:update(dt)
         end
     end
 
-    return BaseBall.update(self, dt)
+    return self._ice_update(self, dt)
 end
 
 return IceBall

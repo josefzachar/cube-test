@@ -1,114 +1,96 @@
 -- balls/init.lua - Entry point for ball types
+--
+-- A ball is a body (how it moves) plus properties (what it does to the
+-- world, src/balls/props.lua). The ball types the game lists (Balls.TYPES)
+-- are presets of the two: the ice ball is a standard body with the "ice"
+-- property, and so on (Balls.PRESETS). The ball keeps its preset type in
+-- ball.ballType (the UI and level files use it) and its body in
+-- ball.bodyType; ball.props is the set of its properties.
 
-local BaseBall    = require("src.balls.ball_base")
+local BaseBall     = require("src.balls.ball_base")
 local StandardBall = require("src.balls.standard_ball")
-local HeavyBall   = require("src.balls.heavy_ball")
-local ExplodingBall = require("src.balls.exploding_ball")
-local StickyBall  = require("src.balls.sticky_ball")
-local SprayingBall = require("src.balls.spraying_ball")
-local BulletBall  = require("src.balls.bullet_ball")
-local IceBall     = require("src.balls.ice_ball")
-local WaterBall   = require("src.balls.water_ball")
-local GrowingBall = require("src.balls.growing_ball")
+local HeavyBall    = require("src.balls.heavy_ball")
+local StickyBall   = require("src.balls.sticky_ball")
+local BulletBall   = require("src.balls.bullet_ball")
+local GrowingBall  = require("src.balls.growing_ball")
+local Props        = require("src.balls.props")
+local Mutations    = require("src.mutations")
 
-local Balls = {
-    -- Ball types enum
-    TYPES = BaseBall.TYPES,
-    
-    -- Ball constructors
-    StandardBall = StandardBall,
-    HeavyBall = HeavyBall,
-    ExplodingBall = ExplodingBall,
-    StickyBall = StickyBall,
-    SprayingBall = SprayingBall,
-    BulletBall = BulletBall,
-    IceBall = IceBall,
-    WaterBall = WaterBall,
-    GrowingBall = GrowingBall,
-    
-    -- Factory function to create a ball of the specified type
-    createBall = function(world, x, y, ballType)
-        ballType = ballType or BaseBall.TYPES.STANDARD
-        
-        if ballType == BaseBall.TYPES.HEAVY then
-            return HeavyBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.EXPLODING then
-            return ExplodingBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.STICKY then
-            return StickyBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.SPRAYING then
-            return SprayingBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.BULLET then
-            return BulletBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.ICE_BALL then
-            return IceBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.WATER_BALL then
-            return WaterBall.new(world, x, y)
-        elseif ballType == BaseBall.TYPES.GROWING_BALL then
-            return GrowingBall.new(world, x, y)
-        else
-            return StandardBall.new(world, x, y)
-        end
-    end,
-    
-    -- Function to change a ball's type
-    changeBallType = function(ball, world, newType)
-        -- Get current position and velocity
-        local x, y = ball.body:getPosition()
-        local vx, vy = ball.body:getLinearVelocity()
-        local angle = ball.body:getAngle()
-        local av = ball.body:getAngularVelocity()
-        local isLaunched = ball.isLaunched
-        
-        -- Create a new ball of the desired type
-        local newBall
-        if newType == BaseBall.TYPES.HEAVY then
-            newBall = HeavyBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.EXPLODING then
-            newBall = ExplodingBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.STICKY then
-            newBall = StickyBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.SPRAYING then
-            newBall = SprayingBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.BULLET then
-            newBall = BulletBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.ICE_BALL then
-            newBall = IceBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.WATER_BALL then
-            newBall = WaterBall.new(world, x, y)
-        elseif newType == BaseBall.TYPES.GROWING_BALL then
-            newBall = GrowingBall.new(world, x, y)
-        else
-            newBall = StandardBall.new(world, x, y)
-        end
-        
-        -- Set the same position and velocity
-        newBall.body:setPosition(x, y)
-        newBall.body:setLinearVelocity(vx, vy)
-        newBall.body:setAngle(angle)
-        newBall.body:setAngularVelocity(av)
-        newBall.isLaunched = isLaunched
-        
-        -- Water/sand state is not copied: it belongs to the old body's contacts
-        -- (ended when that body is destroyed). The new body gets its own contacts
-        -- reported by the physics step, so it starts with an empty state.
-        
-        return newBall
-    end
+local TYPES = BaseBall.TYPES
+
+-- Bodies by type
+local BODIES = {
+    [TYPES.STANDARD] = StandardBall,
+    [TYPES.HEAVY] = HeavyBall,
+    [TYPES.STICKY] = StickyBall,
+    [TYPES.BULLET] = BulletBall,
+    [TYPES.GROWING_BALL] = GrowingBall,
 }
 
--- Mutations (src/mutations.lua) apply to every ball that is created
-local Mutations = require("src.mutations")
-local createBall, changeBallType = Balls.createBall, Balls.changeBallType
-Balls.createBall = function(...)
-    local ball = createBall(...)
+-- Ball type -> body + properties
+local PRESETS = {
+    [TYPES.STANDARD]     = { body = TYPES.STANDARD },
+    [TYPES.HEAVY]        = { body = TYPES.HEAVY },
+    [TYPES.STICKY]       = { body = TYPES.STICKY },
+    [TYPES.BULLET]       = { body = TYPES.BULLET },
+    [TYPES.GROWING_BALL] = { body = TYPES.GROWING_BALL },
+    [TYPES.ICE_BALL]     = { body = TYPES.STANDARD, props = { "ice" } },
+    [TYPES.WATER_BALL]   = { body = TYPES.STANDARD, props = { "water" } },
+    [TYPES.EXPLODING]    = { body = TYPES.STANDARD, props = { "explosive" } },
+    [TYPES.SPRAYING]     = { body = TYPES.STANDARD, props = { "spray" } },
+}
+
+local Balls = {
+    TYPES = TYPES,
+    PRESETS = PRESETS,
+    Props = Props,
+    StandardBall = StandardBall,
+    HeavyBall = HeavyBall,
+    StickyBall = StickyBall,
+    BulletBall = BulletBall,
+    GrowingBall = GrowingBall,
+}
+
+-- A new ball of the given type (preset), with the active mutations
+function Balls.createBall(world, x, y, ballType)
+    local preset = PRESETS[ballType] or PRESETS[TYPES.STANDARD]
+    local ball
+    if preset.props and preset.body == TYPES.STANDARD then
+        -- the former special balls were built on the plain base ball, whose
+        -- drag differs a little from the standard ball's: keep them as they were
+        ball = BaseBall.new(world, x, y, ballType)
+    else
+        ball = BODIES[preset.body].new(world, x, y)
+    end
+    ball.bodyType = preset.body
+    ball.ballType = PRESETS[ballType] and ballType or TYPES.STANDARD
+    ball.props = {}
+    for _, id in ipairs(preset.props or {}) do Props.apply(ball, id) end
     Mutations.applyToBall(ball)
     return ball
 end
-Balls.changeBallType = function(...)
-    local ball = changeBallType(...)
-    Mutations.applyToBall(ball)
-    return ball
+
+-- Replace a ball by one of another type at the same place and speed
+function Balls.changeBallType(ball, world, newType)
+    local x, y = ball.body:getPosition()
+    local vx, vy = ball.body:getLinearVelocity()
+    local angle = ball.body:getAngle()
+    local av = ball.body:getAngularVelocity()
+    local isLaunched = ball.isLaunched
+
+    local newBall = Balls.createBall(world, x, y, newType)
+    newBall.body:setPosition(x, y)
+    newBall.body:setLinearVelocity(vx, vy)
+    newBall.body:setAngle(angle)
+    newBall.body:setAngularVelocity(av)
+    newBall.isLaunched = isLaunched
+
+    -- Water/sand state is not copied: it belongs to the old body's contacts
+    -- (ended when that body is destroyed). The new body gets its own contacts
+    -- reported by the physics step, so it starts with an empty state.
+    return newBall
 end
+
+function Balls.has(ball, id) return Props.has(ball, id) end
 
 return Balls
