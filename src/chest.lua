@@ -61,59 +61,53 @@ function Chest:update(dt, ball, level)
     return false
 end
 
+-- Pixel sprites (4 px pixels, 6 x 5 = 24 x 20): d dark wood, w wood,
+-- g gold, L lock (or the gem of a fixed ball), k the dark inside
+local SPRITE_CLOSED = { "dddddd", "ggLLgg", "gwwwwg", "gwwwwg", "gddddg" }
+local SPRITE_OPEN   = { "gddddg", "gkkkkg", "gwwwwg", "gwwwwg", "gddddg" }
+local LID_OPEN      = { "gddddg" }
+local P = 4
+
 function Chest:draw()
-    local x, y = math.floor(self.x), math.floor(self.y)
-    local hw, hh = Chest.WIDTH / 2, Chest.HEIGHT / 2
+    local PixelArt = require("src.pixelart")
+    -- bottom of the sprite on the chest's bottom edge, snapped to the pixel grid
+    local x = math.floor((self.x - Chest.WIDTH / 2) / P + 0.5) * P
+    local y = math.floor((self.y + Chest.HEIGHT / 2) / P + 0.5) * P - 5 * P
     local t = love.timer.getTime()
+    local palette = { d = WOOD_DARK, w = WOOD, g = GOLD, k = { 0.12, 0.07, 0.03 },
+                      L = self.ball and (Chest.BALL_COLORS[self.ball] or GOLD) or { 1, 0.92, 0.55 } }
 
-    -- Glow hint while closed
     if not self.opened then
-        local pulse = 0.25 + 0.15 * math.sin(t * 3 + self.x)
+        -- glow: a pulsing frame of faint gold pixels
+        local pulse = 0.2 + 0.15 * math.sin(t * 3 + self.x)
         love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], pulse)
-        love.graphics.rectangle("fill", x - hw - 3, y - hh - 3, Chest.WIDTH + 6, Chest.HEIGHT + 6)
-    end
-
-    -- Box
-    love.graphics.setColor(WOOD)
-    love.graphics.rectangle("fill", x - hw, y - hh + 6, Chest.WIDTH, Chest.HEIGHT - 6)
-    love.graphics.setColor(WOOD_DARK)
-    love.graphics.rectangle("fill", x - hw, y + hh - 3, Chest.WIDTH, 3)
-    love.graphics.setColor(GOLD)
-    love.graphics.rectangle("fill", x - hw, y - hh + 6, 3, Chest.HEIGHT - 6)
-    love.graphics.rectangle("fill", x + hw - 3, y - hh + 6, 3, Chest.HEIGHT - 6)
-
-    if self.opened then
-        -- Lid flipped open behind the box
-        love.graphics.setColor(WOOD_DARK)
-        love.graphics.rectangle("fill", x - hw, y - hh - 4, Chest.WIDTH, 6)
-        love.graphics.setColor(GOLD)
-        love.graphics.rectangle("fill", x - hw, y - hh - 4, Chest.WIDTH, 2)
-        -- The ball it contained floats up and fades
+        for i = -1, 6 do
+            love.graphics.rectangle("fill", x + i * P, y - P, P, P)
+            love.graphics.rectangle("fill", x + i * P, y + 5 * P, P, P)
+        end
+        for j = 0, 4 do
+            love.graphics.rectangle("fill", x - P, y + j * P, P, P)
+            love.graphics.rectangle("fill", x + 6 * P, y + j * P, P, P)
+        end
+        PixelArt.draw(SPRITE_CLOSED, x, y, palette, P)
+    else
+        PixelArt.draw(LID_OPEN, x, y - 2 * P, palette, P)
+        PixelArt.draw(SPRITE_OPEN, x, y, palette, P)
+        -- the ball it contained floats up and fades, with sparkles around
         if self.content and self.openTime < 2.5 then
             local c = Chest.BALL_COLORS[self.content] or { 1, 1, 1 }
-            local rise = math.min(self.openTime, 1) * 22
+            local rise = math.floor(math.min(self.openTime, 1) * 22 / P) * P
             local alpha = 1 - math.max(0, self.openTime - 1.5)
             love.graphics.setColor(c[1], c[2], c[3], alpha)
-            love.graphics.rectangle("fill", x - 6, y - hh - 10 - rise, 12, 12)
+            love.graphics.rectangle("fill", x + 1.5 * P, y - 3 * P - rise, 3 * P, 3 * P)
             love.graphics.setColor(1, 1, 1, alpha * 0.8)
+            local cx, cy = x + 3 * P, y - 1.5 * P - rise
             for k = 0, 5 do
                 local a = t * 2 + k * math.pi / 3
-                local r = 12 + 4 * math.sin(t * 5 + k)
-                love.graphics.rectangle("fill", x + math.cos(a) * r - 1, y - hh - 4 - rise + math.sin(a) * r - 1, 3, 3)
+                local r = 14 + 4 * math.sin(t * 5 + k)
+                love.graphics.rectangle("fill", math.floor((cx + math.cos(a) * r) / P) * P,
+                                        math.floor((cy + math.sin(a) * r) / P) * P, P, P)
             end
-        end
-    else
-        -- Closed lid and lock
-        love.graphics.setColor(WOOD_DARK)
-        love.graphics.rectangle("fill", x - hw, y - hh, Chest.WIDTH, 7)
-        love.graphics.setColor(GOLD)
-        love.graphics.rectangle("fill", x - hw, y - hh + 5, Chest.WIDTH, 2)
-        love.graphics.rectangle("fill", x - 3, y - hh + 4, 6, 6)
-        -- Fixed content is shown as a coloured gem on the lock
-        if self.ball then
-            local c = Chest.BALL_COLORS[self.ball] or { 1, 1, 1 }
-            love.graphics.setColor(c[1], c[2], c[3], 1)
-            love.graphics.rectangle("fill", x - 2, y - hh + 5, 4, 4)
         end
     end
 end

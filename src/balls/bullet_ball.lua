@@ -47,9 +47,8 @@ function BulletBall:getColor()
 end
 
 function BulletBall:drawSpecialIndicator()
-    -- Draw a simple bullet tip pointing right
-    love.graphics.setColor(0.6, 0.6, 0.65, 1)
-    love.graphics.polygon("fill", 8, 0, 2, -4, 2, 4)
+    -- bullet tip pointing right (4 px pixels)
+    require("src.pixelart").draw({ ".....", "..x..", "..xx.", "..x..", "....." }, -10, -10, { x = { 0.6, 0.6, 0.65, 1 } }, 4)
 end
 
 function BulletBall:drawDebugInfo(x, y, yOffset)

@@ -49,6 +49,13 @@ Barrel.KINDS = {
 }
 Barrel.KIND_NAMES = { "explosive", "sand", "water" }
 
+-- Pixel sprites (4 px pixels): c cap, b body, h highlight, k hoop, m marker
+Barrel.SPRITES = {
+    explosive = { "cccccc", "hbbbbb", "hmbbmb", "hbmmbb", "hmbbmb", "kkkkkk", "hbbbbb", "cccccc" },
+    sand      = { "cccccc", "hbmbbb", "hbbbmb", "hmbmbb", "hbbbbm", "kkkkkk", "hbbbbb", "cccccc" },
+    water     = { "cccccc", "hbbmbb", "hbmmbb", "hmmmmb", "hbmmbb", "kkkkkk", "hbbbbb", "cccccc" },
+}
+
 -- Burst (sand / water barrels): how much material comes out. The burst fills
 -- the open space around the barrel (it does not pass through walls) up to
 -- BURST_CELLS cells within BURST_RADIUS, and throws BURST_SPRAY more grains
@@ -149,46 +156,10 @@ function Barrel:draw(debug)
         tr, tg, tb = 1.10, 0.90, 0.70
     end
 
-    local function setCol(c)
-        love.graphics.setColor(c[1] * tr, c[2] * tg, c[3] * tb, c[4])
-    end
-
-    -- ── main body ──────────────────────────────────────────────────────────
-    setCol(COLORS.BODY)
-    love.graphics.rectangle("fill", -hw, -hh, Barrel.WIDTH, Barrel.HEIGHT, 2, 2)
-
-    -- ── top and bottom caps ───────────────────────────────────────────────
-    setCol(COLORS.CAP)
-    love.graphics.rectangle("fill", -hw, -hh,    Barrel.WIDTH, 5)   -- top
-    love.graphics.rectangle("fill", -hw,  hh - 5, Barrel.WIDTH, 5)  -- bottom
-
-    -- ── metal hoops ────────────────────────────────────────────────────────
-    setCol(COLORS.BAND)
-    love.graphics.rectangle("fill", -hw, -hh + 7,  Barrel.WIDTH, 3)  -- upper hoop
-    love.graphics.rectangle("fill", -hw,        -2, Barrel.WIDTH, 4)  -- centre hoop
-    love.graphics.rectangle("fill", -hw,  hh - 10, Barrel.WIDTH, 3)  -- lower hoop
-
-    -- ── marker (centred in the upper belly): what's inside ────────────────
-    setCol(COLORS.DANGER)
-    if self.kind == "explosive" then
-        love.graphics.setLineWidth(2)
-        local mx, my = 7, 5
-        -- X centred at (0, -6) in local coords
-        love.graphics.line(-mx, -6 - my,  mx, -6 + my)
-        love.graphics.line( mx, -6 - my, -mx, -6 + my)
-        love.graphics.setLineWidth(1)
-    elseif self.kind == "sand" then
-        for _, g in ipairs({ { -5, -9 }, { 1, -10 }, { 5, -6 }, { -3, -4 }, { 2, -2 }, { -7, -3 } }) do
-            love.graphics.rectangle("fill", g[1], g[2], 2, 2)
-        end
-    else
-        love.graphics.circle("fill", 0, -4, 4)
-        love.graphics.polygon("fill", -4, -5, 4, -5, 0, -12)
-    end
-
-    -- ── left-edge highlight streak ─────────────────────────────────────────
-    setCol(COLORS.HIGHLIGHT)
-    love.graphics.rectangle("fill", -hw, -hh + 5, 2, Barrel.HEIGHT - 10)
+    -- ── the barrel, in 4 px pixels (6 x 8 = 24 x 32) ──────────────────────
+    local PixelArt = require("src.pixelart")
+    local palette = { c = COLORS.CAP, b = COLORS.BODY, h = COLORS.HIGHLIGHT, k = COLORS.BAND, m = COLORS.DANGER }
+    PixelArt.draw(Barrel.SPRITES[self.kind], -hw, -hh, palette, 4, { tr, tg, tb })
 
     -- ── debug physics shape ────────────────────────────────────────────────
     if debug and self.body then
@@ -204,7 +175,7 @@ function Barrel:draw(debug)
     if self.armed then
         local blink = 0.5 + 0.5 * math.sin(love.timer.getTime() * 7)
         love.graphics.setColor(1, 0.15 + 0.5 * blink, 0.1, 0.6 + 0.4 * blink)
-        love.graphics.rectangle("fill", -2, -hh - 4, 4, 4)
+        love.graphics.rectangle("fill", 0, -hh - 4, 4, 4)
     end
 
     love.graphics.pop()
@@ -323,11 +294,14 @@ function Barrel:drawBlastHint(alpha)
     if self.exploded or not self.body or self.kind ~= "explosive" then return end
     local x, y = self.body:getPosition()
     local r = Barrel.BLAST_RADIUS
-    love.graphics.setColor(1, 0.4, 0.1, 0.35 * (alpha or 1))
-    local segs = 28
+    love.graphics.setColor(1, 0.4, 0.1, 0.45 * (alpha or 1))
+    -- a dotted ring of pixels on the 5 px grid
+    local segs = 36
     for i = 0, segs - 1, 2 do
-        local a0, a1 = i / segs * math.pi * 2, (i + 1) / segs * math.pi * 2
-        love.graphics.line(x + math.cos(a0) * r, y + math.sin(a0) * r, x + math.cos(a1) * r, y + math.sin(a1) * r)
+        local a = i / segs * math.pi * 2
+        local px = math.floor((x + math.cos(a) * r) / 5) * 5
+        local py = math.floor((y + math.sin(a) * r) / 5) * 5
+        love.graphics.rectangle("fill", px, py, 5, 5)
     end
 end
 

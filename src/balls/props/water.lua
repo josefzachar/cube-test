@@ -48,20 +48,15 @@ function WaterBall:getColor()
 end
 
 function WaterBall:drawSpecialIndicator()
-    -- Three water-drop dots at the bottom of the ball
-    love.graphics.setColor(0.4, 0.8, 1, 0.9)
-    love.graphics.circle("fill", -5,  5, 2.5)
-    love.graphics.circle("fill",  0,  7, 2.5)
-    love.graphics.circle("fill",  5,  5, 2.5)
-
-    -- Ripple arcs while floating on real water
+    -- water drops at the bottom of the ball (4 px pixels)
+    require("src.pixelart").draw({ ".....", ".....", "x.x.x", ".x.x.", "....." }, -10, -10, { x = { 0.4, 0.8, 1, 0.9 } }, 4)
+    -- ripple pixels under it while floating on real water
     if self.inWater then
-        local wave = math.sin(self.bobTimer * 5) * 2
+        local wave = math.floor(math.sin(self.bobTimer * 5) * 2 + 0.5)
         love.graphics.setColor(0.5, 0.9, 1, 0.55)
-        love.graphics.setLineWidth(1.5)
-        love.graphics.arc("line", "open", 0, 11 + wave, 9,  0.1, math.pi - 0.1)
-        love.graphics.arc("line", "open", 0, 13 + wave, 6,  0.2, math.pi - 0.2)
-        love.graphics.setLineWidth(1)
+        for k = -2, 2 do
+            if k ~= 0 then love.graphics.rectangle("fill", k * 5 - 2, 12 + wave + math.abs(k) * 2, 4, 4) end
+        end
     end
 end
 

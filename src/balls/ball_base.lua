@@ -68,16 +68,17 @@ function Ball:drawStatus()
     if wet <= 0 then return end
     local x, y = self.body:getPosition()
     local a = math.min(1, wet / 1.5)
-    -- droplet icon
-    love.graphics.setColor(0.25, 0.6, 1, 0.9 * a)
-    love.graphics.circle("fill", x, y - 22, 4)
-    love.graphics.polygon("fill", x - 4, y - 23, x + 4, y - 23, x, y - 31)
+    -- droplet icon (4 px pixels) above the ball
+    local P = 4
+    local x0, y0 = math.floor(x / P) * P - P, math.floor((y - 34) / P) * P
+    require("src.pixelart").draw({ ".b.", "bbb", "bwb", ".b." }, x0, y0,
+        { b = { 0.25, 0.6, 1, 0.9 * a }, w = { 0.75, 0.9, 1, 0.9 * a } }, P)
     -- drips falling off the ball
     local t = love.timer.getTime()
     for k = 0, 1 do
         local phase = (t * 1.6 + k * 0.5) % 1
         love.graphics.setColor(0.3, 0.6, 1, 0.8 * a * (1 - phase))
-        love.graphics.rectangle("fill", x - 6 + k * 10, y + 10 + phase * 14, 2, 3)
+        love.graphics.rectangle("fill", math.floor((x - 6 + k * 10) / P) * P, math.floor((y + 10 + phase * 14) / P) * P, P, P)
     end
 end
 

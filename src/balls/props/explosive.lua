@@ -32,10 +32,8 @@ function ExplodingBall:getColor()
 end
 
 function ExplodingBall:drawSpecialIndicator()
-    -- Draw an X symbol
-    love.graphics.setColor(0.9, 0.1, 0.1, 1)
-    love.graphics.line(-5, -5, 5, 5)
-    love.graphics.line(-5, 5, 5, -5)
+    -- an X (4 px pixels)
+    require("src.pixelart").draw({ ".....", ".x.x.", "..x..", ".x.x.", "....." }, -10, -10, { x = { 0.9, 0.1, 0.1, 1 } }, 4)
 end
 
 function ExplodingBall:drawDebugInfo(x, y, yOffset)

@@ -20,6 +20,7 @@ local prevBallHasWon    = false -- edge-detect the moment ball enters hole
 function Renderer.setBall(ball)
     currentBall = ball
 end
+function Renderer.getBall() return currentBall end
 local ORBIT_COLORS = {
     {0.78, 0.08, 1.00},  -- vivid violet
     {0.92, 0.35, 1.00},  -- lavender

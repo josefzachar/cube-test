@@ -36,12 +36,8 @@ function IceBall:getColor()
 end
 
 function IceBall:drawSpecialIndicator()
-    -- Draw small crystal/snowflake cross
-    love.graphics.setColor(1, 1, 1, 0.85)
-    love.graphics.line(-6, 0, 6, 0)
-    love.graphics.line(0, -6, 0, 6)
-    love.graphics.line(-4, -4, 4, 4)
-    love.graphics.line(-4, 4, 4, -4)
+    -- snowflake (4 px pixels)
+    require("src.pixelart").draw({ ".x.x.", "..x..", ".xxx.", "..x..", ".x.x." }, -10, -10, { x = { 1, 1, 1, 0.85 } }, 4)
 end
 
 function IceBall:drawDebugInfo(x, y, yOffset)

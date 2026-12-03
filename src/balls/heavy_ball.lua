@@ -29,10 +29,8 @@ function HeavyBall:getColor()
 end
 
 function HeavyBall:drawSpecialIndicator()
-    -- Draw a weight symbol (horizontal lines)
-    love.graphics.setColor(0.2, 0.2, 0.4, 1)
-    love.graphics.rectangle("fill", -7, -2, 14, 1)
-    love.graphics.rectangle("fill", -7, 2, 14, 1)
+    -- weight bars (4 px pixels)
+    require("src.pixelart").draw({ ".....", ".xxx.", ".....", ".xxx.", "....." }, -10, -10, { x = { 0.2, 0.2, 0.4, 1 } }, 4)
 end
 
 function HeavyBall:drawDebugInfo(x, y, yOffset)

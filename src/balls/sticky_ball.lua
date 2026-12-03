@@ -40,12 +40,8 @@ function StickyBall:getColor()
 end
 
 function StickyBall:drawSpecialIndicator()
-    -- Draw a dot pattern
-    love.graphics.setColor(0.1, 0.5, 0.1, 1)
-    love.graphics.circle("fill", -4, -4, 2)
-    love.graphics.circle("fill", 4, -4, 2)
-    love.graphics.circle("fill", -4, 4, 2)
-    love.graphics.circle("fill", 4, 4, 2)
+    -- sticky dots (4 px pixels)
+    require("src.pixelart").draw({ ".....", ".x.x.", ".....", ".x.x.", "....." }, -10, -10, { x = { 0.1, 0.5, 0.1, 1 } }, 4)
     
     -- Draw attached sand cells
     if #self.attachedSandCells > 0 then

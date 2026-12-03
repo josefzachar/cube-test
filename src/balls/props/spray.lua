@@ -52,30 +52,14 @@ function SprayingBall:getColor()
 end
 
 function SprayingBall:drawSpecialIndicator()
-    -- Draw a spray symbol (three dots in a row)
-    love.graphics.setColor(0.9, 0.7, 0.2, 1)
-    love.graphics.circle("fill", -5, 0, 2)
-    love.graphics.circle("fill", 0, 0, 2)
-    love.graphics.circle("fill", 5, 0, 2)
-    
-    -- Draw a small indicator of the current material
+    local PixelArt = require("src.pixelart")
+    -- spray dots (4 px pixels)
+    PixelArt.draw({ ".....", ".....", "x.x.x" }, -10, -10, { x = { 0.9, 0.7, 0.2, 1 } }, 4)
+    -- the current material as a bar under them (random mode: a rainbow)
     if self.currentMaterial and CellTypes.COLORS[self.currentMaterial] then
-        love.graphics.setColor(CellTypes.COLORS[self.currentMaterial])
-        love.graphics.rectangle("fill", -4, 4, 8, 3)
+        PixelArt.draw({ ".mmm." }, -10, 6, { m = CellTypes.COLORS[self.currentMaterial] }, 4)
     elseif self.materialMode == SprayingBall.RANDOM_MODE then
-        -- Draw a rainbow indicator for random mode
-        love.graphics.setColor(1, 0, 0, 1) -- Red
-        love.graphics.rectangle("fill", -6, 4, 2, 3)
-        love.graphics.setColor(1, 1, 0, 1) -- Yellow
-        love.graphics.rectangle("fill", -4, 4, 2, 3)
-        love.graphics.setColor(0, 1, 0, 1) -- Green
-        love.graphics.rectangle("fill", -2, 4, 2, 3)
-        love.graphics.setColor(0, 0, 1, 1) -- Blue
-        love.graphics.rectangle("fill", 0, 4, 2, 3)
-        love.graphics.setColor(0.5, 0, 1, 1) -- Purple
-        love.graphics.rectangle("fill", 2, 4, 2, 3)
-        love.graphics.setColor(1, 0.5, 0, 1) -- Orange
-        love.graphics.rectangle("fill", 4, 4, 2, 3)
+        PixelArt.draw({ "rygbp" }, -10, 6, { r = { 1, 0, 0 }, y = { 1, 1, 0 }, g = { 0, 1, 0 }, b = { 0, 0, 1 }, p = { 0.5, 0, 1 } }, 4)
     end
 end
 

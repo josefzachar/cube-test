@@ -547,6 +547,8 @@ end
 function Level:draw(debug, noCull)
     -- Delegate to the Renderer module
     Renderer.drawLevel(self, debug, noCull)
+    -- grass and roots, behind the objects (src/foliage.lua)
+    require("src.foliage").draw(self, Renderer.getBall())
     
     -- Draw boulders
     if self.boulders then

@@ -66,7 +66,7 @@ function Foliage.draw(level, ball)
     local x0, y0 = love.graphics.inverseTransformPoint(0, 0)
     local x1, y1 = love.graphics.inverseTransformPoint(love.graphics.getWidth(), love.graphics.getHeight())
     local bx, by
-    if ball and ball.body then bx, by = ball.body:getPosition() end
+    if ball and ball.body and not ball.body:isDestroyed() then bx, by = ball.body:getPosition() end
     local t = love.timer.getTime()
     local cells = level.cells
 

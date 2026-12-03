@@ -75,7 +75,6 @@ function Draw.draw(Game)
     Renderer.setBall(Game.ball)
     -- Draw the level (only if editor is not active)
     Game.level:draw(Game.debug) -- Pass debug flag to level:draw
-    require("src.foliage").draw(Game.level, Game.ball)
     require("src.ambient").draw()
     
     -- Draw input (aim line, power indicator) BEFORE the ball so ball appears on top
