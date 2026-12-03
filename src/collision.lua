@@ -585,7 +585,7 @@ function Collision.preSolve(a, b, coll)
         local ballObject = ballBody:getUserData() -- Get the ball object
         local otherData = otherFixture:getUserData()
 
-        if Props.ghostPasses(ballObject, otherData) then
+        if Props.ghostPasses(ballObject, otherData) or Props.drills(ballObject, otherData) then
             coll:setEnabled(false)
             return
         end

@@ -45,7 +45,7 @@ Props.LIST = {
       mutation = true },
     { id = "blast_impact", name = "Blast on impact", text = "a hard hit makes a small explosion",             color = { 1.0, 0.45, 0.15 },
       mutation = true },
-    { id = "digger",       name = "Digger",          text = "knocks out sand and dirt more easily",           color = { 0.7, 0.5, 0.3 },
+    { id = "digger",       name = "Digger",          text = "drills through sand and dirt while it flies fast", color = { 0.7, 0.5, 0.3 },
       mutation = true },
     { id = "jump",         name = "Double jump",     text = "click while it flies: one more kick, towards the click", color = { 0.6, 1.0, 0.6 },
       module = "src.balls.props.jump", mutation = true },
@@ -245,7 +245,60 @@ function Props.update(ball, dt, level)
         end
     end
     if ball.props.acid then Props.dissolve(ball, level) end
+    if ball.props.digger then Props.drill(ball, level) end
     if ball.props.seeker then Props.seek(ball, level) end
+end
+
+---------------------------------------------------------------------------
+-- Digger: drills through sand and dirt while it is fast
+---------------------------------------------------------------------------
+
+Props.DRILL_SPEED = 140     -- slower than this it bumps like any ball
+Props.DRILL_PER_FRAME = 8
+Props.DRILL_DRAG = 0.012    -- speed lost per cell drilled
+local DRILLED = { [T.SAND] = true, [T.DIRT] = true }
+
+-- Does the digger go through this contact (src/collision.lua preSolve)?
+function Props.drills(ball, otherData)
+    if not (ball and ball.props and ball.props.digger and ball.isLaunched) then return false end
+    if otherData ~= "sand" and otherData ~= "dirt" then return false end
+    local vx, vy = ball.body:getLinearVelocity()
+    return vx * vx + vy * vy > Props.DRILL_SPEED ^ 2
+end
+
+-- The cells in front of and around the ball go: some fly off as debris
+function Props.drill(ball, level)
+    local vx, vy = ball.body:getLinearVelocity()
+    local sp = math.sqrt(vx * vx + vy * vy)
+    if sp < Props.DRILL_SPEED then return end
+    local x, y = ball.body:getPosition()
+    x, y = x + vx / sp * 6, y + vy / sp * 6 -- a little ahead
+    local r = (ball.size or 20) / 2 + 3
+    local n = 0
+    local Collision = require("src.collision")
+    for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do
+        for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
+            local t = level:getCellType(gx, gy)
+            if n < Props.DRILL_PER_FRAME and DRILLED[t] then
+                level:setCellType(gx, gy, T.EMPTY)
+                n = n + 1
+                if n % 2 == 1 then
+                    -- thrown aside and back
+                    local side = (math.random() < 0.5) and 1 or -1
+                    table.insert(Collision.sandToConvert, {
+                        x = gx, y = gy, originalType = t, shouldConvert = true,
+                        vx = -vx * 0.2 - vy / sp * side * 160, vy = -vy * 0.2 + vx / sp * side * 160 - 80,
+                    })
+                end
+            end
+        end
+    end
+    if n > 0 then
+        local k = math.max(0.6, 1 - Props.DRILL_DRAG * n)
+        ball.body:setLinearVelocity(vx * k, vy * k)
+        ball.drilling = 0.15
+        Events.emit("ball_drilled", n)
+    end
 end
 
 ---------------------------------------------------------------------------

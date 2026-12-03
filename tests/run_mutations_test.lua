@@ -149,6 +149,26 @@ test("floaty falls slower; acid eats dirt it flies through; lava trail (+ ice = 
     end
 end)
 
+test("digger drills through a dirt wall (also when bouncy); a plain ball doesn't", function()
+    local Props = require("src.balls.props")
+    local function shoot(props)
+        local a = Arena.new(90, 40)
+        a:fill(1, 36, 88, 38, T.STONE)
+        a:fill(30, 10, 37, 35, T.DIRT)
+        local ball = a:addBall(15, 32)
+        for _, id in ipairs(props) do Props.apply(ball, id) end
+        ball:shoot({ x = 1, y = -0.1 }, 900)
+        a:run(90)
+        return ball.body:getX(), a:count(T.DIRT)
+    end
+    local px = shoot({})
+    local dx = shoot({ "digger" })
+    local bx = shoot({ "digger", "bouncy" })
+    assertTrue(px < 300, "plain ball went through: " .. px)
+    assertTrue(dx > 380, "digger stuck at " .. dx)
+    assertTrue(bx > 380, "bouncy digger stuck at " .. bx)
+end)
+
 test("ghost: through a thin wall once a shot, not through a thick one", function()
     local Props = require("src.balls.props")
     local function shootAt(thick, shots)

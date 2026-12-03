@@ -86,6 +86,80 @@ function Decor.roughen(grid, keep, avoid, rng, amount)
     return changed
 end
 
+-- The rock around the chambers, after the decorations:
+-- * dirt near the chambers, 2-6 cells deep along smooth noise, and dirt
+--   patches deeper in the rock (only stone that isn't designed)
+-- * now and then a sealed crevice deep in the rock: a jagged crack 1-2
+--   cells wide that no way leads to. Some hold a coin - for a ghost, a
+--   digger or a blast to get.
+-- Returns stats and the depth field (distance to air before the cracks).
+function Decor.underground(grid, keep, rng, p, result)
+    local w, h = grid.w, grid.h
+    local cells = grid.cells
+    local depth = grid:depthField()
+    local seed = rng:random() * 100
+    local stats = { dirt = 0, crevices = 0, secretCoins = 0 }
+    for i = 1, w * h do
+        if cells[i] == T.STONE and not keep[i] and depth[i] then
+            local x, y = (i - 1) % w, math.floor((i - 1) / w)
+            local band = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 5) -- 2..6
+            local patch = depth[i] > 3 and love.math.noise(x * 0.045 - seed, y * 0.06 + seed * 0.7) > 0.66
+            if depth[i] <= band or patch then
+                cells[i] = T.DIRT
+                stats.dirt = stats.dirt + 1
+            end
+        end
+    end
+
+    local amount = p.decor or 0
+    local want = math.floor(amount * #(result.rooms or {}) * 0.6 + 0.5)
+    local used = {}
+    local function solidDeep(x, y)
+        if x < 3 or y < 3 or x > w - 4 or y > h - 4 then return false end
+        local i = y * w + x + 1
+        local t = cells[i]
+        return (t == T.STONE or t == T.DIRT) and not keep[i] and (depth[i] or 0) >= 3 and not used[i]
+    end
+    local tries = 0
+    result.coins = result.coins or {}
+    while stats.crevices < want and tries < 400 do
+        tries = tries + 1
+        local x, y = rng:random(4, w - 5), rng:random(4, h - 5)
+        if solidDeep(x, y) and (depth[y * w + x + 1] or 0) >= 5 then
+            -- a random walk, mostly sideways or slanted, with a jagged edge
+            local ang = rng:random() * math.pi
+            if math.abs(math.sin(ang)) > 0.8 then ang = ang * 0.5 end
+            local len = rng:random(8, 18)
+            local crack, fx, fy = {}, x + 0.5, y + 0.5
+            for _ = 1, len do
+                local cx, cy = math.floor(fx), math.floor(fy)
+                if not solidDeep(cx, cy) then break end
+                crack[#crack + 1] = { cx, cy }
+                -- now and then 2 wide
+                if rng:random() < 0.4 and solidDeep(cx, cy + 1) then crack[#crack + 1] = { cx, cy + 1 } end
+                ang = ang + (rng:random() - 0.5) * 0.9
+                fx, fy = fx + math.cos(ang), fy + math.sin(ang) * 0.8
+            end
+            if #crack >= 6 then
+                for _, c in ipairs(crack) do cells[c[2] * w + c[1] + 1] = T.EMPTY end
+                -- keep the next cracks away from this one
+                for _, c in ipairs(crack) do
+                    for dy = -3, 3 do
+                        for dx = -3, 3 do used[(c[2] + dy) * w + c[1] + dx + 1] = true end
+                    end
+                end
+                stats.crevices = stats.crevices + 1
+                if rng:random() < 0.5 then
+                    local c = crack[math.floor(#crack / 2) + 1]
+                    result.coins[#result.coins + 1] = { x = (c[1] + 0.5) * 10, y = (c[2] + 0.5) * 10, secret = true }
+                    stats.secretCoins = stats.secretCoins + 1
+                end
+            end
+        end
+    end
+    return stats, depth
+end
+
 function Decor.apply(grid, keep, rng, p, result)
     local amount = p.decor or 0
     if amount <= 0 then return { stalactites = 0, rocks = 0, piles = 0, ledges = 0, pockets = 0 } end

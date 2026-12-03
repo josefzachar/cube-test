@@ -336,16 +336,15 @@ function Course.generate(p)
     -- Stalactites, rocks, sand piles, ledges (levelgen/decor.lua)
     result.decor = require("levelgen.decor").apply(grid, keep, rng, p, result)
 
-    -- Rock near the chambers becomes dirt (2 cells deep); designed cells stay
-    local depth = grid:depthField()
-    for i = 1, w * h do
-        if grid.cells[i] == T.STONE and not keep[i] and depth[i] and depth[i] <= 2 then
-            grid.cells[i] = T.DIRT
-        end
-    end
+    -- Rock near the chambers becomes dirt (2-6 cells deep), dirt patches,
+    -- sealed crevices (some with a coin); designed cells stay
+    local secret = {}
+    local under, depth = require("levelgen.decor").underground(grid, keep, rng, p, { rooms = result.rooms, coins = secret })
+    result.underground = under
 
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
     result.coins = Course.placeCoins(grid, rng, p.coins or 0, result.start)
+    for _, c in ipairs(secret) do result.coins[#result.coins + 1] = c end
 
     -- Balls: standard, plus gate balls not hidden in chests
     local balls = {}
