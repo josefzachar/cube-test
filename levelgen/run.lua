@@ -24,6 +24,7 @@ local Params = require("levelgen.params")
 local Export = require("levelgen.export")
 local Loadout = require("src.loadout")
 local Props = require("src.balls.props")
+local BallIcon = require("src.balls.icon")
 
 local Run = {}
 Run.__index = Run
@@ -256,7 +257,8 @@ function Run:placeOptions()
             local spec = self.slots[i]
             if spec and Loadout.canAddProp(spec, o.id) then
                 local s = Loadout.withProp(spec, o.id)
-                list[#list + 1] = { kind = "add", slot = i, spec = s,
+                list[#list + 1] = { kind = "add", slot = i, spec = s, short = "ADD TO BALL " .. i,
+                                    icons = { { spec = spec }, "->", { spec = s } },
                                     label = string.format("ADD TO BALL %d:  %s  ->  %s", i, Loadout.name(spec), Loadout.name(s)) }
             end
         end
@@ -264,15 +266,17 @@ function Run:placeOptions()
     local free
     for i = 1, Loadout.SLOTS do if not self.slots[i] then free = free or i end end
     if free then
-        list[#list + 1] = { kind = "new", slot = free, spec = new,
+        list[#list + 1] = { kind = "new", slot = free, spec = new, short = "NEW BALL " .. free,
+                            icons = { { spec = new } },
                             label = string.format("NEW BALL %d:  %s", free, Loadout.name(new)) }
     else
         for i = 1, Loadout.SLOTS do
-            list[#list + 1] = { kind = "replace", slot = i, spec = new,
+            list[#list + 1] = { kind = "replace", slot = i, spec = new, short = "THROW AWAY BALL " .. i,
+                                icons = { { spec = self.slots[i], dim = true }, "->", { spec = new } },
                                 label = string.format("THROW AWAY BALL %d (%s) FOR %s", i, Loadout.name(self.slots[i]), Loadout.name(new)) }
         end
     end
-    list[#list + 1] = { kind = "skip", label = "LEAVE IT" }
+    list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
     return list
 end
 
@@ -317,11 +321,13 @@ function Run:fuseOptions()
     for k = 1, 2 do
         local keep, other = self.slots[k], self.slots[3 - k]
         local spec, why = Loadout.fuse(keep, other)
-        list[k] = { spec = spec, keep = k,
+        local icons = { { spec = keep }, "+", { spec = other } }
+        if spec then icons[4], icons[5] = "->", { spec = spec } end
+        list[k] = { spec = spec, keep = k, icons = icons, short = "KEEP THE BODY OF BALL " .. k, why = why,
                     label = spec and string.format("BODY OF BALL %d:  %s", k, Loadout.name(spec))
                         or string.format("BODY OF BALL %d: %s", k, why) }
     end
-    list[3] = { label = "BACK" }
+    list[3] = { label = "BACK", short = "BACK" }
     return list
 end
 
@@ -427,34 +433,38 @@ local function font(size)
     return fonts[size]
 end
 
+-- Screen layout of the overlays (reward / place / fuse), from the top:
+-- title, result line, your balls, then the offers or the options
+local function top() return math.max(10, love.graphics.getHeight() / 2 - 300) end
+
 -- Card rectangles of the reward screen
 local function cardRects()
-    local sw, sh = love.graphics.getDimensions()
+    local sw = love.graphics.getWidth()
     local w = math.min(300, (sw - 80) / 3)
-    local h = 170
+    local h = 230
     local x0 = (sw - (3 * w + 40)) / 2
-    local y = sh / 2 - 40
+    local y = top() + 220
     local rects = {}
     for i = 1, 3 do rects[i] = { x = x0 + (i - 1) * (w + 20), y = y, w = w, h = h } end
     return rects
 end
 
 local function rerollRect()
-    local sw, sh = love.graphics.getDimensions()
-    return { x = sw / 2 - 130, y = sh / 2 + 150, w = 260, h = 44 }
+    local sw = love.graphics.getWidth()
+    return { x = sw / 2 - 270, y = top() + 470, w = 260, h = 48 }
 end
 
 local function fuseRect()
-    local sw, sh = love.graphics.getDimensions()
-    return { x = sw / 2 - 130, y = sh / 2 + 202, w = 260, h = 44 }
+    local sw = love.graphics.getWidth()
+    return { x = sw / 2 + 10, y = top() + 470, w = 260, h = 48 }
 end
 
--- Buttons of the place / fuse screens, one under the other
+-- Rows of the place / fuse screens, one under the other
 local function listRects(n)
-    local sw, sh = love.graphics.getDimensions()
-    local w = math.min(620, sw - 40)
+    local sw = love.graphics.getWidth()
+    local w = math.min(680, sw - 40)
     local rects = {}
-    for i = 1, n do rects[i] = { x = (sw - w) / 2, y = sh / 2 - 60 + (i - 1) * 54, w = w, h = 44 } end
+    for i = 1, n do rects[i] = { x = (sw - w) / 2, y = top() + 222 + (i - 1) * 72, w = w, h = 64 } end
     return rects
 end
 
@@ -462,13 +472,13 @@ end
 local function slotRects(n)
     local _, sh = love.graphics.getDimensions()
     local rects = {}
-    for i = 1, n do rects[i] = { x = 16 + (i - 1) * 222, y = sh - 72, w = 210, h = 56 } end
+    for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
     return rects
 end
 
 local function inside(r, x, y) return x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
 
-local function drawButton(r, label, col, hot, enabled)
+local function drawButton(r, label, col, hot, enabled, textX)
     if enabled == nil then enabled = true end
     love.graphics.setColor(hot and enabled and 0.24 or 0.13, hot and enabled and 0.24 or 0.13, hot and enabled and 0.32 or 0.18, 0.95)
     love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
@@ -479,17 +489,68 @@ local function drawButton(r, label, col, hot, enabled)
     love.graphics.setLineWidth(hot and enabled and 2 or 1)
     love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
     love.graphics.setLineWidth(1)
-    love.graphics.setColor(1, 1, 1, a)
-    love.graphics.printf(label, r.x + 14, r.y + (r.h - love.graphics.getFont():getHeight()) / 2, r.w - 22, "left")
+    if label then
+        love.graphics.setColor(1, 1, 1, a)
+        local tx = textX or (r.x + 14)
+        love.graphics.printf(label, tx, r.y + (r.h - love.graphics.getFont():getHeight()) / 2, r.x + r.w - tx - 8, "left")
+    end
 end
 
--- Your balls, for the reward screens
+-- Your balls, as text (tests, the console)
 function Run:slotsText()
     local parts = {}
     for i = 1, Loadout.SLOTS do
         parts[#parts + 1] = i .. ": " .. (self.slots[i] and Loadout.name(self.slots[i]) or "(empty)")
     end
     return "YOUR BALLS   " .. table.concat(parts, "     ")
+end
+
+-- Your balls, drawn: one box per slot with the ball and its name
+function Run:drawSlots(y)
+    local sw = love.graphics.getWidth()
+    local w, gap = 300, 20
+    local x0 = (sw - (Loadout.SLOTS * w + (Loadout.SLOTS - 1) * gap)) / 2
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(0.7, 0.7, 0.75, 1)
+    love.graphics.printf("YOUR BALLS", 0, y, sw, "center")
+    y = y + 22
+    for i = 1, Loadout.SLOTS do
+        local spec = self.slots[i]
+        local r = { x = x0 + (i - 1) * (w + gap), y = y, w = w, h = 64 }
+        love.graphics.setColor(0.12, 0.12, 0.17, 0.95)
+        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+        love.graphics.setColor(0.35, 0.35, 0.45, 1)
+        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+        if spec then
+            BallIcon.draw(spec, r.x + 40, r.y + 32, 2)
+            love.graphics.setColor(1, 1, 1, 1)
+            local f = love.graphics.getFont()
+            local _, lines = f:getWrap(Loadout.name(spec), r.w - 104)
+            local ty = r.y + (r.h - #lines * f:getHeight()) / 2
+            love.graphics.print(i .. ".", r.x + 76, ty)
+            love.graphics.printf(Loadout.name(spec), r.x + 96, ty, r.w - 104, "left")
+        else
+            love.graphics.setColor(0.4, 0.4, 0.45, 1)
+            love.graphics.rectangle("line", r.x + 20, r.y + 12, 40, 40)
+            love.graphics.print(i .. ".  (empty)", r.x + 76, r.y + 22)
+        end
+    end
+end
+
+-- A row of ball icons and signs ("->", "+") from (x, cy); returns the end x
+local function drawIcons(icons, x, cy, scale)
+    for _, ic in ipairs(icons or {}) do
+        if type(ic) == "string" then
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            local f = love.graphics.getFont()
+            love.graphics.print(ic, x, cy - f:getHeight() / 2)
+            x = x + f:getWidth(ic) + 14
+        else
+            BallIcon.draw(ic.spec, x + 10 * scale, cy, scale, { alpha = ic.dim and 0.45 or nil })
+            x = x + 20 * scale + 18
+        end
+    end
+    return x
 end
 
 -- Ball bar while playing: the slots (and a chest's ball), click or 1/2/3
@@ -502,8 +563,14 @@ local function drawSlotBar()
     for i, r in ipairs(slotRects(#list)) do
         local item = list[i]
         local sel = Game.session.slot == item.index
-        local label = i .. ". " .. Loadout.name(item.spec) .. (item.index == "chest" and "  (this hole)" or "")
-        drawButton(r, label, Loadout.color(item.spec), sel or inside(r, mx, my), true)
+        drawButton(r, nil, Loadout.color(item.spec), sel or inside(r, mx, my), true)
+        BallIcon.draw(item.spec, r.x + 36, r.y + r.h / 2, 1.6)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.print(tostring(i), r.x + 12, r.y + 4)
+        local label = Loadout.name(item.spec) .. (item.index == "chest" and "  (this hole)" or "")
+        local f = love.graphics.getFont()
+        local _, lines = f:getWrap(label, r.w - 74)
+        love.graphics.printf(label, r.x + 66, r.y + (r.h - #lines * f:getHeight()) / 2, r.w - 74, "left")
         if sel then
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.setLineWidth(3)
@@ -511,6 +578,29 @@ local function drawSlotBar()
             love.graphics.setLineWidth(1)
         end
     end
+end
+
+-- An offer card: the ball it gives you (a property is shown on a plain ball)
+local function drawCard(r, i, o, hot)
+    local t, text, col = Run.describe(o)
+    love.graphics.setColor(hot and 0.22 or 0.12, hot and 0.22 or 0.12, hot and 0.3 or 0.18, 1)
+    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
+    love.graphics.setColor(col[1], col[2], col[3], 1)
+    love.graphics.rectangle("fill", r.x, r.y, r.w, 8, 8, 8)
+    love.graphics.setLineWidth(hot and 3 or 1)
+    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
+    love.graphics.setLineWidth(1)
+    -- the ball on a little backdrop
+    local cx, cy = r.x + r.w / 2, r.y + 62
+    love.graphics.setColor(0.06, 0.06, 0.09, 1)
+    love.graphics.rectangle("fill", cx - 60, cy - 46, 120, 92, 6, 6)
+    local spec = o.kind == "body" and { body = o.id, props = {} } or { body = "standard", props = { o.id } }
+    BallIcon.draw(spec, cx, cy, hot and 3.4 or 3)
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.printf(i .. ".  " .. t, r.x + 12, r.y + 120, r.w - 24, "center")
+    love.graphics.setColor(0.8, 0.8, 0.86, 1)
+    love.graphics.printf(text, r.x + 14, r.y + 150, r.w - 28, "center")
 end
 
 function Run:draw()
@@ -531,61 +621,51 @@ function Run:draw()
     if self.state == "playing" then drawSlotBar() end
 
     if self.state ~= "playing" then
-        love.graphics.setColor(0, 0, 0, 0.8)
+        local y0 = top()
+        love.graphics.setColor(0, 0, 0, 0.82)
         love.graphics.rectangle("fill", 0, 0, sw, sh)
         love.graphics.setFont(font(28))
         local title, sub
         local l = self.last
-        if self.state == "reward" or self.state == "place" or self.state == "fuse" then
+        local screens = self.state == "reward" or self.state == "place" or self.state == "fuse"
+        if screens then
             title = string.format("HOLE %d CLEARED", self.hole)
-            sub = string.format("%d shots%s%s   +%d coins for the hole%s", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
+            sub = string.format("%d shots%s%s   +%d coins for the hole%s   (%d coins)", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
                 l.term and ("  " .. l.term) or "", l.coins,
-                (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "")
+                (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "", self.coins)
         else
             title = "RUN COMPLETE!"
             sub = string.format("all %d holes - %d coins.  N: new run", self.holes, self.coins)
         end
         love.graphics.setColor(1, 0.85, 0.2, 1)
-        love.graphics.printf(title, 0, sh / 2 - 190, sw, "center")
+        love.graphics.printf(title, 0, screens and y0 or sh / 2 - 60, sw, "center")
         love.graphics.setFont(font(16))
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(sub, 20, sh / 2 - 140, sw - 40, "center")
+        love.graphics.printf(sub, 20, (screens and y0 or sh / 2 - 60) + 40, sw - 40, "center")
+        if screens then self:drawSlots(y0 + 74) end
 
         if self.state == "reward" then
-            love.graphics.printf("PICK ONE  (click or 1/2/3)", 0, sh / 2 - 90, sw, "center")
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.printf("PICK ONE  (click or 1/2/3)", 0, y0 + 192, sw, "center")
             local mx, my = love.mouse.getPosition()
             for i, r in ipairs(cardRects()) do
                 local o = self.offers[i]
-                if o then
-                    local t, text, col = Run.describe(o)
-                    local hot = inside(r, mx, my)
-                    love.graphics.setColor(hot and 0.22 or 0.12, hot and 0.22 or 0.12, hot and 0.3 or 0.18, 1)
-                    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
-                    love.graphics.setColor(col[1], col[2], col[3], 1)
-                    love.graphics.rectangle("fill", r.x, r.y, r.w, 8, 8, 8)
-                    love.graphics.setLineWidth(hot and 3 or 1)
-                    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
-                    love.graphics.setLineWidth(1)
-                    love.graphics.setFont(font(16))
-                    love.graphics.printf(i .. ".  " .. t, r.x + 12, r.y + 24, r.w - 24, "left")
-                    love.graphics.setColor(0.85, 0.85, 0.9, 1)
-                    love.graphics.printf(text, r.x + 12, r.y + 80, r.w - 24, "left")
-                end
+                if o then drawCard(r, i, o, inside(r, mx, my)) end
             end
             local rr = rerollRect()
             local can = self.coins >= Run.REROLL_COST
-            love.graphics.setColor(can and 0.25 or 0.15, can and 0.25 or 0.15, can and 0.32 or 0.18, 1)
-            love.graphics.rectangle("fill", rr.x, rr.y, rr.w, rr.h, 6, 6)
+            drawButton(rr, nil, { 1, 0.85, 0.2 }, can and inside(rr, mx, my), can)
             love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
-            love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 12, rr.w, "center")
+            love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 6, rr.w, "center")
+            love.graphics.setColor(0.7, 0.7, 0.75, can and 1 or 0.5)
+            love.graphics.printf("three new offers", rr.x, rr.y + 26, rr.w, "center")
             local fr = fuseRect()
             local okF, why = self:canFuse()
-            love.graphics.setColor(okF and 0.25 or 0.15, okF and 0.25 or 0.15, okF and 0.32 or 0.18, 1)
-            love.graphics.rectangle("fill", fr.x, fr.y, fr.w, fr.h, 6, 6)
+            drawButton(fr, nil, { 1, 0.85, 0.2 }, okF and inside(fr, mx, my), okF)
             love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
-            love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 5, fr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, 1)
-            love.graphics.printf(okF and "one ball from both: frees a slot" or why, fr.x, fr.y + 24, fr.w, "center")
+            love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 6, fr.w, "center")
+            love.graphics.setColor(0.7, 0.7, 0.75, okF and 1 or 0.5)
+            love.graphics.printf(okF and "one ball from both: frees a slot" or why, fr.x, fr.y + 26, fr.w, "center")
         elseif self.state == "place" or self.state == "fuse" then
             local opts, head
             if self.state == "place" then
@@ -595,18 +675,24 @@ function Run:draw()
                 opts, head = self:fuseOptions(), string.format("FUSE YOUR BALLS (%d coins): KEEP WHICH BODY?", Loadout.FUSE_COST)
             end
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf(head .. "   (click or 1-" .. #opts .. ", Esc/Backspace: back)", 20, sh / 2 - 100, sw - 40, "center")
+            love.graphics.printf(head .. "   (click or 1-" .. #opts .. ", Esc/Backspace: back)", 20, y0 + 192, sw - 40, "center")
             local mx, my = love.mouse.getPosition()
             for i, r in ipairs(listRects(#opts)) do
                 local o = opts[i]
-                local enabled = o.spec ~= nil or o.kind == "skip" or o.label == "BACK"
-                drawButton(r, i .. ".  " .. o.label, o.spec and Loadout.color(o.spec) or { 0.5, 0.5, 0.55 },
-                    inside(r, mx, my), enabled)
+                local enabled = o.spec ~= nil or o.kind == "skip" or o.short == "BACK"
+                drawButton(r, nil, o.spec and Loadout.color(o.spec) or { 0.5, 0.5, 0.55 }, inside(r, mx, my), enabled)
+                love.graphics.setColor(1, 1, 1, enabled and 1 or 0.5)
+                love.graphics.print(tostring(i), r.x + 16, r.y + r.h / 2 - 9)
+                local x = drawIcons(o.icons, r.x + 40, r.y + r.h / 2, 2)
+                if not o.icons then x = r.x + 40 end
+                love.graphics.setColor(1, 1, 1, enabled and 1 or 0.5)
+                local second = o.spec and Loadout.name(o.spec) or o.why
+                love.graphics.printf(o.short or o.label, x + 6, r.y + (second and 12 or r.h / 2 - 9), r.x + r.w - x - 14, "left")
+                if second then
+                    love.graphics.setColor(0.75, 0.75, 0.8, enabled and 1 or 0.6)
+                    love.graphics.printf(second, x + 6, r.y + 34, r.x + r.w - x - 14, "left")
+                end
             end
-        end
-        if self.state == "reward" or self.state == "place" or self.state == "fuse" then
-            love.graphics.setColor(0.85, 0.85, 0.9, 1)
-            love.graphics.printf(self:slotsText(), 20, sh / 2 - 118, sw - 40, "center")
         end
     end
     love.graphics.setFont(prev)

@@ -6,6 +6,7 @@ local BaseBall = require("src.balls.ball_base")
 local ballImage = love.graphics.newImage("img/ball.png")
 
 local StandardBall = {}
+StandardBall.image = ballImage
 StandardBall.__index = StandardBall
 setmetatable(StandardBall, BaseBall) -- Inherit from BaseBall
 

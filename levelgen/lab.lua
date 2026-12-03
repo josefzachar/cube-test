@@ -150,7 +150,8 @@ local PROP_SHORT = { ice = "Ice", water = "Water", explosive = "Boom", spray = "
 local function drawSlotEditor(R, x, y, w)
     for i = 1, Loadout.SLOTS do
         local spec = R.slots[i]
-        UI.text(string.format("Ball %d: %s", i, spec and Loadout.name(spec) or "(empty)"), x, y + 4, UI.COL.header)
+        if spec then require("src.balls.icon").draw(spec, x + 10, y + 11, 1, { still = true }) end
+        UI.text(string.format("Ball %d: %s", i, spec and Loadout.name(spec) or "(empty)"), x + (spec and 28 or 0), y + 4, UI.COL.header)
         if i > 1 then
             if UI.button(spec and "remove" or "add", x + w - 70, y, 70, 22) then
                 R.slots[i] = not spec and { body = "standard", props = {} } or nil
