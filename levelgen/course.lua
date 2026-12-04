@@ -216,6 +216,11 @@ function Course.generate(p)
 
     local gateBalls, givenBalls = {}, {}
     local units = buildUnits(rng, p, gateBalls, givenBalls)
+    -- bonus chests: a treasure room with a ball for this hole, somewhere on the way
+    for _ = 1, (p.bonusChests or 0) do
+        local ball = ALL_BALLS[rng:random(2, #ALL_BALLS)] -- (not the standard ball)
+        table.insert(units, rng:random(2, math.max(2, #units)), { Rooms.treasure(rng, ball) })
+    end
 
     -- Hazard barrels on the floor of ordinary rooms (not tee, green, gates,
     -- treasure): explosive, sand or water

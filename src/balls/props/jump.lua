@@ -1,9 +1,11 @@
 -- src/balls/props/jump.lua - Property "jump": click (tap) while the ball
--- flies to kick it once more, towards the click. One kick per shot.
+-- flies to kick it once more, AWAY from the click (like the shot: tap under
+-- the ball and it jumps up - on a phone the finger is usually below it).
+-- One kick per shot.
 
 local Jump = {}
 
-Jump.KICK = 650       -- impulse of the kick
+Jump.KICK = 820       -- impulse of the kick
 Jump.PER_SHOT = 1
 
 function Jump.apply(self)
@@ -24,7 +26,7 @@ end
 function Jump:onAirClick(x, y)
     if not self.isLaunched or (self.jumpsLeft or 0) <= 0 or self.hasWon then return false end
     local bx, by = self.body:getPosition()
-    local dx, dy = x - bx, y - by
+    local dx, dy = bx - x, by - y -- (away from the click)
     local d = math.sqrt(dx * dx + dy * dy)
     if d < 1 then return false end
     self.jumpsLeft = self.jumpsLeft - 1

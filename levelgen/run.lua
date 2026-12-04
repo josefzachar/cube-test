@@ -7,7 +7,7 @@
 --   gives coins, more for shots under par (Scoring.coins)
 -- * coins hang around the holes (src/coins.lua): fly through them
 -- * your balls are SLOTS (src/loadout.lua, docs/BALL_SLOTS.md): 2 balls, each
---   a body + up to 2 properties; you start with a standard ball
+--   a body + up to 4 properties; you start with a standard ball
 -- * after each hole: coins (Scoring.coins) and a pick of 1 of 3 offers - a
 --   new body or a property; reroll for coins. A body or a
 --   property has to go somewhere: a free slot, onto a ball (a property), or
@@ -31,6 +31,13 @@ Run.__index = Run
 Run.HOLES = 6               -- default number of holes of a dev run (a run can set its own)
 Run.STORY_HOLES = 8         -- holes of a normal run
 Run.REROLL_COST = 10
+-- The shop between holes: 3 more offers for coins (they stay until bought)
+Run.SHOP_SIZE = 3
+Run.PRICE = { body = 15, prop = 20 }
+-- Undo the last shot while playing (the ball back where it was, the shot
+-- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
+Run.UNDO_COST = 4
+Run.UNDO_STEP = 3
 
 -- opts (all optional, for the lab: start anywhere in a run):
 --   hole, holes, coins, slots = {specs}
@@ -98,16 +105,20 @@ local function storyParams(p, seed, i)
         p.height = 130
         p.openness = 0.75
         p.width = 400 -- (one row)
+        p.bonusChests = i == 4 and 1 or 0 -- (a chest shows up once before the generated holes)
         return p
     end
     local k = i - #LESSONS -- 1, 2, 3 ...
     p.roomCount = math.min(8, 1 + k)
     p.roomGates = (k >= 5 and 2) or (k >= 2 and 1) or 0
-    p.width = 150 + math.min(100, k * 15)
-    p.height = math.min(160, 110 + k * 10)
-    p.roomWidth = math.min(1.6, 1.2 + k * 0.08)
+    -- long rows (fewer shafts down), tall open rooms
+    p.width = math.min(420, 260 + k * 30)
+    p.height = math.min(160, 120 + k * 10)
+    p.openness = 0.85
+    p.roomWidth = math.min(1.7, 1.3 + k * 0.08)
     p.barrels = 1 + math.floor(k / 2)
-    p.coins = 3 + k
+    p.coins = 4 + k
+    p.bonusChests = ((seed + i) % 3 ~= 0) and 1 or 0 -- two holes in three
     return p
 end
 
@@ -118,7 +129,10 @@ function Run.holeParams(seed, i, mode)
     p.seed = seed * 100 + i
     p.roomCount = math.min(8, 1 + i)
     p.roomGates = (i >= 7 and 3) or (i >= 5 and 2) or (i >= 3 and 1) or 0
-    p.width = 160 + math.min(80, i * 10)
+    p.width = 260 + math.min(140, i * 20)
+    p.height = 140
+    p.openness = 0.85
+    p.bonusChests = i >= 2 and 1 or 0
     p.barrels = 2 + math.floor(i / 2)
     p.decor = 0.8                -- stalactites, rocks, sand piles, ledges
     p.barrelKinds = "mixed"
@@ -243,7 +257,43 @@ function Run:holeWon(shots, score)
     else
         self.state = "reward"
         self.offers = self:makeOffers()
+        self.shop = self:makeShop()
     end
+end
+
+-- The shop's offers: others than the free ones, each with a price
+function Run:makeShop()
+    local free = {}
+    for _, o in ipairs(self.offers or {}) do free[o.kind .. ":" .. o.id] = true end
+    local shop = {}
+    for _ = 1, 10 do
+        for _, o in ipairs(self:makeOffers()) do
+            if #shop < Run.SHOP_SIZE and not free[o.kind .. ":" .. o.id] then
+                free[o.kind .. ":" .. o.id] = true
+                o.price = Run.PRICE[o.kind] or 20
+                shop[#shop + 1] = o
+            end
+        end
+        if #shop >= Run.SHOP_SIZE then break end
+    end
+    return shop
+end
+
+function Run:openShop()
+    if self.state ~= "reward" or not self.shop then return false end
+    self.state = "shop"
+    return true
+end
+
+-- Buy shop item i: like an offer, it goes to the place screen; paid when it
+-- is placed (leaving it costs nothing), then back to the shop
+function Run:buy(i)
+    if self.state ~= "shop" then return false end
+    local o = self.shop and self.shop[i]
+    if not o or self.coins < o.price then return false end
+    self.pending, self.buying = o, i
+    self.state = "place"
+    return true
 end
 
 -- 3 different offers from: bodies no slot has, properties
@@ -333,18 +383,55 @@ function Run:place(i)
     if self.state ~= "place" then return false end
     local opt = self:placeOptions()[i]
     if not opt then return false end
+    if self.buying then
+        if opt.spec then
+            self.slots[opt.slot] = opt.spec
+            self.coins = self.coins - self.pending.price
+            table.remove(self.shop, self.buying)
+        end
+        self.buying, self.pending, self.state = nil, nil, "shop"
+        return true
+    end
     if opt.spec then self.slots[opt.slot] = opt.spec end
     nextHole(self)
     return true
 end
 
--- Back from the place screen to the offers
+-- Back: from the place screen to the offers (or the shop), from the shop
+-- or fusion to the offers
 function Run:back()
-    if self.state == "place" or self.state == "fuse" then
+    if self.state == "place" and self.buying then
+        self.state, self.pending, self.buying = "shop", nil, nil
+        return true
+    end
+    if self.state == "place" or self.state == "fuse" or self.state == "shop" then
         self.state, self.pending = "reward", nil
         return true
     end
     return false
+end
+
+-- Undo the last shot (while playing, the ball at rest): back where it was
+-- before it, the shot doesn't count. Returns true if done.
+function Run:undoCost() return Run.UNDO_COST + Run.UNDO_STEP * (self.undos or 0) end
+function Run:canUndo()
+    local Game = require("src.game")
+    return self.state == "playing" and self.beforeShot ~= nil and (Game.attempts or 0) > 0
+        and Game.ball and not Game.ball:isMoving() and not Game.ball.hasWon and not Game.ball.voided
+        and self.coins >= self:undoCost()
+end
+function Run:undo()
+    if not self:canUndo() then return false end
+    local Game = require("src.game")
+    self.coins = self.coins - self:undoCost()
+    self.undos = (self.undos or 0) + 1
+    local b = self.beforeShot
+    self.beforeShot = nil
+    Game.ball:reset(b.x, b.y)
+    Game.lie = { x = b.x, y = b.y }
+    Game.attempts = math.max(0, Game.attempts - 1)
+    self.shotsTaken = Game.attempts
+    return true
 end
 
 -- Fusion: both slots full and enough coins? Returns ok, reason
@@ -446,6 +533,7 @@ function Run:startHole()
     self.state = "playing"
     self.shotsTaken = 0
     self.goldThisHole = 0
+    self.beforeShot, self.restSpot = nil, nil
     love.window.setTitle("Square Golf - " .. data.name)
 end
 
@@ -472,6 +560,12 @@ function Run:update()
     if Game.gameWon then
         self:holeWon(Game.attempts, Game.score)
         return
+    end
+    -- where the ball lay before the last shot (undo)
+    if (Game.attempts or 0) > (self.shotsTaken or 0) and self.restSpot then self.beforeShot = self.restSpot end
+    if not Game.ball:isMoving() and Game.ball.body and not Game.ball.voided then
+        local x, y = Game.ball.body:getPosition()
+        self.restSpot = { x = x, y = y }
     end
     self.shotsTaken = Game.attempts
 end

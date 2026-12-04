@@ -142,7 +142,7 @@ local function freshRun()
     R.slots = { { body = "standard", props = {} } }
 end
 
--- The run's ball slots: a body and up to 2 properties each
+-- The run's ball slots: a body and up to Loadout.MAX_PROPS properties each
 local BODY_SHORT = { standard = "Std", heavy = "Heavy", sticky = "Sticky", bullet = "Bullet", growing = "Grow" }
 local PROP_SHORT = { ice = "Ice", water = "Water", explosive = "Boom", spray = "Spray", bouncy = "Bouncy",
                      sand_trail = "Sand", blast_impact = "Blast", digger = "Digger", jump = "Jump",

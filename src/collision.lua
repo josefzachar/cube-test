@@ -50,6 +50,7 @@ function Collision.beginContact(a, b, coll, level, ball)
 
         -- ghost: through a thin wall, no sound, no crater
         if Props.ghostPasses(ballObject, otherData) then return end
+        if Props.ownTrail(ballObject, otherData, otherFixture) then return end
         
         -- Play sound based on the cell type, but only if not in water
         if otherData == "water" and not inWater then
@@ -585,7 +586,8 @@ function Collision.preSolve(a, b, coll)
         local ballObject = ballBody:getUserData() -- Get the ball object
         local otherData = otherFixture:getUserData()
 
-        if Props.ghostPasses(ballObject, otherData) or Props.drills(ballObject, otherData) then
+        if Props.ghostPasses(ballObject, otherData) or Props.drills(ballObject, otherData)
+           or Props.ownTrail(ballObject, otherData, otherFixture) then
             coll:setEnabled(false)
             return
         end

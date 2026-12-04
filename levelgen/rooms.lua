@@ -391,6 +391,57 @@ function Rooms.dirtPlug(rng)
     return room
 end
 
+-- A big open cave, half again as tall as the other rooms: a bumpy floor,
+-- maybe a pool in a dip, earth islands hanging in the air with coins over
+-- them, the exit low or up on a ledge. Room to fly (and to miss).
+function Rooms.cavern(rng)
+    local h = math.floor(Rooms.H * 1.5)
+    local room = newRoom("cavern", rng:random(56, 72), h)
+    room.w = math.floor(room.w * Rooms.widthScale + 0.5)
+    room.grid = Grid.new(room.w, h, T.STONE)
+    local w = room.w
+    local e = h - rng:random(8, 12)
+    local high = rng:random() < 0.4
+    local x = high and (e - rng:random(12, 18)) or (h - rng:random(8, 12))
+    room.entry, room.exit = { y = e }, { y = x }
+    local fb = bumps(rng, rng:random(2, 4))
+    local ledge = w - rng:random(9, 12)
+    local base = math.max(e, x) + 2
+    carveProfile(room,
+        function(cx)
+            if high and cx >= ledge then return x end
+            if cx < 6 then return e end
+            if cx > w - 7 and not high then return x end
+            return math.min(h - 4, base + fb(cx))
+        end,
+        function(cx) return 3 + math.floor(2 + 2 * math.sin(cx * 0.21)) end)
+    if high then fillRect(room, ledge, x, w - 1, h - 4, T.STONE, true) end
+    -- a pool in the middle of the floor
+    if rng:random() < 0.5 then
+        local px0 = math.floor(w * 0.35) + rng:random(-3, 3)
+        local px1 = px0 + rng:random(7, 11)
+        local floorAt = base + fb(px0)
+        for cx = px0, px1 do
+            for cy = floorAt, floorAt + 3 do
+                if cy < h - 3 then room.grid:set(cx, cy, cy == floorAt and T.EMPTY or T.WATER) end
+            end
+        end
+    end
+    -- islands in the air
+    local n = rng:random(2, 3)
+    for k = 1, n do
+        local ix = math.floor(w * k / (n + 1)) + rng:random(-4, 4)
+        local iy = math.floor(h * 0.45) + rng:random(-6, 4)
+        local iw = rng:random(6, 10)
+        for dx = 0, iw - 1 do
+            local thick = (dx == 0 or dx == iw - 1) and 1 or (2 + (dx % 3 == 1 and 1 or 0))
+            for dy = 0, thick - 1 do room.grid:set(ix + dx, iy + dy, T.DIRT) end
+        end
+        if rng:random() < 0.7 then room.coins[#room.coins + 1] = { x = ix + math.floor(iw / 2), y = iy - 3 } end
+    end
+    return room
+end
+
 ---------------------------------------------------------------------------
 -- Set pieces: a trap ready to spring. None of them is required: the room can
 -- be played without springing it, springing it makes it easier (or pays).
@@ -554,6 +605,7 @@ Rooms.PLAIN = {
     { name = "dam", build = Rooms.dam, weight = 2 },
     { name = "sand hopper", build = Rooms.sandHopper, weight = 1 },
     { name = "vault", build = Rooms.vault, weight = 1 },
+    { name = "cavern", build = Rooms.cavern, weight = 3 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
@@ -566,6 +618,7 @@ Rooms.FEATURES = {
     { name = "dam", build = Rooms.dam, weight = 2 },
     { name = "sand hopper", build = Rooms.sandHopper, weight = 1 },
     { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
+    { name = "cavern", build = Rooms.cavern, weight = 2 },
 }
 Rooms.GATES = {
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },

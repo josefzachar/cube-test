@@ -94,7 +94,7 @@ test("sand trail / water: the ball leaves material behind in flight", function()
     end
 end)
 
-test("double jump: one kick towards the click per shot", function()
+test("double jump: one kick away from the click per shot", function()
     local Props = require("src.balls.props")
     local a = Arena.new(80, 50)
     a:fill(1, 45, 78, 47, T.STONE)
@@ -104,11 +104,11 @@ test("double jump: one kick towards the click per shot", function()
     ball:shoot({ x = 1, y = 0 }, 800)
     a:run(5)
     local bx, by = ball.body:getPosition()
-    assertTrue(ball:onAirClick(bx, by - 200), "jump")
+    assertTrue(ball:onAirClick(bx, by + 200), "jump (tap below: up)")
     a:run(1)
     local _, vy = ball.body:getLinearVelocity()
     assertTrue(vy < -100, "kicked up: vy " .. vy)
-    assertTrue(not ball:onAirClick(bx, by - 200), "only one jump per shot")
+    assertTrue(not ball:onAirClick(bx, by + 200), "only one jump per shot")
 end)
 
 test("floaty falls slower; acid eats dirt it flies through; lava trail (+ ice = stone)", function()
@@ -358,7 +358,8 @@ test("loadout: names, properties cap, gates by property, fusion, parse", functio
     assertTrue(Loadout.name(heavyIce) == "HEAVY + ICE", Loadout.name(heavyIce))
     assertTrue(Loadout.satisfies(heavyIce, "ice") and Loadout.satisfies(heavyIce, "heavy"), "heavy ice opens ice and heavy gates")
     assertTrue(not Loadout.satisfies(ice, "heavy") and not Loadout.satisfies(heavyIce, "exploding"), "satisfies")
-    local full = Loadout.withProp(heavyIce, "bouncy")
+    local full = Loadout.withProp(Loadout.withProp(Loadout.withProp(heavyIce, "bouncy"), "magnet"), "jump")
+    assertTrue(#full.props == Loadout.MAX_PROPS, "four properties")
     assertTrue(not Loadout.canAddProp(full, "digger") and not Loadout.canAddProp(full, "ice"), "cap / duplicate")
     local fused = Loadout.fuse({ body = "sticky", props = {} }, ice)
     assertTrue(fused.body == "sticky" and Loadout.hasProp(fused, "ice"), "fuse")
@@ -550,6 +551,74 @@ test("chaos: a chain of barrels pays a bonus once it calms down, capped per leve
     Events.emit("barrel_blast", { x = 1, y = 1, cells = 10 }); Events.emit("barrel_blast", { x = 1, y = 1, cells = 10 })
     Chaos.update(2, Game)
     assertTrue(Game.coinsCollected == Chaos.CAP + 2, "new level " .. Game.coinsCollected)
+end)
+
+test("sand trail: a steady trail that doesn't slow its own ball", function()
+    local Props = require("src.balls.props")
+    local function flight(withSand)
+        local a = Arena.new(160, 60)
+        a:fill(1, 55, 158, 57, T.STONE)
+        local ball = a:addBall(10, 45)
+        if withSand then Props.apply(ball, "sand_trail") end
+        ball:shoot({ x = 0.8, y = -0.6 }, 900)
+        a:run(45)
+        local x = ball.body:getPosition()
+        return x, a:count(T.SAND)
+    end
+    local plain = flight(false)
+    local sandy, cells = flight(true)
+    print("SANDPROBE", plain, sandy, cells)
+    assertTrue(sandy > plain * 0.9, "the trail slowed it: " .. sandy .. " vs " .. plain)
+    assertTrue(cells >= 12, "trail cells " .. cells)
+end)
+
+test("run: the shop sells more offers for coins; undo a shot for coins", function()
+    local Scoring = require("src.scoring")
+    local run = Run.new(12)
+    run.par = 4
+    run:holeWon(4, Scoring.result(4, 4))
+    assertTrue(run.state == "reward" and #run.shop == Run.SHOP_SIZE, "shop stocked")
+    for _, o in ipairs(run.shop) do
+        for _, f in ipairs(run.offers) do assertTrue(not (o.kind == f.kind and o.id == f.id), "shop repeats a free offer") end
+    end
+    run.coins = 100
+    assertTrue(run:openShop() and run.state == "shop", "open shop")
+    local item = run.shop[1]
+    assertTrue(run:buy(1) and run.state == "place", "buy -> place")
+    -- leave it: nothing paid, back in the shop
+    local opts = run:placeOptions()
+    assertTrue(run:place(#opts) and run.state == "shop" and run.coins == 100 and run.shop[1] == item, "left it")
+    run:buy(1)
+    for i, o in ipairs(run:placeOptions()) do if o.spec then run:place(i); break end end
+    assertTrue(run.state == "shop" and run.coins == 100 - item.price and #run.shop == Run.SHOP_SIZE - 1, "bought")
+    assertTrue(run.hole == 1, "buying doesn't end the screen")
+    run.coins = 0
+    assertTrue(not run:buy(1), "can't buy without coins")
+    assertTrue(run:back() and run.state == "reward", "back to the offers")
+
+    -- undo
+    local Game = require("src.game")
+    local r2 = Run.new(5)
+    r2:startHole()
+    r2.coins = 50
+    local x0, y0 = Game.ball.body:getPosition()
+    r2:update()
+    Game.ball:shoot({ x = 1, y = -0.3 }, 600)
+    Game.attempts = Game.attempts + 1
+    r2:update()
+    for _ = 1, 400 do
+        Game.world:update(1 / 60)
+        if not Game.ball:isMoving() then break end
+        Game.ball:update(1 / 60)
+    end
+    Game.ball.isLaunched = false
+    r2:update()
+    assertTrue(r2:canUndo(), "can undo")
+    assertTrue(r2:undo() and Game.attempts == 0 and r2.coins == 50 - Run.UNDO_COST, "undone")
+    local x1, y1 = Game.ball.body:getPosition()
+    assertTrue(math.abs(x1 - x0) < 1 and math.abs(y1 - y0) < 1, "back where it was")
+    assertTrue(not r2:canUndo(), "one undo per shot")
+    assertTrue(r2:undoCost() == Run.UNDO_COST + Run.UNDO_STEP, "dearer next time")
 end)
 
 return tests

@@ -47,7 +47,7 @@ Props.LIST = {
       mutation = true },
     { id = "digger",       name = "Digger",          text = "drills through sand and dirt while it flies fast", color = { 0.7, 0.5, 0.3 },
       mutation = true },
-    { id = "jump",         name = "Double jump",     text = "click while it flies: one more kick, towards the click", color = { 0.6, 1.0, 0.6 },
+    { id = "jump",         name = "Double jump",     text = "tap while it flies: one more kick, away from the tap", color = { 0.6, 1.0, 0.6 },
       module = "src.balls.props.jump", mutation = true },
     { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 },
       mutation = true },
@@ -187,12 +187,25 @@ function Props.smallBlast(level, wx, wy)
 end
 
 -- Cell right behind the ball (opposite to its velocity), or nil
+-- Where a trail drops its cell: behind the ball, clear of it. Going slowly
+-- (the top of a lob) it still drops, sideways behind it.
 local function cellBehind(ball)
     local x, y = ball.body:getPosition()
     local vx, vy = ball.body:getLinearVelocity()
     local sp = math.sqrt(vx * vx + vy * vy)
-    if sp < 150 then return nil end
-    return math.floor((x - vx / sp * 18) / CS), math.floor((y - vy / sp * 18) / CS)
+    if sp < 60 then return nil end
+    local r = (ball.size or 20) * 0.75 + 10 -- (past the corners)
+    return math.floor((x - vx / sp * r) / CS), math.floor((y - vy / sp * r) / CS)
+end
+
+-- A sand trail ball in flight doesn't catch the sand it drops: sand level
+-- with or above it (falling from its trail) lets it through; sand below
+-- (a bunker it lands in) is ground as usual
+function Props.ownTrail(ball, otherData, otherFixture)
+    if otherData ~= "sand" or not (ball and ball.props and ball.props.sand_trail and ball.isLaunched and ball.body) then return false end
+    local _, sy = otherFixture:getBody():getPosition()
+    local _, by = ball.body:getPosition()
+    return sy < by + 4
 end
 
 function Props.update(ball, dt, level)

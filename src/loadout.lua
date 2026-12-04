@@ -11,7 +11,7 @@ local Props = require("src.balls.props")
 local Loadout = {}
 
 Loadout.SLOTS = 2
-Loadout.MAX_PROPS = 2
+Loadout.MAX_PROPS = 4
 Loadout.FUSE_COST = 15
 
 Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing" }
