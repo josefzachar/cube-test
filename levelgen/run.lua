@@ -144,8 +144,10 @@ function Run.holeParams(seed, i, mode)
     p.coins = 2 + i
     if mode == "story" then
         p.featureFirst = false
+        p.theme = require("levelgen.themes").pick(seed, i, #LESSONS + 1)
         return storyParams(p, seed, i)
     end
+    p.theme = require("levelgen.themes").pick(seed, i, 2)
     return p
 end
 
@@ -172,7 +174,7 @@ function Run:buildHole()
     for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
-        par = Run.estimatePar(r), session = true, mutations = {}, slots = slots,
+        par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme,
     })
 end
 
@@ -535,6 +537,9 @@ function Run:startHole()
     self.goldThisHole = 0
     self.beforeShot, self.restSpot = nil, nil
     love.window.setTitle("Square Golf - " .. data.name)
+    if data.theme and data.theme ~= "classic" then
+        require("src.discoveries").toast(string.format("HOLE %d: %s", self.hole, require("levelgen.themes").TITLE[data.theme]))
+    end
 end
 
 -- The level was reset (Game.init cleared Game.run and the shot counter): the

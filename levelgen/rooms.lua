@@ -626,12 +626,14 @@ Rooms.GATES = {
     { name = "dirt plug", build = Rooms.dirtPlug, weight = 2 },
 }
 
-function Rooms.pick(rng, list)
+-- bias: optional {room name = weight multiplier} (a theme's)
+function Rooms.pick(rng, list, bias)
+    local function weight(r) return r.weight * ((bias and bias[r.name]) or 1) end
     local total = 0
-    for _, r in ipairs(list) do total = total + r.weight end
+    for _, r in ipairs(list) do total = total + weight(r) end
     local roll = rng:random() * total
     for _, r in ipairs(list) do
-        roll = roll - r.weight
+        roll = roll - weight(r)
         if roll <= 0 then return r end
     end
     return list[#list]

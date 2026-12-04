@@ -236,6 +236,7 @@ function GameInit.init(Game, mode, levelNumber)
 
             -- Coins to pick up
             Game.level.coins = require("src.coins").load(levelData.coins)
+            Game.level.theme = levelData.theme -- (the cave wall's colour, src/backdrop.lua)
 
             -- Load chests
             if type(levelData.chests) == "table" then

@@ -158,7 +158,7 @@ function Course.plan(rng, p)
     for i = 1, count do
         local list = isGate[i] and Rooms.GATES or Rooms.PLAIN
         if i == 1 and p.featureFirst and not isGate[i] then list = Rooms.FEATURES end
-        local def = Rooms.pick(rng, list)
+        local def = Rooms.pick(rng, list, p.theme and require("levelgen.themes").ROOMS[p.theme])
         plan[#plan + 1] = { name = def.name, build = def.build }
     end
     plan[#plan + 1] = { name = "green", build = Rooms.green }
@@ -355,6 +355,10 @@ function Course.generate(p)
     local secret = {}
     local under, depth = require("levelgen.decor").underground(grid, keep, rng, p, { rooms = result.rooms, coins = secret })
     result.underground = under
+
+    -- the hole's theme: sandy, icy or burnt floors (levelgen/themes.lua)
+    result.theme = p.theme or "classic"
+    result.themeStats = require("levelgen.themes").apply(result.theme, grid, keep, rng, result)
 
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
     result.coins = Course.placeCoins(grid, rng, p.coins or 0, result.start)

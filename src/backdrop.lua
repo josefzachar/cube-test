@@ -10,8 +10,16 @@ local Backdrop = {}
 local cache = { level = nil, image = nil }
 
 local BASE = { 0.074, 0.039, 0.137 } -- Game.LEVEL_BACKGROUND_COLOR
+-- the wall and its crystals by the level's theme (levelgen/themes.lua)
+Backdrop.THEMES = {
+    desert = { wall = { 0.13, 0.075, 0.04 }, crystals = { { 1, 0.75, 0.3 }, { 1, 0.55, 0.25 }, { 0.95, 0.9, 0.5 } } },
+    ice = { wall = { 0.035, 0.075, 0.15 }, crystals = { { 0.6, 0.9, 1 }, { 0.85, 0.97, 1 }, { 0.5, 0.7, 1 } } },
+    volcanic = { wall = { 0.13, 0.03, 0.03 }, crystals = { { 1, 0.4, 0.1 }, { 1, 0.7, 0.2 }, { 1, 0.25, 0.2 } } },
+}
 
 function Backdrop.build(level)
+    local th = Backdrop.THEMES[level.theme or ""]
+    local BASE = th and th.wall or BASE
     local w, h = level.width, level.height
     local data = love.image.newImageData(w, h)
     local seed = (w * 7919 + h * 104729) % 1000
@@ -38,6 +46,8 @@ end
 local P = CellTypes.SIZE / 2
 local CRYSTAL_COLORS = { { 0.45, 0.85, 1.0 }, { 0.75, 0.5, 1.0 }, { 0.4, 1.0, 0.7 } }
 function Backdrop.crystals(level)
+    local th = Backdrop.THEMES[level.theme or ""]
+    local colors = th and th.crystals or CRYSTAL_COLORS
     local T = CellTypes.TYPES
     local CS = CellTypes.SIZE
     local list = {}
@@ -55,7 +65,7 @@ function Backdrop.crystals(level)
                     local shift = rng:random(0, 1) * P -- which pixel row / column of the cell
                     list[#list + 1] = {
                         x = d[3] + (d[1] ~= 0 and 0 or shift), y = d[4] + (d[2] ~= 0 and 0 or shift),
-                        dx = d[1], dy = d[2], len = rng:random(2, 4), color = CRYSTAL_COLORS[rng:random(1, #CRYSTAL_COLORS)],
+                        dx = d[1], dy = d[2], len = rng:random(2, 4), color = colors[rng:random(1, #colors)],
                         side = rng:random() < 0.5 and 1 or -1, phase = rng:random() * 6.28,
                     }
                 end

@@ -276,6 +276,35 @@ test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reache
     end
 end)
 
+test("themes: desert sands the floors, ice freezes ponds, volcanic burns and makes lava puddles; holes vary", function()
+    local Themes = require("levelgen.themes")
+    local Course = require("levelgen.course")
+    local function count(grid, t)
+        local n = 0
+        for i = 1, #grid.cells do if grid.cells[i] == t then n = n + 1 end end
+        return n
+    end
+    for _, theme in ipairs({ "desert", "ice", "volcanic" }) do
+        local p = params({ archetype = "rooms", seed = 77, roomCount = 5, roomGates = 0, theme = theme })
+        local r = Course.generate(p)
+        assertTrue(r.theme == theme and r.themeStats, theme .. ": not applied")
+        assertTrue(reachable(r.grid, r.start, { x = r.hole.x, y = r.hole.y - 3 }), theme .. ": no way to the hole")
+        if theme == "desert" then assertTrue(r.themeStats.sand > 20, "desert sand " .. r.themeStats.sand) end
+        if theme == "ice" then assertTrue(r.themeStats.icy > 10, "ice " .. r.themeStats.icy) end
+        if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
+    end
+    -- a run doesn't repeat a theme twice in a row, and uses more than one
+    local seen = {}
+    for i = 2, 9 do
+        local a, b = Themes.pick(5, i, 2), Themes.pick(5, i + 1, 2)
+        assertTrue(a ~= b, "same theme twice in a row")
+        seen[a] = true
+    end
+    local n = 0
+    for _ in pairs(seen) do n = n + 1 end
+    assertTrue(n >= 3, "themes used " .. n)
+end)
+
 test("rooms: every start variant has a tee standing on rock and a way to the exit", function()
     for _, variant in ipairs(Rooms.START_VARIANTS) do
         for seed = 1, 6 do
