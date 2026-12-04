@@ -242,6 +242,10 @@ test("fiery melts ice, boils water and is safe in lava; greedy coins count twice
     Props.apply(hot, "fiery")
     b:run(5)
     assertTrue(not Lava.ballBurns(b.level, hot), "fiery ball burnt in lava")
+    local trail = b:addBall(14, 21)
+    Props.apply(trail, "lava_trail")
+    b:run(5)
+    assertTrue(not Lava.ballBurns(b.level, trail), "the lava trail ball burnt in lava")
 
     local c = Arena.new(40, 30)
     local g = c:addBall(20, 15)

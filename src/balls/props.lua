@@ -53,7 +53,7 @@ Props.LIST = {
       mutation = true },
     { id = "acid",         name = "Acid",            text = "eats the sand and dirt it touches",              color = { 0.55, 1.0, 0.2 },
       mutation = true },
-    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone)", color = { 1.0, 0.36, 0.06 },
+    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone); lava can't burn it", color = { 1.0, 0.36, 0.06 },
       mutation = true },
     { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 },
       mutation = true },

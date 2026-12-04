@@ -137,7 +137,8 @@ function Lava.ballBurns(level, ball)
     local bucket = level.cellsByType[LAVA]
     if not bucket or next(bucket) == nil then return false end -- (no lava: nothing to check)
     if not lavaUnder(level, ball) then return false end
-    if require("src.balls.props").has(ball, "fiery") then return false end -- (red hot already)
+    local Props = require("src.balls.props")
+    if Props.has(ball, "fiery") or Props.has(ball, "lava_trail") then return false end -- (red hot / its own lava)
     if require("src.balls.props").has(ball, "ice") then
         if Lava.coolAround(level, ball, 2) > 0 then
             Events.emit("lava_cooled")
