@@ -20,6 +20,7 @@ local Coins = require("src.coins")
 
 return function(Run)
 
+local drawScorecard -- (below)
 local fonts = {}
 local function font(size)
     if not fonts[size] then fonts[size] = love.graphics.newFont("fonts/pixel_font.ttf", size) end
@@ -891,6 +892,60 @@ local function drawPot(self, u)
     end
 end
 
+-- The end of a run: a golf scorecard - every hole, its biome, shots against
+-- par, coins - and the totals
+drawScorecard = function(self, u, sw, sh)
+    local Themes = require("levelgen.themes")
+    local card = self.card or {}
+    local y = math.max(20, sh / 2 - 60 - #card * 15)
+    love.graphics.setFont(font(28))
+    love.graphics.setColor(1, 0.85, 0.2, 1)
+    love.graphics.printf("RUN COMPLETE!", 0, y, sw, "center")
+    y = y + 50
+    love.graphics.setFont(font(16))
+    local w = math.min(620, sw - 40)
+    local x0 = (sw - w) / 2
+    local cols = { x0, x0 + 60, x0 + w - 230, x0 + w - 150, x0 + w - 70 }
+    love.graphics.setColor(0.7, 0.7, 0.75, 1)
+    for k, h in ipairs({ "HOLE", "WHERE", "SHOTS", "PAR", "COINS" }) do love.graphics.print(h, cols[k], y) end
+    y = y + 24
+    local shots, par, coins = 0, 0, 0
+    for i, c in ipairs(card) do
+        local reveal = clamp01((u.since - i * 0.15) / 0.3) -- (rows come in one by one)
+        if reveal > 0 then
+            love.graphics.setColor(1, 1, 1, reveal)
+            love.graphics.print(tostring(c.hole), cols[1], y)
+            love.graphics.print(Themes.TITLE[c.theme or ""] or "", cols[2], y)
+            local diff = c.par and (c.shots - c.par) or 0
+            if diff < 0 then love.graphics.setColor(0.5, 1, 0.55, reveal) elseif diff > 0 then love.graphics.setColor(1, 0.55, 0.45, reveal) end
+            love.graphics.print(tostring(c.shots), cols[3], y)
+            love.graphics.setColor(0.8, 0.8, 0.85, reveal)
+            love.graphics.print(tostring(c.par or "-"), cols[4], y)
+            love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], reveal)
+            love.graphics.print(tostring(c.coins), cols[5], y)
+        end
+        shots, par, coins = shots + c.shots, par + (c.par or 0), coins + c.coins
+        y = y + 22
+    end
+    if clamp01((u.since - #card * 0.15 - 0.2) / 0.3) > 0 then
+        love.graphics.setColor(0.4, 0.4, 0.45, 1)
+        love.graphics.rectangle("fill", x0, y + 2, w, 2)
+        y = y + 10
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.print("TOTAL", cols[1], y)
+        local diff = shots - par
+        local verdict = diff < 0 and (-diff .. " UNDER PAR") or (diff > 0 and (diff .. " OVER PAR") or "LEVEL PAR")
+        love.graphics.print(verdict, cols[2], y)
+        love.graphics.print(tostring(shots), cols[3], y)
+        love.graphics.print(tostring(par), cols[4], y)
+        love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 1)
+        love.graphics.print(tostring(coins), cols[5], y)
+        y = y + 40
+        u.newRunRect = { x = sw / 2 - 110, y = y, w = 220, h = 44 }
+        drawButton(u.newRunRect, "NEW RUN  (N)", GOLD, inside(u.newRunRect, u.mx, u.my), true, u.newRunRect.x + 46)
+    end
+end
+
 local function drawHeader(self, u, y0, sw)
     local l = self.last or {}
     local hole = u.outro and u.outro.hole or self.hole
@@ -933,12 +988,7 @@ function Run:draw()
         love.graphics.setColor(0, 0, 0, 0.82)
         love.graphics.rectangle("fill", 0, 0, sw, sh)
         if self.state == "complete" then
-            love.graphics.setFont(font(28))
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf("RUN COMPLETE!", 0, sh / 2 - 60, sw, "center")
-            love.graphics.setFont(font(16))
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.printf(string.format("all %d holes - %d coins.  N: new run", self.holes, self.coins), 20, sh / 2 - 20, sw - 40, "center")
+            drawScorecard(self, u, sw, sh)
         else
             drawHeader(self, u, y0, sw)
             drawCoinBadge(u, u.coinShown)
@@ -1173,6 +1223,9 @@ function Run:pressed(x, y)
         end
         if inside(leaveRect(), x, y) and skip then self:commitPlace(skip) end
         if inside(backRect(), x, y) then self:back() end
+        return true
+    elseif self.state == "complete" then
+        if u.newRunRect and inside(u.newRunRect, x, y) then Run.start(os.time(), { mode = self.mode }) end
         return true
     elseif self.state == "fuse" then
         for k, pr in ipairs(panelRects(2)) do

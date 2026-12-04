@@ -347,6 +347,10 @@ function Run:holeWon(shots, score)
     self.coins = self.coins + coins
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
                   found = self.goldThisHole or 0 }
+    -- the run's scorecard
+    self.card = self.card or {}
+    self.card[#self.card + 1] = { hole = self.hole, theme = self.data and self.data.theme, shots = shots,
+                                  par = score and score.par, coins = coins + (self.goldThisHole or 0) }
     if self.hole >= self.holes then
         self.state = "complete"
     else

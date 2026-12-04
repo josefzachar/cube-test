@@ -749,4 +749,16 @@ test("creatures: a bat wakes when the ball flies close; a spark beetle walks to 
     assertTrue(bat.state == "hang" or bat.state == "home", "the bat never hung up again: " .. bat.state)
 end)
 
+test("run: the scorecard keeps every hole; the complete screen draws it", function()
+    local Scoring = require("src.scoring")
+    local run = Run.new(2, { holes = 2 })
+    run.par = 4
+    run:holeWon(3, Scoring.result(3, 4))
+    run.state, run.hole = "playing", 2
+    run:holeWon(6, Scoring.result(6, 4))
+    assertTrue(run.state == "complete" and #run.card == 2 and run.card[1].shots == 3 and run.card[2].par == 4, "scorecard")
+    run:animate(2)
+    run:draw()
+end)
+
 return tests
