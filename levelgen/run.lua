@@ -237,6 +237,7 @@ function Run:buildHole()
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
         par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
+        depth = (self.hole - 1) / math.max(1, self.holes - 1), -- (what shows behind: src/backdrop.lua)
     })
 end
 

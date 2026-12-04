@@ -238,6 +238,7 @@ function GameInit.init(Game, mode, levelNumber)
             Game.level.coins = require("src.coins").load(levelData.coins)
             Game.level.theme = levelData.theme -- (the cave wall's colour, src/backdrop.lua)
             Game.level.dark = levelData.surprise == "dark" -- (src/darkness.lua)
+            Game.level.depth = levelData.depth -- (how deep the run is: what shows behind, src/backdrop.lua)
 
             -- Load chests
             if type(levelData.chests) == "table" then

@@ -1,9 +1,17 @@
--- src/backdrop.lua - Behind the level: a cave seen in depth. Layers of rock
--- (far pillars and arches, nearer stalactites and stalagmites, then dark
--- strata) move slower than the level as the camera moves: parallax. Each
--- layer is a small tileable image (one pixel = several world px, coarser the
--- farther it is), coloured from the level's theme. Glowing crystals grow out
--- of the walls of the level itself.
+-- src/backdrop.lua - Behind the level, in parallax layers that move slower
+-- than the level as the camera moves. What is back there shows how deep the
+-- run has gone (level.depth, 0 = the first hole .. 1 = the last):
+--
+--   surface   sky, mountains, wooded hills       (the first holes)
+--   dusk      a dusky sky over a rocky canyon
+--   cave      pillars, stalactites, dark rock
+--   deep      darker, glowing crystals far back
+--   magma     red rock, glowing cracks, heat from below
+--
+-- Landscape layers are strips that repeat sideways; cave layers are tiles
+-- that repeat both ways (one pixel = several world px, coarser the farther).
+-- The theme of the hole (sand, ice, fire) tints them. Glowing crystals grow
+-- out of the walls of the level itself.
 
 local CellTypes = require("src.cell_types")
 
@@ -31,7 +39,8 @@ local TW, TH = 128, 96 -- layer tile size in pixels (it repeats both ways)
 -- A layer tile is one storey of cave: a rock band at its top and bottom
 -- (the tiles stack, so a floor meets the ceiling of the storey below) with
 -- shapes hanging down and standing up. Shapes, not noise: they read as rock.
-local function buildLayer(kind, base, seed)
+local function buildLayer(kind, base, seed, scene)
+    scene = scene or {}
     local rng = love.math.newRandomGenerator(math.floor(seed * 1000) + #kind)
     local data = love.image.newImageData(TW, TH)
     local rock = {} -- [y][x] = true
@@ -80,7 +89,17 @@ local function buildLayer(kind, base, seed)
                 local lit = not rock[(y - 1) % TH][x]
                 local strata = 1 + 0.06 * math.sin(y * 0.8 + wobble(x, y, 0.05) * 5)
                 local m = k * strata * (lit and 1.3 or 1)
-                data:setPixel(x, y, math.min(1, base[1] * m), math.min(1, base[2] * m), math.min(1, base[3] * m), 1)
+                local edge = lit or not rock[(y + 1) % TH][x] or not rock[y][(x + 1) % TW] or not rock[y][(x - 1) % TW]
+                if scene.crystals and kind ~= "near" and edge and rng:random() < 0.05 then
+                    -- a crystal glinting far back
+                    local c = rng:random() < 0.5 and { 0.5, 0.85, 1 } or { 0.8, 0.55, 1 }
+                    data:setPixel(x, y, c[1] * 0.8, c[2] * 0.8, c[3] * 0.8, 1)
+                elseif scene.cracks and kind == "near" and edge and rng:random() < 0.3 then
+                    -- glowing cracks in the near rock
+                    data:setPixel(x, y, 0.9, 0.3 + rng:random() * 0.2, 0.05, 1)
+                else
+                    data:setPixel(x, y, math.min(1, base[1] * m), math.min(1, base[2] * m), math.min(1, base[3] * m), 1)
+                end
             else
                 data:setPixel(x, y, 0, 0, 0, 0)
             end
@@ -92,15 +111,145 @@ local function buildLayer(kind, base, seed)
     return image
 end
 
-function Backdrop.build(level)
-    local th = Backdrop.THEMES[level.theme or ""]
-    local base = th and th.wall or BASE
-    local seed = ((level.width * 7919 + level.height * 104729) % 1000) / 10
-    local layers = {}
-    for i, l in ipairs(Backdrop.LAYERS) do
-        layers[i] = { f = l.f, px = l.px, image = buildLayer(l.kind, base, seed + i * 17) }
+-- Landscape strips: SW x SH pixels, sky (transparent) above a silhouette
+local SW, SH = 160, 64
+
+local function mix(c, d, t) return { c[1] + (d[1] - c[1]) * t, c[2] + (d[2] - c[2]) * t, c[3] + (d[3] - c[3]) * t } end
+local function shade(c, k) return { math.min(1, c[1] * k), math.min(1, c[2] * k), math.min(1, c[3] * k) } end
+
+local function buildStrip(kind, col, seed, extra)
+    local rng = love.math.newRandomGenerator(math.floor(seed * 1000) + #kind)
+    local data = love.image.newImageData(SW, SH)
+    local fill = {} -- [x] = top row of the silhouette
+    local over = {} -- extra pixels: [y * SW + x] = colour
+    local TAU = math.pi * 2
+    for x = 0, SW - 1 do
+        local a = x / SW * TAU
+        local h
+        if kind == "mountains" then
+            h = SH * (0.5 + 0.22 * math.sin(a * 2 + seed) + 0.12 * math.sin(a * 5 + seed * 2) + 0.05 * math.sin(a * 13 + seed))
+            h = h - math.abs(math.sin(a * 9 + seed)) * 4 -- (sharper peaks)
+        elseif kind == "hills" then
+            h = SH * (0.3 + 0.1 * math.sin(a * 3 + seed) + 0.05 * math.sin(a * 7 + seed * 3))
+        elseif kind == "forest" then
+            h = SH * (0.16 + 0.04 * math.sin(a * 4 + seed))
+        elseif kind == "mesas" then
+            -- flat tops, steep sides: stepped
+            local v = 0.5 + 0.3 * math.sin(a * 2 + seed) + 0.2 * math.sin(a * 5 + seed * 2)
+            h = SH * (0.2 + 0.12 * math.floor(v * 4) )
+        else -- "rocks": a ragged near ridge
+            h = SH * (0.22 + 0.06 * math.sin(a * 6 + seed) + 0.04 * math.sin(a * 17 + seed))
+        end
+        fill[x] = math.max(1, math.min(SH - 1, SH - math.floor(h)))
     end
-    return { base = base, layers = layers }
+    -- trees on the hills and in the forest, dead trees on the rocks
+    local function put(x, y, c) if y >= 0 and y < SH then over[y * SW + (x % SW)] = c end end
+    if kind == "hills" or kind == "forest" then
+        local n = kind == "hills" and 26 or 12
+        for _ = 1, n do
+            local tx = rng:random(0, SW - 1)
+            local base = fill[tx]
+            local th = kind == "hills" and rng:random(5, 9) or rng:random(12, 20)
+            for k = 0, th - 1 do
+                local half = math.floor((th - k) / (kind == "hills" and 2.2 or 2.6))
+                for dx = -half, half do put(tx + dx, base - k, col) end
+            end
+            if kind == "forest" then for k = 0, 3 do put(tx, base + k - 1, shade(col, 0.8)) end end
+        end
+    elseif kind == "rocks" then
+        for _ = 1, 4 do
+            local tx = rng:random(0, SW - 1)
+            local base = fill[tx]
+            for k = 0, 9 do put(tx, base - k, col) end
+            for k = 0, 3 do put(tx + k, base - 6 - k, col); put(tx - k, base - 4 - k, col) end
+        end
+    end
+    local snow = extra and extra.snow
+    for y = 0, SH - 1 do
+        for x = 0, SW - 1 do
+            local c = over[y * SW + x]
+            if not c and y >= fill[x] then
+                c = col
+                if snow and y - fill[x] < 2 then c = snow end
+                if kind == "mesas" and (y - fill[x]) % 7 == 3 then c = shade(col, 1.12) end -- (strata)
+            end
+            if c then data:setPixel(x, y, c[1], c[2], c[3], 1) else data:setPixel(x, y, 0, 0, 0, 0) end
+        end
+    end
+    local image = love.graphics.newImage(data)
+    image:setFilter("nearest", "nearest")
+    image:setWrap("repeat", "clampzero")
+    return image
+end
+
+-- The scenes by depth; each: sky (top, bottom colours) or nil, layers
+-- (strips: kind, f, px, colour, lift = world px above the horizon line;
+-- tiles: the cave kinds with a base colour), glow from below (magma)
+local SCENES = {
+    surface = {
+        sky = { { 0.36, 0.55, 0.85 }, { 0.75, 0.85, 0.95 } },
+        strips = {
+            { kind = "mountains", f = 0.08, px = 10, col = { 0.45, 0.52, 0.66 }, lift = 120, snow = { 0.9, 0.93, 0.98 } },
+            { kind = "hills", f = 0.2, px = 8, col = { 0.2, 0.36, 0.3 }, lift = 60 },
+            { kind = "forest", f = 0.38, px = 6, col = { 0.08, 0.17, 0.12 }, lift = 0 },
+        },
+    },
+    dusk = {
+        sky = { { 0.2, 0.12, 0.3 }, { 0.75, 0.4, 0.3 } },
+        strips = {
+            { kind = "mesas", f = 0.08, px = 10, col = { 0.33, 0.2, 0.26 }, lift = 120 },
+            { kind = "mountains", f = 0.2, px = 8, col = { 0.2, 0.12, 0.18 }, lift = 50 },
+            { kind = "rocks", f = 0.38, px = 6, col = { 0.08, 0.05, 0.08 }, lift = 0 },
+        },
+    },
+    cave = { base = { 0.074, 0.039, 0.137 } },
+    deep = { base = { 0.04, 0.035, 0.09 }, crystals = true },
+    magma = { base = { 0.12, 0.03, 0.025 }, glow = { 1, 0.35, 0.1 }, cracks = true },
+}
+Backdrop.SCENES = SCENES
+Backdrop.ORDER = { "surface", "dusk", "cave", "deep", "magma" }
+
+-- Build again on the next draw (the scene or theme changed)
+function Backdrop.invalidate() cache.level = nil end
+
+function Backdrop.sceneFor(level)
+    if not level.depth then return "cave" end
+    local i = math.floor(level.depth * (#Backdrop.ORDER - 1) + 0.5) + 1
+    return Backdrop.ORDER[math.max(1, math.min(#Backdrop.ORDER, i))]
+end
+
+-- the theme's tint over a colour (sand warmer, ice bluer, fire redder)
+local TINT = { desert = { 1.25, 1.05, 0.75 }, ice = { 0.85, 1.0, 1.25 }, volcanic = { 1.3, 0.8, 0.7 } }
+local function tint(c, theme, amount)
+    local t = TINT[theme or ""]
+    if not t then return c end
+    local d = { math.min(1, c[1] * t[1]), math.min(1, c[2] * t[2]), math.min(1, c[3] * t[3]) }
+    return mix(c, d, amount or 1)
+end
+
+function Backdrop.build(level)
+    local name = level.scene or Backdrop.sceneFor(level)
+    local scene = SCENES[name] or SCENES.cave
+    local seed = ((level.width * 7919 + level.height * 104729) % 1000) / 10
+    local back = { name = name, layers = {} }
+    if scene.sky then
+        back.sky = { tint(scene.sky[1], level.theme, 0.35), tint(scene.sky[2], level.theme, 0.35) }
+        back.base = back.sky[2]
+        for i, l in ipairs(scene.strips) do
+            local col = tint(l.col, level.theme, 0.35)
+            back.layers[i] = { strip = true, f = l.f, px = l.px, lift = l.lift, col = col,
+                image = buildStrip(l.kind, col, seed + i * 13, { snow = l.snow and tint(l.snow, level.theme, 0.35) }) }
+        end
+    else
+        local th = Backdrop.THEMES[level.theme or ""]
+        local base = (th and name == "cave") and th.wall or tint(scene.base, level.theme)
+        back.base = base
+        back.glow = scene.glow
+        for i, l in ipairs(Backdrop.LAYERS) do
+            back.layers[i] = { f = l.f, px = l.px, image = buildLayer(l.kind, base, seed + i * 17, scene) }
+        end
+    end
+    return back
 end
 
 -- Glowing crystals growing out of the walls (in open cells next to rock):
@@ -180,8 +329,44 @@ function Backdrop.draw(level)
     x0, y0 = math.max(x0, 0), math.max(y0, 0)
     x1, y1 = math.min(x1, level.width * CellTypes.SIZE), math.min(y1, level.height * CellTypes.SIZE)
     if x1 <= x0 or y1 <= y0 then return end
-    -- the darkest: the far wall
     local b = back.base
+    local sx0, sy0 = love.graphics.transformPoint(x0, y0)
+    local sx1, sy1 = love.graphics.transformPoint(x1, y1)
+    love.graphics.intersectScissor(math.floor(sx0), math.floor(sy0), math.ceil(sx1 - sx0), math.ceil(sy1 - sy0))
+    if back.sky then
+        -- the sky: a gradient down the screen
+        local bands = 24
+        local _, top = love.graphics.inverseTransformPoint(0, 0)
+        local _, bottom = love.graphics.inverseTransformPoint(0, sh)
+        for k = 0, bands - 1 do
+            local c = mix(back.sky[1], back.sky[2], k / (bands - 1))
+            love.graphics.setColor(c[1], c[2], c[3], 1)
+            local ya = top + (bottom - top) * k / bands
+            love.graphics.rectangle("fill", x0, ya, x1 - x0, (bottom - top) / bands + 1)
+        end
+        -- the strips: their bottom on a horizon line that moves with the camera by f
+        local horizon = level.height * CellTypes.SIZE * 0.55
+        for _, l in ipairs(back.layers) do
+            local ox = cx * (1 - l.f)
+            local bottomY = cy * (1 - l.f) + horizon * l.f - l.lift + 300
+            local topY = bottomY - SH * l.px
+            local u0 = math.floor((x0 - ox) / l.px)
+            local w = math.ceil((x1 - x0) / l.px) + 2
+            l.quad = l.quad or love.graphics.newQuad(0, 0, 1, 1, SW, SH)
+            l.quad:setViewport(u0, 0, w, SH, SW, SH)
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(l.image, l.quad, ox + u0 * l.px, topY, 0, l.px, l.px)
+            -- below the strip: its ground
+            if bottomY < y1 then
+                love.graphics.setColor(l.col[1], l.col[2], l.col[3], 1)
+                love.graphics.rectangle("fill", x0, bottomY - 1, x1 - x0, y1 - bottomY + 1)
+            end
+        end
+        love.graphics.setScissor()
+        return -- (no crystals this close to the surface)
+    end
+    love.graphics.setScissor()
+    -- the darkest: the far wall
     love.graphics.setColor(b[1] * 0.8, b[2] * 0.8, b[3] * 0.8, 1)
     love.graphics.rectangle("fill", x0, y0, x1 - x0, y1 - y0)
     love.graphics.setColor(1, 1, 1, 1)
@@ -199,6 +384,21 @@ function Backdrop.draw(level)
         love.graphics.intersectScissor(math.floor(sx0), math.floor(sy0), math.ceil(sx1 - sx0), math.ceil(sy1 - sy0))
         love.graphics.draw(l.image, l.quad, ox + u0 * px, oy + v0 * px, 0, px, px)
         love.graphics.setScissor()
+    end
+    if back.glow then
+        -- heat from below: a glow up from the bottom of the screen, pulsing slowly
+        local g = back.glow
+        local _, bottom = love.graphics.inverseTransformPoint(0, sh)
+        local _, top = love.graphics.inverseTransformPoint(0, 0)
+        bottom = math.min(bottom, y1)
+        local pulse = 0.85 + 0.15 * math.sin(love.timer.getTime() * 0.8)
+        local bands = 12
+        for k = 0, bands - 1 do
+            local f = 1 - k / bands
+            love.graphics.setColor(g[1], g[2], g[3], 0.22 * f * f * pulse)
+            local h = (bottom - top) * 0.5 / bands
+            love.graphics.rectangle("fill", x0, bottom - (k + 1) * h, x1 - x0, h + 1)
+        end
     end
     local t = love.timer.getTime()
     for _, c in ipairs(cache.crystals) do drawCrystal(c, t) end
