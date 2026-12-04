@@ -640,4 +640,29 @@ test("switching balls works any time: in flight (keeps the speed), a sticky ball
     assertTrue(not Loadout.selectSlot(Game, 2), "same slot: nothing")
 end)
 
+test("run: surprises - a golden hole pays double, a powder cave has barrels, a hoard has coins", function()
+    local Scoring = require("src.scoring")
+    local run = Run.new(1)
+    run.surprise = "golden"
+    run:holeWon(4, Scoring.result(4, 4))
+    assertTrue(run.coins == 2 * Scoring.result(4, 4).coins, "golden pays " .. run.coins)
+    -- find seeds with each surprise and compare with the plain parameters
+    local found = {}
+    for seed = 1, 400 do
+        for i = 2, 6 do
+            local s = Run.pickSurprise(seed, i)
+            if s and not found[s.id] then found[s.id] = { seed, i } end
+        end
+    end
+    for _, id in ipairs({ "golden", "hoard", "powder", "treasure" }) do assertTrue(found[id], "never: " .. id) end
+    local s, i = found.powder[1], found.powder[2]
+    assertTrue(Run.holeParams(s, i, "dev").surprise == "powder" and Run.holeParams(s, i, "dev").barrels >= 9, "powder barrels")
+    s, i = found.hoard[1], found.hoard[2]
+    assertTrue(Run.holeParams(s, i, "dev").coins >= 9, "hoard coins")
+    -- the lessons of a story run never surprise
+    for seed = 1, 50 do
+        for i = 1, #Run.LESSONS do assertTrue(Run.holeParams(seed, i, "story").surprise == nil, "a lesson with a surprise") end
+    end
+end)
+
 return tests

@@ -155,10 +155,20 @@ function Course.plan(rng, p)
         plan[#plan + 1] = { name = "green", build = Rooms.green }
         return plan
     end
+    -- weights: the theme's, rooms already in this hole much rarer, rooms of
+    -- the last hole (p.avoidRooms) rarer
+    local themeBias = p.theme and require("levelgen.themes").ROOMS[p.theme] or {}
+    local used = {}
     for i = 1, count do
         local list = isGate[i] and Rooms.GATES or Rooms.PLAIN
         if i == 1 and p.featureFirst and not isGate[i] then list = Rooms.FEATURES end
-        local def = Rooms.pick(rng, list, p.theme and require("levelgen.themes").ROOMS[p.theme])
+        local bias = {}
+        for _, r in ipairs(list) do
+            bias[r.name] = (themeBias[r.name] or 1) * (used[r.name] and 0.04 or 1)
+                * ((p.avoidRooms and p.avoidRooms[r.name]) and 0.4 or 1)
+        end
+        local def = Rooms.pick(rng, list, bias)
+        used[def.name] = true
         plan[#plan + 1] = { name = def.name, build = def.build }
     end
     plan[#plan + 1] = { name = "green", build = Rooms.green }
@@ -171,6 +181,11 @@ local function buildUnits(rng, p, gateBalls, givenBalls)
     local units = {}
     for _, step in ipairs(Course.plan(rng, p)) do
         local room = step.build(rng)
+        -- a twist on some plain rooms (flooded, sand in the ceiling, ...)
+        if not room.gate and not room.tee and not room.hole and room.name ~= "treasure"
+           and rng:random() < (p.modifiers or 0) then
+            Rooms.modify(room, rng, p.theme)
+        end
         local unit = {}
         if room.gate and room.gate.required then
             local special = {}
@@ -249,6 +264,7 @@ function Course.generate(p)
     local bottom = -math.huge -- lowest cell row used so far
     local prev            -- last placed {room, x, y}
     local dir = 1         -- +1 = this row runs left to right
+    local usedTransitions = {}
     for k, row in ipairs(rows) do
         if dir < 0 then for _, room in ipairs(row) do Rooms.mirror(room) end end
         -- vertical offsets within the row (relative to the first room)
@@ -268,7 +284,7 @@ function Course.generate(p)
             local exitY = prev.y + prev.room.exit.y
             baseY = bottom - relTop
             local depth = baseY + row[1].entry.y - exitY
-            local shaft = Rooms.shaft(rng, depth)
+            local shaft = Rooms.transition(rng, depth, usedTransitions)
             if depth < shaft.exit.y - shaft.entry.y then
                 baseY = baseY + (shaft.exit.y - shaft.entry.y) - depth
             end
@@ -343,7 +359,7 @@ function Course.generate(p)
         end
         if room.tee then result.start = { x = room.tee.x + ox, y = room.tee.y + oy } end
         if room.hole then result.hole = { x = room.hole.x + ox, y = room.hole.y + oy } end
-        result.rooms[n] = { name = room.name, variant = room.variant, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
+        result.rooms[n] = { name = room.name, variant = room.variant, modifier = room.modifier, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
     end
 

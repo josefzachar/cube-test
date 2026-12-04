@@ -305,6 +305,41 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
     assertTrue(n >= 3, "themes used " .. n)
 end)
 
+test("rooms: modifiers change plain rooms and keep the way through; holes vary their way down", function()
+    local applied = {}
+    for _, name in ipairs({ "corridor", "bunker", "cavern", "lake", "drop", "climb", "chasm" }) do
+        for _, mod in ipairs({ "flooded", "sandCeiling", "boulders", "barrels" }) do
+            for seed = 1, 4 do
+                Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+                local rng = love.math.newRandomGenerator(seed)
+                local room = Rooms.ALL[name](rng)
+                local got = Rooms.modify(room, rng, seed == 3 and "volcanic" or nil, mod)
+                if got then applied[mod] = (applied[mod] or 0) + 1 end
+                local g = room.grid
+                local a = { x = 1, y = room.entry.y - 1 }
+                local b = { x = g.w - 2, y = room.exit.y - 1 }
+                assertTrue(connected(g, a, b), name .. " + " .. mod .. " seed " .. seed .. ": no way through")
+            end
+        end
+    end
+    for _, mod in ipairs({ "flooded", "sandCeiling", "boulders", "barrels" }) do
+        assertTrue((applied[mod] or 0) > 5, mod .. " hardly ever applies: " .. tostring(applied[mod]))
+    end
+    -- a course uses several kinds of ways down
+    local Course = require("levelgen.course")
+    local kinds = {}
+    for seed = 1, 6 do
+        local r = Course.generate(params({ archetype = "rooms", seed = seed, roomCount = 8, roomGates = 0, width = 120, modifiers = 0.5 }))
+        for _, room in ipairs(r.rooms) do
+            if room.name == "shaft" or room.name == "lake shaft" or room.name == "slide" or room.name == "drop cave" then kinds[room.name] = true end
+        end
+        assertTrue(reachable(r.grid, r.start, { x = r.hole.x, y = r.hole.y - 3 }), "seed " .. seed .. ": no way to the hole")
+    end
+    local n = 0
+    for _ in pairs(kinds) do n = n + 1 end
+    assertTrue(n >= 3, "ways down used: " .. n)
+end)
+
 test("rooms: every start variant has a tee standing on rock and a way to the exit", function()
     for _, variant in ipairs(Rooms.START_VARIANTS) do
         for seed = 1, 6 do

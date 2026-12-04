@@ -442,6 +442,204 @@ function Rooms.cavern(rng)
     return room
 end
 
+-- An underground lake across the room: stone pillars stick out of it to
+-- land on, coins hang over the water
+function Rooms.lake(rng)
+    local room = newRoom("lake", rng:random(46, 58))
+    local f = rng:random(r(22), r(28))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(15), r(19)))
+    local cb = bumps(rng, 2)
+    carveProfile(room, function() return f end, function(x) return ceil + math.max(0, cb(x)) end)
+    local x0, x1 = 8, room.w - 9
+    local depth = rng:random(4, 6)
+    fillRect(room, x0, f, x1, f + depth - 1, T.WATER)
+    fillRect(room, x0 - 1, f + depth, x1 + 1, f + depth, T.STONE, true)
+    -- pillars
+    local n = rng:random(1, 3)
+    for k = 1, n do
+        local px = x0 + math.floor((x1 - x0) * k / (n + 1)) + rng:random(-2, 2)
+        local pw = rng:random(2, 4)
+        local top = f - rng:random(0, 3)
+        fillRect(room, px, top, px + pw - 1, f + depth - 1, T.STONE, true)
+        room.coins[#room.coins + 1] = { x = px + math.floor(pw / 2), y = top - 4 }
+    end
+    return room
+end
+
+-- A flooded dip: the tunnel sinks into water and comes up again, with only
+-- a low gap of air over the water to fly through (water drag is strong: no
+-- deep swims, at most as deep as a pond)
+function Rooms.siphon(rng)
+    local room = newRoom("siphon", rng:random(40, 48))
+    local e = rng:random(r(20), r(26))
+    room.entry, room.exit = { y = e }, { y = e }
+    local dip = rng:random(5, 6)
+    local tall = OPEN
+    local a, b = 9, room.w - 10
+    local function floorAt(x)
+        if x <= a or x >= b then return e end
+        local t = (x - a) / (b - a)
+        return e + math.floor(dip * math.sin(t * math.pi) + 0.5)
+    end
+    carveProfile(room, floorAt, function(x)
+        if x <= a or x >= b then return e - tall - 3 end
+        return floorAt(x) - tall
+    end)
+    -- water up to the floor of the openings
+    for y = e, room.h - 2 do
+        for x = 1, room.w - 2 do
+            if room.grid:get(x, y) == T.EMPTY then room.grid:set(x, y, T.WATER) end
+        end
+    end
+    return room
+end
+
+-- A chasm across the room, crossed by thin earth bridges with gaps between
+-- them. Down below a slope leads back up to the exit side (a long way round)
+function Rooms.chasm(rng)
+    local room = newRoom("chasm", rng:random(44, 54))
+    local f = rng:random(r(18), r(22))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(13), r(16)))
+    local x0, x1 = 8, room.w - 9
+    local bottom = math.min(room.h - 4, f + rng:random(13, 17))
+    carveProfile(room, function(x)
+        if x < x0 or x > x1 then return f end
+        -- the bottom rises towards the exit side, to a step 6 below the floor
+        local t = (x - x0) / (x1 - x0)
+        return math.floor(bottom - (bottom - (f + 6)) * t * t + 0.5)
+    end, function() return ceil end)
+    -- bridges: earth slabs at floor level with gaps
+    local x = x0
+    while x < x1 - 2 do
+        local len = rng:random(5, 9)
+        for bx = x, math.min(x1, x + len - 1) do room.grid:set(bx, f, T.DIRT) end
+        x = x + len + rng:random(3, 5)
+    end
+    room.coins[#room.coins + 1] = { x = math.floor((x0 + x1) / 2), y = f + 6 }
+    return room
+end
+
+-------------------------------------------------------------------------
+-- Modifiers: a twist on any plain room, so the same room comes up in more
+-- than one shape (levelgen/course.lua applies them)
+-------------------------------------------------------------------------
+
+-- The floor row under column x (the top solid cell under open air, from the
+-- bottom), or nil
+local function floorRow(room, x)
+    local g = room.grid
+    for y = room.h - 3, 2, -1 do
+        if g:get(x, y) == T.EMPTY and g:isSolid(x, y + 1) then return y + 1 end
+    end
+end
+local function ceilRow(room, x)
+    local g = room.grid
+    for y = 3, room.h - 2 do
+        if g:get(x, y) == T.EMPTY and g:isSolid(x, y - 1) then return y - 1 end
+    end
+end
+
+local MODS = {}
+
+-- a pool sunk into the middle of the floor (lava in a hot hole)
+function MODS.flooded(room, rng, theme)
+    local fill = theme == "volcanic" and T.LAVA or T.WATER
+    local a = math.floor(room.w * 0.3) + rng:random(-3, 3)
+    local b = math.min(room.w - 8, a + rng:random(8, 14))
+    local depth = rng:random(3, 5)
+    local done = 0
+    for x = a, b do
+        local f = floorRow(room, x)
+        if f and not room.keep[f * room.w + x + 1] then
+            local ok = true
+            for y = f, f + depth do if y >= room.h - 2 or room.keep[y * room.w + x + 1] then ok = false end end
+            if ok then
+                for y = f, f + depth - 1 do room.grid:set(x, y, fill); room.keep[y * room.w + x + 1] = true end
+                room.grid:set(x, f + depth, T.STONE); room.keep[(f + depth) * room.w + x + 1] = true
+                done = done + 1
+            end
+        end
+    end
+    -- line the sides (lava would eat the dirt; water would run off a step)
+    for x = a - 1, b + 1, b - a + 2 do
+        local f = floorRow(room, x)
+        if f then for y = f, f + depth do if room.grid:get(x, y) ~= T.WATER and room.grid:get(x, y) ~= T.LAVA then room.grid:set(x, y, T.STONE); room.keep[y * room.w + x + 1] = true end end end
+    end
+    return done > 0
+end
+
+-- a bag of sand hanging from the ceiling in a thin earth crust: knock it (a
+-- lob, a blast) and it all comes down
+function MODS.sandCeiling(room, rng)
+    local a = math.floor(room.w * 0.35) + rng:random(-4, 4)
+    local b = math.min(room.w - 6, a + rng:random(7, 11))
+    local depth = 4
+    local cols = {}
+    for x = a, b do
+        local c, f = ceilRow(room, x), floorRow(room, x)
+        if not (c and f and f - (c + depth) >= OPEN + 2) then return false end
+        for y = c + 1, c + depth do if room.keep[y * room.w + x + 1] or room.grid:get(x, y) ~= T.EMPTY then return false end end
+        cols[#cols + 1] = { x, c }
+    end
+    if #cols < 5 then return false end
+    for k, col in ipairs(cols) do
+        local x, c = col[1], col[2]
+        local edge = k == 1 or k == #cols
+        for y = c + 1, c + depth do
+            local t = (edge or y == c + depth) and T.DIRT or T.SAND
+            room.grid:set(x, y, t); room.keep[y * room.w + x + 1] = true
+        end
+    end
+    return true
+end
+
+-- boulders on the floor
+function MODS.boulders(room, rng)
+    local n = 0
+    for _ = 1, rng:random(1, 2) do
+        local x = rng:random(math.floor(room.w * 0.25), math.floor(room.w * 0.75))
+        local spot = Rooms.floorSpot(room, x)
+        if spot then room.boulders[#room.boulders + 1] = { x = spot.x, y = spot.y }; n = n + 1 end
+    end
+    return n > 0
+end
+
+-- a stack of barrels: two explosive and a water or sand one
+function MODS.barrels(room, rng)
+    local x = rng:random(math.floor(room.w * 0.3), math.floor(room.w * 0.7))
+    local n = 0
+    for k = 0, 2 do
+        local spot = Rooms.floorSpot(room, x + k * 3)
+        if spot then
+            room.barrels[#room.barrels + 1] = { x = spot.x, y = spot.y, kind = k == 2 and (rng:random() < 0.5 and "water" or "sand") or "explosive" }
+            n = n + 1
+        end
+    end
+    return n > 0
+end
+
+Rooms.MODIFIERS = {
+    { name = "flooded", weight = 3 },
+    { name = "sandCeiling", weight = 2 },
+    { name = "boulders", weight = 1.5 },
+    { name = "barrels", weight = 1.5 },
+}
+-- theme -> modifier weight multipliers
+Rooms.MODIFIER_BIAS = {
+    ice = { flooded = 2 }, volcanic = { flooded = 1.5, barrels = 1.5 }, desert = { sandCeiling = 2.5, flooded = 0.4 },
+}
+
+-- Apply a random modifier; returns its name if it changed the room
+function Rooms.modify(room, rng, theme, name)
+    name = name or Rooms.pick(rng, Rooms.MODIFIERS, Rooms.MODIFIER_BIAS[theme or ""]).name
+    if MODS[name] and MODS[name](room, rng, theme) then
+        room.modifier = name
+        return name
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Set pieces: a trap ready to spring. None of them is required: the room can
 -- be played without springing it, springing it makes it easier (or pays).
@@ -549,6 +747,120 @@ function Rooms.shaft(rng, depth)
     return room
 end
 
+-- Other ways down to the next row (same contract as the shaft: entry high
+-- on the left, exit `depth` rows lower on the left)
+
+-- A tall shaft ending in a lake: the ball falls in with a splash and climbs
+-- out over the lip to the exit
+function Rooms.lakeShaft(rng, depth)
+    depth = math.max(OPEN + 4, depth)
+    local w = rng:random(18, 24)
+    local top = OPEN + 4
+    local room = newRoom("lake shaft", w, top + depth + 10)
+    room.entry = { y = top, side = "left", open = OPEN }
+    room.exit = { y = top + depth, side = "left", open = OPEN }
+    local g = room.grid
+    for y = 3, room.exit.y - 1 do
+        for x = 3, w - 4 do g:set(x, y, T.EMPTY) end
+    end
+    for _, o in ipairs({ room.entry, room.exit }) do
+        for y = o.y - OPEN, o.y - 1 do
+            for x = 0, 2 do g:set(x, y, T.EMPTY) end
+        end
+    end
+    for x = 3, 5 do g:set(x, room.entry.y, T.STONE); room.keep[room.entry.y * w + x + 1] = true end
+    -- the lake: flush with the exit floor, 4-6 deep, stone at the bottom
+    local d = rng:random(4, 6)
+    fillRect(room, 6, room.exit.y, w - 4, room.exit.y + d - 1, T.WATER, true)
+    fillRect(room, 5, room.exit.y + d, w - 3, room.exit.y + d, T.STONE, true)
+    -- one ledge on the far wall halfway down
+    local ly = room.entry.y + math.floor(depth / 2)
+    fillRect(room, w - 4 - rng:random(2, 3), ly, w - 4, ly, T.STONE, true)
+    return room
+end
+
+-- A slide: a sloping tunnel down and away, a turn, and down back to the exit
+function Rooms.slide(rng, depth)
+    depth = math.max(OPEN + 6, depth)
+    local w = rng:random(28, 34)
+    local top = OPEN + 4
+    local room = newRoom("slide", w, top + depth + 6)
+    room.entry = { y = top, side = "left", open = OPEN }
+    room.exit = { y = top + depth, side = "left", open = OPEN }
+    local g = room.grid
+    local x1 = w - 6
+    local mid = top + math.floor(depth / 2)
+    local function carveCol(x, floor)
+        for y = floor - OPEN, floor - 1 do if y >= 2 then g:set(x, y, T.EMPTY) end end
+    end
+    for x = 0, x1 do
+        local t = math.max(0, x - 3) / (x1 - 3) -- (flat by the openings)
+        carveCol(x, math.floor(top + (mid - top) * t + 0.5))           -- down and away
+        carveCol(x, math.floor(room.exit.y - (room.exit.y - mid) * t + 0.5)) -- and back
+    end
+    -- the turn
+    for x = x1 - 4, x1 + 2 do
+        for y = mid - OPEN, mid + 2 do g:set(x, y, T.EMPTY) end
+    end
+    return room
+end
+
+-- A big cave to fall through: earth ledges break the fall, sometimes a pool
+-- at the bottom
+function Rooms.dropCave(rng, depth)
+    depth = math.max(OPEN + 4, depth)
+    local w = rng:random(30, 38)
+    local top = OPEN + 4
+    local room = newRoom("drop cave", w, top + depth + 10)
+    room.entry = { y = top, side = "left", open = OPEN }
+    room.exit = { y = top + depth, side = "left", open = OPEN }
+    local g = room.grid
+    local wob = bumps(rng, 2)
+    for y = 3, room.exit.y - 1 do
+        local edge = 3 + math.max(0, wob(y))
+        for x = (y > room.entry.y and y < room.exit.y - OPEN) and edge or 3, w - 4 - math.max(0, -wob(y + 7)) do
+            g:set(x, y, T.EMPTY)
+        end
+    end
+    for _, o in ipairs({ room.entry, room.exit }) do
+        for y = o.y - OPEN, o.y - 1 do
+            for x = 0, 5 do g:set(x, y, T.EMPTY) end
+        end
+    end
+    for x = 3, 7 do g:set(x, room.entry.y, T.STONE); room.keep[room.entry.y * w + x + 1] = true end
+    -- ledges, alternating sides, not over the exit
+    local y, side = room.entry.y + rng:random(5, 8), 1
+    while y < room.exit.y - OPEN - 1 do
+        local lw = rng:random(5, 8)
+        local x0 = side == 1 and (w - 4 - lw) or math.floor(w / 2) - rng:random(0, 4)
+        for dx = 0, lw - 1 do g:set(x0 + dx, y, T.DIRT); if dx > 0 and dx < lw - 1 then g:set(x0 + dx, y + 1, T.DIRT) end end
+        if rng:random() < 0.5 then room.coins[#room.coins + 1] = { x = x0 + math.floor(lw / 2), y = y - 3 } end
+        y, side = y + rng:random(6, 9), -side
+    end
+    if rng:random() < 0.5 then
+        fillRect(room, 9, room.exit.y, w - 5, room.exit.y + 3, T.WATER, true)
+        fillRect(room, 8, room.exit.y + 4, w - 4, room.exit.y + 4, T.STONE, true)
+    end
+    return room
+end
+
+Rooms.TRANSITIONS = {
+    { name = "shaft", build = function(rng, d) return Rooms.shaft(rng, d) end, weight = 2 },
+    { name = "lake shaft", build = Rooms.lakeShaft, weight = 2 },
+    { name = "slide", build = Rooms.slide, weight = 2 },
+    { name = "drop cave", build = Rooms.dropCave, weight = 2 },
+}
+
+-- A way down `depth` rows: a transition not used yet in this hole if there
+-- is one (used: set of names)
+function Rooms.transition(rng, depth, used)
+    local bias = {}
+    for name in pairs(used or {}) do bias[name] = 0.15 end
+    local def = Rooms.pick(rng, Rooms.TRANSITIONS, bias)
+    if used then used[def.name] = true end
+    return def.build(rng, depth)
+end
+
 -- Flip a room left-right (for a course that runs right to left)
 function Rooms.mirror(room)
     local w, h = room.w, room.h
@@ -606,6 +918,9 @@ Rooms.PLAIN = {
     { name = "sand hopper", build = Rooms.sandHopper, weight = 1 },
     { name = "vault", build = Rooms.vault, weight = 1 },
     { name = "cavern", build = Rooms.cavern, weight = 3 },
+    { name = "lake", build = Rooms.lake, weight = 3 },
+    { name = "siphon", build = Rooms.siphon, weight = 1.5 },
+    { name = "chasm", build = Rooms.chasm, weight = 2 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
@@ -619,6 +934,7 @@ Rooms.FEATURES = {
     { name = "sand hopper", build = Rooms.sandHopper, weight = 1 },
     { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
     { name = "cavern", build = Rooms.cavern, weight = 2 },
+    { name = "lake", build = Rooms.lake, weight = 2 },
 }
 Rooms.GATES = {
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },
@@ -644,6 +960,9 @@ Rooms.ALL = {
     start = Rooms.start, green = Rooms.green, treasure = Rooms.treasure,
     shaft = function(rng) return Rooms.shaft(rng, rng:random(15, 40)) end,
 }
+for _, t in ipairs(Rooms.TRANSITIONS) do
+    if t.name ~= "shaft" then Rooms.ALL[t.name] = function(rng) return t.build(rng, rng:random(15, 40)) end end
+end
 for _, list in ipairs({ Rooms.PLAIN, Rooms.GATES }) do
     for _, r in ipairs(list) do Rooms.ALL[r.name] = r.build end
 end

@@ -119,7 +119,57 @@ local function storyParams(p, seed, i)
     p.barrels = 1 + math.floor(k / 2)
     p.coins = 4 + k
     p.bonusChests = ((seed + i) % 3 ~= 0) and 1 or 0 -- two holes in three
+    p.modifiers = 0.35
+    Run.pickLayout(p, seed, i)
+    applySurprise(p, seed, i)
     return p
+end
+
+-- Surprises: now and then a hole is special (not the first ones of a story
+-- run). Each has a chance per hole; at most one.
+--   golden    the hole pays double
+--   hoard     three times the coins hanging around
+--   powder    barrels everywhere (and the chaos bonus cap doubled)
+--   treasure  an extra chest
+Run.SURPRISES = {
+    { id = "golden", chance = 0.07, title = "GOLDEN HOLE: it pays double" },
+    { id = "hoard", chance = 0.08, title = "A HOARD: coins everywhere" },
+    { id = "powder", chance = 0.07, title = "POWDER CAVE: barrels everywhere" },
+    { id = "treasure", chance = 0.06, title = "TREASURE: one more chest" },
+}
+function Run.pickSurprise(seed, i)
+    local rng = love.math.newRandomGenerator(seed * 97 + i * 13)
+    local roll = rng:random()
+    for _, s in ipairs(Run.SURPRISES) do
+        if roll < s.chance then return s end
+        roll = roll - s.chance
+    end
+end
+local function applySurprise(p, seed, i)
+    local s = Run.pickSurprise(seed, i)
+    if not s then return end
+    p.surprise = s.id
+    if s.id == "hoard" then p.coins = (p.coins or 3) * 3
+    elseif s.id == "powder" then p.barrels = (p.barrels or 2) * 3 + 3
+    elseif s.id == "treasure" then p.bonusChests = (p.bonusChests or 0) + 1 end
+end
+
+-- The shape of a hole: one long row, a snake of rows, or a descent (short
+-- rows: more ways down). Sets p.width; p.layout says which.
+Run.LAYOUTS = { { "long", 3 }, { "snake", 4 }, { "descent", 2 } }
+function Run.pickLayout(p, seed, i)
+    local rng = love.math.newRandomGenerator(seed * 53 + i * 11)
+    local total = 0
+    for _, l in ipairs(Run.LAYOUTS) do total = total + l[2] end
+    local roll, pick = rng:random() * total, "snake"
+    for _, l in ipairs(Run.LAYOUTS) do
+        roll = roll - l[2]
+        if roll <= 0 then pick = l[1]; break end
+    end
+    p.layout = pick
+    if pick == "long" then p.width = 4000
+    elseif pick == "descent" then p.width = 130 end
+    return pick
 end
 
 -- Generator parameters for hole i: longer courses and more gates later
@@ -132,7 +182,7 @@ function Run.holeParams(seed, i, mode)
     p.width = 260 + math.min(140, i * 20)
     p.height = 140
     p.openness = 0.85
-    p.bonusChests = i >= 2 and 1 or 0
+    p.bonusChests = (i >= 2 and (seed + i) % 2 == 0) and 1 or 0
     p.barrels = 2 + math.floor(i / 2)
     p.decor = 0.8                -- stalactites, rocks, sand piles, ledges
     p.barrelKinds = "mixed"
@@ -148,6 +198,9 @@ function Run.holeParams(seed, i, mode)
         return storyParams(p, seed, i)
     end
     p.theme = require("levelgen.themes").pick(seed, i, 2)
+    p.modifiers = 0.4
+    Run.pickLayout(p, seed, i)
+    if i >= 2 then applySurprise(p, seed, i) end
     return p
 end
 
@@ -164,7 +217,11 @@ end
 
 -- Level data (game format) for the current hole
 function Run:buildHole()
-    local r = Generator.generate(Run.holeParams(self.seed, self.hole, self.mode))
+    local p = Run.holeParams(self.seed, self.hole, self.mode)
+    p.avoidRooms = self.lastRooms -- (the last hole's rooms come up less)
+    local r = Generator.generate(p)
+    self.lastRooms = {}
+    for _, room in ipairs(r.rooms or {}) do self.lastRooms[room.name] = true end
     -- the game balls the slots stand in for (gates, chests)
     local names = Loadout.names(self.slots)
     local balls = {}
@@ -174,7 +231,7 @@ function Run:buildHole()
     for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
-        par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme,
+        par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
     })
 end
 
@@ -251,6 +308,7 @@ end
 -- Finished the hole: coins (more under par); then offers (or the end)
 function Run:holeWon(shots, score)
     local coins = score and score.coins or 10
+    if self.surprise == "golden" then coins = coins * 2 end
     self.coins = self.coins + coins
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
                   found = self.goldThisHole or 0 }
@@ -540,6 +598,11 @@ function Run:startHole()
     if data.theme and data.theme ~= "classic" then
         require("src.discoveries").toast(string.format("HOLE %d: %s", self.hole, require("levelgen.themes").TITLE[data.theme]))
     end
+    self.surprise = data.surprise
+    for _, s in ipairs(Run.SURPRISES) do
+        if s.id == data.surprise then require("src.discoveries").toast(s.title) end
+    end
+    require("src.chaos").CAP = data.surprise == "powder" and 30 or 15
 end
 
 -- The level was reset (Game.init cleared Game.run and the shot counter): the

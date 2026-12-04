@@ -145,7 +145,14 @@ is a chain of small chambers, each built around one challenge.
   | bunker | wide sand bunker |
   | pond | wide pond (the ice ball freezes it into a bridge) |
   | boulder slope | a boulder at the top of a slope |
-  | treasure | a chest on a high shelf (holds the next gate's ball) |
+  | cavern | a big open cave, half again as tall, earth islands with coins, maybe a pool |
+  | lake | a lake across the room, stone pillars to land on |
+  | siphon | the tunnel dips into water, a low gap of air over it |
+  | chasm | a chasm crossed by thin earth bridges with gaps; a long way round below |
+  | dam / sand hopper (set pieces) | a tank of water / sand over lava / a chasm, a barrel under it |
+  | barrel chain (set piece, gate) | barrels up to a stone wall: a chain reaction opens it |
+  | vault (set piece) | a sealed vault under the floor with coins, a barrel on top |
+  | treasure | a chest on a high shelf (holds the next gate's ball, or a bonus ball) |
   | rock wall (gate) | stone wall across the room, a barrel in front: blow it up |
   | dirt plug (gate) | thick dirt plug: exploding or bullet ball |
 
@@ -154,10 +161,18 @@ is a chain of small chambers, each built around one challenge.
   special ball (or gives the ball from the start with `Content = random`),
   lines the rooms up so each entry floor meets the previous exit floor, and
   turns rock near the chambers into dirt.
-  - **Width** = length of a row: when a row is that wide, a **shaft** (with
-    ledges) takes the course down and the next row runs back the other way
-    (its rooms mirrored), like a snake. Narrow = tall winding course, wide =
-    one long row.
+  - **Width** = length of a row: when a row is that wide, a way down takes the
+    course to the next row, which runs back the other way (its rooms
+    mirrored), like a snake. Narrow = tall winding course, wide = one long
+    row. The ways down (`Rooms.TRANSITIONS`): shaft with ledges, a shaft into
+    a lake, a slide (sloping tunnel down, a turn, back down), a drop cave with
+    earth ledges; one already used in the hole is rarely picked again.
+  - **Modifiers** (`p.modifiers` = chance per plain room, `Rooms.MODIFIERS`):
+    a pool sunk into the floor (lava in a fire hole), a bag of sand hanging
+    from the ceiling, boulders, a stack of barrels.
+  - Room picks: a room already in the hole weighs 4 %, rooms of the last hole
+    (`p.avoidRooms`) 40 %, the hole's theme (`levelgen/themes.lua`) biases the
+    rest.
   - **Openness** (default 0.7) = how tall chambers and doors are: 0 = low
     chambers with 9-row doors, 1 = chambers as tall as the room and doors as
     tall as the chambers. Open rooms leave room for big arcs and for missing
