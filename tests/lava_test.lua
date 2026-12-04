@@ -172,7 +172,7 @@ test("generator: the lava pit room has lava in a stone basin below the floor", f
                 end
             end
         end
-        assertTrue(lava >= 40, "seed " .. seed .. ": only " .. lava .. " lava")
+        assertTrue(lava >= 25, "seed " .. seed .. ": only " .. lava .. " lava")
     end
 end)
 

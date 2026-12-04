@@ -129,6 +129,36 @@ local function fillRect(room, x0, y0, x1, y1, t, keep)
     end
 end
 
+-- A basin in the floor, from column x0 to x1, its surface at row `top`:
+-- deepest in the middle (about `depth` rows), sloping banks, a bumpy bottom
+-- - not a box. opts: dry = rows of air at the top (a pond sits a row below
+-- the floor), lining = material under and beside it (stone for lava: it eats
+-- dirt), keep = mark it all designed.
+local function basin(room, rng, x0, x1, top, depth, fill, opts)
+    opts = opts or {}
+    local bump = bumps(rng, 1)
+    local n = math.max(1, x1 - x0)
+    local dry = opts.dry or 0
+    local function put(x, y, t)
+        room.grid:set(x, y, t)
+        if opts.keep then room.keep[y * room.w + x + 1] = true end
+    end
+    for x = x0, x1 do
+        local t = (x - x0) / n
+        local d = math.floor(depth * math.sin(t * math.pi) ^ 0.45 + bump(x) * 0.7 + 0.5)
+        d = math.max(dry + 1, math.min(depth + 1, d))
+        for y = top, top + d - 1 do put(x, y, y < top + dry and T.EMPTY or fill) end
+        if opts.lining then
+            for y = top + d, top + d + 1 do put(x, y, opts.lining) end
+        end
+    end
+    if opts.lining then
+        for _, x in ipairs({ x0 - 1, x1 + 1 }) do
+            for y = top, top + 2 do put(x, y, opts.lining) end
+        end
+    end
+end
+
 local function rectCells(room, x0, y0, x1, y1)
     local list = {}
     for y = y0, y1 do
@@ -194,8 +224,7 @@ function Rooms.start(rng, variant)
         room.exit = { y = f }
         room.after = function()
             local depth = rng:random(4, 6)
-            fillRect(room, lw + 1, f, room.w - 9, f + depth - 1, T.EMPTY)
-            fillRect(room, lw + 1, f + 1, room.w - 9, f + depth - 1, T.WATER)
+            basin(room, rng, lw + 1, room.w - 9, f, depth, T.WATER, { dry = 1 })
         end
     elseif variant == "hill" then
         room = newRoom("start", rng:random(30, 36))
@@ -314,7 +343,7 @@ function Rooms.bunker(rng)
     local ceil = openCeil(f - rng:random(r(13), r(17)))
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(3, 5)
-    fillRect(room, 7, f, room.w - 8, f + depth - 1, T.SAND)
+    basin(room, rng, 7, room.w - 8, f, depth, T.SAND)
     return room
 end
 
@@ -327,8 +356,7 @@ function Rooms.pond(rng)
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(4, 6)
     -- water one row below the floor so it stays in the pit
-    fillRect(room, 7, f, room.w - 8, f + depth - 1, T.EMPTY)
-    fillRect(room, 7, f + 1, room.w - 8, f + depth - 1, T.WATER)
+    basin(room, rng, 7, room.w - 8, f, depth + 1, T.WATER, { dry = 1 })
     return room
 end
 
@@ -344,10 +372,8 @@ function Rooms.lavaPit(rng)
     carveProfile(room, function() return f end, function() return ceil end)
     local depth = rng:random(3, 5)
     local x0, x1 = 9, room.w - 10
-    -- stone basin (kept), lava one row below the floor
-    fillRect(room, x0 - 2, f, x1 + 2, f + depth + 1, T.STONE, true)
-    fillRect(room, x0, f, x1, f + depth - 1, T.EMPTY)
-    fillRect(room, x0, f + 1, x1, f + depth - 1, T.LAVA)
+    -- lined with stone (kept), lava one row below the floor
+    basin(room, rng, x0, x1, f, depth + 1, T.LAVA, { dry = 1, lining = T.STONE, keep = true })
     if rng:random() < 0.5 then
         room.barrels[#room.barrels + 1] = { x = x0 - 4, y = f - 1, kind = "water" }
     end
@@ -481,8 +507,7 @@ function Rooms.lake(rng)
     carveProfile(room, function() return f end, function(x) return ceil + math.max(0, cb(x)) end)
     local x0, x1 = 8, room.w - 9
     local depth = rng:random(4, 6)
-    fillRect(room, x0, f, x1, f + depth - 1, T.WATER)
-    fillRect(room, x0 - 1, f + depth, x1 + 1, f + depth, T.STONE, true)
+    basin(room, rng, x0, x1, f, depth + 1, T.WATER, { lining = T.STONE, keep = true })
     -- pillars
     local n = rng:random(1, 3)
     for k = 1, n do
@@ -625,6 +650,7 @@ function MODS.flooded(room, rng, theme)
     local done = 0
     for x = a, b do
         local f = floorRow(room, x)
+        local depth = math.max(1, math.floor(depth * math.sin((x - a) / math.max(1, b - a) * math.pi) ^ 0.45 + 0.5))
         if f and not room.keep[f * room.w + x + 1] then
             local ok = true
             for y = f, f + depth do if y >= room.h - 2 or room.keep[y * room.w + x + 1] then ok = false end end
@@ -844,8 +870,7 @@ function Rooms.lakeShaft(rng, depth)
     for x = 3, 5 do g:set(x, room.entry.y, T.STONE); room.keep[room.entry.y * w + x + 1] = true end
     -- the lake: flush with the exit floor, 4-6 deep, stone at the bottom
     local d = rng:random(4, 6)
-    fillRect(room, 6, room.exit.y, w - 4, room.exit.y + d - 1, T.WATER, true)
-    fillRect(room, 5, room.exit.y + d, w - 3, room.exit.y + d, T.STONE, true)
+    basin(room, rng, 6, w - 4, room.exit.y, d, T.WATER, { lining = T.STONE, keep = true })
     -- one ledge on the far wall halfway down
     local ly = room.entry.y + math.floor(depth / 2)
     fillRect(room, w - 4 - rng:random(2, 3), ly, w - 4, ly, T.STONE, true)
@@ -915,8 +940,7 @@ function Rooms.dropCave(rng, depth)
         y, side = y + rng:random(6, 9), -side
     end
     if rng:random() < 0.5 then
-        fillRect(room, 9, room.exit.y, w - 5, room.exit.y + 3, T.WATER, true)
-        fillRect(room, 8, room.exit.y + 4, w - 4, room.exit.y + 4, T.STONE, true)
+        basin(room, rng, 9, w - 5, room.exit.y, 4, T.WATER, { lining = T.STONE, keep = true })
     end
     return room
 end
