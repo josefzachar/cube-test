@@ -216,7 +216,34 @@ function PASS.course(grid, keep, rng, result)
         local s = spots[rng:random(1, #spots)]
         if flat(s[1], s[2], 1, 6) then result.flags[#result.flags + 1] = { x = s[1] * 10 + 3, y = s[2] * 10 } end
     end
-    return { turf = turf, carts = #result.carts, flags = #result.flags, sprinklers = #result.sprinklers }
+    -- old irrigation pipes in the rock under the fairway: 3-5 cells down,
+    -- level runs of 12-30 cells through rock only (a blast bursts them)
+    result.pipes = result.pipes or {}
+    tries = 0
+    while #result.pipes < 2 and tries < 80 and #spots > 0 do
+        tries = tries + 1
+        local s = spots[rng:random(1, #spots)]
+        local y = s[2] + rng:random(3, 5)
+        local len = rng:random(12, 30)
+        local x0 = s[1] - math.floor(len / 2)
+        local ok = x0 > 1 and x0 + len < w - 1 and y < grid.h - 2
+        if ok then
+            for x = x0, x0 + len - 1 do
+                local i = y * w + x + 1
+                local t = grid.cells[i]
+                if keep[i] or not (t == T.STONE or t == T.DIRT) then ok = false; break end
+            end
+        end
+        if ok then
+            local cells = {}
+            for x = x0, x0 + len - 1 do
+                grid.cells[y * w + x + 1] = T.PIPE
+                cells[#cells + 1] = x; cells[#cells + 1] = y
+            end
+            result.pipes[#result.pipes + 1] = { cells = cells }
+        end
+    end
+    return { turf = turf, carts = #result.carts, flags = #result.flags, sprinklers = #result.sprinklers, pipes = #result.pipes }
 end
 
 -- the glassworks: glass crust over lava, glass under sand, glassy walls

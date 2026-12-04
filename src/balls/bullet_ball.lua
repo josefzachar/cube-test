@@ -23,6 +23,7 @@ BulletBall.HARDNESS = {
     [CellTypes.TYPES.GLASS] = 15,   -- Glass: brittle, the bullet goes right through
     [CellTypes.TYPES.TURF]  = 40,   -- Fairway: earth with grass
     [CellTypes.TYPES.MUD]   = 30,   -- Mud
+    [CellTypes.TYPES.PIPE]  = 400,  -- An old pipe
 }
 
 -- Constructor

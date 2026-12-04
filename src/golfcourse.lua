@@ -119,6 +119,7 @@ function GolfCourse.loadSprinklers(list)
 end
 
 function GolfCourse.update(level, dt)
+    GolfCourse.updatePipes(level, dt)
     if not (level and level.sprinklers) then return end
     local T = require("src.cell_types").TYPES
     local cycle = GolfCourse.SPRAY_ON + GolfCourse.SPRAY_OFF
@@ -157,6 +158,58 @@ function GolfCourse.drawSprinklers(level)
         if s.on then -- a fine mist at the nozzle
             love.graphics.setColor(0.7, 0.85, 1, 0.6)
             love.graphics.rectangle("fill", x + 2 + s.dir * (P + 2), y - 4 * P, P / 2, P / 2)
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Old irrigation pipes in the rock: a blast that bursts one sets a jet of
+-- water gushing up from the break for a while (onto a bunker: mud, onto
+-- lava: steam and stone)
+---------------------------------------------------------------------------
+
+GolfCourse.JET_TIME = 5      -- seconds a burst pipe gushes
+GolfCourse.JET_TOTAL = 140   -- water cells it gives at most
+
+-- pipes = { {cells = {x1, y1, x2, y2, ...}} }
+function GolfCourse.loadPipes(list)
+    local out = {}
+    for _, p in ipairs(list or {}) do
+        if p.cells and #p.cells >= 2 then out[#out + 1] = { cells = p.cells, check = 0 } end
+    end
+    return out
+end
+
+function GolfCourse.updatePipes(level, dt)
+    if not (level and level.pipes) then return end
+    local T = require("src.cell_types").TYPES
+    for _, p in ipairs(level.pipes) do
+        if not p.burst then
+            p.check = p.check - dt
+            if p.check <= 0 then
+                p.check = 0.2
+                for k = 1, #p.cells, 2 do
+                    local x, y = p.cells[k], p.cells[k + 1]
+                    if level:getCellType(x, y) ~= T.PIPE then
+                        p.burst = { x = x, y = y, t = 0, left = GolfCourse.JET_TOTAL }
+                        require("src.events").emit("pipe_burst")
+                        break
+                    end
+                end
+            end
+        elseif p.burst.t < GolfCourse.JET_TIME and p.burst.left > 0 then
+            local b = p.burst
+            b.t = b.t + dt
+            -- a column of spray above the break, wobbling
+            for _ = 1, 3 do
+                local h = math.random(1, 9)
+                local x = b.x + math.floor(math.sin(b.t * 7 + h) * 1.5 + 0.5)
+                local y = b.y - h
+                if level:getCellType(x, y) == T.EMPTY then
+                    level:setCellType(x, y, T.SPRAY_WATER)
+                    b.left = b.left - 1
+                end
+            end
         end
     end
 end

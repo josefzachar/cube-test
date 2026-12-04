@@ -258,4 +258,19 @@ test("the sunken course: sprinklers water the bunker into mud", function()
     assertTrue(a:count(T.MUD) > 0, "the sprinkler made no mud")
 end)
 
+test("the sunken course: a burst pipe gushes water", function()
+    local GolfCourse = require("src.golfcourse")
+    local a = Arena.new(60, 40)
+    a:fill(1, 25, 58, 38, T.STONE)
+    local cells = {}
+    for x = 20, 35 do a.level:setCellType(x, 30, T.PIPE); cells[#cells + 1] = x; cells[#cells + 1] = 30 end
+    a.level.pipes = GolfCourse.loadPipes({ { cells = cells } })
+    for _ = 1, 30 do GolfCourse.update(a.level, 1 / 60); a:step() end
+    assertTrue(a:count(T.SPRAY_WATER) == 0, "a whole pipe leaked")
+    -- blast a hole down to it
+    for y = 24, 30 do for x = 26, 29 do a.level:setCellType(x, y, T.EMPTY) end end
+    for _ = 1, 120 do GolfCourse.update(a.level, 1 / 60); a:step() end
+    assertTrue(a.level.pipes[1].burst and a:count(T.SPRAY_WATER) + a:count(T.WATER) > 10, "no jet")
+end)
+
 return tests

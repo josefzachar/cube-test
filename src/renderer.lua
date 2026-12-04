@@ -52,6 +52,7 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.GLASS]     = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.TURF]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.MUD]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.PIPE]      = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -296,7 +297,8 @@ function Renderer.drawLevel(level, debug, noCull)
     local GLASS       = CellTypes.TYPES.GLASS
     local TURF        = CellTypes.TYPES.TURF
     local MUD         = CellTypes.TYPES.MUD
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, TURF, MUD, FIRE, SMOKE}
+    local PIPE        = CellTypes.TYPES.PIPE
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, TURF, MUD, PIPE, FIRE, SMOKE}
     local steamCells = require("src.fire").steamCells or {}
     local now = love.timer.getTime()
 
@@ -327,6 +329,8 @@ function Renderer.drawLevel(level, debug, noCull)
                             batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                             visCount = visCount + 1
                             goto continue
+                        elseif cellType == PIPE then -- rivets every few cells, a rust patch here and there
+                            v = (x % 6 == 0 or y % 6 == 0) and 1.2 or ((x * 7 + y * 3) % 11 == 0 and 0.75 or 1)
                         elseif cellType == MUD then -- wet glints now and then
                             local g = math.sin(now * 1.7 + x * 2.1 + y * 1.3)
                             v = v * 0.95 + (g > 0.95 and 0.35 or 0)

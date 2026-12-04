@@ -243,6 +243,7 @@ function GameInit.init(Game, mode, levelNumber)
             -- the sunken course: golf carts and old flags (src/golfcourse.lua)
             Game.level.flags = levelData.flags
             Game.level.sprinklers = require("src.golfcourse").loadSprinklers(levelData.sprinklers)
+            Game.level.pipes = require("src.golfcourse").loadPipes(levelData.pipes)
             Game.level.carts = {}
             for _, c in ipairs(levelData.carts or {}) do
                 if c.x and c.y then

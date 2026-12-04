@@ -270,7 +270,7 @@ end
 Props.DRILL_SPEED = 140     -- slower than this it bumps like any ball
 Props.DRILL_PER_FRAME = 8
 Props.DRILL_DRAG = 0.012    -- speed lost per cell drilled
-local DRILLED = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true }
+local DRILLED = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true }
 
 -- Does the digger go through this contact (src/collision.lua preSolve)?
 function Props.drills(ball, otherData)

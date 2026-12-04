@@ -33,7 +33,7 @@ function Export.toTable(grid, result, extra)
         barrels = result.barrels,
         chests = result.chests or {},
         coins = result.coins or {},
-        carts = result.carts, flags = result.flags, sprinklers = result.sprinklers, -- (the sunken course, src/golfcourse.lua)
+        carts = result.carts, flags = result.flags, sprinklers = result.sprinklers, pipes = result.pipes, -- (the sunken course, src/golfcourse.lua)
         cells = cells,
     }
     for k, v in pairs(extra or {}) do data[k] = v end
