@@ -60,6 +60,27 @@ function Renderer.initSpriteBatches()
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
 end
 
+-- Static solids drawn on the background canvas besides stone, dirt and ice
+-- (they never move, so they are not rebuilt every frame): their colour,
+-- patterned the same way every time
+local EXTRA_STATIC = { CellTypes.TYPES.TURF, CellTypes.TYPES.MUD, CellTypes.TYPES.PIPE, CellTypes.TYPES.SALT }
+local function staticExtraColor(cell)
+    local T = CellTypes.TYPES
+    local t, x, y = cell.type, cell.x, cell.y
+    local c = CellTypes.COLORS[t]
+    local v = cell.colorVariation.r
+    if t == T.TURF then
+        v = (math.floor(x / 4) % 2 == 0) and 1.08 or 0.92 -- mown stripes
+    elseif t == T.PIPE then
+        v = (x % 6 == 0 or y % 6 == 0) and 1.2 or ((x * 7 + y * 3) % 11 == 0 and 0.75 or 1) -- rivets, rust
+    elseif t == T.SALT then
+        v = v * (((x * 3 + y * 5) % 4 == 0) and 1.1 or 0.95) -- crystal faces
+    elseif t == T.MUD then
+        v = v * (((x * 5 + y * 3) % 7 == 0) and 1.15 or 0.95) -- wet spots
+    end
+    return c[1] * v, c[2] * v, c[3] * v, c[4]
+end
+
 -- Draw all cells in the level
 -- Static background canvas (STONE + DIRT + ICE, rebuilt only when dirty)
 Renderer.staticCanvas      = nil
@@ -138,6 +159,15 @@ function Renderer.buildStaticCanvas(level)
         end
     end
 
+    -- the other static solids (turf, mud, pipes, salt)
+    for _, t in ipairs(EXTRA_STATIC) do
+        for _, cd in pairs(level.cellsByType and level.cellsByType[t] or {}) do
+            local lc = level.cells[cd.y][cd.x]
+            love.graphics.setColor(staticExtraColor(lc))
+            love.graphics.rectangle("fill", cd.x*Cell.SIZE, cd.y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
+        end
+    end
+
     love.graphics.setCanvas()   -- restore main canvas
     love.graphics.pop()         -- restore camera transform
     love.graphics.setColor(1, 1, 1, 1)
@@ -169,7 +199,9 @@ function Renderer.patchStaticCanvas(level)
         elseif t == DIRT then
             c = cell.hasGrass and grassColor or COLORS[DIRT]
         end
-        if c then
+        if t == CellTypes.TYPES.TURF or t == CellTypes.TYPES.MUD or t == CellTypes.TYPES.PIPE or t == CellTypes.TYPES.SALT then
+            love.graphics.setColor(staticExtraColor(cell))
+        elseif c then
             local v = cell.colorVariation
             love.graphics.setColor(c[1]*v.r, c[2]*v.g, c[3]*v.b, c[4])
         else
@@ -302,7 +334,7 @@ function Renderer.drawLevel(level, debug, noCull)
     local PIPE        = CellTypes.TYPES.PIPE
     local GAS         = CellTypes.TYPES.GAS
     local SALT        = CellTypes.TYPES.SALT
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, TURF, MUD, PIPE, GAS, SALT, FIRE, SMOKE}
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE} -- (turf, mud, pipes, salt: on the static canvas)
     local steamCells = require("src.fire").steamCells or {}
     local now = love.timer.getTime()
 

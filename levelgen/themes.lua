@@ -266,10 +266,20 @@ function PASS.salt(grid, keep, rng, result)
     local w = grid.w
     local seed = rng:random() * 100
     local salt = 0
+    local function wet(x, y)
+        for dy = -2, 2 do
+            for dx = -2, 2 do
+                local t = grid.cells[(y + dy) * w + x + dx + 1]
+                if t == T.WATER or t == T.SPRAY_WATER then return true end
+            end
+        end
+        return false
+    end
     for y = 1, grid.h - 2 do
         for x = 1, w - 2 do
             local i = y * w + x + 1
-            if grid.cells[i] == T.DIRT and not keep[i] and love.math.noise(x * 0.07 + seed, y * 0.07) > 0.3 then
+            if grid.cells[i] == T.DIRT and not keep[i] and love.math.noise(x * 0.07 + seed, y * 0.07) > 0.3
+               and not wet(x, y) then -- (ponds keep their banks: they'd drain into the salt)
                 grid.cells[i] = T.SALT
                 salt = salt + 1
             end

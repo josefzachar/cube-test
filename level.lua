@@ -408,6 +408,9 @@ local BODY_KIND = {
     [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water",
     [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf", [MUD] = "mud", [PIPE] = "pipe", [SALT] = "salt",
 }
+-- cells drawn on the static background canvas (src/renderer.lua): changes
+-- to them are repainted there
+local STATIC_DRAWN = { [STONE] = true, [DIRT] = true, [ICE] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true }
 local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true }
 local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
 local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf", [MUD] = "mud", [PIPE] = "pipe", [SALT] = "salt" }
@@ -647,9 +650,7 @@ function Level:setCellType(x, y, type)
 
         -- Static cells changed: repaint them on the static background canvas
         -- (unless a full rebuild is pending anyway)
-        if (oldType == STONE or oldType == DIRT or oldType == ICE
-            or type == STONE or type == DIRT or type == ICE)
-           and not self.staticCanvasDirty then
+        if (STATIC_DRAWN[oldType] or STATIC_DRAWN[type]) and not self.staticCanvasDirty then
             local changed = self.staticCanvasChanged
             changed[#changed + 1] = cell
         end
