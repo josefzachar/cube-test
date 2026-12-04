@@ -157,14 +157,19 @@ function Loadout.gameBalls(Game)
     return list
 end
 
--- Switch the ball to slot i (a number, or "chest"); only while the ball is
--- at rest unless force. Returns true if switched.
+-- Switch the ball to slot i (a number, or "chest"), any time - also in
+-- flight (the new ball keeps the speed) or while a sticky ball hangs on a
+-- wall (the new one falls off). Not while it drops into the hole or falls
+-- out of the level. Returns true if switched.
 function Loadout.selectSlot(Game, i, force)
     local s = Game.session
     if not (s and s.slots and Game.ball and Game.ball.body) then return false end
     local spec = i == "chest" and s.chestBall or s.slots[i]
     if not spec then return false end
-    if not force and (Game.ball.isLaunched or Game.ball.hasWon) then return false end
+    if not force and (Game.ball.hasWon or Game.ball.voided) then return false end
+    if i == s.slot and not force then return false end
+    -- a sticky ball lets go of the sand it carries
+    if Game.ball.dropAttachedSandCells and Game.level then Game.ball:dropAttachedSandCells(Game.level) end
     local Balls = require("src.balls")
     local newBall = Balls.changeToSpec(Game.ball, Game.world, spec)
     Game.ball.body:destroy()

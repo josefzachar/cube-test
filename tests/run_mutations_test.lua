@@ -621,4 +621,23 @@ test("run: the shop sells more offers for coins; undo a shot for coins", functio
     assertTrue(r2:undoCost() == Run.UNDO_COST + Run.UNDO_STEP, "dearer next time")
 end)
 
+test("switching balls works any time: in flight (keeps the speed), a sticky ball on a wall", function()
+    local Game = require("src.game")
+    local Loadout = require("src.loadout")
+    local run = Run.new(3, { slots = { { body = "sticky", props = {} }, { body = "heavy", props = {} } } })
+    run:startHole()
+    assertTrue(Game.ball.bodyType == Balls.TYPES.STICKY, "starts sticky")
+    Game.ball:shoot({ x = 1, y = -0.5 }, 700)
+    Game.world:update(1 / 60)
+    local vx = Game.ball.body:getLinearVelocity()
+    assertTrue(Loadout.selectSlot(Game, 2) and Game.ball.bodyType == Balls.TYPES.HEAVY, "switched in flight")
+    local vx2 = Game.ball.body:getLinearVelocity()
+    assertTrue(Game.ball.isLaunched and math.abs(vx2 - vx) < 1, "kept the flight")
+    -- stuck sticky (launched but stuck)
+    assertTrue(Loadout.selectSlot(Game, 1), "back to sticky")
+    Game.ball.stuck = true
+    assertTrue(Loadout.selectSlot(Game, 2) and Game.ball.bodyType == Balls.TYPES.HEAVY, "off the wall")
+    assertTrue(not Loadout.selectSlot(Game, 2), "same slot: nothing")
+end)
+
 return tests
