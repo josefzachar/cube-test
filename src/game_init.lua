@@ -245,6 +245,7 @@ function GameInit.init(Game, mode, levelNumber)
             Game.level.sprinklers = require("src.golfcourse").loadSprinklers(levelData.sprinklers)
             Game.level.pipes = require("src.golfcourse").loadPipes(levelData.pipes)
             Game.level.vents = require("src.gas").loadVents(levelData.vents) -- (the bog)
+            require("src.creatures").load(Game.level, levelData) -- (bats, spark beetles)
             Game.level.carts = {}
             for _, c in ipairs(levelData.carts or {}) do
                 if c.x and c.y then

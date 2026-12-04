@@ -715,4 +715,38 @@ test("run: before a new stretch of holes, a choice of two biomes; the shop and t
     assertTrue(run.biomeChoice == nil, "a choice mid-stretch")
 end)
 
+test("creatures: a bat wakes when the ball flies close; a spark beetle walks to a barrel with each shot and lights it", function()
+    local Creatures = require("src.creatures")
+    local Barrel = require("src.barrel")
+    local a = Arena.new(80, 40)
+    a:fill(1, 2, 78, 3, T.STONE)   -- a ceiling
+    a:fill(1, 30, 78, 32, T.STONE) -- the ground
+    local ball = a:addBall(10, 27)
+    a:run(5)
+    local barrel = Barrel.new(a.world, 60 * 10 + 5, 30 * 10 - 14, "explosive")
+    a.level.barrels = { barrel }
+    Creatures.load(a.level, { bats = { { x = 40, y = 4 } }, beetles = { { x = 40, y = 29 } } })
+    local Game = { level = a.level, ball = ball, attempts = 0 }
+    for _ = 1, 20 do Creatures.update(Game, 1 / 60); a:step() end
+    local bat, beetle = a.level.bats[1], a.level.beetles[1]
+    assertTrue(bat.state == "hang" and beetle.alive, "start")
+    local x0 = beetle.x
+    for _ = 1, 60 do Creatures.update(Game, 1 / 60); a:step() end
+    assertTrue(beetle.x == x0, "the beetle walked without a shot")
+    -- shots: it heads for the barrel
+    for shot = 1, 8 do
+        Game.attempts = shot
+        for _ = 1, 120 do Creatures.update(Game, 1 / 60); a:step() end
+        if not beetle.alive then break end
+    end
+    assertTrue(not beetle.alive and (barrel.pendingExplosion or barrel.exploded), "the beetle didn't light the barrel (x " .. math.floor(beetle.x) .. ")")
+    -- the ball flying past the bat
+    ball.body:setPosition(40 * 10, 8 * 10)
+    ball.isLaunched = true
+    Creatures.update(Game, 1 / 60)
+    assertTrue(bat.state == "fly", "the bat slept on")
+    for _ = 1, 600 do Creatures.update(Game, 1 / 60); a:step() end
+    assertTrue(bat.state == "hang" or bat.state == "home", "the bat never hung up again: " .. bat.state)
+end)
+
 return tests

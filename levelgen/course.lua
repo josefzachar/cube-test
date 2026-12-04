@@ -73,6 +73,49 @@ function Course.placeGold(grid, keep, depth, rng, count, barrels)
     return placed
 end
 
+-- Creatures (src/creatures.lua): a few colonies of bats under the ceilings
+-- of tall chambers; a spark beetle now and then on the ground some way from
+-- an explosive barrel (p.beetles = chance per barrel, at most 2)
+function Course.placeCreatures(grid, keep, rng, p, result)
+    local w, h = grid.w, grid.h
+    result.bats, result.beetles = {}, {}
+    local function free(x, y) return grid:get(x, y) == T.EMPTY end
+    local function rock(x, y) local t = grid:get(x, y); return t ~= nil and not Grid.PASSABLE[t] end
+    local function nearTee(x, y) return result.start and math.abs(result.start.x - x) < 12 and math.abs(result.start.y - y) < 10 end
+    -- bats: ceiling cells with a lot of air below
+    local colonies = p.bats or 3
+    for _ = 1, colonies * 150 do
+        if #result.bats >= colonies * 3 then break end
+        local x, y = rng:random(3, w - 4), rng:random(3, h - 12)
+        if free(x, y) and rock(x, y - 1) and not nearTee(x, y) then
+            local open = true
+            for k = 1, 8 do if not free(x, y + k) then open = false end end
+            if open then
+                for dx = 0, rng:random(1, 3) - 1 do
+                    if free(x + dx * 2, y) and rock(x + dx * 2, y - 1) then result.bats[#result.bats + 1] = { x = x + dx * 2, y = y } end
+                end
+            end
+        end
+    end
+    -- beetles: 12-30 cells from an explosive barrel, on the same ground
+    for _, b in ipairs(result.barrels or {}) do
+        if #result.beetles >= 2 then break end
+        if (b.kind or "explosive") == "explosive" and rng:random() < (p.beetles or 0.35) then
+            local bx, by = math.floor(b.x / 10), math.floor((b.y + 14) / 10) - 1
+            for _ = 1, 12 do
+                local x = bx + (rng:random() < 0.5 and -1 or 1) * rng:random(12, 30)
+                for y = by - 6, by + 6 do
+                    if free(x, y) and free(x, y - 1) and rock(x, y + 1) and not nearTee(x, y) then
+                        result.beetles[#result.beetles + 1] = { x = x, y = y }
+                        goto placed
+                    end
+                end
+            end
+            ::placed::
+        end
+    end
+end
+
 -- Coins: `groups` groups hanging in the air, each one of
 -- * an arc of up to 5 coins in open air (fly through it)
 -- * 3 coins a few cells above a lava pool
@@ -377,6 +420,7 @@ function Course.generate(p)
     result.themeStats = require("levelgen.themes").apply(result.theme, grid, keep, rng, result)
 
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
+    Course.placeCreatures(grid, keep, rng, p, result)
     result.coins = Course.placeCoins(grid, rng, p.coins or 0, result.start)
     for _, c in ipairs(secret) do result.coins[#result.coins + 1] = c end
     for _, c in ipairs(roomCoins) do result.coins[#result.coins + 1] = c end

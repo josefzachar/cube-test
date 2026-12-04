@@ -1,0 +1,266 @@
+-- src/creatures.lua - A little life in the caves, no enemies:
+--
+-- * bats hang under the ceilings. A ball flying close or a blast wakes them:
+--   they flutter about for a few seconds, then hang up somewhere else.
+--   Decoration (the ball goes through them).
+-- * spark beetles carry a lit spark and crawl along the ground towards the
+--   nearest explosive barrel - a step with every shot you take. If one gets
+--   there, the barrel goes off (that can open the way... or not where you
+--   wanted). Hit one with the ball to squash it (+1 coin); water drowns it,
+--   lava burns it.
+--
+-- Level data: bats = { {x, y} } cells under a ceiling, beetles = { {x, y} }
+-- cells on the ground (levelgen/course.lua places them).
+
+local CellTypes = require("src.cell_types")
+local Events = require("src.events")
+local T = CellTypes.TYPES
+local CS = CellTypes.SIZE
+
+local Creatures = {}
+
+Creatures.BAT_WAKE = 150        -- px: a ball flying this close wakes a bat
+Creatures.BEETLE_STEP = 45      -- px a beetle walks per shot taken
+Creatures.BEETLE_SPEED = 28     -- px/s while it walks
+Creatures.BEETLE_SMELL = 500    -- px: barrels further away it doesn't head for
+
+local function solid(level, x, y)
+    local t = level:getCellType(x, y)
+    return t ~= nil and t ~= T.EMPTY and t ~= T.WATER and t ~= T.SPRAY_WATER and t ~= T.LAVA
+        and t ~= T.FIRE and t ~= T.SMOKE and t ~= T.GAS and t ~= T.VISUAL_SAND and t ~= T.VISUAL_DIRT
+end
+
+function Creatures.load(level, data)
+    level.bats, level.beetles = {}, {}
+    for i, b in ipairs(data.bats or {}) do
+        level.bats[#level.bats + 1] = { x = (b.x + 0.5) * CS, y = b.y * CS + 2, state = "hang", phase = i * 0.7 }
+    end
+    for _, b in ipairs(data.beetles or {}) do
+        level.beetles[#level.beetles + 1] = { cx = b.x, cy = b.y, x = (b.x + 0.5) * CS, y = (b.y + 1) * CS, dir = 1, budget = 0, alive = true }
+    end
+end
+
+---------------------------------------------------------------------------
+-- Bats
+---------------------------------------------------------------------------
+
+local function wake(bat)
+    if bat.state ~= "hang" then return end
+    bat.state = "fly"
+    bat.t = 0
+    bat.dur = 2.5 + math.random() * 2.5
+    local a = -math.pi / 2 + (math.random() - 0.5) * 2.2
+    local s = 120 + math.random() * 80
+    bat.vx, bat.vy = math.cos(a) * s, math.sin(a) * s
+end
+
+-- a ceiling above (x, y) within reach: the cell under the rock, or nil
+local function ceilingAbove(level, x, y)
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    for k = 0, 25 do
+        if solid(level, gx, gy - k - 1) and not solid(level, gx, gy - k) then return gx, gy - k end
+        if solid(level, gx, gy - k) then return nil end
+    end
+end
+
+local function updateBat(bat, level, ball, dt)
+    if bat.state == "hang" then
+        if not solid(level, math.floor(bat.x / CS), math.floor((bat.y - 3) / CS)) then wake(bat) end -- (its rock is gone)
+        if ball and ball.body and ball.isLaunched then
+            local bx, by = ball.body:getPosition()
+            if (bx - bat.x) ^ 2 + (by - bat.y) ^ 2 < Creatures.BAT_WAKE ^ 2 then wake(bat) end
+        end
+        return
+    end
+    bat.t = bat.t + dt
+    -- fluttering: a wobble on the way, bouncing off the rock
+    bat.vx = bat.vx + (math.random() - 0.5) * 900 * dt
+    bat.vy = bat.vy + (math.random() - 0.5) * 900 * dt + math.sin(bat.t * 9) * 200 * dt
+    local sp = math.sqrt(bat.vx * bat.vx + bat.vy * bat.vy)
+    if sp > 220 then bat.vx, bat.vy = bat.vx / sp * 220, bat.vy / sp * 220 end
+    local nx, ny = bat.x + bat.vx * dt, bat.y + bat.vy * dt
+    if solid(level, math.floor(nx / CS), math.floor(bat.y / CS)) then bat.vx = -bat.vx; nx = bat.x end
+    if solid(level, math.floor(bat.x / CS), math.floor(ny / CS)) then bat.vy = -bat.vy; ny = bat.y end
+    bat.x, bat.y = nx, ny
+    if bat.t > bat.dur then
+        -- time to hang up again: fly up to the ceiling above
+        local gx, gy = ceilingAbove(level, bat.x, bat.y)
+        if gx then
+            bat.state = "home"
+            bat.hx, bat.hy = (gx + 0.5) * CS, gy * CS + 2
+        else
+            bat.dur = bat.dur + 1
+        end
+    end
+    if bat.state == "home" then
+        local dx, dy = bat.hx - bat.x, bat.hy - bat.y
+        local d = math.sqrt(dx * dx + dy * dy)
+        if d < 4 then
+            bat.state, bat.x, bat.y = "hang", bat.hx, bat.hy
+        else
+            bat.vx, bat.vy = dx / d * 160, dy / d * 160
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Spark beetles
+---------------------------------------------------------------------------
+
+local function nearestBarrel(level, x, y)
+    local best, bd
+    for _, b in ipairs(level.barrels or {}) do
+        if b.body and not b.exploded and b.kind == "explosive" then
+            local bx, by = b.body:getPosition()
+            local d = (bx - x) ^ 2 + (by - y) ^ 2
+            if d < Creatures.BEETLE_SMELL ^ 2 and (not bd or d < bd) then best, bd = b, d end
+        end
+    end
+    return best
+end
+
+local function killBeetle(level, b, why)
+    b.alive = false
+    local Fire = require("src.fire")
+    local cx, cy = math.floor(b.x / CS), math.floor(b.y / CS) - 1
+    if level:getCellType(cx, cy) == T.EMPTY then Fire.createSmoke(level, cx, cy) end
+    Events.emit("beetle_" .. why)
+end
+
+-- one cell sideways along the ground (up or down a step), or false
+local function stepBeetle(level, b)
+    local x, y, d = b.cx, b.cy, b.dir
+    if not solid(level, x + d, y) and solid(level, x + d, y + 1) then b.cx = x + d
+    elseif solid(level, x + d, y) and not solid(level, x + d, y - 1) and not solid(level, x, y - 1) then b.cx, b.cy = x + d, y - 1
+    elseif not solid(level, x + d, y) and not solid(level, x + d, y + 1) and solid(level, x + d, y + 2) then b.cx, b.cy = x + d, y + 1
+    else return false end
+    return true
+end
+
+local function updateBeetle(b, level, Game, dt)
+    if not b.alive then return end
+    -- the ground under it gone: it falls
+    if not solid(level, b.cx, b.cy + 1) then
+        b.cy = b.cy + 1
+        b.y = (b.cy + 1) * CS
+        if b.cy > level.height then b.alive = false end
+        return
+    end
+    local here = level:getCellType(b.cx, b.cy)
+    if here == T.WATER or here == T.SPRAY_WATER then return killBeetle(level, b, "drowned") end
+    if here == T.LAVA or here == T.FIRE then return killBeetle(level, b, "burned") end
+    -- squashed by the ball
+    local ball = Game.ball
+    if ball and ball.body and not ball.body:isDestroyed() then
+        local bx, by = ball.body:getPosition()
+        if (bx - b.x) ^ 2 + (by - (b.y - 4)) ^ 2 < 16 ^ 2 then
+            Game.coinsCollected = (Game.coinsCollected or 0) + 1
+            require("src.coins").popups[#require("src.coins").popups + 1] = { x = b.x, y = b.y - 14, time = 0, n = 1 }
+            return killBeetle(level, b, "squashed")
+        end
+    end
+    -- a step for every shot taken
+    local shots = Game.attempts or 0
+    if b.shots and shots > b.shots then b.budget = b.budget + (shots - b.shots) * Creatures.BEETLE_STEP end
+    b.shots = shots
+    local target = nearestBarrel(level, b.x, b.y)
+    if target then
+        local tx, ty = target.body:getPosition()
+        b.dir = tx < b.x and -1 or 1
+        if math.abs(tx - b.x) < 20 and math.abs(ty - b.y) < 30 then
+            target.pendingExplosion = true -- the spark gets in
+            b.alive = false
+            Events.emit("beetle_lit_barrel")
+            return
+        end
+    end
+    if b.budget > 0 then
+        local goal = (b.cx + 0.5) * CS
+        if math.abs(goal - b.x) < 1 then
+            if not stepBeetle(level, b) then b.dir = -b.dir end
+        end
+        goal = (b.cx + 0.5) * CS
+        local move = math.min(math.abs(goal - b.x), Creatures.BEETLE_SPEED * dt)
+        b.x = b.x + (goal > b.x and move or -move)
+        b.budget = b.budget - move
+        b.walking = true
+    else
+        b.walking = false
+    end
+    b.y = (b.cy + 1) * CS
+end
+
+---------------------------------------------------------------------------
+
+function Creatures.update(Game, dt)
+    local level = Game.level
+    if not level then return end
+    for _, bat in ipairs(level.bats or {}) do updateBat(bat, level, Game.ball, dt) end
+    for _, b in ipairs(level.beetles or {}) do updateBeetle(b, level, Game, dt) end
+end
+
+-- a blast wakes the bats around it
+Events.on("barrel_blast", function(e)
+    local Game = package.loaded["src.game"]
+    local level = Game and Game.level
+    if not (level and level.bats and e) then return end
+    for _, bat in ipairs(level.bats) do
+        if (bat.x - e.x) ^ 2 + (bat.y - e.y) ^ 2 < 400 ^ 2 then wake(bat) end
+    end
+end)
+
+local P = 3 -- creature pixel (px)
+
+function Creatures.draw(level)
+    local t = love.timer.getTime()
+    for _, bat in ipairs(level.bats or {}) do
+        local x, y = math.floor(bat.x / P) * P, math.floor(bat.y / P) * P
+        love.graphics.setColor(0.32, 0.26, 0.36, 1)
+        if bat.state == "hang" then
+            -- folded, upside down, a little sway
+            local sway = math.floor(math.sin(t * 1.5 + bat.phase) * 0.6 + 0.5) * P
+            love.graphics.rectangle("fill", x - P + sway, y, P * 3, P * 4)
+            love.graphics.rectangle("fill", x + sway, y - P, P, P) -- feet
+            love.graphics.setColor(0.9, 0.3, 0.3, 1)
+            love.graphics.rectangle("fill", x - P + sway, y + P * 3, P, P)
+            love.graphics.rectangle("fill", x + P + sway, y + P * 3, P, P)
+        else
+            local up = math.floor(t * 14 + bat.phase) % 2 == 0
+            love.graphics.rectangle("fill", x - P, y - P, P * 3, P * 2) -- body
+            if up then
+                love.graphics.rectangle("fill", x - P * 4, y - P * 3, P * 3, P)
+                love.graphics.rectangle("fill", x + P * 2, y - P * 3, P * 3, P)
+                love.graphics.rectangle("fill", x - P * 2, y - P * 2, P, P)
+                love.graphics.rectangle("fill", x + P * 2, y - P * 2, P, P)
+            else
+                love.graphics.rectangle("fill", x - P * 4, y, P * 3, P)
+                love.graphics.rectangle("fill", x + P * 2, y, P * 3, P)
+            end
+            love.graphics.setColor(0.9, 0.3, 0.3, 1)
+            love.graphics.rectangle("fill", x - P, y - P, P, P)
+            love.graphics.rectangle("fill", x + P, y - P, P, P)
+        end
+    end
+    for _, b in ipairs(level.beetles or {}) do
+        if b.alive then
+            local x, y = math.floor(b.x / P) * P, math.floor(b.y / P) * P
+            local leg = b.walking and (math.floor(t * 10) % 2) or 0
+            -- shell
+            love.graphics.setColor(0.45, 0.2, 0.12, 1)
+            love.graphics.rectangle("fill", x - P * 3, y - P * 4, P * 6, P * 3)
+            love.graphics.setColor(0.65, 0.35, 0.18, 1)
+            love.graphics.rectangle("fill", x - P * 2, y - P * 5, P * 4, P)
+            -- legs
+            love.graphics.setColor(0.12, 0.08, 0.05, 1)
+            for k = -2, 2, 2 do love.graphics.rectangle("fill", x + k * P + (leg * P), y - P, P, P) end
+            -- the spark on its back: flickering
+            local f = 0.6 + 0.4 * math.sin(t * 25 + b.cx)
+            love.graphics.setColor(1, 0.75 * f + 0.2, 0.1, 1)
+            love.graphics.rectangle("fill", x + b.dir * P, y - P * 7, P, P)
+            love.graphics.setColor(1, 0.95, 0.5, f)
+            love.graphics.rectangle("fill", x + b.dir * P, y - P * 8, P, P)
+        end
+    end
+end
+
+return Creatures

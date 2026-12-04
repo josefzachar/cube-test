@@ -593,6 +593,7 @@ function Level:draw(debug, noCull)
             barrel:draw(debug)
         end
     end
+    require("src.creatures").draw(self) -- (bats, spark beetles)
 end
 
 -- Populate cellsByType from the current grid. Call once after a level is fully loaded.
@@ -774,6 +775,7 @@ function Level:clearAllCells()
     -- Clear carts
     for _, cart in ipairs(self.carts or {}) do cart:destroy() end
     self.carts, self.flags, self.sprinklers, self.pipes, self.vents = {}, nil, nil, nil, nil
+    self.bats, self.beetles = nil, nil
 
     -- Clear barrels
     if self.barrels then
