@@ -24,10 +24,20 @@ function Scoring.result(strokes, par)
     return r
 end
 
--- Coins for finishing a hole: 10, +5 per shot under par, +10 for a hole in one
+-- The hole's pot: what holing out with `strokes` shots pays. 10 at par, 5
+-- more per shot under it, 5 less per shot over it, never less than
+-- Scoring.MIN_POT; a hole in one adds 10. Shown while playing (it shrinks
+-- with every shot).
+Scoring.PER_STROKE = 5
+Scoring.MIN_POT = 2
+function Scoring.pot(strokes, par)
+    if not par then return 10 end
+    return math.max(Scoring.MIN_POT, 10 + Scoring.PER_STROKE * (par - strokes))
+end
+
+-- Coins for finishing a hole: the pot, +10 for a hole in one
 function Scoring.coins(r)
-    local coins = 10
-    if r.par and r.strokes < r.par then coins = coins + 5 * (r.par - r.strokes) end
+    local coins = Scoring.pot(r.strokes, r.par)
     if r.holeInOne then coins = coins + 10 end
     return coins
 end

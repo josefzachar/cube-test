@@ -409,10 +409,14 @@ test("run: no shot limit; coins (more under par), offers, reroll, complete", fun
     end
     assertTrue(run:reroll() and run.coins == 10, "reroll costs coins")
     assertTrue(run:reroll() and run.coins == 0 and not run:reroll(), "can't reroll without coins")
-    -- way over par: still fine, just the base coins
+    -- over par the pot shrinks: 5 at a bogey, then the minimum
     run.state, run.par = "playing", 4
+    run:holeWon(5, Scoring.result(5, 4))
+    assertTrue(run.coins == 5, "bogey " .. run.coins)
+    run.state = "playing"
     run:holeWon(15, Scoring.result(15, 4))
-    assertTrue(run.state == "reward" and run.coins == 10, "over par " .. run.coins)
+    assertTrue(run.state == "reward" and run.coins == 5 + Scoring.MIN_POT, "way over par " .. run.coins)
+    assertTrue(Scoring.pot(2, 4) == 20 and Scoring.pot(4, 4) == 10 and Scoring.pot(7, 4) == Scoring.MIN_POT, "pot")
     -- last hole -> complete
     local done = Run.new(1)
     done.hole = done.holes
@@ -667,6 +671,24 @@ test("run: surprises - a golden hole pays double, a powder cave has barrels, a h
     for seed = 1, 50 do
         for i = 1, #Run.LESSONS do assertTrue(Run.holeParams(seed, i, "story").surprise == nil, "a lesson with a surprise") end
     end
+end)
+
+test("run: the shop favours what helps in the next hole's biome", function()
+    local Scoring = require("src.scoring")
+    local counts, n = 0, 0
+    for seed = 1, 40 do
+        local run = Run.new(seed)
+        run.par = 4
+        run:holeWon(4, Scoring.result(4, 4))
+        local theme = run:nextTheme()
+        local fav = Run.SHOP_FAVOURS[theme or ""] or {}
+        for _, o in ipairs(run.shop) do
+            n = n + 1
+            if fav[o.id] then counts = counts + 1; assertTrue(o.goodFor == theme, "not marked") end
+        end
+    end
+    -- favoured items are a few of ~24: without the bias about 1 in 8, with it far more
+    assertTrue(counts / n > 0.25, "favoured share " .. counts .. "/" .. n)
 end)
 
 return tests

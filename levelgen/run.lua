@@ -355,20 +355,51 @@ function Run:holeWon(shots, score)
     end
 end
 
--- The shop's offers: others than the free ones, each with a price
+-- What helps in a biome: the shop offers it more often (marked "good for ...")
+Run.SHOP_FAVOURS = {
+    glass = { heavy = true, bullet = true, fiery = true, grip = true },
+    ice = { fiery = true, grip = true, heavy = true },
+    volcanic = { ice = true, water = true, floaty = true, jump = true },
+    desert = { digger = true, bouncy = true, floaty = true, explosive = true },
+    classic = { magnet = true, seeker = true, jump = true },
+}
+
+-- The theme of the next hole (what the shop prepares for)
+function Run:nextTheme()
+    if self.hole >= self.holes then return nil end
+    return Run.holeParams(self.seed, self.hole + 1, self.mode).theme
+end
+
+-- The shop's offers: others than the free ones, each with a price; things
+-- that help in the next hole's biome come up four times as often
 function Run:makeShop()
-    local free = {}
-    for _, o in ipairs(self.offers or {}) do free[o.kind .. ":" .. o.id] = true end
+    local taken = {}
+    for _, o in ipairs(self.offers or {}) do taken[o.kind .. ":" .. o.id] = true end
+    local theme = self:nextTheme()
+    local favours = Run.SHOP_FAVOURS[theme or ""] or {}
+    local haveBody = {}
+    for _, spec in pairs(self.slots) do haveBody[spec.body] = true end
+    local pool, total = {}, 0
+    local function add(kind, id)
+        if taken[kind .. ":" .. id] then return end
+        local w = favours[id] and 4 or 1
+        pool[#pool + 1] = { kind = kind, id = id, w = w }
+        total = total + w
+    end
+    for _, b in ipairs(Loadout.BODIES) do if not haveBody[b] then add("body", b) end end
+    for _, p in ipairs(Props.LIST) do add("prop", p.id) end
     local shop = {}
-    for _ = 1, 10 do
-        for _, o in ipairs(self:makeOffers()) do
-            if #shop < Run.SHOP_SIZE and not free[o.kind .. ":" .. o.id] then
-                free[o.kind .. ":" .. o.id] = true
-                o.price = Run.PRICE[o.kind] or 20
-                shop[#shop + 1] = o
-            end
+    while #shop < Run.SHOP_SIZE and #pool > 0 do
+        local roll = self.rng:random() * total
+        local k = #pool
+        for i, o in ipairs(pool) do
+            roll = roll - o.w
+            if roll <= 0 then k = i; break end
         end
-        if #shop >= Run.SHOP_SIZE then break end
+        local o = table.remove(pool, k)
+        total = total - o.w
+        shop[#shop + 1] = { kind = o.kind, id = o.id, price = Run.PRICE[o.kind] or 20,
+                            goodFor = favours[o.id] and theme or nil }
     end
     return shop
 end
