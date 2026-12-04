@@ -84,8 +84,14 @@ function Draw.draw(Game)
     end
     
     -- Draw the ball on top of everything
-    Game.ball:draw(Game.debug) -- Pass debug flag to ball:draw
-    if Game.ball.drawStatus then Game.ball:drawStatus() end
+    local VoidFall = require("src.void_fall")
+    if Game.ball.voided then
+        VoidFall.draw(Game.ball, Game.debug) -- (fell out of the level)
+    else
+        Game.ball:draw(Game.debug) -- Pass debug flag to ball:draw
+        VoidFall.drawOver(Game.ball)
+        if Game.ball.drawStatus then Game.ball:drawStatus() end
+    end
     require("src.gold").drawPopups()
 
     -- While the ball is at rest (the player is about to shoot), show how far

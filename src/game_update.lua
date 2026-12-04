@@ -117,7 +117,8 @@ function GameUpdate.update(Game, dt)
 
         -- Lava: the ball burns and goes back to where it last lay, +1 shot.
         -- While it rests, its spot is the lie it goes back to.
-        if not Game.ball.hasWon then
+        require("src.void_fall").update(Game, dt)
+        if not Game.ball.hasWon and not Game.ball.voided then
             if Lava.ballBurns(Game.level, Game.ball) then
                 GameUpdate.burnBall(Game)
             elseif not Game.ball.isLaunched then

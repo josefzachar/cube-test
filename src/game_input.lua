@@ -333,7 +333,7 @@ function GameInput.handleMousePressed(Game, x, y, button)
     local gameX, gameY = GameInput.screenToGameCoords(x, y)
 
     -- A ball that can do something in the air (double jump) gets the click
-    if Game.ball and Game.ball.isLaunched and Game.ball.onAirClick then
+    if Game.ball and Game.ball.isLaunched and not Game.ball.voided and Game.ball.onAirClick then
         local wx, wy = GameInput.screenToGameCoords(x, y)
         if Game.ball:onAirClick(wx, wy) then return end
     end

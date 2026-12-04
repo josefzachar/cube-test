@@ -249,7 +249,7 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
     end
     
     -- A ball that can do something in the air (double jump) gets the tap
-    if Game.ball and Game.ball.isLaunched and Game.ball.onAirClick then
+    if Game.ball and Game.ball.isLaunched and not Game.ball.voided and Game.ball.onAirClick then
         local wx, wy = require("src.game_input").screenToGameCoords(x, y)
         if Game.ball:onAirClick(wx, wy) then return end
     end
