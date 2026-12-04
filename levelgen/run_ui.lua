@@ -49,13 +49,30 @@ local function pop(since) return 0.55 + 0.45 * outElastic(clamp01(since / 0.55))
 -- Layout (top() = the top of the screens; they are ~600 px high)
 ---------------------------------------------------------------------------
 
-local function top() return math.max(10, love.graphics.getHeight() / 2 - 300) end
-local function inside(r, x, y) return r and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
+-- The screens are laid out for at least 1000 x 640; a smaller screen (a
+-- phone) draws them scaled down: UI.scale() < 1, vw() / vh() = the size in
+-- layout units. Input is divided by the scale.
+local function uiScale()
+    local w, h = love.graphics.getDimensions()
+    return math.min(1, h / 640, w / 1000)
+end
+local function vw() return love.graphics.getWidth() / uiScale() end
+local function vh() return love.graphics.getHeight() / uiScale() end
+-- the screen safe area (notch) in layout units
+local function safe()
+    local s = uiScale()
+    local x, y, w, h = 0, 0, love.graphics.getWidth(), love.graphics.getHeight()
+    if love.window and love.window.getSafeArea then x, y, w, h = love.window.getSafeArea() end
+    return x / s, y / s, w / s, h / s
+end
+
+local function top() return math.max(10, vh() / 2 - 300) end
+local function inside(r, x, y) return r and x and y and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
 local function center(r) return r.x + r.w / 2, r.y + r.h / 2 end
 
 -- The offer cards
 local function cardRects()
-    local sw = love.graphics.getWidth()
+    local sw = vw()
     local w = math.min(300, (sw - 80) / 3)
     local h = 230
     local x0 = (sw - (3 * w + 40)) / 2
@@ -64,12 +81,12 @@ local function cardRects()
     return rects
 end
 
-local function rerollRect() return { x = love.graphics.getWidth() / 2 - 270, y = top() + 470, w = 260, h = 48 } end
-local function fuseRect() return { x = love.graphics.getWidth() / 2 + 10, y = top() + 470, w = 260, h = 48 } end
+local function rerollRect() return { x = vw() / 2 - 270, y = top() + 470, w = 260, h = 48 } end
+local function fuseRect() return { x = vw() / 2 + 10, y = top() + 470, w = 260, h = 48 } end
 
 -- "YOUR BALLS": one box per slot (the cards are dropped on them)
 local function slotBoxes()
-    local sw = love.graphics.getWidth()
+    local sw = vw()
     local gap = 20
     local w = math.min(300, (sw - 40 - gap) / Loadout.SLOTS)
     local x0 = (sw - (Loadout.SLOTS * w + (Loadout.SLOTS - 1) * gap)) / 2
@@ -80,7 +97,7 @@ end
 
 -- The big panels of the place / fuse screens
 local function panelRects(n)
-    local sw = love.graphics.getWidth()
+    local sw = vw()
     local gap = 24
     local w = math.min(300, (sw - 40 - (n - 1) * gap) / n)
     local x0 = (sw - (n * w + (n - 1) * gap)) / 2
@@ -90,22 +107,26 @@ local function panelRects(n)
 end
 local function altRect(p) return { x = p.x + 12, y = p.y + p.h - 42, w = p.w - 24, h = 32 } end
 -- LEAVE IT / BACK under the panels
-local function leaveRect() return { x = love.graphics.getWidth() / 2 - 230, y = top() + 494, w = 220, h = 44 } end
-local function backRect() return { x = love.graphics.getWidth() / 2 + 10, y = top() + 494, w = 220, h = 44 } end
+local function leaveRect() return { x = vw() / 2 - 230, y = top() + 494, w = 220, h = 44 } end
+local function backRect() return { x = vw() / 2 + 10, y = top() + 494, w = 220, h = 44 } end
 
 -- The chosen card on the place screen: centre and scale
 local CARD_SMALL = 0.62
 local function pendingCard()
     local r = cardRects()[1]
-    return love.graphics.getWidth() / 2, top() + 98 + r.h * CARD_SMALL / 2, CARD_SMALL
+    return vw() / 2, top() + 98 + r.h * CARD_SMALL / 2, CARD_SMALL
 end
 
 -- The coin counter of the screens (top right)
-local function coinBadge() return { x = love.graphics.getWidth() - 196, y = 14, w = 180, h = 46 } end
+local function menuRect()
+    local sx, sy, sw = safe()
+    return { x = sx + sw - 96, y = sy + 8, w = 86, h = 40 }
+end
+local function coinBadge() local m = menuRect(); return { x = m.x - 192, y = m.y + 2, w = 180, h = 46 } end
 
 -- The ball buttons while playing a hole (bottom left)
 local function slotBarRects(n)
-    local _, sh = love.graphics.getDimensions()
+    local sh = vh()
     local rects = {}
     for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
     return rects
@@ -193,11 +214,11 @@ local function enter(self, u, from, to)
         local got = self.last and self.last.coins or 0
         u.coinShown = self.coins - got
         u.lastCoins = self.coins
-        local sw = love.graphics.getWidth()
+        local sw = vw()
         coinRain(u, got, sw / 2, top() + 48)
         burst(u, sw / 2, top() + 16, GOLD, 26, 300)
     elseif to == "complete" then
-        local sw, sh = love.graphics.getDimensions()
+        local sw, sh = vw(), vh()
         for k = 1, 5 do
             burst(u, sw * k / 6, sh / 2 - 80, ({ { 1, 0.4, 0.4 }, { 0.4, 1, 0.5 }, { 0.5, 0.7, 1 }, GOLD, { 1, 0.5, 1 } })[k], 24, 380)
         end
@@ -231,7 +252,7 @@ end
 function Run:animate(dt)
     local u = ui(self)
     u.t = u.t + dt
-    if not u.touch and love.mouse then u.mx, u.my = love.mouse.getPosition() end
+    if not u.touch and love.mouse then u.mx, u.my = love.mouse.getPosition(); u.mx, u.my = u.mx / uiScale(), u.my / uiScale() end
     u.mx, u.my = u.mx or 0, u.my or 0
 
     if self.state ~= u.screen and not u.outro then
@@ -437,7 +458,7 @@ end
 -- and the one under it shows what it would become.
 local function drawSlotBoxes(self, u, opts)
     opts = opts or {}
-    local sw = love.graphics.getWidth()
+    local sw = vw()
     love.graphics.setFont(font(16))
     love.graphics.setColor(0.7, 0.7, 0.75, 1)
     love.graphics.printf(opts.dragging and "DROP IT ON A BALL" or "YOUR BALLS", 0, top() + 74, sw, "center")
@@ -709,6 +730,7 @@ local function drawSlotBar()
     local list = Loadout.gameBalls(Game)
     if not list then return end
     local mx, my = love.mouse.getPosition()
+    mx, my = mx / uiScale(), my / uiScale()
     love.graphics.setFont(font(16))
     for i, r in ipairs(slotBarRects(#list)) do
         local item = list[i]
@@ -774,13 +796,18 @@ end
 
 function Run:draw()
     local u = ui(self)
-    local sw, sh = love.graphics.getDimensions()
+    local sw, sh = vw(), vh()
+    local scale = uiScale()
     love.graphics.push()
     love.graphics.origin()
+    love.graphics.scale(scale)
     local prev = love.graphics.getFont()
 
     local tx, ty = drawStatus(self)
-    Coins.drawFlyers(tx, ty)
+    love.graphics.push()
+    love.graphics.origin()
+    Coins.drawFlyers(tx * scale, ty * scale) -- (they fly in screen pixels)
+    love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
     if self.state == "playing" and not u.outro then drawSlotBar() end
@@ -904,8 +931,23 @@ function Run:draw()
         end
     end
     drawEffects(u)
+    -- back to the menu (phones have no Esc)
+    local mr = menuRect()
+    love.graphics.setFont(font(16))
+    drawButton(mr, "MENU", { 0.6, 0.6, 0.65 }, inside(mr, u.mx, u.my), true, mr.x + 18)
     love.graphics.setFont(prev)
     love.graphics.pop()
+end
+
+-- Leave the run for the main menu (the menu button, Esc)
+function Run:toMenu()
+    local Game = require("src.game")
+    local Menu = require("src.menu")
+    self.inGame = false
+    if self.ui then self.ui.outro, self.ui.drag = nil, nil end
+    Game.currentMode = Game.MODES.MENU
+    Menu.active = true
+    if Menu.refreshLevelCount then Menu.refreshLevelCount() end
 end
 
 ---------------------------------------------------------------------------
@@ -921,7 +963,9 @@ end
 -- it was handled.
 function Run:pressed(x, y)
     local u = ui(self)
+    x, y = x / uiScale(), y / uiScale()
     u.mx, u.my = x, y
+    if inside(menuRect(), x, y) then self:toMenu(); return true end
     if u.outro then finishOutro(self); return true end -- (a click skips the landing)
     if self.state == "reward" then
         for i, r in ipairs(cardRects()) do
@@ -958,7 +1002,7 @@ function Run:pressed(x, y)
             if inside(pr, x, y) then pickFuse(self, k); return true end
         end
         local br = backRect()
-        br.x = love.graphics.getWidth() / 2 - br.w / 2
+        br.x = vw() / 2 - br.w / 2
         if inside(br, x, y) then self:back() end
         return true
     elseif self.state == "playing" then
@@ -980,13 +1024,14 @@ end
 
 function Run:moved(x, y, touch)
     local u = ui(self)
-    u.mx, u.my = x, y
+    u.mx, u.my = x / uiScale(), y / uiScale()
     if touch then u.touch = true end
 end
 
 -- Pointer up: a card dropped (on a ball?) or clicked
 function Run:released(x, y)
     local u = ui(self)
+    x, y = x / uiScale(), y / uiScale()
     u.mx, u.my = x, y
     local d = u.drag
     if not d then return false end
