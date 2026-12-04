@@ -257,6 +257,7 @@ function GameUpdate.update(Game, dt)
     Coins.update(dt)
     require("src.chaos").update(dt, Game)
     require("src.golfcourse").update(Game.level, dt) -- (sprinklers)
+    require("src.gas").updateVents(Game.level, dt)
     require("src.ambient").update(dt, Game.level)
 
     -- Chest "new ball" banner

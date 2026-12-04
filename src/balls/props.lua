@@ -437,6 +437,8 @@ function Props.heat(ball, level)
                     level:setCellType(gx, gy, T.WATER); n = n + 1
                 elseif t == T.WATER or t == T.SPRAY_WATER then
                     Fire.createSteam(level, gx, gy); n = n + 1
+                elseif t == T.GAS then
+                    require("src.gas").ignite(level, gx, gy); n = n + 1
                 end
             end
         end

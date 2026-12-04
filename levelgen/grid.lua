@@ -41,6 +41,7 @@ end
 local PASSABLE = {
     [T.EMPTY] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.WIN_HOLE] = true,
     [T.LAVA] = true, [T.NUGGET] = true, [T.FIRE] = true, [T.SMOKE] = true, [T.VISUAL_SAND] = true, [T.VISUAL_DIRT] = true,
+    [T.GAS] = true,
 }
 Grid.PASSABLE = PASSABLE
 

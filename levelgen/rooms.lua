@@ -730,6 +730,7 @@ Rooms.MODIFIER_BIAS = {
     ice = { flooded = 2 }, volcanic = { flooded = 1.5, barrels = 1.5 }, desert = { sandCeiling = 2.5, flooded = 0.4 },
     glass = { flooded = 2, sandCeiling = 2 }, -- (sand falling into lava: glass)
     course = { flooded = 2.5, sandCeiling = 0.3, boulders = 0.5 }, -- (water hazards)
+    bog = { flooded = 2, sandCeiling = 0.3 },
 }
 
 -- Apply a random modifier; returns its name if it changed the room

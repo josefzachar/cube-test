@@ -1,0 +1,100 @@
+-- src/gas.lua - Bog gas (biome "bog", levelgen/themes.lua): it bubbles up
+-- out of vents in the mud, rises, and gathers under ceilings. Fire, lava, a
+-- blast or a fiery ball lights it: the flame runs through the whole cloud,
+-- with small blasts here and there (they break sand and earth, push the
+-- ball, set off barrels). It doesn't touch the ball otherwise.
+
+local CellTypes = require("src.cell_types")
+local T = CellTypes.TYPES
+
+local Gas = {}
+
+Gas.POP_CHANCE = 0.12      -- a burning gas cell makes a small blast now and then
+Gas.FADE_CHANCE = 0.0006   -- free gas thins out slowly
+Gas.VENT_EVERY = 0.9       -- seconds between bubbles from a vent
+Gas.VENT_TOTAL = 90        -- bubbles a vent gives in all
+
+local HOT = { [T.FIRE] = true, [T.LAVA] = true }
+
+-- Light the gas at (x, y)
+function Gas.ignite(level, x, y)
+    if level:getCellType(x, y) ~= T.GAS then return false end
+    require("src.fire").createFire(level, x, y)
+    if math.random() < Gas.POP_CHANCE then
+        require("src.balls.props").smallBlast(level, (x + 0.5) * CellTypes.SIZE, (y + 0.5) * CellTypes.SIZE)
+    end
+    require("src.events").emit("gas_burned")
+    return true
+end
+
+local function empty(level, x, y) return level:getCellType(x, y) == T.EMPTY end
+
+function Gas.update(cell, dt, level)
+    local x, y = cell.x, cell.y
+    -- next to fire or lava: it burns
+    for dy = -1, 1 do
+        for dx = -1, 1 do
+            if HOT[level:getCellType(x + dx, y + dy)] then return Gas.ignite(level, x, y) end
+        end
+    end
+    if math.random() < Gas.FADE_CHANCE then
+        level:setCellType(x, y, T.EMPTY)
+        return true
+    end
+    -- rise: straight up, else diagonally, else drift sideways under a ceiling
+    local function move(nx, ny)
+        level:setCellType(x, y, T.EMPTY)
+        level:setCellType(nx, ny, T.GAS)
+        return true
+    end
+    if math.random() < 0.6 then
+        if y > 0 and empty(level, x, y - 1) then return move(x, y - 1) end
+        local d = math.random() < 0.5 and -1 or 1
+        if y > 0 and empty(level, x + d, y - 1) then return move(x + d, y - 1) end
+        if y > 0 and empty(level, x - d, y - 1) then return move(x - d, y - 1) end
+        if math.random() < 0.3 and empty(level, x + d, y) then return move(x + d, y) end
+    end
+    return true -- (keep it awake: it is always a little restless)
+end
+
+-- Vents: { {x, y} } cells in the bog floor that bubble gas
+function Gas.loadVents(list)
+    local out = {}
+    for i, v in ipairs(list or {}) do
+        if v.x and v.y then out[#out + 1] = { x = v.x, y = v.y, t = i * 0.37, left = Gas.VENT_TOTAL } end
+    end
+    return out
+end
+
+function Gas.updateVents(level, dt)
+    if not (level and level.vents) then return end
+    for _, v in ipairs(level.vents) do
+        v.t = v.t + dt
+        if v.t >= Gas.VENT_EVERY and v.left > 0 then
+            v.t = v.t - Gas.VENT_EVERY
+            if empty(level, v.x, v.y - 1) then
+                level:setCellType(v.x, v.y - 1, T.GAS)
+                v.left = v.left - 1
+            end
+        end
+    end
+end
+
+function Gas.drawVents(level)
+    if not (level and level.vents) then return end
+    local CS = CellTypes.SIZE
+    local t = love.timer.getTime()
+    for i, v in ipairs(level.vents) do
+        local x, y = v.x * CS, v.y * CS
+        -- a dark ring in the mud, a bubble rising now and then
+        love.graphics.setColor(0.18, 0.13, 0.07, 1)
+        love.graphics.rectangle("fill", x - 2, y - 2, CS + 4, 4)
+        if v.left > 0 then
+            local p = (t * 1.1 + i * 0.3) % 1
+            love.graphics.setColor(0.6, 0.75, 0.35, 0.8 * (1 - p))
+            love.graphics.rectangle("fill", x + 3, y - 4 - p * 14, 4, 4)
+        end
+    end
+end
+
+return Gas

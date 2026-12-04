@@ -25,7 +25,8 @@ function FileOperations.validateCellType(cellType)
         cellType == CellTypes.TYPES.GLASS or
         cellType == CellTypes.TYPES.TURF or
         cellType == CellTypes.TYPES.MUD or
-        cellType == CellTypes.TYPES.PIPE) then
+        cellType == CellTypes.TYPES.PIPE or
+        cellType == CellTypes.TYPES.GAS) then
         return cellType
     end
     

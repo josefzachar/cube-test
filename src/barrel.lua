@@ -381,7 +381,8 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
                    cellType ~= CellTypes.TYPES.NUGGET   and
                    cellType ~= CellTypes.TYPES.FIRE     and
                    cellType ~= CellTypes.TYPES.SMOKE    and
-                   cellType ~= CellTypes.TYPES.WIN_HOLE then
+                   cellType ~= CellTypes.TYPES.WIN_HOLE and
+                   cellType ~= CellTypes.TYPES.GAS then -- (gas burns: src/gas.lua)
 
                     local dirX, dirY = dx, dy
                     if dx == 0 and dy == 0 then

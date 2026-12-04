@@ -217,6 +217,7 @@ local GLASS = CellTypes.TYPES.GLASS
 local TURF = CellTypes.TYPES.TURF
 local MUD = CellTypes.TYPES.MUD
 local PIPE = CellTypes.TYPES.PIPE
+local GAS = CellTypes.TYPES.GAS
 
 function Cell:update(dt, level)
     local cellType = self.type
@@ -233,6 +234,9 @@ function Cell:update(dt, level)
     
     if cellType == LAVA then
         return Lava.update(self, dt, level)
+    end
+    if cellType == GAS then
+        return require("src.gas").update(self, dt, level)
     end
     if cellType == NUGGET then
         return Gold.updateNugget(self, dt, level)

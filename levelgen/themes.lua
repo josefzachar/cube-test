@@ -13,6 +13,9 @@
 --             floors, more ponds
 --   volcanic  burnt floors (no grass), small lava puddles in the floor, more
 --             lava rooms
+--   bog       a peat bog: mud on the floors, gas bubbling up from vents in
+--             it and gathered under the ceilings - fire, lava or a blast
+--             lights it (src/gas.lua); more water rooms
 --   glass     the glassworks: lava has crusted over with glass (a bridge you
 --             can roll on - a heavy or fast ball breaks through), glass under
 --             the sand and in the walls; more lava and sand rooms
@@ -25,9 +28,9 @@ local T = CellTypes.TYPES
 
 local Themes = {}
 
-Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass" } -- (picked at random, deeper down)
+Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass", "bog" } -- (picked at random, deeper down)
 Themes.FIRST = "course" -- the first biome: the lessons and the first holes
-Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS" }
+Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS", bog = "THE BOG" }
 
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
@@ -35,6 +38,7 @@ Themes.ROOMS = {
     desert = { bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5 },
     ice = { pond = 3, dam = 0.4, ["lava pit"] = 0.3, ["sand hopper"] = 0.5 },
     volcanic = { ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5 },
+    bog = { pond = 2, lake = 2, siphon = 2, cavern = 1.5, ["lava pit"] = 0.7, bunker = 0.5, ["sand hopper"] = 0.3 },
     glass = { ["lava pit"] = 2.5, bunker = 2, ["sand hopper"] = 2, dam = 0.3, pond = 0.5, lake = 0.5 },
 }
 
@@ -244,6 +248,56 @@ function PASS.course(grid, keep, rng, result)
         end
     end
     return { turf = turf, carts = #result.carts, flags = #result.flags, sprinklers = #result.sprinklers, pipes = #result.pipes }
+end
+
+-- the bog: mud on the floors, gas under the ceilings, vents in the mud
+function PASS.bog(grid, keep, rng, result)
+    local w = grid.w
+    local seed = rng:random() * 100
+    local mud, gas = 0, 0
+    local mudSpots = {}
+    eachFloor(grid, keep, result, function(x, y, i)
+        local t = grid.cells[i]
+        if (t == T.DIRT or t == T.SAND) and noise(x, seed) > 0.4 then
+            grid.cells[i] = T.MUD
+            if grid.cells[i + w] == T.DIRT and noise(x, seed + 3) > 0.5 then grid.cells[i + w] = T.MUD end
+            mud = mud + 1
+            if grid.cells[i - w] == T.EMPTY and grid.cells[i - 2 * w] == T.EMPTY then mudSpots[#mudSpots + 1] = { x, y } end
+        end
+    end)
+    -- gas gathered under the ceilings: a few clouds hanging from the rock
+    local tries, clouds = 0, 0
+    while clouds < 4 and tries < 200 do
+        tries = tries + 1
+        -- a ceiling: the first open cell under rock in a random column
+        local x = rng:random(3, w - 4)
+        local y = 2
+        while y < grid.h - 6 and not (grid.cells[y * w + x + 1] == T.EMPTY and grid.cells[(y - 1) * w + x + 1] ~= T.EMPTY) do
+            y = y + 1
+        end
+        local i = y * w + x + 1
+        if y < grid.h - 6 and not keep[i]
+           and not (result.start and math.abs(result.start.x - x) < 12 and math.abs(result.start.y - y) < 12) then
+            local cw, ch = rng:random(5, 9), rng:random(2, 3)
+            for dy = 0, ch - 1 do
+                for dx = -math.floor(cw / 2), math.floor(cw / 2) do
+                    local j = (y + dy) * w + x + dx + 1
+                    if grid.cells[j] == T.EMPTY then grid.cells[j] = T.GAS; gas = gas + 1 end
+                end
+            end
+            clouds = clouds + 1
+        end
+    end
+    -- vents in the mud
+    result.vents = result.vents or {}
+    for _ = 1, 20 do
+        if #result.vents >= 2 or #mudSpots == 0 then break end
+        local s = mudSpots[rng:random(1, #mudSpots)]
+        local near = false
+        for _, v in ipairs(result.vents) do if math.abs(v.x - s[1]) < 15 then near = true end end
+        if not near then result.vents[#result.vents + 1] = { x = s[1], y = s[2] } end
+    end
+    return { mud = mud, gas = gas, vents = #result.vents }
 end
 
 -- the glassworks: glass crust over lava, glass under sand, glassy walls
