@@ -1,13 +1,15 @@
--- src/backdrop.lua - The cave wall behind the level: dark rock with soft
--- blotches and layers instead of a flat colour, so open chambers don't look
--- empty. One pixel per cell, drawn 10x with nearest filtering (tiny texture,
--- built once per level).
+-- src/backdrop.lua - Behind the level: a cave seen in depth. Layers of rock
+-- (far pillars and arches, nearer stalactites and stalagmites, then dark
+-- strata) move slower than the level as the camera moves: parallax. Each
+-- layer is a small tileable image (one pixel = several world px, coarser the
+-- farther it is), coloured from the level's theme. Glowing crystals grow out
+-- of the walls of the level itself.
 
 local CellTypes = require("src.cell_types")
 
 local Backdrop = {}
 
-local cache = { level = nil, image = nil }
+local cache = { level = nil }
 
 local BASE = { 0.074, 0.039, 0.137 } -- Game.LEVEL_BACKGROUND_COLOR
 -- the wall and its crystals by the level's theme (levelgen/themes.lua)
@@ -17,27 +19,88 @@ Backdrop.THEMES = {
     volcanic = { wall = { 0.13, 0.03, 0.03 }, crystals = { { 1, 0.4, 0.1 }, { 1, 0.7, 0.2 }, { 1, 0.25, 0.2 } } },
 }
 
-function Backdrop.build(level)
-    local th = Backdrop.THEMES[level.theme or ""]
-    local BASE = th and th.wall or BASE
-    local w, h = level.width, level.height
-    local data = love.image.newImageData(w, h)
-    local seed = (w * 7919 + h * 104729) % 1000
-    for y = 0, h - 1 do
-        for x = 0, w - 1 do
-            local n1 = love.math.noise(x * 0.045 + seed, y * 0.06)
-            local n2 = love.math.noise(x * 0.18, y * 0.18 + seed)
-            -- faint rock layers, a bit wavy
-            local layer = math.sin((y + 6 * love.math.noise(x * 0.02, seed)) * 0.35) * 0.5 + 0.5
-            local v = 0.6 + n1 * 0.95 + n2 * 0.2 + layer * 0.2
-            -- deeper "holes" in the wall here and there
-            if n1 < 0.25 then v = v * 0.65 end
-            data:setPixel(x, y, BASE[1] * v, BASE[2] * v * 1.05, BASE[3] * v, 1)
+-- The layers, far to near: f = how much it moves with the level (0 = fixed
+-- on the screen, 1 = fixed to the level), px = world px per layer pixel
+Backdrop.LAYERS = {
+    { f = 0.15, px = 10, kind = "far" },
+    { f = 0.35, px = 7, kind = "mid" },
+    { f = 0.6, px = 5, kind = "near" },
+}
+local TW, TH = 128, 96 -- layer tile size in pixels (it repeats both ways)
+
+-- A layer tile is one storey of cave: a rock band at its top and bottom
+-- (the tiles stack, so a floor meets the ceiling of the storey below) with
+-- shapes hanging down and standing up. Shapes, not noise: they read as rock.
+local function buildLayer(kind, base, seed)
+    local rng = love.math.newRandomGenerator(math.floor(seed * 1000) + #kind)
+    local data = love.image.newImageData(TW, TH)
+    local rock = {} -- [y][x] = true
+    for y = 0, TH - 1 do rock[y] = {} end
+    local function put(x, y)
+        if y >= 0 and y < TH then rock[y][x % TW] = true end
+    end
+    local function wobble(x, y, f) return love.math.noise(x * f + seed, y * f - seed) end
+    -- the bands: a smooth, slightly wavy edge
+    local band = ({ far = 7, mid = 10, near = 13 })[kind]
+    for x = 0, TW - 1 do
+        local a = x / TW * math.pi * 2
+        local top = band + math.floor(3 * math.sin(a * 2 + seed) + 2 * math.sin(a * 5 + seed * 2) + 0.5)
+        local bot = band + math.floor(3 * math.sin(a * 3 - seed) + 2 * math.sin(a * 7 + seed) + 0.5)
+        for y = 0, top - 1 do put(x, y) end
+        for y = TH - bot, TH - 1 do put(x, y) end
+    end
+    -- hanging and standing spikes (a pair can meet into a column)
+    local count = ({ far = 6, mid = 11, near = 4 })[kind]
+    for _ = 1, count do
+        local cx = rng:random(0, TW - 1)
+        local wide = ({ far = rng:random(5, 9), mid = rng:random(2, 5), near = rng:random(6, 10) })[kind]
+        local column = kind == "far" and rng:random() < 0.6
+        local downLen = column and TH or rng:random(math.floor(TH * 0.15), math.floor(TH * 0.45))
+        local upLen = column and TH or rng:random(math.floor(TH * 0.1), math.floor(TH * 0.35))
+        if kind == "near" and rng:random() < 0.5 then upLen = 0 end
+        for y = 0, TH - 1 do
+            -- distance from the top / bottom, tapering
+            local fromTop, fromBot = y, TH - 1 - y
+            local w = 0
+            if fromTop < downLen then w = math.max(w, wide * (1 - fromTop / downLen) ^ 0.7) end
+            if fromBot < upLen then w = math.max(w, wide * (1 - fromBot / upLen) ^ 0.7) end
+            if column then w = math.max(w, wide * 0.45) end
+            if w > 0.4 then
+                local jitter = (wobble(cx, y, 0.25) - 0.5) * 2
+                for x = math.floor(cx - w + jitter), math.floor(cx + w + jitter) do put(x, y) end
+            end
+        end
+    end
+    -- colour: far lighter (haze), near darker; light from above on the top
+    -- edges, faint strata
+    local k = ({ far = 2.0, mid = 1.45, near = 0.7 })[kind]
+    for y = 0, TH - 1 do
+        for x = 0, TW - 1 do
+            if rock[y][x] then
+                local lit = not rock[(y - 1) % TH][x]
+                local strata = 1 + 0.06 * math.sin(y * 0.8 + wobble(x, y, 0.05) * 5)
+                local m = k * strata * (lit and 1.3 or 1)
+                data:setPixel(x, y, math.min(1, base[1] * m), math.min(1, base[2] * m), math.min(1, base[3] * m), 1)
+            else
+                data:setPixel(x, y, 0, 0, 0, 0)
+            end
         end
     end
     local image = love.graphics.newImage(data)
     image:setFilter("nearest", "nearest")
+    image:setWrap("repeat", "repeat")
     return image
+end
+
+function Backdrop.build(level)
+    local th = Backdrop.THEMES[level.theme or ""]
+    local base = th and th.wall or BASE
+    local seed = ((level.width * 7919 + level.height * 104729) % 1000) / 10
+    local layers = {}
+    for i, l in ipairs(Backdrop.LAYERS) do
+        layers[i] = { f = l.f, px = l.px, image = buildLayer(l.kind, base, seed + i * 17) }
+    end
+    return { base = base, layers = layers }
 end
 
 -- Glowing crystals growing out of the walls (in open cells next to rock):
@@ -101,14 +164,42 @@ local function drawCrystal(c, t)
     for k = 0, math.max(0, c.len - 2) do pixel(k, 1, col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
 end
 
--- Draw the wall for this level (world space)
+-- Draw the cave behind this level (world space, before the level)
 function Backdrop.draw(level)
-    if cache.level ~= level or not cache.image then
-        cache.level, cache.image = level, Backdrop.build(level)
+    if cache.level ~= level or not cache.back then
+        cache.level, cache.back = level, Backdrop.build(level)
         cache.crystals = Backdrop.crystals(level)
     end
+    local back = cache.back
+    -- what is on screen, and the camera (its centre)
+    local sw, sh = love.graphics.getDimensions()
+    local x0, y0 = love.graphics.inverseTransformPoint(0, 0)
+    local x1, y1 = love.graphics.inverseTransformPoint(sw, sh)
+    local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    -- only inside the level (outside it is the void)
+    x0, y0 = math.max(x0, 0), math.max(y0, 0)
+    x1, y1 = math.min(x1, level.width * CellTypes.SIZE), math.min(y1, level.height * CellTypes.SIZE)
+    if x1 <= x0 or y1 <= y0 then return end
+    -- the darkest: the far wall
+    local b = back.base
+    love.graphics.setColor(b[1] * 0.8, b[2] * 0.8, b[3] * 0.8, 1)
+    love.graphics.rectangle("fill", x0, y0, x1 - x0, y1 - y0)
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(cache.image, 0, 0, 0, CellTypes.SIZE, CellTypes.SIZE)
+    for _, l in ipairs(back.layers) do
+        -- the layer sits at an offset that follows the camera by (1 - f)
+        local ox, oy = cx * (1 - l.f), cy * (1 - l.f)
+        local px = l.px
+        local u0, v0 = math.floor((x0 - ox) / px), math.floor((y0 - oy) / px)
+        local w, h = math.ceil((x1 - x0) / px) + 2, math.ceil((y1 - y0) / px) + 2
+        l.quad = l.quad or love.graphics.newQuad(0, 0, 1, 1, TW, TH)
+        l.quad:setViewport(u0, v0, w, h, TW, TH)
+        -- (cut at the level's edge)
+        local sx0, sy0 = love.graphics.transformPoint(x0, y0)
+        local sx1, sy1 = love.graphics.transformPoint(x1, y1)
+        love.graphics.intersectScissor(math.floor(sx0), math.floor(sy0), math.ceil(sx1 - sx0), math.ceil(sy1 - sy0))
+        love.graphics.draw(l.image, l.quad, ox + u0 * px, oy + v0 * px, 0, px, px)
+        love.graphics.setScissor()
+    end
     local t = love.timer.getTime()
     for _, c in ipairs(cache.crystals) do drawCrystal(c, t) end
 end
