@@ -218,4 +218,44 @@ test("glass: a slow ball rolls on it, a fast or heavy one shatters it into sand"
     assertTrue(c:count(T.SAND) > 0, "no sand from the shards")
 end)
 
+test("mud: sprayed water soaks sand into mud; a ball plugs in it and comes out weak", function()
+    local Mud = require("src.mud")
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 32, T.STONE)
+    a:fill(10, 27, 30, 29, T.SAND)
+    a:fill(15, 20, 25, 21, T.SPRAY_WATER)
+    a:run(200)
+    assertTrue(a:count(T.MUD) > 0, "no mud")
+    -- a ball rolling onto mud stops dead
+    local b = Arena.new(80, 40)
+    b:fill(1, 30, 78, 32, T.STONE)
+    b:fill(40, 29, 70, 29, T.MUD)
+    local ball = b:addBall(20, 27)
+    b:run(5)
+    ball.body:setLinearVelocity(400, 0)
+    ball.isLaunched = true
+    b:run(120)
+    local x = ball.body:getPosition()
+    assertTrue(x < 55 * 10, "the ball rolled on through the mud: " .. x)
+    -- the next shot is weak
+    ball.mudLie = true
+    local _, before = ball.body:getLinearVelocity()
+    ball:shoot({ x = 0, y = -1 }, 1000)
+    local _, vy = ball.body:getLinearVelocity()
+    local plain = b:addBall(60, 20)
+    plain:shoot({ x = 0, y = -1 }, 1000)
+    local _, vy2 = plain.body:getLinearVelocity()
+    assertTrue(math.abs(vy) < math.abs(vy2) * (Mud.SHOT_POWER + 0.05), "shot out of mud " .. vy .. " vs " .. vy2)
+end)
+
+test("the sunken course: sprinklers water the bunker into mud", function()
+    local GolfCourse = require("src.golfcourse")
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 32, T.STONE)
+    a:fill(14, 28, 30, 29, T.SAND)
+    a.level.sprinklers = GolfCourse.loadSprinklers({ { x = 8, y = 29, dir = 1 } })
+    for _ = 1, 600 do GolfCourse.update(a.level, 1 / 60); a:step() end
+    assertTrue(a:count(T.MUD) > 0, "the sprinkler made no mud")
+end)
+
 return tests

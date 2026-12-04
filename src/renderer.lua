@@ -51,6 +51,7 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.NUGGET]    = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
     spriteBatches[CellTypes.TYPES.GLASS]     = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.TURF]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.MUD]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -294,7 +295,8 @@ function Renderer.drawLevel(level, debug, noCull)
     local NUGGET      = CellTypes.TYPES.NUGGET
     local GLASS       = CellTypes.TYPES.GLASS
     local TURF        = CellTypes.TYPES.TURF
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, TURF, FIRE, SMOKE}
+    local MUD         = CellTypes.TYPES.MUD
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, TURF, MUD, FIRE, SMOKE}
     local steamCells = require("src.fire").steamCells or {}
     local now = love.timer.getTime()
 
@@ -325,6 +327,9 @@ function Renderer.drawLevel(level, debug, noCull)
                             batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                             visCount = visCount + 1
                             goto continue
+                        elseif cellType == MUD then -- wet glints now and then
+                            local g = math.sin(now * 1.7 + x * 2.1 + y * 1.3)
+                            v = v * 0.95 + (g > 0.95 and 0.35 or 0)
                         elseif cellType == TURF then -- mown stripes
                             v = (math.floor(x / 4) % 2 == 0) and 1.08 or 0.92
                         elseif cellType == GLASS then -- see-through, a diagonal shine moving across

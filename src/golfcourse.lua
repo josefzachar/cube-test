@@ -1,7 +1,9 @@
 -- src/golfcourse.lua - Things of the sunken golf course (biome "course",
 -- levelgen/themes.lua): golf carts (rigid bodies: knock them, they roll;
--- they block a way or make a step) and old flags stuck in the fairway
--- (decoration). The fairway itself is the TURF material (cell_types.lua).
+-- they block a way or make a step), old flags stuck in the fairway
+-- (decoration) and sprinklers, still watering after all these years: their
+-- spray turns the bunker next to them into mud (src/mud.lua). The fairway
+-- itself is the TURF material (cell_types.lua).
 
 local GolfCourse = {}
 
@@ -93,6 +95,69 @@ function GolfCourse.drawFlags(flags)
         end
         love.graphics.setColor(0.6, 0.12, 0.1, 1)
         love.graphics.rectangle("fill", x + P / 2 + (2 + flap % 2) * P, y - 9 * P, P, P)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Sprinklers
+---------------------------------------------------------------------------
+
+GolfCourse.SPRAY_ON, GolfCourse.SPRAY_OFF = 2.5, 3.5 -- seconds
+GolfCourse.SPRAY_EVERY = 0.09                       -- a drop this often while on
+GolfCourse.SPRAY_TOTAL = 70                         -- then it runs dry
+
+-- sprinklers = { {x, y, dir} }: x, y the cell the head sits in (on the
+-- ground), dir which way it sprays (-1 / 1)
+function GolfCourse.loadSprinklers(list)
+    local out = {}
+    for i, s in ipairs(list or {}) do
+        if s.x and s.y then
+            out[#out + 1] = { x = s.x, y = s.y, dir = s.dir or 1, t = i * 1.3, drip = 0, left = GolfCourse.SPRAY_TOTAL, k = 0 }
+        end
+    end
+    return out
+end
+
+function GolfCourse.update(level, dt)
+    if not (level and level.sprinklers) then return end
+    local T = require("src.cell_types").TYPES
+    local cycle = GolfCourse.SPRAY_ON + GolfCourse.SPRAY_OFF
+    for _, s in ipairs(level.sprinklers) do
+        s.t = s.t + dt
+        s.on = s.left > 0 and (s.t % cycle) < GolfCourse.SPRAY_ON
+        if s.on then
+            s.drip = s.drip + dt
+            while s.drip >= GolfCourse.SPRAY_EVERY do
+                s.drip = s.drip - GolfCourse.SPRAY_EVERY
+                -- a drop somewhere along the arc (the head sweeps back and forth)
+                s.k = (s.k % 5) + 1
+                local reach = 3 + s.k -- (4-8 cells: onto the bunker)
+                local x = s.x + s.dir * reach
+                local y = s.y - 2 - math.floor(reach * (10 - reach) / 8)
+                if level:getCellType(x, y) == T.EMPTY then
+                    level:setCellType(x, y, T.SPRAY_WATER)
+                    s.left = s.left - 1
+                end
+            end
+        end
+    end
+end
+
+function GolfCourse.drawSprinklers(level)
+    if not (level and level.sprinklers) then return end
+    local CS = require("src.cell_types").SIZE
+    local t = love.timer.getTime()
+    for _, s in ipairs(level.sprinklers) do
+        local x, y = s.x * CS, (s.y + 1) * CS
+        love.graphics.setColor(0.45, 0.47, 0.5, 1)
+        love.graphics.rectangle("fill", x + 2, y - 2 * P, P + 2, 2 * P)
+        love.graphics.setColor(0.65, 0.67, 0.7, 1)
+        local nod = s.on and math.floor(math.sin(t * 8) + 1) or 0
+        love.graphics.rectangle("fill", x + 2 + s.dir * nod, y - 3 * P, P + 2, P)
+        if s.on then -- a fine mist at the nozzle
+            love.graphics.setColor(0.7, 0.85, 1, 0.6)
+            love.graphics.rectangle("fill", x + 2 + s.dir * (P + 2), y - 4 * P, P / 2, P / 2)
+        end
     end
 end
 

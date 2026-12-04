@@ -191,13 +191,32 @@ function PASS.course(grid, keep, rng, result)
             result.carts[#result.carts + 1] = { x = (s[1] + 3) * 10, y = s[2] * 10 - 12 }
         end
     end
+    -- sprinklers by the bunkers: on the turf 3-6 cells from the sand, spraying at it
+    result.sprinklers = result.sprinklers or {}
+    for _, s in ipairs(spots) do
+        if #result.sprinklers >= 2 then break end
+        local x, y = s[1], s[2]
+        for _, dir in ipairs({ 1, -1 }) do
+            local hit = false
+            for d = 4, 8 do
+                local i = y * w + x + dir * d + 1
+                if grid.cells[i] == T.SAND or grid.cells[i + w] == T.SAND then hit = true end
+            end
+            if hit and flat(x, y, 1, 4) and rng:random() < 0.3 then
+                local near = false
+                for _, o in ipairs(result.sprinklers) do if math.abs(o.x - x) < 20 then near = true end end
+                if not near then result.sprinklers[#result.sprinklers + 1] = { x = x, y = y - 1, dir = dir } end
+                break
+            end
+        end
+    end
     tries = 0
     while #result.flags < math.min(4, math.floor(#spots / 60) + 1) and tries < 60 and #spots > 0 do
         tries = tries + 1
         local s = spots[rng:random(1, #spots)]
         if flat(s[1], s[2], 1, 6) then result.flags[#result.flags + 1] = { x = s[1] * 10 + 3, y = s[2] * 10 } end
     end
-    return { turf = turf, carts = #result.carts, flags = #result.flags }
+    return { turf = turf, carts = #result.carts, flags = #result.flags, sprinklers = #result.sprinklers }
 end
 
 -- the glassworks: glass crust over lava, glass under sand, glassy walls

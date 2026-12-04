@@ -51,6 +51,8 @@ function Collision.beginContact(a, b, coll, level, ball)
         -- ghost: through a thin wall, no sound, no crater
         if Props.ghostPasses(ballObject, otherData) then return end
         if Props.ownTrail(ballObject, otherData, otherFixture) then return end
+        -- mud: the ball plugs (src/mud.lua)
+        if otherData == "mud" and ballObject then require("src.mud").touch(ballObject, otherFixture:getBody()) end
         -- glass: hit hard enough, it shatters (after the physics step, src/glass.lua)
         if otherData == "glass" and ballObject and not ballObject.pendingShatter
            and speed >= require("src.glass").breakSpeed(ballObject) then
@@ -538,6 +540,8 @@ function Collision.endContact(a, b, coll, level)
         local ballBody = ballFixture:getBody()
         local ball = ballBody:getUserData() -- Get the ball object
         local otherData = otherFixture:getUserData()
+
+        if otherData == "mud" and type(ball) == "table" then require("src.mud").leave(ball, otherFixture:getBody()) end
         
         -- Handle water collisions
         if otherData == "water" then

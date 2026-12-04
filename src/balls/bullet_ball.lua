@@ -22,6 +22,7 @@ BulletBall.HARDNESS = {
     [CellTypes.TYPES.GOLD]  = 300,  -- Gold ore: the bullet knocks the nuggets loose
     [CellTypes.TYPES.GLASS] = 15,   -- Glass: brittle, the bullet goes right through
     [CellTypes.TYPES.TURF]  = 40,   -- Fairway: earth with grass
+    [CellTypes.TYPES.MUD]   = 30,   -- Mud
 }
 
 -- Constructor

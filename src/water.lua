@@ -59,6 +59,10 @@ function Water.update(cell, dt, level)
     local x, y = cell.x, cell.y
     local myType = cell.type  -- preserve WATER or SPRAY_WATER when moving
 
+    -- Sprayed water (sprinklers, the water ball) soaks into the sand it
+    -- lands on: mud (src/mud.lua). (Pooled water leaves sand alone.)
+    if myType == SPRAY_WATER and require("src.mud").soak(level, x, y) then return true end
+
     -- Early return if at bottom of level
     if y >= levelHeight - 1 then
         return false

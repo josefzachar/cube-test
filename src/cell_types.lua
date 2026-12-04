@@ -20,7 +20,8 @@ CellTypes.TYPES = {
     GOLD = 13,        -- Gold ore: hard as stone, explosions break it into nuggets (src/gold.lua)
     NUGGET = 14,      -- Loose gold: falls like sand, the ball picks it up for coins
     GLASS = 15,       -- Lava + sand: hard and smooth, but a heavy or fast ball shatters it (src/glass.lua)
-    TURF = 16         -- Fairway: mown grass on earth, the ball lands dead and rolls true (biome "course")
+    TURF = 16,        -- Fairway: mown grass on earth, the ball lands dead and rolls true (biome "course")
+    MUD = 17          -- Water + sand: the ball plugs in it (no bounce, no roll) and comes out weak (src/mud.lua)
 }
 
 -- Colors
@@ -41,7 +42,8 @@ CellTypes.COLORS = {
     [CellTypes.TYPES.GOLD] = {0.78, 0.62, 0.22, 1.0},   -- Gold ore in the rock (the renderer makes it glint)
     [CellTypes.TYPES.NUGGET] = {1.0, 0.84, 0.2, 1.0},   -- Bright gold
     [CellTypes.TYPES.GLASS] = {0.62, 0.9, 0.86, 0.62},  -- Pale green-blue, see-through
-    [CellTypes.TYPES.TURF] = {0.3, 0.62, 0.24, 1.0}     -- Fairway green (the renderer mows stripes)
+    [CellTypes.TYPES.TURF] = {0.3, 0.62, 0.24, 1.0},    -- Fairway green (the renderer mows stripes)
+    [CellTypes.TYPES.MUD] = {0.34, 0.24, 0.14, 1.0}     -- Wet dark brown (the renderer adds wet glints)
 }
 
 -- Material properties for physics and displacement

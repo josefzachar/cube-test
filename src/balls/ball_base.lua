@@ -433,6 +433,13 @@ end
 function Ball:shoot(direction, power)
     -- Apply power multiplier based on ball type
     local powerMultiplier = self:getPowerMultiplier()
+    -- out of mud: a weak shot (src/mud.lua)
+    if self.mudLie or self.inMud then
+        local Mud = require("src.mud")
+        powerMultiplier = powerMultiplier * Mud.SHOT_POWER
+        self.mudShotTime = love.timer.getTime()
+        self.mudLie = false
+    end
     
     -- Apply both linear impulse and angular impulse for more natural movement
     self.body:applyLinearImpulse(

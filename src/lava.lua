@@ -64,6 +64,10 @@ function Lava.update(cell, dt, level)
                     Events.emit("lava_cooled", { x = x, y = y, water = true })
                 end
                 return true
+            elseif t == T.MUD and math.random() < 0.05 then
+                -- lava bakes mud dry: earth
+                level:setCellType(nx, ny, T.DIRT)
+                return true
             elseif t == T.ICE then
                 level:setCellType(nx, ny, T.WATER)
                 return true

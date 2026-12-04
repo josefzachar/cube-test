@@ -22,6 +22,7 @@ local ICE         = CellTypes.TYPES.ICE
 local GOLD        = CellTypes.TYPES.GOLD
 local GLASS       = CellTypes.TYPES.GLASS
 local TURF        = CellTypes.TYPES.TURF
+local MUD         = CellTypes.TYPES.MUD
 
 -- Side length (in cells) of a dirty-rect chunk
 local CHUNK_SIZE = 32
@@ -59,7 +60,7 @@ function Level.new(world, width, height)
     -- Cell bodies released this frame, reused by cells of the same kind that need
     -- one before being destroyed (moving a body is much cheaper than destroying +
     -- creating one). Flat lists of body, fixture, shape triples.
-    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {}, gold = {}, glass = {}, turf = {} }
+    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {}, gold = {}, glass = {}, turf = {}, mud = {} }
 
     -- Per-type sparse cell sets for fast renderer iteration (avoids scanning full grid)
     -- cellsByType[type][cell] = cell
@@ -294,6 +295,20 @@ function Level:processBlasts()
         for _, boulder in ipairs(self.boulders) do
             boulder:pushFromBlast(b.x, b.y, b.radius)
         end
+        for _, cart in ipairs(self.carts or {}) do -- (the sunken course's golf carts)
+            if cart.body and not cart.body:isDestroyed() then
+                local x, y = cart.body:getPosition()
+                local dx, dy = x - b.x, y - b.y
+                local d = math.sqrt(dx * dx + dy * dy)
+                local range = b.radius * Boulder.PUSH_RANGE
+                if d < range and d > 0.001 then
+                    local dv = (1 - d / range) * Boulder.PUSH_SPEED
+                    local m = cart.body:getMass()
+                    cart.body:applyLinearImpulse(dx / d * dv * m, (dy / d * dv - dv * 0.4) * m)
+                    cart.body:applyAngularImpulse((dx > 0 and 1 or -1) * dv * m * 4)
+                end
+            end
+        end
         for _, barrel in ipairs(self.barrels or {}) do
             if barrel.body and not barrel.exploded then
                 local x, y = barrel.body:getPosition()
@@ -389,11 +404,11 @@ end
 -- (Like Noita, which builds collision only where rigid bodies can reach.)
 local BODY_KIND = {
     [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water",
-    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf",
+    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf", [MUD] = "mud",
 }
-local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true, [TURF] = true }
+local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true, [TURF] = true, [MUD] = true }
 local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
-local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf" }
+local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf", [MUD] = "mud" }
 
 -- Does the cell at (x, y) of type t need a body?
 -- * cells within 12 cells of the ball (it can dig into sand / get buried)
@@ -538,7 +553,7 @@ end
 -- Count cells that currently have a physics body (debug stats only)
 function Level:countPhysicsBodies()
     local n = 0
-    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE, GOLD, GLASS, TURF}) do
+    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE, GOLD, GLASS, TURF, MUD}) do
         for cell in pairs(self.cellsByType[t] or {}) do
             if cell.hasPhysicsBody then n = n + 1 end
         end
@@ -554,6 +569,7 @@ function Level:draw(debug, noCull)
     
     -- the sunken course: old flags, golf carts (src/golfcourse.lua)
     if self.flags then require("src.golfcourse").drawFlags(self.flags) end
+    require("src.golfcourse").drawSprinklers(self)
     for _, cart in ipairs(self.carts or {}) do cart:draw() end
 
     -- Draw boulders
@@ -754,7 +770,7 @@ function Level:clearAllCells()
 
     -- Clear carts
     for _, cart in ipairs(self.carts or {}) do cart:destroy() end
-    self.carts, self.flags = {}, nil
+    self.carts, self.flags, self.sprinklers = {}, nil, nil
 
     -- Clear barrels
     if self.barrels then
