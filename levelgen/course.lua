@@ -299,6 +299,7 @@ function Course.generate(p)
     local grid = Grid.new(w, h, T.STONE)
     local keep, gateCells = {}, {}
     local result = { boulders = {}, barrels = {}, chests = {}, rooms = {} }
+    local roomCoins = {} -- coins the rooms placed (a vault's)
     for n, pl in ipairs(placed) do
         local room = pl.room
         local ox, oy = pl.x - minX + PAD, pl.y - minY + PAD
@@ -327,6 +328,9 @@ function Course.generate(p)
         for _, c in ipairs(room.chests) do
             result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball }
         end
+        for _, c in ipairs(room.coins or {}) do
+            roomCoins[#roomCoins + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 0.5) * 10, secret = true }
+        end
         if room.tee then result.start = { x = room.tee.x + ox, y = room.tee.y + oy } end
         if room.hole then result.hole = { x = room.hole.x + ox, y = room.hole.y + oy } end
         result.rooms[n] = { name = room.name, variant = room.variant, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
@@ -345,6 +349,7 @@ function Course.generate(p)
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
     result.coins = Course.placeCoins(grid, rng, p.coins or 0, result.start)
     for _, c in ipairs(secret) do result.coins[#result.coins + 1] = c end
+    for _, c in ipairs(roomCoins) do result.coins[#result.coins + 1] = c end
 
     -- Balls: standard, plus gate balls not hidden in chests
     local balls = {}

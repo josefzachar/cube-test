@@ -240,6 +240,42 @@ test("rooms: every room is a closed chamber joined only through its openings", f
     end
 end)
 
+test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reaches the wall, the vault has coins", function()
+    local Barrel = require("src.barrel")
+    local R = Barrel.EXPLOSION_RADIUS
+    for seed = 1, 12 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        for _, name in ipairs({ "dam", "sand hopper" }) do
+            local room = Rooms.ALL[name](love.math.newRandomGenerator(seed))
+            local b = room.barrels[1]
+            local fill = name == "dam" and T.WATER or T.SAND
+            -- the tank's bottom: the stone row right under its lowest filled cell above the barrel
+            local found
+            for x = b.x - 2, b.x + 8 do
+                for y = b.y, 1, -1 do
+                    if room.grid:get(x, y) == fill then
+                        if math.sqrt((x - b.x) ^ 2 + (y + 2 - b.y) ^ 2) < R - 1 then found = true end
+                        break
+                    end
+                end
+            end
+            assertTrue(found, name .. " seed " .. seed .. ": the blast doesn't reach the tank")
+        end
+        local chain = Rooms.ALL["barrel chain"](love.math.newRandomGenerator(seed))
+        assertTrue(#chain.barrels >= 2, "chain: barrels " .. #chain.barrels)
+        for i = 2, #chain.barrels do
+            assertTrue(math.abs(chain.barrels[i].x - chain.barrels[i - 1].x) * 10 < Barrel.BLAST_RADIUS * 2, "chain: too far apart")
+        end
+        local vault = Rooms.ALL.vault(love.math.newRandomGenerator(seed))
+        assertTrue(#vault.coins == 3, "vault coins")
+        for _, c in ipairs(vault.coins) do
+            assertTrue(vault.grid:get(c.x, c.y) == T.EMPTY, "vault: coin in rock")
+            assertTrue(math.abs(c.y - vault.barrels[1].y) < R, "vault: the barrel can't open it")
+        end
+    end
+end)
+
 test("rooms: every start variant has a tee standing on rock and a way to the exit", function()
     for _, variant in ipairs(Rooms.START_VARIANTS) do
         for seed = 1, 6 do

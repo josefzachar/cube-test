@@ -22,6 +22,7 @@
 --   tee         {x, y} (start room), hole {x, y} (green)
 --   boulders, barrels, chests   {x, y[, ball]} in cells: the cell the object
 --                               stands on top of is (x, y + 1)
+--   coins       {x, y} in cells (the coin hangs in the middle of the cell)
 --
 -- Builders take an RNG (love.math RandomGenerator) and return a room; the same
 -- seed gives the same room.
@@ -67,7 +68,7 @@ local function newRoom(name, w, h)
     return {
         name = name, w = w, h = h,
         grid = Grid.new(w, h, T.STONE),
-        keep = {}, boulders = {}, barrels = {}, chests = {},
+        keep = {}, boulders = {}, barrels = {}, chests = {}, coins = {},
     }
 end
 
@@ -391,6 +392,75 @@ function Rooms.dirtPlug(rng)
 end
 
 ---------------------------------------------------------------------------
+-- Set pieces: a trap ready to spring. None of them is required: the room can
+-- be played without springing it, springing it makes it easier (or pays).
+---------------------------------------------------------------------------
+
+-- A pit across the floor and, hanging from the ceiling over its near edge, a
+-- stone tank of `fill` with a thin bottom. An explosive barrel stands under
+-- the tank: blow it and the bottom breaks, the tank empties into the pit.
+local function tankOverPit(rng, name, pitFill, pitDepth, fill)
+    local room = newRoom(name, rng:random(36, 44))
+    local f = rng:random(r(24), r(29))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = math.min(openCeil(f - rng:random(r(14), r(17))), f - 18)
+    carveProfile(room, function() return f end, function() return ceil end)
+    local x0 = math.floor(room.w * 0.42) + rng:random(-2, 2)
+    local x1 = math.min(room.w - 9, x0 + rng:random(10, 14))
+    -- the pit, lined with stone
+    fillRect(room, x0 - 2, f, x1 + 2, f + pitDepth + 1, T.STONE, true)
+    fillRect(room, x0, f, x1, f + pitDepth - 1, T.EMPTY)
+    if pitFill then fillRect(room, x0, f + 1, x1, f + pitDepth - 1, pitFill) end
+    -- the tank: from the ceiling down to 2 rows of bottom, 8 rows over the floor
+    local tx0, tx1 = x0 - 5, x0 + rng:random(6, 9)
+    local bottom = f - 9
+    fillRect(room, tx0, ceil + 1, tx1, bottom, T.STONE, true)
+    fillRect(room, tx0 + 1, math.max(ceil + 1, bottom - 7), tx1 - 1, bottom - 2, fill, true)
+    room.barrels[1] = { x = x0 - 3, y = f - 1, kind = "explosive" }
+    return room
+end
+
+-- Lava pit under a water tank: blow the barrel, the water crusts the lava
+-- over into a stone bridge (or jump it as in the lava pit)
+function Rooms.dam(rng) return tankOverPit(rng, "dam", T.LAVA, rng:random(3, 5), T.WATER) end
+
+-- A deep chasm under a sand hopper: blow the barrel and the sand fills it
+function Rooms.sandHopper(rng) return tankOverPit(rng, "sand hopper", nil, rng:random(8, 11), T.SAND) end
+
+-- A stone wall and a line of barrels leading up to it: set off the first
+-- one, they go off one after another (a blast sets off barrels ~20 cells
+-- away) and the last one opens the wall
+function Rooms.barrelChain(rng)
+    local room, wx, f, ceil = wallRoom(rng, "barrel chain", T.STONE, 4)
+    local x = wx - 3
+    while x >= 5 or #room.barrels < 2 do
+        room.barrels[#room.barrels + 1] = { x = math.max(4, x), y = f - 1, kind = "explosive" }
+        x = x - rng:random(8, 11)
+    end
+    room.gate = { cells = rectCells(room, wx, ceil + 1, wx + 3, f - 1),
+                  solvers = { "standard", "exploding", "bullet" }, required = false }
+    return room
+end
+
+-- A sealed vault under the floor with coins in it (seen through the rock),
+-- a barrel on top: blow it open and drop in for the coins - then get out
+function Rooms.vault(rng)
+    local room = newRoom("vault", rng:random(32, 40))
+    local f = rng:random(r(20), r(25))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(13), r(16)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local vw = rng:random(7, 10)
+    local vx0 = math.floor((room.w - vw) / 2) + rng:random(-3, 3)
+    local top = f + 3 -- 3 rows of floor over it
+    fillRect(room, vx0 - 1, f, vx0 + vw, top + 6, T.STONE, true)
+    fillRect(room, vx0, top, vx0 + vw - 1, top + 4, T.EMPTY, true)
+    for k = 0, 2 do room.coins[#room.coins + 1] = { x = vx0 + 1 + math.floor(k * (vw - 3) / 2), y = top + 3 } end
+    room.barrels[1] = { x = vx0 + math.floor(vw / 2), y = f - 1, kind = "explosive" }
+    return room
+end
+
+---------------------------------------------------------------------------
 -- Turns: a shaft that takes the course down to the next row
 ---------------------------------------------------------------------------
 
@@ -445,7 +515,7 @@ function Rooms.mirror(room)
         for k, i in ipairs(room.gate.cells) do cells[k] = flip(i) end
         room.gate.cells = cells
     end
-    for _, list in ipairs({ room.boulders, room.barrels, room.chests }) do
+    for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins }) do
         for _, o in ipairs(list) do o.x = w - 1 - o.x end
     end
     if room.tee then room.tee.x = w - 1 - room.tee.x end
@@ -481,6 +551,9 @@ Rooms.PLAIN = {
     { name = "pond", build = Rooms.pond, weight = 2 },
     { name = "lava pit", build = Rooms.lavaPit, weight = 2 },
     { name = "boulder slope", build = Rooms.boulderSlope, weight = 1 },
+    { name = "dam", build = Rooms.dam, weight = 2 },
+    { name = "sand hopper", build = Rooms.sandHopper, weight = 1 },
+    { name = "vault", build = Rooms.vault, weight = 1 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
@@ -490,9 +563,13 @@ Rooms.FEATURES = {
     { name = "lava pit", build = Rooms.lavaPit, weight = 1 },
     { name = "boulder slope", build = Rooms.boulderSlope, weight = 2 },
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },
+    { name = "dam", build = Rooms.dam, weight = 2 },
+    { name = "sand hopper", build = Rooms.sandHopper, weight = 1 },
+    { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
 }
 Rooms.GATES = {
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },
+    { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
     { name = "dirt plug", build = Rooms.dirtPlug, weight = 2 },
 }
 
