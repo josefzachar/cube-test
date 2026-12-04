@@ -91,6 +91,7 @@ function Draw.draw(Game)
         Game.ball:draw(Game.debug) -- Pass debug flag to ball:draw
         VoidFall.drawOver(Game.ball)
         require("src.hint").draw(Game) -- (the first hole of a run: how to shoot)
+        require("src.darkness").draw(Game)
         if Game.ball.drawStatus then Game.ball:drawStatus() end
     end
     require("src.gold").drawPopups()

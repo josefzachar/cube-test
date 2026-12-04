@@ -131,11 +131,14 @@ end
 --   hoard     three times the coins hanging around
 --   powder    barrels everywhere (and the chaos bonus cap doubled)
 --   treasure  an extra chest
+--   dark      the cave is dark: light only around the ball and the hole
+--             (src/darkness.lua)
 Run.SURPRISES = {
     { id = "golden", chance = 0.07, title = "GOLDEN HOLE: it pays double" },
     { id = "hoard", chance = 0.08, title = "A HOARD: coins everywhere" },
     { id = "powder", chance = 0.07, title = "POWDER CAVE: barrels everywhere" },
     { id = "treasure", chance = 0.06, title = "TREASURE: one more chest" },
+    { id = "dark", chance = 0.05, title = "DARK CAVE: only the ball gives light" },
 }
 function Run.pickSurprise(seed, i)
     local rng = love.math.newRandomGenerator(seed * 97 + i * 13)
