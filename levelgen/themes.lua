@@ -16,6 +16,9 @@
 --   bog       a peat bog: mud on the floors, gas bubbling up from vents in
 --             it and gathered under the ceilings - fire, lava or a blast
 --             lights it (src/gas.lua); more water rooms
+--   salt      the salt mine: the rock around the chambers is rock salt, and
+--             water dissolves it (src/salt.lua) - a barrel of water or the
+--             water ball digs a way; more ponds and lakes
 --   glass     the glassworks: lava has crusted over with glass (a bridge you
 --             can roll on - a heavy or fast ball breaks through), glass under
 --             the sand and in the walls; more lava and sand rooms
@@ -28,9 +31,9 @@ local T = CellTypes.TYPES
 
 local Themes = {}
 
-Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass", "bog" } -- (picked at random, deeper down)
+Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass", "bog", "salt" } -- (picked at random, deeper down)
 Themes.FIRST = "course" -- the first biome: the lessons and the first holes
-Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS", bog = "THE BOG" }
+Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS", bog = "THE BOG", salt = "THE SALT MINE" }
 
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
@@ -38,6 +41,7 @@ Themes.ROOMS = {
     desert = { bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5 },
     ice = { pond = 3, dam = 0.4, ["lava pit"] = 0.3, ["sand hopper"] = 0.5 },
     volcanic = { ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5 },
+    salt = { pond = 2, lake = 1.5, siphon = 1.5, ["rock wall"] = 1.5, dam = 1.5, ["lava pit"] = 0.4 },
     bog = { pond = 2, lake = 2, siphon = 2, cavern = 1.5, ["lava pit"] = 0.7, bunker = 0.5, ["sand hopper"] = 0.3 },
     glass = { ["lava pit"] = 2.5, bunker = 2, ["sand hopper"] = 2, dam = 0.3, pond = 0.5, lake = 0.5 },
 }
@@ -248,6 +252,39 @@ function PASS.course(grid, keep, rng, result)
         end
     end
     return { turf = turf, carts = #result.carts, flags = #result.flags, sprinklers = #result.sprinklers, pipes = #result.pipes }
+end
+
+-- the salt mine: the earth around the chambers is rock salt (designed
+-- cells stay), water barrels here and there to dissolve it with
+function PASS.salt(grid, keep, rng, result)
+    local w = grid.w
+    local seed = rng:random() * 100
+    local salt = 0
+    for y = 1, grid.h - 2 do
+        for x = 1, w - 2 do
+            local i = y * w + x + 1
+            if grid.cells[i] == T.DIRT and not keep[i] and love.math.noise(x * 0.07 + seed, y * 0.07) > 0.3 then
+                grid.cells[i] = T.SALT
+                salt = salt + 1
+            end
+        end
+    end
+    -- water barrels on the floors, more of them than elsewhere
+    result.barrels = result.barrels or {}
+    local spots = {}
+    eachFloor(grid, keep, result, function(x, y, i)
+        if grid.cells[i - w] == T.EMPTY and grid.cells[i - 2 * w] == T.EMPTY and grid.cells[i - 3 * w] == T.EMPTY then
+            spots[#spots + 1] = { x, y }
+        end
+    end)
+    local barrels = 0
+    for _ = 1, 3 do
+        if #spots == 0 then break end
+        local s = spots[rng:random(1, #spots)]
+        result.barrels[#result.barrels + 1] = { x = (s[1] + 0.5) * 10, y = s[2] * 10 - 14, kind = "water" }
+        barrels = barrels + 1
+    end
+    return { salt = salt, barrels = barrels }
 end
 
 -- the bog: mud on the floors, gas under the ceilings, vents in the mud

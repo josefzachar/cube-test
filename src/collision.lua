@@ -72,7 +72,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                 Sound.playCollisionSound(CellTypes.TYPES.SAND, speed)
             elseif otherData == "dirt" or otherData == "turf" then
                 Sound.playCollisionSound(CellTypes.TYPES.DIRT, speed)
-            elseif otherData == "stone" or otherData == "gold" or otherData == "glass" or otherData == "turf" then
+            elseif otherData == "stone" or otherData == "gold" or otherData == "glass" or otherData == "salt" or otherData == "pipe" then
                 Sound.playCollisionSound(CellTypes.TYPES.STONE, speed)
             else
                 -- Default to grass sound for empty cells or other types
@@ -608,7 +608,7 @@ function Collision.preSolve(a, b, coll)
         -- When NOT launched (ball resting on terrain) collisions are kept enabled.
         if ballObject and ballObject.ballType == Balls.TYPES.BULLET
                 and ballObject.isLaunched and (ballObject.penetrationEnergy or 0) > 0 then
-            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" or otherData == "glass" then
+            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" or otherData == "glass" or otherData == "turf" or otherData == "mud" or otherData == "salt" then
                 coll:setEnabled(false)
                 return
             end

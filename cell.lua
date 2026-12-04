@@ -60,7 +60,7 @@ function Cell.new(world, x, y, type)
     -- Sand and water bodies are created dynamically based on surface detection
     if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
        or self.type == Cell.TYPES.GOLD or self.type == Cell.TYPES.GLASS or self.type == Cell.TYPES.TURF
-       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE then
+       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE or self.type == Cell.TYPES.SALT then
         self:createPhysics(world)
     elseif self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         -- Skip body creation initially - will be created dynamically
@@ -77,7 +77,7 @@ function Cell:createPhysics(world, skipBody)
     local t = self.type
     if skipBody and (t == Cell.TYPES.STONE or t == Cell.TYPES.DIRT or t == Cell.TYPES.ICE or t == Cell.TYPES.GOLD
                      or t == Cell.TYPES.GLASS or t == Cell.TYPES.TURF or t == Cell.TYPES.MUD
-                     or t == Cell.TYPES.PIPE) then
+                     or t == Cell.TYPES.PIPE or t == Cell.TYPES.SALT) then
         self.body, self.shape, self.fixture = nil, nil, nil
         self.hasPhysicsBody = false
         return
@@ -89,6 +89,10 @@ function Cell:createPhysics(world, skipBody)
     elseif self.type == Cell.TYPES.GOLD then
         Stone.createPhysics(self, world) -- gold ore is as hard as stone,
         self.fixture:setUserData("gold") -- but the bullet ball drills it
+    elseif self.type == Cell.TYPES.SALT then
+        Stone.createPhysics(self, world) -- rock salt: hard, water dissolves it (src/salt.lua)
+        self.fixture:setUserData("salt")
+        self.fixture:setFriction(0.4)
     elseif self.type == Cell.TYPES.PIPE then
         Stone.createPhysics(self, world) -- an old pipe: hard like stone
         self.fixture:setUserData("stone")
@@ -218,12 +222,14 @@ local TURF = CellTypes.TYPES.TURF
 local MUD = CellTypes.TYPES.MUD
 local PIPE = CellTypes.TYPES.PIPE
 local GAS = CellTypes.TYPES.GAS
+local SALT = CellTypes.TYPES.SALT
 
 function Cell:update(dt, level)
     local cellType = self.type
     
     -- Fast return for static cells (dirt is static but can displace water)
-    if cellType == EMPTY or cellType == STONE or cellType == GLASS or cellType == TURF or cellType == MUD or cellType == PIPE then
+    if cellType == EMPTY or cellType == STONE or cellType == GLASS or cellType == TURF or cellType == MUD or cellType == PIPE
+       or cellType == SALT then
         return false -- No update needed for empty, stone or glass cells
     end
     
@@ -299,7 +305,7 @@ function Cell:setType(world, newType, skipBody)
     -- Create physics if needed
     if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
        or self.type == Cell.TYPES.GOLD or self.type == Cell.TYPES.GLASS or self.type == Cell.TYPES.TURF
-       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE
+       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE or self.type == Cell.TYPES.SALT
        or self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         self:createPhysics(world, skipBody)
     end

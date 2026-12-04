@@ -363,6 +363,7 @@ Run.SHOP_FAVOURS = {
     desert = { digger = true, bouncy = true, floaty = true, explosive = true },
     classic = { magnet = true, seeker = true, jump = true },
     bog = { floaty = true, jump = true, fiery = true, explosive = true },
+    salt = { water = true, spray = true, digger = true, explosive = true },
 }
 
 -- The theme of the next hole (what the shop prepares for)

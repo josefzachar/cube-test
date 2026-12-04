@@ -284,7 +284,7 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         for i = 1, #grid.cells do if grid.cells[i] == t then n = n + 1 end end
         return n
     end
-    for _, theme in ipairs({ "desert", "ice", "volcanic", "glass", "course", "bog" }) do
+    for _, theme in ipairs({ "desert", "ice", "volcanic", "glass", "course", "bog", "salt" }) do
         local p = params({ archetype = "rooms", seed = 77, roomCount = 5, roomGates = 0, theme = theme })
         local r = Course.generate(p)
         assertTrue(r.theme == theme and r.themeStats, theme .. ": not applied")
@@ -293,6 +293,7 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         if theme == "ice" then assertTrue(r.themeStats.icy > 10, "ice " .. r.themeStats.icy) end
         if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
         if theme == "glass" then assertTrue(count(r.grid, T.GLASS) > 10, "glass " .. count(r.grid, T.GLASS)) end
+        if theme == "salt" then assertTrue(r.themeStats.salt > 50, "salt " .. r.themeStats.salt) end
         if theme == "bog" then
             assertTrue(r.themeStats.mud > 10 and r.themeStats.gas > 10, "bog mud " .. r.themeStats.mud .. " gas " .. r.themeStats.gas)
         end

@@ -293,4 +293,21 @@ test("bog gas rises, gathers under a ceiling, and burns away from a flame", func
     assertTrue(a:count(T.GAS) < n * 0.5, "gas still there: " .. a:count(T.GAS) .. " of " .. n)
 end)
 
+test("salt: water dissolves it and is used up doing it", function()
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 38, T.SALT)
+    a:fill(15, 20, 20, 24, T.WATER)
+    local salt, water = a:count(T.SALT), a:count(T.WATER)
+    a:run(600)
+    assertTrue(a:count(T.SALT) < salt - 10, "salt not dissolved: " .. (salt - a:count(T.SALT)))
+    assertTrue(a:count(T.WATER) < water, "water not used up")
+    -- stone stays
+    local b = Arena.new(40, 40)
+    b:fill(1, 30, 38, 38, T.STONE)
+    b:fill(15, 20, 20, 24, T.WATER)
+    local stone = b:count(T.STONE)
+    b:run(300)
+    assertTrue(b:count(T.STONE) == stone, "stone dissolved")
+end)
+
 return tests
