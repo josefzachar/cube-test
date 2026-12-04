@@ -33,6 +33,12 @@ local Themes = {}
 
 Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass", "bog", "salt" } -- (picked at random, deeper down)
 Themes.FIRST = "course" -- the first biome: the lessons and the first holes
+-- what each is about, in a few words (the choice between two)
+Themes.BLURB = {
+    classic = "plain caves", desert = "sandy floors, bunkers", ice = "slippery ice, frozen ponds",
+    volcanic = "lava everywhere", glass = "glass over lava - don't land hard", bog = "mud and gas that burns",
+    salt = "salt walls that water dissolves", course = "fairways, carts, sprinklers",
+}
 Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS", bog = "THE BOG", salt = "THE SALT MINE" }
 
 -- room name -> weight multiplier (levelgen/course.lua)

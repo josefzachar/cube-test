@@ -691,4 +691,28 @@ test("run: the shop favours what helps in the next hole's biome", function()
     assertTrue(counts / n > 0.25, "favoured share " .. counts .. "/" .. n)
 end)
 
+test("run: before a new stretch of holes, a choice of two biomes; the shop and the hole follow it", function()
+    local Scoring = require("src.scoring")
+    local run = Run.new(5) -- dev run: hole 1 is the course, stretches of 2 from hole 2
+    run.par = 4
+    run:holeWon(4, Scoring.result(4, 4))
+    local c = run.biomeChoice
+    assertTrue(c and #c.options == 2 and c.options[1] ~= c.options[2], "a choice after hole 1")
+    assertTrue(c.options[1] ~= "course" and c.options[2] ~= "course", "the course again")
+    assertTrue(run:nextTheme() == c.options[1], "the first until chosen")
+    assertTrue(run:chooseBiome(2) and run:nextTheme() == c.options[2], "chose the second")
+    for _, o in ipairs(run.shop) do if o.goodFor then assertTrue(o.goodFor == c.options[2], "the shop restocked") end end
+    -- the next hole is built in it, and so is the one after (same stretch)
+    run:choose(1)
+    local opts = run:placeOptions()
+    run:place(#opts)
+    assertTrue(run.hole == 2 and run:themeFor(2) == c.options[2] and run:themeFor(3) == c.options[2], "the stretch")
+    local data = run:buildHole()
+    assertTrue(data.theme == c.options[2], "built in " .. tostring(data.theme))
+    -- in the middle of a stretch: no choice
+    run.state = "playing"
+    run:holeWon(4, Scoring.result(4, 4))
+    assertTrue(run.biomeChoice == nil, "a choice mid-stretch")
+end)
+
 return tests

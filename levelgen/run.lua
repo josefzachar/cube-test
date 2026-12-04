@@ -252,6 +252,7 @@ end
 function Run:buildHole()
     local p = Run.holeParams(self.seed, self.hole, self.mode)
     p.avoidRooms = self.lastRooms -- (the last hole's rooms come up less)
+    p.theme = self:themeFor(self.hole) -- (the biome chosen for this stretch)
     local r = Generator.generate(p)
     self.lastRooms = {}
     for _, room in ipairs(r.rooms or {}) do self.lastRooms[room.name] = true end
@@ -351,8 +352,57 @@ function Run:holeWon(shots, score)
     else
         self.state = "reward"
         self.offers = self:makeOffers()
+        self:offerBiomes()
         self.shop = self:makeShop()
     end
+end
+
+-- Biomes: holes go in stretches (Run.HOLES_PER_BIOME) from `themeFrom` on;
+-- before that the lessons / the first holes (the sunken course)
+function Run:themeFrom() return self.mode == "story" and #LESSONS + 1 or 2 end
+function Run:actOf(i)
+    local from = self:themeFrom()
+    if i < from then return -1 end
+    return math.floor((i - from) / Run.HOLES_PER_BIOME)
+end
+
+-- The theme of hole i: the biome chosen for its stretch, else the run's own
+function Run:themeFor(i)
+    local act = self:actOf(i)
+    if self.biomes and self.biomes[act] then return self.biomes[act] end
+    return Run.holeParams(self.seed, i, self.mode).theme
+end
+
+-- Before a new stretch: a choice of two biomes for it (the run's own and
+-- another one, never the one just played); the first one until chosen
+function Run:offerBiomes()
+    self.biomeChoice = nil
+    local nextHole = self.hole + 1
+    local act = self:actOf(nextHole)
+    if nextHole > self.holes or act < 0 or act == self:actOf(self.hole) then return end
+    local Themes = require("levelgen.themes")
+    local current = self:themeFor(self.hole)
+    local a = Run.holeParams(self.seed, nextHole, self.mode).theme
+    if a == current then a = nil end
+    local pool = {}
+    for _, t in ipairs(Themes.LIST) do if t ~= current and t ~= a then pool[#pool + 1] = t end end
+    local rng = love.math.newRandomGenerator(self.seed * 71 + nextHole)
+    if not a then a = table.remove(pool, rng:random(1, #pool)) end
+    local b = pool[rng:random(1, #pool)]
+    self.biomeChoice = { act = act, options = { a, b }, chosen = 1 }
+    self.biomes = self.biomes or {}
+    self.biomes[act] = a
+end
+
+-- Pick biome k (1 / 2) of the choice; the shop restocks for it (if nothing
+-- was bought there yet)
+function Run:chooseBiome(k)
+    local c = self.biomeChoice
+    if not (c and c.options[k]) or self.state == "playing" then return false end
+    c.chosen = k
+    self.biomes[c.act] = c.options[k]
+    if not self.shopBought then self.shop = self:makeShop() end
+    return true
 end
 
 -- What helps in a biome: the shop offers it more often (marked "good for ...")
@@ -369,7 +419,7 @@ Run.SHOP_FAVOURS = {
 -- The theme of the next hole (what the shop prepares for)
 function Run:nextTheme()
     if self.hole >= self.holes then return nil end
-    return Run.holeParams(self.seed, self.hole + 1, self.mode).theme
+    return self:themeFor(self.hole + 1)
 end
 
 -- The shop's offers: others than the free ones, each with a price; things
@@ -456,6 +506,7 @@ end
 
 local function nextHole(self)
     self.hole = self.hole + 1
+    self.shopBought = nil
     self.offers, self.pending = nil, nil
     self.state = "playing"
 end
@@ -515,6 +566,7 @@ function Run:place(i)
             self.slots[opt.slot] = opt.spec
             self.coins = self.coins - self.pending.price
             table.remove(self.shop, self.buying)
+            self.shopBought = true
         end
         self.buying, self.pending, self.state = nil, nil, "shop"
         return true

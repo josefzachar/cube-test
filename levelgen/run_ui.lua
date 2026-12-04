@@ -84,6 +84,10 @@ end
 local function rerollRect() return { x = vw() / 2 - 340, y = top() + 470, w = 216, h = 48 } end
 local function shopRect() return { x = vw() / 2 - 108, y = top() + 470, w = 216, h = 48 } end
 local function fuseRect() return { x = vw() / 2 + 124, y = top() + 470, w = 216, h = 48 } end
+-- the choice of the next biome (before a new stretch of holes)
+local function biomeRects()
+    return { { x = vw() / 2 - 340, y = top() + 548, w = 330, h = 48 }, { x = vw() / 2 + 10, y = top() + 548, w = 330, h = 48 } }
+end
 
 -- "YOUR BALLS": one box per slot (the cards are dropped on them)
 local function slotBoxes()
@@ -1002,7 +1006,30 @@ function Run:draw()
             love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
             love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 6, fr.w, "center")
             love.graphics.setColor(0.7, 0.7, 0.75, okF and 1 or 0.5)
-            love.graphics.printf(okF and "one ball from both: frees a slot" or why, fr.x, fr.y + 26, fr.w, "center")
+            love.graphics.printf(okF and "two balls into one" or why, fr.x, fr.y + 26, fr.w, "center")
+            if self.biomeChoice then -- which way next: two biomes
+                local Themes = require("levelgen.themes")
+                local Backdrop = require("src.backdrop")
+                love.graphics.setColor(1, 0.85, 0.2, 1)
+                love.graphics.printf("THE NEXT " .. Run.HOLES_PER_BIOME .. " HOLES - WHICH WAY DOWN?  (B)", 0, y0 + 526, sw, "center")
+                for k, r in ipairs(biomeRects()) do
+                    local t = self.biomeChoice.options[k]
+                    local chosen = self.biomeChoice.chosen == k
+                    local th = Backdrop.THEMES[t]
+                    local c = th and th.crystals[1] or { 0.8, 0.8, 0.8 }
+                    drawButton(r, nil, c, chosen or inside(r, u.mx, u.my), true)
+                    if chosen then
+                        love.graphics.setColor(c[1], c[2], c[3], 1)
+                        love.graphics.setLineWidth(3)
+                        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+                        love.graphics.setLineWidth(1)
+                    end
+                    love.graphics.setColor(1, 1, 1, chosen and 1 or 0.75)
+                    love.graphics.printf((chosen and "> " or "") .. (Themes.TITLE[t] or t), r.x + 14, r.y + 6, r.w - 20, "left")
+                    love.graphics.setColor(0.75, 0.75, 0.8, chosen and 1 or 0.7)
+                    love.graphics.printf(Themes.BLURB[t] or "", r.x + 14, r.y + 26, r.w - 20, "left")
+                end
+            end
             if u.fused then -- the fused ball pops in its box
                 local r = slotBoxes()[1]
                 local a = 1 - clamp01(u.fused.t / 0.4)
@@ -1107,6 +1134,11 @@ function Run:pressed(x, y)
                 local cx, cy = center(r)
                 grab(u, "offer", i, x, y, cx, cy, 1, 0.6)
                 return true
+            end
+        end
+        if self.biomeChoice then
+            for k, r in ipairs(biomeRects()) do
+                if inside(r, x, y) then self:chooseBiome(k); return true end
             end
         end
         if inside(rerollRect(), x, y) then self:reroll() end
@@ -1242,6 +1274,7 @@ function Run:key(key)
         if key == "r" then self:reroll() end
         if key == "f" then self:startFuse() end
         if key == "s" then self:openShop() end
+        if key == "b" and self.biomeChoice then self:chooseBiome(3 - self.biomeChoice.chosen) end
         return true
     elseif self.state == "shop" then
         local i = tonumber(key)
