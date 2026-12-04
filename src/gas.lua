@@ -20,6 +20,7 @@ local HOT = { [T.FIRE] = true, [T.LAVA] = true }
 function Gas.ignite(level, x, y)
     if level:getCellType(x, y) ~= T.GAS then return false end
     require("src.fire").createFire(level, x, y)
+    level:wakeRect(x - 3, y - 3, x + 3, y + 3) -- (the gas around catches next)
     if math.random() < Gas.POP_CHANCE then
         require("src.balls.props").smallBlast(level, (x + 0.5) * CellTypes.SIZE, (y + 0.5) * CellTypes.SIZE)
     end
@@ -31,9 +32,9 @@ local function empty(level, x, y) return level:getCellType(x, y) == T.EMPTY end
 
 function Gas.update(cell, dt, level)
     local x, y = cell.x, cell.y
-    -- next to fire or lava: it burns
-    for dy = -1, 1 do
-        for dx = -1, 1 do
+    -- near fire or lava (2 cells: the flame jumps small gaps in the cloud): it burns
+    for dy = -2, 2 do
+        for dx = -2, 2 do
             if HOT[level:getCellType(x + dx, y + dy)] then return Gas.ignite(level, x, y) end
         end
     end
@@ -54,7 +55,11 @@ function Gas.update(cell, dt, level)
         if y > 0 and empty(level, x - d, y - 1) then return move(x - d, y - 1) end
         if math.random() < 0.3 and empty(level, x + d, y) then return move(x + d, y) end
     end
-    return true -- (keep it awake: it is always a little restless)
+    -- it didn't move this time: stay awake while it still could rise
+    if y > 0 and (empty(level, x, y - 1) or empty(level, x - 1, y - 1) or empty(level, x + 1, y - 1)) then
+        level:wakeRect(x, y, x, y)
+    end
+    return false
 end
 
 -- Vents: { {x, y} } cells in the bog floor that bubble gas

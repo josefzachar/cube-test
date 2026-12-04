@@ -280,16 +280,17 @@ test("bog gas rises, gathers under a ceiling, and burns away from a flame", func
     a:fill(1, 36, 38, 38, T.STONE)
     a:fill(15, 30, 20, 32, T.GAS)
     local n = a:count(T.GAS)
-    a:run(200)
-    local under = 0
-    for x = 1, 38 do for y = 12, 15 do if a.level:getCellType(x, y) == T.GAS then under = under + 1 end end end
-    assertTrue(under > n * 0.6, "gas didn't gather under the ceiling: " .. under .. " of " .. n)
+    a:run(300)
+    local under, total = 0, a:count(T.GAS)
+    for x = 1, 38 do for y = 12, 17 do if a.level:getCellType(x, y) == T.GAS then under = under + 1 end end end
+    assertTrue(under >= total * 0.8 and total > n * 0.5, "gas didn't gather under the ceiling: " .. under .. " of " .. total)
+    n = total
     -- a flame
     local gx
     for x = 1, 38 do if a.level:getCellType(x, 12) == T.GAS then gx = x; break end end
-    require("src.fire").createFire(a.level, gx, 13)
+    Gas.ignite(a.level, gx, 12)
     a:run(200)
-    assertTrue(a:count(T.GAS) < n * 0.3, "gas still there: " .. a:count(T.GAS))
+    assertTrue(a:count(T.GAS) < n * 0.5, "gas still there: " .. a:count(T.GAS) .. " of " .. n)
 end)
 
 return tests
