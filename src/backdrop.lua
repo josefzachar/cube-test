@@ -187,11 +187,12 @@ end
 -- tiles: the cave kinds with a base colour), glow from below (magma)
 local SCENES = {
     surface = {
-        sky = { { 0.36, 0.55, 0.85 }, { 0.75, 0.85, 0.95 } },
+        -- in half light: a dim evening sky, dark mountains
+        sky = { { 0.12, 0.17, 0.3 }, { 0.32, 0.38, 0.5 } },
         strips = {
-            { kind = "mountains", f = 0.08, px = 10, col = { 0.45, 0.52, 0.66 }, lift = 120, snow = { 0.9, 0.93, 0.98 } },
-            { kind = "hills", f = 0.2, px = 8, col = { 0.2, 0.36, 0.3 }, lift = 60 },
-            { kind = "forest", f = 0.38, px = 6, col = { 0.08, 0.17, 0.12 }, lift = 0 },
+            { kind = "mountains", f = 0.08, px = 10, col = { 0.17, 0.2, 0.28 }, lift = 120 },
+            { kind = "hills", f = 0.2, px = 8, col = { 0.09, 0.15, 0.14 }, lift = 60 },
+            { kind = "forest", f = 0.38, px = 6, col = { 0.04, 0.08, 0.06 }, lift = 0 },
         },
     },
     dusk = {
