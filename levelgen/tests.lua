@@ -340,6 +340,34 @@ test("rooms: modifiers change plain rooms and keep the way through; holes vary t
     assertTrue(n >= 3, "ways down used: " .. n)
 end)
 
+test("rooms: the fork has two ways through, each one enough on its own", function()
+    for seed = 1, 8 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        local room = Rooms.fork(love.math.newRandomGenerator(seed))
+        local g = room.grid
+        local a = { x = 1, y = room.entry.y - 1 }
+        local b = { x = g.w - 2, y = room.exit.y - 1 }
+        local mid = math.floor(g.w / 2)
+        local function wall(y0, y1)
+            local cells = {}
+            for y = y0, y1 do cells[#cells + 1] = y * g.w + mid + 1 end
+            return cells
+        end
+        local function blocked(cells, fn)
+            local saved = {}
+            for _, i in ipairs(cells) do saved[i] = g.cells[i]; g.cells[i] = T.STONE end
+            local ok = fn()
+            for i, t in pairs(saved) do g.cells[i] = t end
+            return ok
+        end
+        local high = wall(1, room.highRoad.y + 3)
+        local low = wall(room.highRoad.y + 4, g.h - 2)
+        assertTrue(blocked(high, function() return connected(g, a, b) end), "seed " .. seed .. ": the low road alone doesn't go through")
+        assertTrue(blocked(low, function() return connected(g, a, b) end), "seed " .. seed .. ": the high road alone doesn't go through")
+        assertTrue(not blocked(high, function() return blocked(low, function() return connected(g, a, b) end) end), "seed " .. seed .. ": a third way?")
+    end
+end)
+
 test("rooms: every start variant has a tee standing on rock and a way to the exit", function()
     for _, variant in ipairs(Rooms.START_VARIANTS) do
         for seed = 1, 6 do

@@ -521,6 +521,51 @@ function Rooms.chasm(rng)
     return room
 end
 
+-- Two ways through: from the entry hall a lob onto a ledge takes the high
+-- road (short, over a lava pool, coins above it); rolling on takes the low
+-- road (long, winding down and back up). Both come out in the exit hall.
+function Rooms.fork(rng)
+    local h = math.floor(Rooms.H * 1.6)
+    local room = newRoom("fork", rng:random(62, 74), h)
+    room.w = math.floor(room.w * Rooms.widthScale + 0.5)
+    room.grid = Grid.new(room.w, h, T.STONE)
+    local g, w = room.grid, room.w
+    local e = math.floor(h / 2) + 3          -- entry and exit floor
+    local u = e - 13                         -- the high road's floor
+    local l = e + math.floor(h * 0.22)       -- the low road's lowest floor
+    room.entry, room.exit = { y = e, open = OPEN }, { y = e, open = OPEN }
+    room.highRoad, room.lowRoad = { y = u }, { y = l }
+    local function air(x0, y0, x1, y1)
+        for y = math.max(1, y0), math.min(h - 2, y1) do
+            for x = math.max(0, x0), math.min(w - 1, x1) do g:set(x, y, T.EMPTY) end
+        end
+    end
+    local hall = rng:random(17, 20)
+    -- openings and halls: tall enough to lob up to the high road
+    air(0, e - OPEN, 2, e - 1)
+    air(w - 3, e - OPEN, w - 1, e - 1)
+    air(3, u - OPEN - 2, hall, e - 1)
+    air(w - hall - 1, u - OPEN - 2, w - 4, e - 1)
+    -- the high road: a straight tunnel from ledge to ledge
+    air(hall + 1, u - OPEN, w - hall - 2, u - 1)
+    -- a lava pool in its floor, stone lined, coins over it
+    local p0 = math.floor(w / 2) - rng:random(3, 5)
+    local p1 = p0 + rng:random(6, 9)
+    fillRect(room, p0 - 1, u, p1 + 1, u + 3, T.STONE, true)
+    fillRect(room, p0, u, p1, u + 2, T.LAVA, true)
+    for k = 0, 2 do room.coins[#room.coins + 1] = { x = p0 + math.floor((p1 - p0) * (k + 0.5) / 3), y = u - 5 } end
+    -- the low road: down from the entry hall, winding, back up to the exit hall
+    local fb = bumps(rng, 2)
+    local a, b = hall - 2, w - hall + 1
+    for x = a, b do
+        local t = (x - a) / (b - a)
+        local dip = math.sin(t * math.pi)
+        local floor = math.floor(e + (l - e) * dip + fb(x) * dip + 0.5)
+        air(x, floor - OPEN, x, floor - 1)
+    end
+    return room
+end
+
 -------------------------------------------------------------------------
 -- Modifiers: a twist on any plain room, so the same room comes up in more
 -- than one shape (levelgen/course.lua applies them)
@@ -921,6 +966,7 @@ Rooms.PLAIN = {
     { name = "lake", build = Rooms.lake, weight = 3 },
     { name = "siphon", build = Rooms.siphon, weight = 1.5 },
     { name = "chasm", build = Rooms.chasm, weight = 2 },
+    { name = "fork", build = Rooms.fork, weight = 2 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
