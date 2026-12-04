@@ -24,7 +24,6 @@ local Params = require("levelgen.params")
 local Export = require("levelgen.export")
 local Loadout = require("src.loadout")
 local Props = require("src.balls.props")
-local BallIcon = require("src.balls.icon")
 
 local Run = {}
 Run.__index = Run
@@ -245,10 +244,10 @@ function Run:choose(i)
     return true
 end
 
--- Where the pending body / property can go: list of
+-- Where the pending body / property (or offer o) can go: list of
 -- {kind = "add" | "new" | "replace" | "skip", slot, spec, label}
-function Run:placeOptions()
-    local o = self.pending
+function Run:placeOptions(o)
+    o = o or self.pending
     if not o then return {} end
     local list = {}
     local new = o.kind == "body" and { body = o.id, props = {} } or Loadout.withProp({ body = "standard", props = {} }, o.id)
@@ -412,7 +411,7 @@ end
 -- Called every frame after the game's update
 function Run:update()
     local Game = require("src.game")
-    if self.state ~= "playing" or not Game.ball then return end
+    if self.state ~= "playing" or not Game.ball or (self.ui and self.ui.outro) then return end
     -- coins picked up in this hole. A level reset puts them back: only
     -- coins beyond what this hole already paid count.
     local gold = Game.coinsCollected or 0
@@ -427,355 +426,7 @@ function Run:update()
     self.shotsTaken = Game.attempts
 end
 
-local fonts = {}
-local function font(size)
-    if not fonts[size] then fonts[size] = love.graphics.newFont("fonts/pixel_font.ttf", size) end
-    return fonts[size]
-end
-
--- Screen layout of the overlays (reward / place / fuse), from the top:
--- title, result line, your balls, then the offers or the options
-local function top() return math.max(10, love.graphics.getHeight() / 2 - 300) end
-
--- Card rectangles of the reward screen
-local function cardRects()
-    local sw = love.graphics.getWidth()
-    local w = math.min(300, (sw - 80) / 3)
-    local h = 230
-    local x0 = (sw - (3 * w + 40)) / 2
-    local y = top() + 220
-    local rects = {}
-    for i = 1, 3 do rects[i] = { x = x0 + (i - 1) * (w + 20), y = y, w = w, h = h } end
-    return rects
-end
-
-local function rerollRect()
-    local sw = love.graphics.getWidth()
-    return { x = sw / 2 - 270, y = top() + 470, w = 260, h = 48 }
-end
-
-local function fuseRect()
-    local sw = love.graphics.getWidth()
-    return { x = sw / 2 + 10, y = top() + 470, w = 260, h = 48 }
-end
-
--- Rows of the place / fuse screens, one under the other
-local function listRects(n)
-    local sw = love.graphics.getWidth()
-    local w = math.min(680, sw - 40)
-    local rects = {}
-    for i = 1, n do rects[i] = { x = (sw - w) / 2, y = top() + 222 + (i - 1) * 72, w = w, h = 64 } end
-    return rects
-end
-
--- The ball buttons while playing a hole (bottom left)
-local function slotRects(n)
-    local _, sh = love.graphics.getDimensions()
-    local rects = {}
-    for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
-    return rects
-end
-
-local function inside(r, x, y) return x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
-
-local function drawButton(r, label, col, hot, enabled, textX)
-    if enabled == nil then enabled = true end
-    love.graphics.setColor(hot and enabled and 0.24 or 0.13, hot and enabled and 0.24 or 0.13, hot and enabled and 0.32 or 0.18, 0.95)
-    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-    col = col or { 1, 1, 1 }
-    local a = enabled and 1 or 0.4
-    love.graphics.setColor(col[1], col[2], col[3], a)
-    love.graphics.rectangle("fill", r.x, r.y, 6, r.h, 6, 6)
-    love.graphics.setLineWidth(hot and enabled and 2 or 1)
-    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-    love.graphics.setLineWidth(1)
-    if label then
-        love.graphics.setColor(1, 1, 1, a)
-        local tx = textX or (r.x + 14)
-        love.graphics.printf(label, tx, r.y + (r.h - love.graphics.getFont():getHeight()) / 2, r.x + r.w - tx - 8, "left")
-    end
-end
-
--- Your balls, as text (tests, the console)
-function Run:slotsText()
-    local parts = {}
-    for i = 1, Loadout.SLOTS do
-        parts[#parts + 1] = i .. ": " .. (self.slots[i] and Loadout.name(self.slots[i]) or "(empty)")
-    end
-    return "YOUR BALLS   " .. table.concat(parts, "     ")
-end
-
--- Your balls, drawn: one box per slot with the ball and its name
-function Run:drawSlots(y)
-    local sw = love.graphics.getWidth()
-    local w, gap = 300, 20
-    local x0 = (sw - (Loadout.SLOTS * w + (Loadout.SLOTS - 1) * gap)) / 2
-    love.graphics.setFont(font(16))
-    love.graphics.setColor(0.7, 0.7, 0.75, 1)
-    love.graphics.printf("YOUR BALLS", 0, y, sw, "center")
-    y = y + 22
-    for i = 1, Loadout.SLOTS do
-        local spec = self.slots[i]
-        local r = { x = x0 + (i - 1) * (w + gap), y = y, w = w, h = 64 }
-        love.graphics.setColor(0.12, 0.12, 0.17, 0.95)
-        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-        love.graphics.setColor(0.35, 0.35, 0.45, 1)
-        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-        if spec then
-            BallIcon.draw(spec, r.x + 40, r.y + 32, 2)
-            love.graphics.setColor(1, 1, 1, 1)
-            local f = love.graphics.getFont()
-            local _, lines = f:getWrap(Loadout.name(spec), r.w - 104)
-            local ty = r.y + (r.h - #lines * f:getHeight()) / 2
-            love.graphics.print(i .. ".", r.x + 76, ty)
-            love.graphics.printf(Loadout.name(spec), r.x + 96, ty, r.w - 104, "left")
-        else
-            love.graphics.setColor(0.4, 0.4, 0.45, 1)
-            love.graphics.rectangle("line", r.x + 20, r.y + 12, 40, 40)
-            love.graphics.print(i .. ".  (empty)", r.x + 76, r.y + 22)
-        end
-    end
-end
-
--- A row of ball icons and signs ("->", "+") from (x, cy); returns the end x
-local function drawIcons(icons, x, cy, scale)
-    for _, ic in ipairs(icons or {}) do
-        if type(ic) == "string" then
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            local f = love.graphics.getFont()
-            love.graphics.print(ic, x, cy - f:getHeight() / 2)
-            x = x + f:getWidth(ic) + 14
-        else
-            BallIcon.draw(ic.spec, x + 10 * scale, cy, scale, { alpha = ic.dim and 0.45 or nil })
-            x = x + 20 * scale + 18
-        end
-    end
-    return x
-end
-
--- Ball bar while playing: the slots (and a chest's ball), click or 1/2/3
-local function drawSlotBar()
-    local Game = require("src.game")
-    local list = Loadout.gameBalls(Game)
-    if not list then return end
-    local mx, my = love.mouse.getPosition()
-    love.graphics.setFont(font(16))
-    for i, r in ipairs(slotRects(#list)) do
-        local item = list[i]
-        local sel = Game.session.slot == item.index
-        drawButton(r, nil, Loadout.color(item.spec), sel or inside(r, mx, my), true)
-        BallIcon.draw(item.spec, r.x + 36, r.y + r.h / 2, 1.6)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.print(tostring(i), r.x + 12, r.y + 4)
-        local label = Loadout.name(item.spec) .. (item.index == "chest" and "  (this hole)" or "")
-        local f = love.graphics.getFont()
-        local _, lines = f:getWrap(label, r.w - 74)
-        love.graphics.printf(label, r.x + 66, r.y + (r.h - #lines * f:getHeight()) / 2, r.w - 74, "left")
-        if sel then
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.setLineWidth(3)
-            love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-            love.graphics.setLineWidth(1)
-        end
-    end
-end
-
--- An offer card: the ball it gives you (a property is shown on a plain ball)
-local function drawCard(r, i, o, hot)
-    local t, text, col = Run.describe(o)
-    love.graphics.setColor(hot and 0.22 or 0.12, hot and 0.22 or 0.12, hot and 0.3 or 0.18, 1)
-    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
-    love.graphics.setColor(col[1], col[2], col[3], 1)
-    love.graphics.rectangle("fill", r.x, r.y, r.w, 8, 8, 8)
-    love.graphics.setLineWidth(hot and 3 or 1)
-    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
-    love.graphics.setLineWidth(1)
-    -- the ball on a little backdrop
-    local cx, cy = r.x + r.w / 2, r.y + 62
-    love.graphics.setColor(0.06, 0.06, 0.09, 1)
-    love.graphics.rectangle("fill", cx - 60, cy - 46, 120, 92, 6, 6)
-    local spec = o.kind == "body" and { body = o.id, props = {} } or { body = "standard", props = { o.id } }
-    BallIcon.draw(spec, cx, cy, hot and 3.4 or 3)
-    love.graphics.setFont(font(16))
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.printf(i .. ".  " .. t, r.x + 12, r.y + 120, r.w - 24, "center")
-    love.graphics.setColor(0.8, 0.8, 0.86, 1)
-    love.graphics.printf(text, r.x + 14, r.y + 150, r.w - 28, "center")
-end
-
-function Run:draw()
-    local Game = require("src.game")
-    local sw, sh = love.graphics.getDimensions()
-    love.graphics.push()
-    love.graphics.origin()
-    local prev = love.graphics.getFont()
-
-    -- run status line (under the shots counter)
-    love.graphics.setFont(font(16))
-    love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 34, 420, 24)
-    love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.print(string.format("RUN  hole %d/%d   par %d   coins %d    S: skip",
-        self.hole, self.holes, self.par or 0, self.coins), 6, 38)
-
-    if self.state == "playing" then drawSlotBar() end
-
-    if self.state ~= "playing" then
-        local y0 = top()
-        love.graphics.setColor(0, 0, 0, 0.82)
-        love.graphics.rectangle("fill", 0, 0, sw, sh)
-        love.graphics.setFont(font(28))
-        local title, sub
-        local l = self.last
-        local screens = self.state == "reward" or self.state == "place" or self.state == "fuse"
-        if screens then
-            title = string.format("HOLE %d CLEARED", self.hole)
-            sub = string.format("%d shots%s%s   +%d coins for the hole%s   (%d coins)", l.shots, l.par and ("  (par " .. l.par .. ")") or "",
-                l.term and ("  " .. l.term) or "", l.coins,
-                (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "", self.coins)
-        else
-            title = "RUN COMPLETE!"
-            sub = string.format("all %d holes - %d coins.  N: new run", self.holes, self.coins)
-        end
-        love.graphics.setColor(1, 0.85, 0.2, 1)
-        love.graphics.printf(title, 0, screens and y0 or sh / 2 - 60, sw, "center")
-        love.graphics.setFont(font(16))
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(sub, 20, (screens and y0 or sh / 2 - 60) + 40, sw - 40, "center")
-        if screens then self:drawSlots(y0 + 74) end
-
-        if self.state == "reward" then
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf("PICK ONE  (click or 1/2/3)", 0, y0 + 192, sw, "center")
-            local mx, my = love.mouse.getPosition()
-            for i, r in ipairs(cardRects()) do
-                local o = self.offers[i]
-                if o then drawCard(r, i, o, inside(r, mx, my)) end
-            end
-            local rr = rerollRect()
-            local can = self.coins >= Run.REROLL_COST
-            drawButton(rr, nil, { 1, 0.85, 0.2 }, can and inside(rr, mx, my), can)
-            love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
-            love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 6, rr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, can and 1 or 0.5)
-            love.graphics.printf("three new offers", rr.x, rr.y + 26, rr.w, "center")
-            local fr = fuseRect()
-            local okF, why = self:canFuse()
-            drawButton(fr, nil, { 1, 0.85, 0.2 }, okF and inside(fr, mx, my), okF)
-            love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
-            love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 6, fr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, okF and 1 or 0.5)
-            love.graphics.printf(okF and "one ball from both: frees a slot" or why, fr.x, fr.y + 26, fr.w, "center")
-        elseif self.state == "place" or self.state == "fuse" then
-            local opts, head
-            if self.state == "place" then
-                local t = Run.describe(self.pending)
-                opts, head = self:placeOptions(), "WHERE DOES IT GO?   " .. t
-            else
-                opts, head = self:fuseOptions(), string.format("FUSE YOUR BALLS (%d coins): KEEP WHICH BODY?", Loadout.FUSE_COST)
-            end
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf(head .. "   (click or 1-" .. #opts .. ", Esc/Backspace: back)", 20, y0 + 192, sw - 40, "center")
-            local mx, my = love.mouse.getPosition()
-            for i, r in ipairs(listRects(#opts)) do
-                local o = opts[i]
-                local enabled = o.spec ~= nil or o.kind == "skip" or o.short == "BACK"
-                drawButton(r, nil, o.spec and Loadout.color(o.spec) or { 0.5, 0.5, 0.55 }, inside(r, mx, my), enabled)
-                love.graphics.setColor(1, 1, 1, enabled and 1 or 0.5)
-                love.graphics.print(tostring(i), r.x + 16, r.y + r.h / 2 - 9)
-                local x = drawIcons(o.icons, r.x + 40, r.y + r.h / 2, 2)
-                if not o.icons then x = r.x + 40 end
-                love.graphics.setColor(1, 1, 1, enabled and 1 or 0.5)
-                local second = o.spec and Loadout.name(o.spec) or o.why
-                love.graphics.printf(o.short or o.label, x + 6, r.y + (second and 12 or r.h / 2 - 9), r.x + r.w - x - 14, "left")
-                if second then
-                    love.graphics.setColor(0.75, 0.75, 0.8, enabled and 1 or 0.6)
-                    love.graphics.printf(second, x + 6, r.y + 34, r.x + r.w - x - 14, "left")
-                end
-            end
-        end
-    end
-    love.graphics.setFont(prev)
-    love.graphics.pop()
-end
-
--- Input while an overlay is shown. Returns true if it was handled.
-function Run:pressed(x, y)
-    if self.state == "reward" then
-        for i, r in ipairs(cardRects()) do
-            if inside(r, x, y) then
-                if self:choose(i) and self.state == "playing" then self:startHole() end
-                return true
-            end
-        end
-        if inside(rerollRect(), x, y) then self:reroll() end
-        if inside(fuseRect(), x, y) then self:startFuse() end
-        return true
-    elseif self.state == "place" or self.state == "fuse" then
-        local n = self.state == "place" and #self:placeOptions() or #self:fuseOptions()
-        for i, r in ipairs(listRects(n)) do
-            if inside(r, x, y) then self:pickListed(i); return true end
-        end
-        return true
-    elseif self.state == "playing" then
-        -- the ball bar
-        local Game = require("src.game")
-        local list = Loadout.gameBalls(Game)
-        if list then
-            for i, r in ipairs(slotRects(#list)) do
-                if inside(r, x, y) then
-                    Loadout.selectSlot(Game, list[i].index)
-                    return true
-                end
-            end
-        end
-        return false
-    end
-    return true
-end
-
--- Option i of the place / fuse screen
-function Run:pickListed(i)
-    if self.state == "place" then
-        if self:place(i) then self:startHole() end
-    elseif self.state == "fuse" then
-        local opt = self:fuseOptions()[i]
-        if opt and (opt.spec or opt.label == "BACK") then self:fuse(i) end
-    end
-end
-
-function Run:key(key)
-    if self.state == "playing" and key == "s" then
-        self:skip()
-        return true
-    end
-    if self.state == "playing" then
-        local i = tonumber(key)
-        local Game = require("src.game")
-        local list = Loadout.gameBalls(Game)
-        if i and list and list[i] then
-            Loadout.selectSlot(Game, list[i].index)
-            return true
-        end
-        return false
-    end
-    if self.state == "reward" then
-        local i = tonumber(key)
-        if i and self:choose(i) and self.state == "playing" then self:startHole() end
-        if key == "r" then self:reroll() end
-        if key == "f" then self:startFuse() end
-        return true
-    elseif self.state == "place" or self.state == "fuse" then
-        local i = tonumber(key)
-        if i then self:pickListed(i) end
-        if key == "backspace" then self:back() end
-        return true
-    elseif self.state == "complete" then
-        if key == "n" then Run.start(os.time()) end
-        return true
-    end
-    return false
-end
+require("levelgen.run_ui")(Run) -- the screens: drawing, animations, input
 
 -- Start a run inside the game (main.lua `--run`). Wraps the love callbacks so
 -- the run's screens are drawn on top and take the input while shown.
@@ -787,9 +438,12 @@ function Run.start(seed, opts)
     if not first then return end
     local update, draw = love.update, love.draw
     local mousepressed, touchpressed, keypressed = love.mousepressed, love.touchpressed, love.keypressed
+    local mousereleased, touchreleased = love.mousereleased, love.touchreleased
+    local mousemoved, touchmoved = love.mousemoved, love.touchmoved
     function love.update(dt)
         if update then update(dt) end
         if active() then
+            current:animate(dt)
             local Game = require("src.game")
             if Game.currentMode == Game.MODES.PLAY then
                 if Game.run ~= current then current:levelReset() end -- (a level reset clears it)
@@ -813,6 +467,22 @@ function Run.start(seed, opts)
         if active() and current.state ~= "playing" then current:pressed(x, y); return end
         if active() and current:pressed(x, y) then return end -- (the ball bar)
         if touchpressed then touchpressed(id, x, y, ...) end
+    end
+    function love.mousereleased(x, y, button, istouch, presses)
+        if active() and button == 1 and not istouch and current:released(x, y) then return end
+        if mousereleased then mousereleased(x, y, button, istouch, presses) end
+    end
+    function love.touchreleased(id, x, y, ...)
+        if active() and current:released(x, y) then return end
+        if touchreleased then touchreleased(id, x, y, ...) end
+    end
+    function love.mousemoved(x, y, ...)
+        if active() then current:moved(x, y) end
+        if mousemoved then mousemoved(x, y, ...) end
+    end
+    function love.touchmoved(id, x, y, ...)
+        if active() then current:moved(x, y, true) end
+        if touchmoved then touchmoved(id, x, y, ...) end
     end
     function love.keypressed(key, ...)
         if active() then

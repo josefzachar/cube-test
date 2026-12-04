@@ -1,0 +1,1065 @@
+-- levelgen/run_ui.lua - The run's screens over the game, animated:
+--
+-- * after a hole: the hole's coins fly into the coin counter, three offer
+--   cards are dealt in. Drag a card onto one of your balls to put it there
+--   (the ball shows what it would become), or click it to choose where
+-- * where it goes: the card above your balls as big panels; hover one to
+--   see the result, click it or drop the card on it
+-- * fusion: the two ways to fuse as panels
+-- * a choice lands with a burst, a pop of the new ball and a short pause
+-- * while playing: the ball bar and the coin counter (picked-up coins fly
+--   into it, src/coins.lua)
+--
+-- Only looks and input: the run's logic is levelgen/run.lua (Run:choose,
+-- Run:place, Run:fuse ...). Installed into Run by run.lua.
+
+local Loadout = require("src.loadout")
+local Props = require("src.balls.props")
+local BallIcon = require("src.balls.icon")
+local Coins = require("src.coins")
+
+return function(Run)
+
+local fonts = {}
+local function font(size)
+    if not fonts[size] then fonts[size] = love.graphics.newFont("fonts/pixel_font.ttf", size) end
+    return fonts[size]
+end
+
+---------------------------------------------------------------------------
+-- Easing
+---------------------------------------------------------------------------
+
+local function clamp01(x) return x < 0 and 0 or (x > 1 and 1 or x) end
+local function outCubic(t) return 1 - (1 - t) ^ 3 end
+local function outBack(t)
+    local c1 = 1.70158
+    return 1 + (c1 + 1) * (t - 1) ^ 3 + c1 * (t - 1) ^ 2
+end
+local function outElastic(t)
+    if t <= 0 then return 0 elseif t >= 1 then return 1 end
+    return 2 ^ (-10 * t) * math.sin((t * 10 - 0.75) * (2 * math.pi / 3)) + 1
+end
+-- move a toward b, fast at first (frame-rate independent)
+local function approach(a, b, rate, dt) return a + (b - a) * (1 - math.exp(-rate * dt)) end
+-- a pop: grows from small to 1 with a wobble, over 0.5 s since `since`
+local function pop(since) return 0.55 + 0.45 * outElastic(clamp01(since / 0.55)) end
+
+---------------------------------------------------------------------------
+-- Layout (top() = the top of the screens; they are ~600 px high)
+---------------------------------------------------------------------------
+
+local function top() return math.max(10, love.graphics.getHeight() / 2 - 300) end
+local function inside(r, x, y) return r and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
+local function center(r) return r.x + r.w / 2, r.y + r.h / 2 end
+
+-- The offer cards
+local function cardRects()
+    local sw = love.graphics.getWidth()
+    local w = math.min(300, (sw - 80) / 3)
+    local h = 230
+    local x0 = (sw - (3 * w + 40)) / 2
+    local rects = {}
+    for i = 1, 3 do rects[i] = { x = x0 + (i - 1) * (w + 20), y = top() + 220, w = w, h = h } end
+    return rects
+end
+
+local function rerollRect() return { x = love.graphics.getWidth() / 2 - 270, y = top() + 470, w = 260, h = 48 } end
+local function fuseRect() return { x = love.graphics.getWidth() / 2 + 10, y = top() + 470, w = 260, h = 48 } end
+
+-- "YOUR BALLS": one box per slot (the cards are dropped on them)
+local function slotBoxes()
+    local sw = love.graphics.getWidth()
+    local gap = 20
+    local w = math.min(300, (sw - 40 - gap) / Loadout.SLOTS)
+    local x0 = (sw - (Loadout.SLOTS * w + (Loadout.SLOTS - 1) * gap)) / 2
+    local rects = {}
+    for i = 1, Loadout.SLOTS do rects[i] = { x = x0 + (i - 1) * (w + gap), y = top() + 96, w = w, h = 64 } end
+    return rects
+end
+
+-- The big panels of the place / fuse screens
+local function panelRects(n)
+    local sw = love.graphics.getWidth()
+    local gap = 24
+    local w = math.min(300, (sw - 40 - (n - 1) * gap) / n)
+    local x0 = (sw - (n * w + (n - 1) * gap)) / 2
+    local rects = {}
+    for i = 1, n do rects[i] = { x = x0 + (i - 1) * (w + gap), y = top() + 262, w = w, h = 214 } end
+    return rects
+end
+local function altRect(p) return { x = p.x + 12, y = p.y + p.h - 42, w = p.w - 24, h = 32 } end
+-- LEAVE IT / BACK under the panels
+local function leaveRect() return { x = love.graphics.getWidth() / 2 - 230, y = top() + 494, w = 220, h = 44 } end
+local function backRect() return { x = love.graphics.getWidth() / 2 + 10, y = top() + 494, w = 220, h = 44 } end
+
+-- The chosen card on the place screen: centre and scale
+local CARD_SMALL = 0.62
+local function pendingCard()
+    local r = cardRects()[1]
+    return love.graphics.getWidth() / 2, top() + 98 + r.h * CARD_SMALL / 2, CARD_SMALL
+end
+
+-- The coin counter of the screens (top right)
+local function coinBadge() return { x = love.graphics.getWidth() - 196, y = 14, w = 180, h = 46 } end
+
+-- The ball buttons while playing a hole (bottom left)
+local function slotBarRects(n)
+    local _, sh = love.graphics.getDimensions()
+    local rects = {}
+    for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
+    return rects
+end
+
+---------------------------------------------------------------------------
+-- What goes where
+---------------------------------------------------------------------------
+
+local TAGS = {
+    add = { "+ ADD", { 0.45, 1, 0.5 } },
+    new = { "NEW BALL", { 0.5, 0.8, 1 } },
+    replace = { "SWAP", { 1, 0.45, 0.4 } },
+}
+
+-- Per slot: the option of putting the offer there (main) and, when that is
+-- adding a property, throwing the ball away instead (alt); indices into
+-- placeOptions. Also the index of "leave it".
+local function slotTargets(self, offer)
+    local opts = self:placeOptions(offer)
+    local t, skip = {}, nil
+    for i = 1, Loadout.SLOTS do t[i] = {} end
+    for k, o in ipairs(opts) do
+        if o.slot and t[o.slot] then
+            if t[o.slot].main then t[o.slot].alt = k else t[o.slot].main = k end
+        elseif o.kind == "skip" then
+            skip = k
+        end
+    end
+    return t, opts, skip
+end
+
+local function offerSpec(o)
+    return o.kind == "body" and { body = o.id, props = {} } or { body = "standard", props = { o.id } }
+end
+
+---------------------------------------------------------------------------
+-- Effects: particles, floating texts
+---------------------------------------------------------------------------
+
+local GOLD = { 1, 0.85, 0.2 }
+
+local function ui(self)
+    if not self.ui then
+        self.ui = { t = 0, since = 0, deal = 0, cards = {}, hp = {}, particles = {}, floats = {}, flyers = {},
+                    coinShown = self.coins, lastCoins = self.coins, coinPulse = 10 }
+    end
+    return self.ui
+end
+
+local function burst(u, x, y, col, n, speed)
+    for k = 1, n do
+        local a = math.random() * math.pi * 2
+        local s = (0.3 + math.random() * 0.7) * (speed or 260)
+        local c = math.random() < 0.3 and GOLD or col
+        u.particles[#u.particles + 1] = { x = x, y = y, vx = math.cos(a) * s, vy = math.sin(a) * s - 80,
+            t = 0, life = 0.5 + math.random() * 0.5, col = c, size = math.random(2, 4) * 2 }
+    end
+end
+
+local function float(u, text, x, y, col)
+    u.floats[#u.floats + 1] = { text = text, x = x, y = y, t = 0, col = col }
+end
+
+-- Coins flying from (x, y) into the counter: `total` coins in up to 12 flyers
+local function coinRain(u, total, x, y)
+    local n = math.min(12, total)
+    for k = 1, n do
+        local v = math.floor(total / n) + ((k <= total % n) and 1 or 0)
+        u.flyers[#u.flyers + 1] = { x = x + (math.random() - 0.5) * 160, y = y + (math.random() - 0.5) * 20,
+                                    t = -0.35 - k * 0.07, v = v }
+    end
+end
+
+local FLY = 0.55
+
+---------------------------------------------------------------------------
+-- Per frame
+---------------------------------------------------------------------------
+
+local function enter(self, u, from, to)
+    u.since = 0
+    if to == "reward" and from == "playing" then
+        -- the hole's coins fly into the counter
+        local got = self.last and self.last.coins or 0
+        u.coinShown = self.coins - got
+        u.lastCoins = self.coins
+        local sw = love.graphics.getWidth()
+        coinRain(u, got, sw / 2, top() + 48)
+        burst(u, sw / 2, top() + 16, GOLD, 26, 300)
+    elseif to == "complete" then
+        local sw, sh = love.graphics.getDimensions()
+        for k = 1, 5 do
+            burst(u, sw * k / 6, sh / 2 - 80, ({ { 1, 0.4, 0.4 }, { 0.4, 1, 0.5 }, { 0.5, 0.7, 1 }, GOLD, { 1, 0.5, 1 } })[k], 24, 380)
+        end
+    end
+end
+
+-- Where the pointer is over: {slot, alt} of the place panels / slot boxes
+local function hotTarget(self, u)
+    local x, y = u.mx, u.my
+    if self.state == "reward" and u.drag then
+        for i, r in ipairs(slotBoxes()) do if inside(r, x, y) then return { slot = i } end end
+    elseif self.state == "place" then
+        for i, r in ipairs(panelRects(Loadout.SLOTS)) do
+            if inside(r, x, y) then
+                local targets = slotTargets(self)
+                if targets[i].alt and inside(altRect(r), x, y) and not u.drag then return { slot = i, alt = true } end
+                return { slot = i }
+            end
+        end
+    elseif self.state == "fuse" then
+        for i, r in ipairs(panelRects(2)) do if inside(r, x, y) then return { slot = i } end end
+    end
+end
+
+local function finishOutro(self)
+    local u = ui(self)
+    u.outro = nil
+    self:startHole()
+end
+
+function Run:animate(dt)
+    local u = ui(self)
+    u.t = u.t + dt
+    if not u.touch and love.mouse then u.mx, u.my = love.mouse.getPosition() end
+    u.mx, u.my = u.mx or 0, u.my or 0
+
+    if self.state ~= u.screen and not u.outro then
+        enter(self, u, u.screen, self.state)
+        u.screen = self.state
+    end
+    u.since = u.since + dt
+    if self.offers ~= u.offers then -- new offers (a new screen or a reroll): deal them
+        u.offers, u.deal, u.cards = self.offers, 0, {}
+    end
+    u.deal = u.deal + dt
+
+    -- coins: spent ones go at once (with a "-n"), won ones fly in
+    if self.coins < u.lastCoins then
+        local b = coinBadge()
+        float(u, "-" .. (u.lastCoins - self.coins), b.x + b.w / 2, b.y + b.h + 6, { 1, 0.45, 0.4 })
+        u.coinShown = u.coinShown - (u.lastCoins - self.coins)
+    end
+    u.lastCoins = self.coins
+    for i = #u.flyers, 1, -1 do
+        local f = u.flyers[i]
+        f.t = f.t + dt
+        if f.t >= FLY then
+            table.remove(u.flyers, i)
+            u.coinShown = u.coinShown + f.v
+            u.coinPulse = 0
+        end
+    end
+    if #u.flyers == 0 then u.coinShown = self.coins end
+    u.coinPulse = u.coinPulse + dt
+
+    -- the dragged card
+    local d = u.drag
+    if d then
+        if (u.mx - d.x0) ^ 2 + (u.my - d.y0) ^ 2 > 64 then d.moved = true end
+        d.vx = approach(d.vx, (u.mx - (d.px or u.mx)) / math.max(dt, 1e-3), 12, dt)
+        d.px = u.mx
+        d.scale = approach(d.scale, d.moved and (u.hot and 0.3 or d.target) or d.scale, 14, dt) -- (small over a ball: it shows the result)
+    end
+    for i = 1, 3 do
+        local c = u.cards[i] or { hover = 0, bx = 0, by = 0 }
+        u.cards[i] = c
+        local hot = self.state == "reward" and not u.drag and inside(cardRects()[i], u.mx, u.my)
+        c.hover = approach(c.hover, hot and 1 or 0, 14, dt)
+        c.bx, c.by = approach(c.bx, 0, 10, dt), approach(c.by, 0, 10, dt)
+    end
+
+    -- hover on the panels / boxes (and when it changed: for the pop)
+    local hot = hotTarget(self, u)
+    local key = hot and (hot.slot .. (hot.alt and "a" or "")) or nil
+    if key ~= u.hotKey then u.hotKey, u.hotSince = key, 0 end
+    u.hot = hot
+    u.hotSince = (u.hotSince or 0) + dt
+    for i = 1, Loadout.SLOTS do u.hp[i] = approach(u.hp[i] or 0, (hot and hot.slot == i) and 1 or 0, 12, dt) end
+
+    -- effects
+    for i = #u.particles, 1, -1 do
+        local p = u.particles[i]
+        p.t = p.t + dt
+        p.vy = p.vy + 500 * dt
+        p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+        if p.t >= p.life then table.remove(u.particles, i) end
+    end
+    for i = #u.floats, 1, -1 do
+        local f = u.floats[i]
+        f.t = f.t + dt
+        if f.t >= 1.1 then table.remove(u.floats, i) end
+    end
+    if u.fly then u.fly.t = u.fly.t + dt; if u.fly.t > 0.35 then u.fly = nil end end
+    if u.fused then u.fused.t = u.fused.t + dt; if u.fused.t > 0.9 then u.fused = nil end end
+
+    -- a choice landing
+    local o = u.outro
+    if o then
+        o.t = o.t + dt
+        if not o.hit and o.t >= o.hitAt then
+            o.hit = true
+            local x, y = center(o.rect)
+            burst(u, x, y, Loadout.color(o.spec), 40, 320)
+            local b = TAGS[o.kind]
+            float(u, o.text, x, o.rect.y - 4, b and b[2] or GOLD)
+        end
+        if o.t >= o.dur then finishOutro(self) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Actions with their animations
+---------------------------------------------------------------------------
+
+-- Option k of the place screen: put it there, then the landing
+function Run:commitPlace(k, from)
+    local u = ui(self)
+    local opt = self:placeOptions()[k]
+    local offer = self.pending
+    local old, hole = opt and opt.slot and self.slots[opt.slot], self.hole
+    if not opt or not self:place(k) then return false end
+    if not opt.spec then self:startHole(); return true end -- left it
+    local rect
+    if from and from.small then
+        rect = slotBoxes()[opt.slot]
+    else
+        rect = panelRects(Loadout.SLOTS)[opt.slot]
+    end
+    local fx, fy, fs = pendingCard()
+    from = from or { x = fx, y = fy, s = fs }
+    local text = opt.kind == "add" and ("+ " .. string.upper(Props.byId[offer.id].name))
+        or opt.kind == "new" and "NEW BALL!" or "SWAPPED!"
+    u.outro = { t = 0, hitAt = 0.26, dur = 1.15, slot = opt.slot, kind = opt.kind, spec = opt.spec, offer = offer,
+                small = from.small, rect = rect, from = from, text = text, old = old, hole = hole }
+    u.drag = nil
+    return true
+end
+
+-- Offer i: off to the place screen, the card flying there
+local function chooseOffer(self, i, from)
+    local u = ui(self)
+    if self:choose(i) then
+        local r = cardRects()[i]
+        local x, y = center(r)
+        u.fly = { t = 0, x = from and from.x or x, y = from and from.y or y, s = from and from.s or 1 }
+        return true
+    end
+end
+
+local function pickFuse(self, k)
+    local opt = self:fuseOptions()[k]
+    if not opt then return end
+    if opt.spec then
+        if self:fuse(k) then
+            local u = ui(self)
+            u.fused = { t = 0 }
+            local x, y = center(slotBoxes()[1])
+            burst(u, x, y, Loadout.color(self.slots[1]), 40, 320)
+            float(u, "FUSED!", x, y - 40, GOLD)
+        end
+    elseif opt.short == "BACK" then
+        self:fuse(k)
+    end
+end
+
+-- Option i of the place / fuse screen (keys)
+function Run:pickListed(i)
+    if self.state == "place" then
+        self:commitPlace(i)
+    elseif self.state == "fuse" then
+        pickFuse(self, i)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Drawing
+---------------------------------------------------------------------------
+
+local function drawButton(r, label, col, hot, enabled, textX)
+    if enabled == nil then enabled = true end
+    love.graphics.setColor(hot and enabled and 0.24 or 0.13, hot and enabled and 0.24 or 0.13, hot and enabled and 0.32 or 0.18, 0.95)
+    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+    col = col or { 1, 1, 1 }
+    local a = enabled and 1 or 0.4
+    love.graphics.setColor(col[1], col[2], col[3], a)
+    love.graphics.rectangle("fill", r.x, r.y, 6, r.h, 6, 6)
+    love.graphics.setLineWidth(hot and enabled and 2 or 1)
+    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+    love.graphics.setLineWidth(1)
+    if label then
+        love.graphics.setColor(1, 1, 1, a)
+        local tx = textX or (r.x + 14)
+        love.graphics.printf(label, tx, r.y + (r.h - love.graphics.getFont():getHeight()) / 2, r.x + r.w - tx - 8, "left")
+    end
+end
+
+-- Text centred in a width, wrapped; returns its height
+local function centredText(text, x, y, w)
+    local f = love.graphics.getFont()
+    local _, lines = f:getWrap(text, w)
+    love.graphics.printf(text, x, y, w, "center")
+    return #lines * f:getHeight()
+end
+
+local function drawTag(kind, x, y, alpha)
+    local tag = TAGS[kind]
+    if not tag then return end
+    local f = love.graphics.getFont()
+    local w = f:getWidth(tag[1]) + 14
+    love.graphics.setColor(tag[2][1] * 0.3, tag[2][2] * 0.3, tag[2][3] * 0.3, 0.95 * (alpha or 1))
+    love.graphics.rectangle("fill", x - w, y, w, 22, 4, 4)
+    love.graphics.setColor(tag[2][1], tag[2][2], tag[2][3], alpha or 1)
+    love.graphics.rectangle("line", x - w, y, w, 22, 4, 4)
+    love.graphics.print(tag[1], x - w + 7, y + 3)
+end
+
+-- Your balls, as text (tests, the console)
+function Run:slotsText()
+    local parts = {}
+    for i = 1, Loadout.SLOTS do
+        parts[#parts + 1] = i .. ": " .. (self.slots[i] and Loadout.name(self.slots[i]) or "(empty)")
+    end
+    return "YOUR BALLS   " .. table.concat(parts, "     ")
+end
+
+-- "YOUR BALLS" boxes. While a card is dragged, the balls it can go on glow
+-- and the one under it shows what it would become.
+local function drawSlotBoxes(self, u, opts)
+    opts = opts or {}
+    local sw = love.graphics.getWidth()
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(0.7, 0.7, 0.75, 1)
+    love.graphics.printf(opts.dragging and "DROP IT ON A BALL" or "YOUR BALLS", 0, top() + 74, sw, "center")
+    local targets = opts.offer and slotTargets(self, opts.offer)
+    local pulse = 0.5 + 0.5 * math.sin(u.t * 7)
+    for i, r in ipairs(slotBoxes()) do
+        local spec = self.slots[i]
+        local opt = targets and targets[i].main and self:placeOptions(opts.offer)[targets[i].main]
+        local hot = opt and u.hot and u.hot.slot == i
+        love.graphics.setColor(hot and 0.2 or 0.12, hot and 0.2 or 0.12, hot and 0.28 or 0.17, 0.95)
+        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+        if opt then
+            local c = TAGS[opt.kind][2]
+            love.graphics.setColor(c[1], c[2], c[3], hot and 1 or 0.35 + 0.45 * pulse)
+            love.graphics.setLineWidth(hot and 3 or 2)
+        else
+            love.graphics.setColor(0.35, 0.35, 0.45, 1)
+        end
+        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+        love.graphics.setLineWidth(1)
+
+        local show, scale = spec, 2
+        if hot then show, scale = opt.spec, 2 * pop(u.hotSince) end
+        if opts.popSlot == i then show, scale = opts.popSpec, 2 * opts.popScale end
+        local f = love.graphics.getFont()
+        if show then
+            BallIcon.draw(show, r.x + 40, r.y + 32, scale)
+            love.graphics.setColor(1, 1, 1, 1)
+            local name = Loadout.name(show)
+            local _, lines = f:getWrap(name, r.w - 104)
+            local ty = r.y + (r.h - #lines * f:getHeight()) / 2
+            love.graphics.print(i .. ".", r.x + 76, ty)
+            love.graphics.printf(name, r.x + 96, ty, r.w - 104, "left")
+        else
+            love.graphics.setColor(0.4, 0.4, 0.45, 1)
+            love.graphics.rectangle("line", r.x + 20, r.y + 12, 40, 40)
+            love.graphics.print(i .. ".  (empty)", r.x + 76, r.y + 22)
+        end
+        if opt then drawTag(opt.kind, r.x + r.w - 6, r.y - 11, hot and 1 or 0.7) end
+    end
+end
+
+-- A ball icon with a sign before it ("->", "+")
+local function sign(s, x, cy, alpha)
+    love.graphics.setColor(1, 0.85, 0.2, alpha or 1)
+    local f = love.graphics.getFont()
+    love.graphics.print(s, x - f:getWidth(s) / 2, cy - f:getHeight() / 2)
+end
+
+-- An offer card at (0, 0, w, h)
+local function drawCard(w, h, i, o, hot, t)
+    local title, text, col = Run.describe(o)
+    -- glow behind a hovered card
+    if hot > 0.01 then
+        love.graphics.setColor(col[1], col[2], col[3], 0.25 * hot)
+        love.graphics.rectangle("fill", -8, -8, w + 16, h + 16, 12, 12)
+    end
+    local b = 0.12 + 0.1 * hot
+    love.graphics.setColor(b, b, b + 0.06 + 0.02 * hot, 1)
+    love.graphics.rectangle("fill", 0, 0, w, h, 8, 8)
+    love.graphics.setColor(col[1], col[2], col[3], 1)
+    love.graphics.rectangle("fill", 0, 0, w, 8, 8, 8)
+    love.graphics.setLineWidth(1 + 2 * hot)
+    love.graphics.rectangle("line", 0, 0, w, h, 8, 8)
+    love.graphics.setLineWidth(1)
+    -- the ball on a little backdrop (a property is shown on a plain ball)
+    local cx, cy = w / 2, 62 - 4 * hot + math.sin(t * 5 + i) * 2 * hot
+    love.graphics.setColor(0.06, 0.06, 0.09, 1)
+    love.graphics.rectangle("fill", w / 2 - 60, 16, 120, 92, 6, 6)
+    BallIcon.draw(offerSpec(o), cx, cy, 3 + 0.4 * hot)
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.printf(i .. ".  " .. title, 12, 120, w - 24, "center")
+    love.graphics.setColor(0.8, 0.8, 0.86, 1)
+    love.graphics.printf(text, 14, 150, w - 28, "center")
+end
+
+-- A card centred on (cx, cy), scaled and turned
+local function drawCardAt(i, o, hot, t, cx, cy, scale, rot)
+    local r = cardRects()[1]
+    love.graphics.push()
+    love.graphics.translate(cx, cy)
+    love.graphics.rotate(rot or 0)
+    love.graphics.scale(scale)
+    love.graphics.translate(-r.w / 2, -r.h / 2)
+    drawCard(r.w, r.h, i, o, hot, t)
+    love.graphics.pop()
+end
+
+local function drawCards(self, u)
+    local rects = cardRects()
+    for i, r in ipairs(rects) do
+        local o = self.offers and self.offers[i]
+        local c = u.cards[i]
+        if o and c and not (u.drag and u.drag.i == i and u.drag.kind == "offer") then
+            -- dealt in one after another: up from below, turning upright
+            local p = clamp01((u.deal - 0.12 * (i - 1) - (u.since < 0.6 and 0.25 or 0)) / 0.5)
+            if p > 0 then
+                local e = outBack(p)
+                local cx, cy = center(r)
+                cx, cy = cx + c.bx, cy + c.by + (1 - e) * 320 - 10 * c.hover
+                drawCardAt(i, o, c.hover, u.t, cx, cy, (0.85 + 0.15 * e) * (1 + 0.04 * c.hover), (1 - e) * (i - 2) * 0.35)
+            end
+        end
+    end
+    -- the dragged card on top, leaning with the motion
+    local d = u.drag
+    if d and d.kind == "offer" and self.offers[d.i] then
+        local cx, cy = u.mx - d.ox * d.scale, u.my - d.oy * d.scale
+        local rot = math.max(-0.3, math.min(0.3, d.vx * 0.0012))
+        drawCardAt(d.i, self.offers[d.i], 1, u.t, cx, cy, d.scale, rot)
+    end
+end
+
+-- A big panel of the place screen: your ball i, and on hover what it becomes
+local function drawPlacePanel(self, u, i, r, targets, opts)
+    local spec = self.slots[i]
+    local t = targets[i]
+    local hot = u.hot and u.hot.slot == i
+    local k = hot and (u.hot.alt and t.alt or t.main) or t.main
+    local opt = k and opts[k]
+    local hp = u.hp[i] or 0
+    local enabled = t.main ~= nil
+    local pulse = 0.5 + 0.5 * math.sin(u.t * 5 + i)
+
+    local b = 0.11 + 0.08 * hp
+    love.graphics.setColor(b, b, b + 0.06, 0.97)
+    love.graphics.rectangle("fill", r.x, r.y - 6 * hp, r.w, r.h, 8, 8)
+    local ry = r.y - 6 * hp
+    local c = opt and TAGS[opt.kind][2] or { 0.4, 0.4, 0.45 }
+    love.graphics.setColor(c[1], c[2], c[3], enabled and (0.4 + 0.3 * pulse + 0.3 * hp) or 0.3)
+    love.graphics.setLineWidth(1 + 2 * hp)
+    love.graphics.rectangle("line", r.x, ry, r.w, r.h, 8, 8)
+    love.graphics.setLineWidth(1)
+
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(0.75, 0.75, 0.8, 1)
+    love.graphics.print((t.main and (t.main .. ".  ") or "") .. "BALL " .. i, r.x + 12, ry + 10)
+    if opt then drawTag(opt.kind, r.x + r.w - 10, ry + 8, enabled and (0.6 + 0.4 * hp) or 0.4) end
+
+    -- the ball: alone, or (hovered) slid aside with what it becomes next to it
+    local cx, cy = r.x + r.w / 2, ry + 92
+    local cur = spec
+    if hot and opt then
+        local q = outCubic(hp)
+        if cur then
+            BallIcon.draw(cur, cx - 62 * q, cy, 3 - 1 * q, { alpha = opt.kind == "replace" and 0.45 or nil, still = true })
+        end
+        sign("->", cx - 8, cy, q)
+        BallIcon.draw(opt.spec, cx + 52 * q, cy, 3.2 * pop(u.hotSince))
+    elseif cur then
+        BallIcon.draw(cur, cx, cy + math.sin(u.t * 3 + i) * 2 * (enabled and 1 or 0), 3)
+    else
+        love.graphics.setColor(0.4, 0.4, 0.5, 0.6 + 0.4 * pulse)
+        love.graphics.rectangle("line", cx - 30, cy - 30, 60, 60, 4, 4)
+        love.graphics.printf("EMPTY", r.x, cy - 9, r.w, "center")
+    end
+
+    -- name: what it becomes (hovered) or what it is
+    love.graphics.setColor(1, 1, 1, enabled and 1 or 0.5)
+    local name = (hot and opt and opt.spec) and Loadout.name(opt.spec) or (cur and Loadout.name(cur) or "")
+    centredText(name, r.x + 10, ry + 140, r.w - 20)
+    if not enabled then
+        love.graphics.setColor(0.7, 0.5, 0.5, 1)
+        centredText("can't take it", r.x + 10, ry + 166, r.w - 20)
+    end
+    if t.alt then
+        local ar = altRect({ x = r.x, y = ry, w = r.w, h = r.h })
+        local ah = hot and u.hot.alt
+        drawButton(ar, t.alt .. ".  OR THROW IT AWAY", TAGS.replace[2], ah, true)
+    end
+end
+
+-- A panel of the fusion screen: keep the body of ball k
+local function drawFusePanel(self, u, k, r, o)
+    local hp = u.hp[k] or 0
+    local hot = u.hot and u.hot.slot == k
+    local ry = r.y - 6 * hp
+    local b = 0.11 + 0.08 * hp
+    love.graphics.setColor(b, b, b + 0.06, 0.97)
+    love.graphics.rectangle("fill", r.x, ry, r.w, r.h, 8, 8)
+    love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], o.spec and (0.4 + 0.6 * hp) or 0.25)
+    love.graphics.setLineWidth(1 + 2 * hp)
+    love.graphics.rectangle("line", r.x, ry, r.w, r.h, 8, 8)
+    love.graphics.setLineWidth(1)
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(1, 1, 1, o.spec and 1 or 0.5)
+    centredText(k .. ".  " .. o.short, r.x + 10, ry + 10, r.w - 20)
+    -- the two balls come together into one
+    local cx, cy = r.x + r.w / 2, ry + 100
+    local q = outCubic(hp)
+    local keep, other = self.slots[o.keep], self.slots[3 - o.keep]
+    if o.spec and q > 0.05 then
+        BallIcon.draw(keep, cx - 70 + 20 * q, cy, 2, { still = true })
+        BallIcon.draw(other, cx - 10 - 40 * q, cy, 2 * (1 - 0.6 * q), { still = true })
+        sign("->", cx + 26, cy, q)
+        BallIcon.draw(o.spec, cx + 74, cy, 2.6 * (hot and pop(u.hotSince) or 1))
+    else
+        BallIcon.draw(keep, cx - 70, cy, 2)
+        sign("+", cx - 35, cy)
+        BallIcon.draw(other, cx, cy, 1.6)
+        if o.spec then
+            sign("->", cx + 34, cy)
+            BallIcon.draw(o.spec, cx + 76, cy, 2.2)
+        end
+    end
+    love.graphics.setColor(o.spec and 1 or 0.8, o.spec and 1 or 0.5, o.spec and 1 or 0.5, 1)
+    centredText(o.spec and Loadout.name(o.spec) or (o.why or ""), r.x + 10, ry + 150, r.w - 20)
+end
+
+local function drawCoinBadge(u, value)
+    local r = coinBadge()
+    local p = clamp01(u.coinPulse / 0.25)
+    local s = 1 + 0.25 * (1 - p)
+    love.graphics.setColor(0.1, 0.1, 0.14, 0.95)
+    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
+    love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 0.5 + 0.5 * (1 - p))
+    love.graphics.setLineWidth(1 + 2 * (1 - p))
+    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
+    love.graphics.setLineWidth(1)
+    Coins.drawIcon(r.x + 28, r.y + r.h / 2, 4 * s, 0)
+    love.graphics.setFont(font(28))
+    love.graphics.setColor(1, 1 - 0.15 * p, 0.6 - 0.4 * p, 1)
+    love.graphics.push()
+    love.graphics.translate(r.x + 56, r.y + r.h / 2)
+    love.graphics.scale(s)
+    love.graphics.print(tostring(math.floor(value + 0.5)), 0, -15)
+    love.graphics.pop()
+end
+
+local function drawEffects(u)
+    local b = coinBadge()
+    local tx, ty = b.x + 28, b.y + b.h / 2
+    for i, f in ipairs(u.flyers) do
+        if f.t >= 0 then
+            local p = clamp01(f.t / FLY)
+            p = p * p
+            local cx, cy = f.x + (tx - f.x) * 0.3, math.max(20, math.min(f.y, ty) - 40)
+            local q = 1 - p
+            Coins.drawIcon(math.floor(q * q * f.x + 2 * q * p * cx + p * p * tx),
+                           math.floor(q * q * f.y + 2 * q * p * cy + p * p * ty), 4 - p, i)
+        elseif f.t > -0.35 then -- popping out first
+            Coins.drawIcon(math.floor(f.x), math.floor(f.y), 4 * outBack(clamp01((f.t + 0.35) / 0.35)), i)
+        end
+    end
+    for _, p in ipairs(u.particles) do
+        love.graphics.setColor(p.col[1], p.col[2], p.col[3], 1 - p.t / p.life)
+        love.graphics.rectangle("fill", math.floor(p.x), math.floor(p.y), p.size, p.size)
+    end
+    love.graphics.setFont(font(28))
+    for _, f in ipairs(u.floats) do
+        local a = 1 - clamp01((f.t - 0.6) / 0.5)
+        local s = 0.6 + 0.4 * outBack(clamp01(f.t / 0.3))
+        local w = love.graphics.getFont():getWidth(f.text)
+        love.graphics.push()
+        love.graphics.translate(f.x, f.y - 40 * outCubic(clamp01(f.t / 1.1)))
+        love.graphics.scale(s)
+        love.graphics.setColor(0, 0, 0, 0.6 * a)
+        love.graphics.print(f.text, -w / 2 + 2, -12)
+        love.graphics.setColor(f.col[1], f.col[2], f.col[3], a)
+        love.graphics.print(f.text, -w / 2, -14)
+        love.graphics.pop()
+    end
+end
+
+-- Ball bar while playing: the slots (and a chest's ball), click or 1/2/3
+local function drawSlotBar()
+    local Game = require("src.game")
+    local list = Loadout.gameBalls(Game)
+    if not list then return end
+    local mx, my = love.mouse.getPosition()
+    love.graphics.setFont(font(16))
+    for i, r in ipairs(slotBarRects(#list)) do
+        local item = list[i]
+        local sel = Game.session.slot == item.index
+        drawButton(r, nil, Loadout.color(item.spec), sel or inside(r, mx, my), true)
+        BallIcon.draw(item.spec, r.x + 36, r.y + r.h / 2, 1.6)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.print(tostring(i), r.x + 12, r.y + 4)
+        local label = Loadout.name(item.spec) .. (item.index == "chest" and "  (this hole)" or "")
+        local f = love.graphics.getFont()
+        local _, lines = f:getWrap(label, r.w - 74)
+        love.graphics.printf(label, r.x + 66, r.y + (r.h - #lines * f:getHeight()) / 2, r.w - 74, "left")
+        if sel then
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.setLineWidth(3)
+            love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+            love.graphics.setLineWidth(1)
+        end
+    end
+end
+
+-- The status line while playing, with the coin counter the coins fly into
+local function drawStatus(self)
+    love.graphics.setFont(font(16))
+    local f = love.graphics.getFont()
+    local text = string.format("RUN  hole %d/%d   par %d", self.hole, self.holes, self.par or 0)
+    local coins = self.coins - Coins.inFlight()
+    local cx = 6 + f:getWidth(text) + 26
+    local tail = "   S: skip"
+    local w = cx + 14 + f:getWidth(tostring(coins)) + f:getWidth(tail) + 10
+    love.graphics.setColor(0, 0, 0, 0.55)
+    love.graphics.rectangle("fill", 0, 34, math.max(420, w), 24)
+    love.graphics.setColor(1, 0.85, 0.2, 1)
+    love.graphics.print(text, 6, 38)
+    local since = love.timer.getTime() - Coins.lastArrival
+    local s = since < 0.25 and 1 + 0.5 * (1 - since / 0.25) or 1
+    Coins.drawIcon(cx, 46, 3 * s, 0)
+    if since < 0.25 then love.graphics.setColor(1, 1, 0.8, 1) else love.graphics.setColor(1, 0.85, 0.2, 1) end
+    love.graphics.print(tostring(coins), cx + 14, 38)
+    love.graphics.setColor(1, 0.85, 0.2, 1)
+    love.graphics.print(tail, cx + 14 + f:getWidth(tostring(coins)), 38)
+    return cx, 46
+end
+
+local function drawHeader(self, u, y0, sw)
+    local l = self.last or {}
+    local hole = u.outro and u.outro.hole or self.hole
+    love.graphics.setFont(font(28))
+    local s = 1 + 0.25 * (1 - outBack(clamp01(u.since / 0.4)))
+    love.graphics.push()
+    love.graphics.translate(sw / 2, y0 + 14)
+    love.graphics.scale(s)
+    love.graphics.setColor(1, 0.85, 0.2, 1)
+    love.graphics.printf(string.format("HOLE %d CLEARED", hole), -sw / 2, -14, sw, "center")
+    love.graphics.pop()
+    love.graphics.setFont(font(16))
+    love.graphics.setColor(1, 1, 1, 1)
+    local sub = string.format("%d shots%s%s   +%d coins for the hole%s", l.shots or 0, l.par and ("  (par " .. l.par .. ")") or "",
+        l.term and ("  " .. l.term) or "", l.coins or 0,
+        (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "")
+    love.graphics.printf(sub, 20, y0 + 40, sw - 40, "center")
+end
+
+function Run:draw()
+    local u = ui(self)
+    local sw, sh = love.graphics.getDimensions()
+    love.graphics.push()
+    love.graphics.origin()
+    local prev = love.graphics.getFont()
+
+    local tx, ty = drawStatus(self)
+    Coins.drawFlyers(tx, ty)
+
+    local overlay = self.state ~= "playing" or u.outro
+    if self.state == "playing" and not u.outro then drawSlotBar() end
+
+    if overlay then
+        local y0 = top()
+        love.graphics.setColor(0, 0, 0, 0.82)
+        love.graphics.rectangle("fill", 0, 0, sw, sh)
+        if self.state == "complete" then
+            love.graphics.setFont(font(28))
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.printf("RUN COMPLETE!", 0, sh / 2 - 60, sw, "center")
+            love.graphics.setFont(font(16))
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.printf(string.format("all %d holes - %d coins.  N: new run", self.holes, self.coins), 20, sh / 2 - 20, sw - 40, "center")
+        else
+            drawHeader(self, u, y0, sw)
+            drawCoinBadge(u, u.coinShown)
+        end
+
+        if u.outro then
+            -- a choice landing: the card flies into the ball, then it pops
+            local o = u.outro
+            local popScale = o.hit and pop(o.t - o.hitAt) or 1
+            local popSpec = o.hit and o.spec or o.old
+            if o.small then
+                drawSlotBoxes(self, u, { popSlot = o.slot, popScale = popScale, popSpec = popSpec })
+            else
+                love.graphics.setFont(font(16))
+                for i, r in ipairs(panelRects(Loadout.SLOTS)) do
+                    local show = self.slots[i]
+                    if i == o.slot then show = o.hit and o.spec or o.old end
+                    love.graphics.setColor(0.11, 0.11, 0.17, 0.97)
+                    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
+                    local c = i == o.slot and TAGS[o.kind][2] or { 0.35, 0.35, 0.45 }
+                    love.graphics.setColor(c[1], c[2], c[3], 1)
+                    love.graphics.setLineWidth(i == o.slot and 3 or 1)
+                    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
+                    love.graphics.setLineWidth(1)
+                    if show then
+                        BallIcon.draw(show, r.x + r.w / 2, r.y + 92, 3.2 * (i == o.slot and popScale or 1))
+                        love.graphics.setColor(1, 1, 1, 1)
+                        centredText(Loadout.name(show), r.x + 10, r.y + 140, r.w - 20)
+                    end
+                end
+            end
+            if o.hit then -- a flash where it landed
+                local a = 1 - clamp01((o.t - o.hitAt) / 0.3)
+                love.graphics.setColor(1, 1, 1, 0.5 * a)
+                love.graphics.rectangle("fill", o.rect.x, o.rect.y, o.rect.w, o.rect.h, 8, 8)
+            else
+                local p = outCubic(clamp01(o.t / o.hitAt))
+                local x, y = center(o.rect)
+                drawCardAt(1, o.offer, 1, u.t, o.from.x + (x - o.from.x) * p, o.from.y + (y - o.from.y) * p,
+                    o.from.s * (1 - 0.85 * p), p * 0.6)
+            end
+        elseif self.state == "reward" then
+            local dragging = u.drag and u.drag.kind == "offer" and u.drag.moved
+            drawSlotBoxes(self, u, { offer = dragging and self.offers[u.drag.i] or nil, dragging = dragging })
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.setFont(font(16))
+            love.graphics.printf("PICK ONE: DRAG IT ONTO A BALL, OR CLICK IT  (1/2/3)", 0, y0 + 192, sw, "center")
+            local can = self.coins >= Run.REROLL_COST
+            local rr = rerollRect()
+            drawButton(rr, nil, GOLD, can and inside(rr, u.mx, u.my), can)
+            love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
+            love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 6, rr.w, "center")
+            love.graphics.setColor(0.7, 0.7, 0.75, can and 1 or 0.5)
+            love.graphics.printf("three new offers", rr.x, rr.y + 26, rr.w, "center")
+            local fr = fuseRect()
+            local okF, why = self:canFuse()
+            drawButton(fr, nil, GOLD, okF and inside(fr, u.mx, u.my), okF)
+            love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
+            love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 6, fr.w, "center")
+            love.graphics.setColor(0.7, 0.7, 0.75, okF and 1 or 0.5)
+            love.graphics.printf(okF and "one ball from both: frees a slot" or why, fr.x, fr.y + 26, fr.w, "center")
+            if u.fused then -- the fused ball pops in its box
+                local r = slotBoxes()[1]
+                local a = 1 - clamp01(u.fused.t / 0.4)
+                love.graphics.setColor(1, 1, 1, 0.5 * a)
+                love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+            end
+            drawCards(self, u)
+        elseif self.state == "place" then
+            local targets, opts, skip = slotTargets(self)
+            love.graphics.setFont(font(16))
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.printf("WHERE DOES IT GO?  Drop the card on a ball or click one.  (Esc: back)", 20, y0 + 68, sw - 40, "center")
+            for i, r in ipairs(panelRects(Loadout.SLOTS)) do drawPlacePanel(self, u, i, r, targets, opts) end
+            local lr, br = leaveRect(), backRect()
+            drawButton(lr, (skip and (skip .. ".  ") or "") .. "LEAVE IT", { 0.5, 0.5, 0.55 }, inside(lr, u.mx, u.my), true)
+            drawButton(br, "BACK TO THE OFFERS", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
+            -- the card: flown in from the offers, bobbing, or dragged
+            local cx, cy, s = pendingCard()
+            local d = u.drag
+            local rot = 0
+            if d and d.kind == "pending" then
+                cx, cy, s = u.mx - d.ox * d.scale, u.my - d.oy * d.scale, d.scale
+                rot = math.max(-0.3, math.min(0.3, d.vx * 0.0012))
+            else
+                cy = cy + math.sin(u.t * 2.5) * 3
+                if u.fly then
+                    local p = outCubic(clamp01(u.fly.t / 0.35))
+                    cx, cy = u.fly.x + (cx - u.fly.x) * p, u.fly.y + (cy - u.fly.y) * p
+                    s = u.fly.s + (s - u.fly.s) * p
+                end
+            end
+            local idx = 1
+            for i, o in ipairs(self.offers or {}) do if o == self.pending then idx = i end end
+            drawCardAt(idx, self.pending, 0, u.t, cx, cy, s, rot)
+        elseif self.state == "fuse" then
+            love.graphics.setFont(font(16))
+            drawSlotBoxes(self, u, {})
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.printf(string.format("FUSE YOUR BALLS (%d coins): KEEP WHICH BODY?   (Esc: back)", Loadout.FUSE_COST), 20, y0 + 192, sw - 40, "center")
+            local opts = self:fuseOptions()
+            for k, r in ipairs(panelRects(2)) do drawFusePanel(self, u, k, r, opts[k]) end
+            local br = backRect()
+            br.x = sw / 2 - br.w / 2
+            drawButton(br, "3.  BACK", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
+        end
+    end
+    drawEffects(u)
+    love.graphics.setFont(prev)
+    love.graphics.pop()
+end
+
+---------------------------------------------------------------------------
+-- Input
+---------------------------------------------------------------------------
+
+local function grab(u, kind, i, x, y, cx, cy, s, target)
+    u.drag = { kind = kind, i = i, x0 = x, y0 = y, ox = (x - cx) / s, oy = (y - cy) / s, scale = s, target = target,
+               moved = false, vx = 0 }
+end
+
+-- Pointer down while a screen is shown (or on the ball bar). Returns true if
+-- it was handled.
+function Run:pressed(x, y)
+    local u = ui(self)
+    u.mx, u.my = x, y
+    if u.outro then finishOutro(self); return true end -- (a click skips the landing)
+    if self.state == "reward" then
+        for i, r in ipairs(cardRects()) do
+            local p = u.deal - 0.12 * (i - 1)
+            if self.offers[i] and inside(r, x, y) and p > 0.2 then
+                local cx, cy = center(r)
+                grab(u, "offer", i, x, y, cx, cy, 1, 0.6)
+                return true
+            end
+        end
+        if inside(rerollRect(), x, y) then self:reroll() end
+        if inside(fuseRect(), x, y) then self:startFuse() end
+        return true
+    elseif self.state == "place" then
+        local cx, cy, s = pendingCard()
+        local r = cardRects()[1]
+        if inside({ x = cx - r.w * s / 2, y = cy - r.h * s / 2, w = r.w * s, h = r.h * s }, x, y) then
+            grab(u, "pending", nil, x, y, cx, cy, s, 0.55)
+            return true
+        end
+        local targets, _, skip = slotTargets(self)
+        for i, pr in ipairs(panelRects(Loadout.SLOTS)) do
+            if inside(pr, x, y) then
+                local k = (targets[i].alt and inside(altRect(pr), x, y)) and targets[i].alt or targets[i].main
+                if k then self:commitPlace(k) end
+                return true
+            end
+        end
+        if inside(leaveRect(), x, y) and skip then self:commitPlace(skip) end
+        if inside(backRect(), x, y) then self:back() end
+        return true
+    elseif self.state == "fuse" then
+        for k, pr in ipairs(panelRects(2)) do
+            if inside(pr, x, y) then pickFuse(self, k); return true end
+        end
+        local br = backRect()
+        br.x = love.graphics.getWidth() / 2 - br.w / 2
+        if inside(br, x, y) then self:back() end
+        return true
+    elseif self.state == "playing" then
+        -- the ball bar
+        local Game = require("src.game")
+        local list = Loadout.gameBalls(Game)
+        if list then
+            for i, r in ipairs(slotBarRects(#list)) do
+                if inside(r, x, y) then
+                    Loadout.selectSlot(Game, list[i].index)
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    return true
+end
+
+function Run:moved(x, y, touch)
+    local u = ui(self)
+    u.mx, u.my = x, y
+    if touch then u.touch = true end
+end
+
+-- Pointer up: a card dropped (on a ball?) or clicked
+function Run:released(x, y)
+    local u = ui(self)
+    u.mx, u.my = x, y
+    local d = u.drag
+    if not d then return false end
+    u.drag = nil
+    local from = { x = x - d.ox * d.scale, y = y - d.oy * d.scale, s = d.scale }
+    if d.kind == "offer" then
+        local offer = self.offers and self.offers[d.i]
+        if not offer then return true end
+        if not d.moved then chooseOffer(self, d.i); return true end
+        local targets = slotTargets(self, offer)
+        for i, r in ipairs(slotBoxes()) do
+            if inside(r, x, y) and targets[i].main then
+                self:choose(d.i)
+                from.small = true
+                self:commitPlace(targets[i].main, from)
+                return true
+            end
+        end
+        -- dropped elsewhere: back into its place
+        local cx, cy = center(cardRects()[d.i])
+        u.cards[d.i].bx, u.cards[d.i].by = from.x - cx, from.y - cy
+    elseif d.kind == "pending" and d.moved then
+        local targets = slotTargets(self)
+        for i, r in ipairs(panelRects(Loadout.SLOTS)) do
+            if inside(r, x, y) and targets[i].main then
+                self:commitPlace(targets[i].main, from)
+                return true
+            end
+        end
+        u.fly = { t = 0, x = from.x, y = from.y, s = from.s } -- back up
+    end
+    return true
+end
+
+function Run:key(key)
+    local u = ui(self)
+    if u.outro then
+        finishOutro(self)
+        return true
+    end
+    if self.state == "playing" and key == "s" then
+        self:skip()
+        return true
+    end
+    if self.state == "playing" then
+        local i = tonumber(key)
+        local Game = require("src.game")
+        local list = Loadout.gameBalls(Game)
+        if i and list and list[i] then
+            Loadout.selectSlot(Game, list[i].index)
+            return true
+        end
+        return false
+    end
+    if self.state == "reward" then
+        local i = tonumber(key)
+        if i then chooseOffer(self, i) end
+        if key == "r" then self:reroll() end
+        if key == "f" then self:startFuse() end
+        return true
+    elseif self.state == "place" or self.state == "fuse" then
+        local i = tonumber(key)
+        if i then self:pickListed(i) end
+        if key == "backspace" then self:back() end
+        return true
+    elseif self.state == "complete" then
+        if key == "n" then Run.start(os.time()) end
+        return true
+    end
+    return false
+end
+
+-- (exposed for the screenshot harness / tests)
+Run.uiLayout = { cardRects = cardRects, slotBoxes = slotBoxes, panelRects = panelRects, pendingCard = pendingCard }
+
+end
