@@ -560,6 +560,7 @@ function Level:draw(debug, noCull)
     -- Draw chests and coins
     for _, chest in ipairs(self.chests) do chest:draw() end
     require("src.coins").draw(self)
+    require("src.chaos").draw()
 
     -- Draw barrels
     if self.barrels then

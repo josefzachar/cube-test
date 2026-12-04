@@ -360,6 +360,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
     end
 
     -- ── Destroy cells & create flying particles ────────────────────────────
+    local destroyed = 0
     for dy = -radius, radius do
         for dx = -radius, radius do
             local cx, cy   = gridX + dx, gridY + dy
@@ -396,6 +397,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
                     local flyVy  = dirY * 700 * impact - 300 + math.random(-100, 100)
 
                     level:setCellType(cx, cy, CellTypes.TYPES.EMPTY)
+                    destroyed = destroyed + 1
                     table.insert(sandToConvert, {
                         x            = cx,
                         y            = cy,
@@ -437,6 +439,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
         end
     end
 
+    Events.emit("barrel_blast", { x = wx, y = wy, cells = destroyed }) -- (src/chaos.lua)
     return true
 end
 

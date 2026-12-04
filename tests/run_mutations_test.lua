@@ -517,4 +517,35 @@ test("run: hole 1 starts with a feature room; the menu gets its levels back afte
     Mutations.set({})
 end)
 
+test("chaos: a chain of barrels pays a bonus once it calms down, capped per level", function()
+    local Chaos = require("src.chaos")
+    local Events = require("src.events")
+    local Game = { level = {}, coinsCollected = 0 }
+    Chaos.update(0, Game)
+    Events.emit("barrel_blast", { x = 100, y = 100, cells = 80 })
+    Events.emit("barrel_blast", { x = 200, y = 100, cells = 80 })
+    Events.emit("barrel_blast", { x = 300, y = 100, cells = 120 })
+    Chaos.update(0.5, Game)
+    assertTrue(Game.coinsCollected == 0, "paid too early")
+    Chaos.update(1.0, Game)
+    -- chain x3 (4) + demolition (2) + combo (2)
+    assertTrue(Game.coinsCollected == 8, "bonus " .. Game.coinsCollected)
+    -- a single barrel with little damage: nothing
+    Events.emit("barrel_blast", { x = 100, y = 100, cells = 50 })
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == 8, "single barrel paid")
+    -- the cap
+    for _ = 1, 3 do
+        for _ = 1, 4 do Events.emit("barrel_blast", { x = 100, y = 100, cells = 10 }) end
+        Chaos.update(2, Game)
+    end
+    assertTrue(Game.coinsCollected == Chaos.CAP, "cap " .. Game.coinsCollected)
+    -- a new level starts from zero
+    Game.level = {}
+    Chaos.update(0, Game)
+    Events.emit("barrel_blast", { x = 1, y = 1, cells = 10 }); Events.emit("barrel_blast", { x = 1, y = 1, cells = 10 })
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == Chaos.CAP + 2, "new level " .. Game.coinsCollected)
+end)
+
 return tests

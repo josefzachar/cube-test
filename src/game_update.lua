@@ -245,6 +245,7 @@ function GameUpdate.update(Game, dt)
     Fire.update(dt, Game.level)
     Gold.update(dt)
     Coins.update(dt)
+    require("src.chaos").update(dt, Game)
     require("src.ambient").update(dt, Game.level)
 
     -- Chest "new ball" banner

@@ -55,7 +55,7 @@ function Lava.update(cell, dt, level)
                 -- water + lava = stone, the water boils off
                 level:setCellType(x, y, STONE)
                 require("src.fire").createSteam(level, nx, ny)
-                Events.emit("lava_cooled")
+                Events.emit("lava_cooled", { x = x, y = y, water = true })
                 return true
             elseif t == T.ICE then
                 level:setCellType(nx, ny, T.WATER)

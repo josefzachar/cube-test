@@ -74,6 +74,16 @@ function Coins.burst(x, y, value)
     Coins.flyers[#Coins.flyers + 1] = { wx = x, wy = y, t = 0, v = value or 1 }
 end
 
+-- Coins (a bonus) flying from (x, y) in the world to the counter, no sparks
+function Coins.fly(x, y, value)
+    local n = math.min(8, value)
+    for k = 1, n do
+        local v = math.floor(value / n) + ((k <= value % n) and 1 or 0)
+        Coins.flyers[#Coins.flyers + 1] = { wx = x + (math.random() - 0.5) * 40, wy = y + (math.random() - 0.5) * 20,
+                                            t = -k * 0.06, v = v }
+    end
+end
+
 -- Coins still on their way to the counter (it shows them when they land)
 function Coins.inFlight()
     local n = 0
@@ -191,7 +201,7 @@ end
 -- Screen space: the picked-up coins flying to the counter at (tx, ty)
 function Coins.drawFlyers(tx, ty)
     for i, f in ipairs(Coins.flyers) do
-        if f.sx then
+        if f.sx and f.t >= 0 then
             local hop = 0.15 -- first a little hop up, then off to the counter
             local x, y, scale
             if f.t < hop then
