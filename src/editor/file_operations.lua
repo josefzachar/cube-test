@@ -22,7 +22,8 @@ function FileOperations.validateCellType(cellType)
         cellType == CellTypes.TYPES.LAVA or
         cellType == CellTypes.TYPES.GOLD or
         cellType == CellTypes.TYPES.NUGGET or
-        cellType == CellTypes.TYPES.GLASS) then
+        cellType == CellTypes.TYPES.GLASS or
+        cellType == CellTypes.TYPES.TURF) then
         return cellType
     end
     

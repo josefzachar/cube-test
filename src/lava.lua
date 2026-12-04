@@ -26,7 +26,7 @@ Lava.SPEND_CHANCE = 0.3   -- chance that a bite turns the lava cell to stone
 Lava.GLASS_CHANCE = 0.04   -- chance per update to melt a sand neighbour into glass
 Lava.COOL_CHANCE = 0.3    -- chance that a water cell boiling off on it turns it to stone
 
-local EDIBLE = { [T.SAND] = true, [T.DIRT] = true }
+local EDIBLE = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true }
 local WATERY = { [T.WATER] = true, [T.SPRAY_WATER] = true }
 
 -- Neighbours checked for reactions: below first (lava eats downwards most)

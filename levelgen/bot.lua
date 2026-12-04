@@ -22,7 +22,7 @@ Bot.__index = Bot
 -- real route (through gaps) and only goes through terrain when it has to (gates)
 local STEP_COST = {
     [T.EMPTY] = 1, [T.WATER] = 2, [T.SPRAY_WATER] = 2, [T.WIN_HOLE] = 1,
-    [T.LAVA] = 40, [T.GOLD] = 300, [T.NUGGET] = 1, [T.SAND] = 20, [T.DIRT] = 60, [T.ICE] = 60, [T.STONE] = 300, [T.GLASS] = 150,
+    [T.LAVA] = 40, [T.GOLD] = 300, [T.NUGGET] = 1, [T.SAND] = 20, [T.DIRT] = 60, [T.ICE] = 60, [T.STONE] = 300, [T.GLASS] = 150, [T.TURF] = 60,
 }
 
 -- Dijkstra from the hole over all cells with STEP_COST (binary heap)

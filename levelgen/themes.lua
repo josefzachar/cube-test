@@ -3,6 +3,10 @@
 -- colour of the cave wall behind (src/backdrop.lua, from the level's
 -- `theme`). So holes in a row don't all look and play the same.
 --
+--   course    the sunken golf course, the first biome (and the lessons): a
+--             resort that fell into a sinkhole. Fairway turf on the floors
+--             (the ball lands dead and rolls true), old flags, golf carts to
+--             knock about, more bunkers and water hazards
 --   classic   as built
 --   desert    sandy floors (dune patches, no grass), more bunkers and hoppers
 --   ice       frozen ponds (a crust of ice on the water), icy patches on the
@@ -21,11 +25,13 @@ local T = CellTypes.TYPES
 
 local Themes = {}
 
-Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass" }
-Themes.TITLE = { classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS" }
+Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass" } -- (picked at random, deeper down)
+Themes.FIRST = "course" -- the first biome: the lessons and the first holes
+Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS" }
 
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
+    course = { bunker = 3, pond = 2.5, lake = 1.5, corridor = 1.5, cavern = 1.5, ["lava pit"] = 0.2, dam = 0.2, ["sand hopper"] = 0.3, vault = 0.5 },
     desert = { bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5 },
     ice = { pond = 3, dam = 0.4, ["lava pit"] = 0.3, ["sand hopper"] = 0.5 },
     volcanic = { ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5 },
@@ -37,7 +43,7 @@ Themes.ROOMS = {
 -- same theme (one biome), the next stretch always a different one
 function Themes.pick(seed, i, from, per)
     from, per = from or 1, per or 1
-    if i < from then return "classic" end
+    if i < from then return Themes.FIRST end
     local act = math.floor((i - from) / per)
     local rng = love.math.newRandomGenerator(seed * 31 + act * 7)
     local prev = act > 0 and Themes.pick(seed, i - per, from, per) or nil
@@ -150,6 +156,48 @@ function PASS.volcanic(grid, keep, rng, result)
         end
     end
     return { burnt = burnt, puddles = puddles }
+end
+
+-- the sunken course: fairway turf on the floors, old flags in it, golf carts
+function PASS.course(grid, keep, rng, result)
+    local w = grid.w
+    local seed = rng:random() * 100
+    local turf = 0
+    local spots = {}
+    eachFloor(grid, keep, result, function(x, y, i)
+        local t = grid.cells[i]
+        if (t == T.DIRT or t == T.STONE) and noise(x, seed) > 0.22 then
+            grid.cells[i] = T.TURF
+            if grid.cells[i + w] == T.STONE then grid.cells[i + w] = T.DIRT end -- (earth under the turf)
+            turf = turf + 1
+            spots[#spots + 1] = { x, y }
+        end
+    end)
+    -- a flat stretch of floor with air above: for a cart or a flag
+    local function flat(x, y, len, air)
+        for dx = 0, len - 1 do
+            local i = y * w + x + dx + 1
+            if x + dx >= w - 1 or grid.cells[i] ~= T.TURF then return false end
+            for dy = 1, air do if grid.cells[i - dy * w] ~= T.EMPTY then return false end end
+        end
+        return true
+    end
+    result.carts, result.flags = result.carts or {}, result.flags or {}
+    local tries = 0
+    while #result.carts < math.min(2, math.floor(#spots / 150) + 1) and tries < 60 and #spots > 0 do
+        tries = tries + 1
+        local s = spots[rng:random(1, #spots)]
+        if flat(s[1], s[2], 6, 4) then
+            result.carts[#result.carts + 1] = { x = (s[1] + 3) * 10, y = s[2] * 10 - 12 }
+        end
+    end
+    tries = 0
+    while #result.flags < math.min(4, math.floor(#spots / 60) + 1) and tries < 60 and #spots > 0 do
+        tries = tries + 1
+        local s = spots[rng:random(1, #spots)]
+        if flat(s[1], s[2], 1, 6) then result.flags[#result.flags + 1] = { x = s[1] * 10 + 3, y = s[2] * 10 } end
+    end
+    return { turf = turf, carts = #result.carts, flags = #result.flags }
 end
 
 -- the glassworks: glass crust over lava, glass under sand, glassy walls

@@ -68,9 +68,9 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- Play other sounds only if not in water
             if otherData == "sand" then
                 Sound.playCollisionSound(CellTypes.TYPES.SAND, speed)
-            elseif otherData == "dirt" then
+            elseif otherData == "dirt" or otherData == "turf" then
                 Sound.playCollisionSound(CellTypes.TYPES.DIRT, speed)
-            elseif otherData == "stone" or otherData == "gold" or otherData == "glass" then
+            elseif otherData == "stone" or otherData == "gold" or otherData == "glass" or otherData == "turf" then
                 Sound.playCollisionSound(CellTypes.TYPES.STONE, speed)
             else
                 -- Default to grass sound for empty cells or other types
@@ -201,7 +201,7 @@ function Collision.beginContact(a, b, coll, level, ball)
         
         -- Handle sticky ball sticking - only stick to material cells if it doesn't have attached sand
         if ballObject and ballObject.ballType == Balls.TYPES.STICKY and 
-           (otherData == "sand" or otherData == "dirt" or otherData == "stone" or otherData == "gold") then
+           (otherData == "sand" or otherData == "dirt" or otherData == "stone" or otherData == "gold" or otherData == "turf") then
             
             -- Special case for sand cells - attach them to the sticky ball
             if otherData == "sand" then

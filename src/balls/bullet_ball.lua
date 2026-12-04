@@ -21,6 +21,7 @@ BulletBall.HARDNESS = {
     [CellTypes.TYPES.STONE] = 1200, -- Very hard – only a max-power shot can crack it
     [CellTypes.TYPES.GOLD]  = 300,  -- Gold ore: the bullet knocks the nuggets loose
     [CellTypes.TYPES.GLASS] = 15,   -- Glass: brittle, the bullet goes right through
+    [CellTypes.TYPES.TURF]  = 40,   -- Fairway: earth with grass
 }
 
 -- Constructor

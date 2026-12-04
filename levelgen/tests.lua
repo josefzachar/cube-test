@@ -284,7 +284,7 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         for i = 1, #grid.cells do if grid.cells[i] == t then n = n + 1 end end
         return n
     end
-    for _, theme in ipairs({ "desert", "ice", "volcanic", "glass" }) do
+    for _, theme in ipairs({ "desert", "ice", "volcanic", "glass", "course" }) do
         local p = params({ archetype = "rooms", seed = 77, roomCount = 5, roomGates = 0, theme = theme })
         local r = Course.generate(p)
         assertTrue(r.theme == theme and r.themeStats, theme .. ": not applied")
@@ -293,6 +293,9 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         if theme == "ice" then assertTrue(r.themeStats.icy > 10, "ice " .. r.themeStats.icy) end
         if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
         if theme == "glass" then assertTrue(count(r.grid, T.GLASS) > 10, "glass " .. count(r.grid, T.GLASS)) end
+        if theme == "course" then
+            assertTrue(r.themeStats.turf > 30 and #r.carts >= 1 and #r.flags >= 1, "course turf " .. r.themeStats.turf .. " carts " .. #r.carts .. " flags " .. #r.flags)
+        end
     end
     -- holes go in stretches of 2 with one theme, the next stretch another
     local seen = {}

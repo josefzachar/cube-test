@@ -21,6 +21,7 @@ local DIRT        = CellTypes.TYPES.DIRT
 local ICE         = CellTypes.TYPES.ICE
 local GOLD        = CellTypes.TYPES.GOLD
 local GLASS       = CellTypes.TYPES.GLASS
+local TURF        = CellTypes.TYPES.TURF
 
 -- Side length (in cells) of a dirty-rect chunk
 local CHUNK_SIZE = 32
@@ -58,7 +59,7 @@ function Level.new(world, width, height)
     -- Cell bodies released this frame, reused by cells of the same kind that need
     -- one before being destroyed (moving a body is much cheaper than destroying +
     -- creating one). Flat lists of body, fixture, shape triples.
-    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {}, gold = {}, glass = {} }
+    self.spareBodies = { sand = {}, water = {}, stone = {}, dirt = {}, ice = {}, gold = {}, glass = {}, turf = {} }
 
     -- Per-type sparse cell sets for fast renderer iteration (avoids scanning full grid)
     -- cellsByType[type][cell] = cell
@@ -388,11 +389,11 @@ end
 -- (Like Noita, which builds collision only where rigid bodies can reach.)
 local BODY_KIND = {
     [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water",
-    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass",
+    [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf",
 }
-local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true }
+local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true, [TURF] = true }
 local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
-local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass" }
+local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf" }
 
 -- Does the cell at (x, y) of type t need a body?
 -- * cells within 12 cells of the ball (it can dig into sand / get buried)
@@ -537,7 +538,7 @@ end
 -- Count cells that currently have a physics body (debug stats only)
 function Level:countPhysicsBodies()
     local n = 0
-    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE, GOLD, GLASS}) do
+    for _, t in ipairs({SAND, WATER, SPRAY_WATER, STONE, DIRT, ICE, GOLD, GLASS, TURF}) do
         for cell in pairs(self.cellsByType[t] or {}) do
             if cell.hasPhysicsBody then n = n + 1 end
         end
@@ -551,6 +552,10 @@ function Level:draw(debug, noCull)
     -- grass and roots, behind the objects (src/foliage.lua)
     require("src.foliage").draw(self, Renderer.getBall())
     
+    -- the sunken course: old flags, golf carts (src/golfcourse.lua)
+    if self.flags then require("src.golfcourse").drawFlags(self.flags) end
+    for _, cart in ipairs(self.carts or {}) do cart:draw() end
+
     -- Draw boulders
     if self.boulders then
         for _, boulder in ipairs(self.boulders) do
@@ -746,6 +751,10 @@ function Level:clearAllCells()
         end
         self.boulders = {}
     end
+
+    -- Clear carts
+    for _, cart in ipairs(self.carts or {}) do cart:destroy() end
+    self.carts, self.flags = {}, nil
 
     -- Clear barrels
     if self.barrels then

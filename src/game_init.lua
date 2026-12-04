@@ -240,6 +240,14 @@ function GameInit.init(Game, mode, levelNumber)
             Game.level.dark = levelData.surprise == "dark" -- (src/darkness.lua)
             Game.level.depth = levelData.depth -- (how deep the run is: what shows behind, src/backdrop.lua)
             Game.level.scene = levelData.scene
+            -- the sunken course: golf carts and old flags (src/golfcourse.lua)
+            Game.level.flags = levelData.flags
+            Game.level.carts = {}
+            for _, c in ipairs(levelData.carts or {}) do
+                if c.x and c.y then
+                    table.insert(Game.level.carts, require("src.golfcourse").Cart.new(Game.world, c.x, c.y))
+                end
+            end
 
             -- Load chests
             if type(levelData.chests) == "table" then

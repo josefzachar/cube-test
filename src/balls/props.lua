@@ -269,12 +269,12 @@ end
 Props.DRILL_SPEED = 140     -- slower than this it bumps like any ball
 Props.DRILL_PER_FRAME = 8
 Props.DRILL_DRAG = 0.012    -- speed lost per cell drilled
-local DRILLED = { [T.SAND] = true, [T.DIRT] = true }
+local DRILLED = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true }
 
 -- Does the digger go through this contact (src/collision.lua preSolve)?
 function Props.drills(ball, otherData)
     if not (ball and ball.props and ball.props.digger and ball.isLaunched) then return false end
-    if otherData ~= "sand" and otherData ~= "dirt" then return false end
+    if otherData ~= "sand" and otherData ~= "dirt" and otherData ~= "turf" then return false end
     local vx, vy = ball.body:getLinearVelocity()
     return vx * vx + vy * vy > Props.DRILL_SPEED ^ 2
 end
@@ -319,7 +319,7 @@ end
 ---------------------------------------------------------------------------
 
 Props.GHOST_THICK = 5   -- the thickest wall it goes through, in cells
-local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true }
+local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true, [T.TURF] = true }
 local GHOST_DATA = { stone = true, dirt = true, ice = true, gold = true }
 
 local function solidAround(level, x, y, half)
