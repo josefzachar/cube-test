@@ -18,7 +18,8 @@ CellTypes.TYPES = {
     SPRAY_WATER = 11, -- Water sprayed by WaterBall; flows like WATER but doesn't trigger ball floating
     LAVA = 12,        -- Slow liquid that eats sand/dirt and burns the ball (src/lava.lua)
     GOLD = 13,        -- Gold ore: hard as stone, explosions break it into nuggets (src/gold.lua)
-    NUGGET = 14       -- Loose gold: falls like sand, the ball picks it up for coins
+    NUGGET = 14,      -- Loose gold: falls like sand, the ball picks it up for coins
+    GLASS = 15        -- Lava + sand: hard and smooth, but a heavy or fast ball shatters it (src/glass.lua)
 }
 
 -- Colors
@@ -37,7 +38,8 @@ CellTypes.COLORS = {
     [CellTypes.TYPES.ICE] = {0.6, 0.9, 1.0, 1.0},       -- Light cyan for ice
     [CellTypes.TYPES.LAVA] = {1.0, 0.36, 0.06, 1.0},    -- Glowing orange (the renderer makes it flicker)
     [CellTypes.TYPES.GOLD] = {0.78, 0.62, 0.22, 1.0},   -- Gold ore in the rock (the renderer makes it glint)
-    [CellTypes.TYPES.NUGGET] = {1.0, 0.84, 0.2, 1.0}    -- Bright gold
+    [CellTypes.TYPES.NUGGET] = {1.0, 0.84, 0.2, 1.0},   -- Bright gold
+    [CellTypes.TYPES.GLASS] = {0.62, 0.9, 0.86, 0.62}   -- Pale green-blue, see-through
 }
 
 -- Material properties for physics and displacement

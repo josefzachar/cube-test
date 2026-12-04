@@ -9,6 +9,9 @@
 --             floors, more ponds
 --   volcanic  burnt floors (no grass), small lava puddles in the floor, more
 --             lava rooms
+--   glass     the glassworks: lava has crusted over with glass (a bridge you
+--             can roll on - a heavy or fast ball breaks through), glass under
+--             the sand and in the walls; more lava and sand rooms
 --
 -- Designed cells (keep) are never changed; nothing changes near the tee or
 -- the hole.
@@ -18,14 +21,15 @@ local T = CellTypes.TYPES
 
 local Themes = {}
 
-Themes.LIST = { "classic", "desert", "ice", "volcanic" }
-Themes.TITLE = { classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES" }
+Themes.LIST = { "classic", "desert", "ice", "volcanic", "glass" }
+Themes.TITLE = { classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS" }
 
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
     desert = { bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5 },
     ice = { pond = 3, dam = 0.4, ["lava pit"] = 0.3, ["sand hopper"] = 0.5 },
     volcanic = { ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5 },
+    glass = { ["lava pit"] = 2.5, bunker = 2, ["sand hopper"] = 2, dam = 0.3, pond = 0.5, lake = 0.5 },
 }
 
 -- A theme for hole i of a run with this seed: holes before `from` (the
@@ -146,6 +150,32 @@ function PASS.volcanic(grid, keep, rng, result)
         end
     end
     return { burnt = burnt, puddles = puddles }
+end
+
+-- the glassworks: glass crust over lava, glass under sand, glassy walls
+function PASS.glass(grid, keep, rng, result)
+    local w = grid.w
+    local seed = rng:random() * 100
+    local crust, beds, walls = 0, 0, 0
+    for y = 1, grid.h - 2 do
+        for x = 1, w - 2 do
+            local i = y * w + x + 1
+            local t = grid.cells[i]
+            if t == T.LAVA and grid.cells[i - w] == T.EMPTY and noise(x, seed) > 0.38 then
+                grid.cells[i - w] = T.GLASS -- a crust over the lava
+                crust = crust + 1
+            elseif t == T.SAND and (grid.cells[i + w] == T.STONE or grid.cells[i + w] == T.DIRT) and not keep[i] then
+                grid.cells[i] = T.GLASS -- glass under the sand
+                beds = beds + 1
+            elseif t == T.DIRT and not keep[i] and noise(x + y * 0.7, seed + 7) > 0.62 then
+                -- glassy patches in the earth next to the open cave
+                local open = grid.cells[i - 1] == T.EMPTY or grid.cells[i + 1] == T.EMPTY
+                    or grid.cells[i - w] == T.EMPTY or grid.cells[i + w] == T.EMPTY
+                if open then grid.cells[i] = T.GLASS; walls = walls + 1 end
+            end
+        end
+    end
+    return { crust = crust, beds = beds, walls = walls }
 end
 
 -- After the rooms, decor and the underground (levelgen/course.lua)

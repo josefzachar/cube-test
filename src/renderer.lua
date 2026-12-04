@@ -49,6 +49,7 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.LAVA]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.GOLD]      = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
     spriteBatches[CellTypes.TYPES.NUGGET]    = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
+    spriteBatches[CellTypes.TYPES.GLASS]     = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -290,7 +291,8 @@ function Renderer.drawLevel(level, debug, noCull)
     local LAVA        = CellTypes.TYPES.LAVA
     local GOLD        = CellTypes.TYPES.GOLD
     local NUGGET      = CellTypes.TYPES.NUGGET
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, FIRE, SMOKE}
+    local GLASS       = CellTypes.TYPES.GLASS
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, FIRE, SMOKE}
     local steamCells = require("src.fire").steamCells or {}
     local now = love.timer.getTime()
 
@@ -321,6 +323,9 @@ function Renderer.drawLevel(level, debug, noCull)
                             batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                             visCount = visCount + 1
                             goto continue
+                        elseif cellType == GLASS then -- see-through, a diagonal shine moving across
+                            local g = math.sin(now * 1.2 + (x + y) * 0.45)
+                            v = 1 + (g > 0.9 and (g - 0.9) * 5 or 0) + ((x + 2 * y) % 7 == 0 and 0.25 or 0)
                         elseif cellType == GOLD or cellType == NUGGET then -- a glint now and then
                             local g = math.sin(now * 3 + x * 1.7 + y * 2.3)
                             if g > 0.92 then v = v + (g - 0.92) * 6 end

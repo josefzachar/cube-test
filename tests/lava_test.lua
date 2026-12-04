@@ -59,7 +59,7 @@ test("lava falls and spreads over a stone floor, more slowly than water", functi
     assertTrue(spread >= 25, "lava should spread over the floor: " .. spread)
 end)
 
-test("lava eats dirt and sand but not stone, and is used up doing it", function()
+test("lava eats dirt, melts sand into glass, not stone, and is used up doing it", function()
     local a = Arena.new(60, 50)
     a:fill(1, 20, 58, 47, T.DIRT)   -- a block of dirt
     a:fill(20, 20, 40, 47, T.STONE) -- with a stone column in it
@@ -69,7 +69,8 @@ test("lava eats dirt and sand but not stone, and is used up doing it", function(
     local dirt, stone, sand, lava = a:count(T.DIRT), a:count(T.STONE), a:count(T.SAND), a:count(T.LAVA)
     a:run(3000)
     assertTrue(a:count(T.DIRT) < dirt - 10, "dirt not eaten: " .. a:count(T.DIRT) .. " of " .. dirt)
-    assertTrue(a:count(T.SAND) < sand, "sand not eaten")
+    assertTrue(a:count(T.SAND) < sand, "sand not melted")
+    assertTrue(a:count(T.GLASS) > 0, "no glass from sand and lava")
     for y = 20, 47 do
         for x = 20, 40 do
             assertTrue(a.level:getCellType(x, y) == T.STONE, "stone eaten at " .. x .. "," .. y)
@@ -174,6 +175,47 @@ test("generator: the lava pit room has lava in a stone basin below the floor", f
         end
         assertTrue(lava >= 25, "seed " .. seed .. ": only " .. lava .. " lava")
     end
+end)
+
+test("glass: a slow ball rolls on it, a fast or heavy one shatters it into sand", function()
+    local Glass = require("src.glass")
+    local Effects = require("src.effects")
+    local Collision = require("src.collision")
+    local function rig(ballType, speedX)
+        local a = Arena.new(60, 40)
+        a:fill(1, 30, 58, 32, T.STONE)
+        a:fill(30, 20, 31, 29, T.GLASS) -- a glass wall
+        local ball = a:addBall(20, 27, ballType)
+        a:run(2)
+        ball.body:setLinearVelocity(speedX, 0)
+        ball.isLaunched = true
+        for _ = 1, 60 do
+            a:run(1)
+            if ball.pendingShatter then
+                local s = ball.pendingShatter
+                ball.pendingShatter = nil
+                Glass.shatter(a.level, s.x, s.y, nil, s.vx, s.vy)
+            end
+        end
+        return a
+    end
+    local glass = 20
+    local slow = rig(nil, 200)
+    assertTrue(slow:count(T.GLASS) == glass, "a slow ball broke glass: " .. slow:count(T.GLASS))
+    local fast = rig(nil, 800)
+    assertTrue(fast:count(T.GLASS) < glass, "a fast ball didn't break it")
+    local heavy = rig(Balls.TYPES.HEAVY, 260)
+    assertTrue(heavy:count(T.GLASS) < glass, "a heavy ball didn't break it")
+    -- the shards fly off and some land as sand
+    local c = Arena.new(60, 40)
+    c:fill(1, 30, 58, 32, T.STONE)
+    c:fill(25, 22, 34, 29, T.GLASS)
+    local n = Glass.shatter(c.level, 29, 25, 3, 0, 0)
+    assertTrue(n > 10, "shattered " .. n)
+    c:run(1)
+    assertTrue(#c.level.visualSandCells > 0, "no shards flying")
+    c:run(400)
+    assertTrue(c:count(T.SAND) > 0, "no sand from the shards")
 end)
 
 return tests

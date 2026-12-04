@@ -21,7 +21,8 @@ function FileOperations.validateCellType(cellType)
         cellType == CellTypes.TYPES.ICE or
         cellType == CellTypes.TYPES.LAVA or
         cellType == CellTypes.TYPES.GOLD or
-        cellType == CellTypes.TYPES.NUGGET) then
+        cellType == CellTypes.TYPES.NUGGET or
+        cellType == CellTypes.TYPES.GLASS) then
         return cellType
     end
     

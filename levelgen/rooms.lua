@@ -643,7 +643,7 @@ local MODS = {}
 
 -- a pool sunk into the middle of the floor (lava in a hot hole)
 function MODS.flooded(room, rng, theme)
-    local fill = theme == "volcanic" and T.LAVA or T.WATER
+    local fill = (theme == "volcanic" or theme == "glass") and T.LAVA or T.WATER
     local a = math.floor(room.w * 0.3) + rng:random(-3, 3)
     local b = math.min(room.w - 8, a + rng:random(8, 14))
     local depth = rng:random(3, 5)
@@ -728,6 +728,7 @@ Rooms.MODIFIERS = {
 -- theme -> modifier weight multipliers
 Rooms.MODIFIER_BIAS = {
     ice = { flooded = 2 }, volcanic = { flooded = 1.5, barrels = 1.5 }, desert = { sandCeiling = 2.5, flooded = 0.4 },
+    glass = { flooded = 2, sandCeiling = 2 }, -- (sand falling into lava: glass)
 }
 
 -- Apply a random modifier; returns its name if it changed the room

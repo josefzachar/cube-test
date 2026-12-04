@@ -319,7 +319,7 @@ end
 ---------------------------------------------------------------------------
 
 Props.GHOST_THICK = 5   -- the thickest wall it goes through, in cells
-local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true }
+local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true }
 local GHOST_DATA = { stone = true, dirt = true, ice = true, gold = true }
 
 local function solidAround(level, x, y, half)

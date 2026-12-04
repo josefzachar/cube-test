@@ -51,6 +51,12 @@ function Collision.beginContact(a, b, coll, level, ball)
         -- ghost: through a thin wall, no sound, no crater
         if Props.ghostPasses(ballObject, otherData) then return end
         if Props.ownTrail(ballObject, otherData, otherFixture) then return end
+        -- glass: hit hard enough, it shatters (after the physics step, src/glass.lua)
+        if otherData == "glass" and ballObject and not ballObject.pendingShatter
+           and speed >= require("src.glass").breakSpeed(ballObject) then
+            local gx, gy = level:getGridCoordinates(otherFixture:getBody():getPosition())
+            ballObject.pendingShatter = { x = gx, y = gy, vx = vx, vy = vy }
+        end
         
         -- Play sound based on the cell type, but only if not in water
         if otherData == "water" and not inWater then
@@ -64,7 +70,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                 Sound.playCollisionSound(CellTypes.TYPES.SAND, speed)
             elseif otherData == "dirt" then
                 Sound.playCollisionSound(CellTypes.TYPES.DIRT, speed)
-            elseif otherData == "stone" or otherData == "gold" then
+            elseif otherData == "stone" or otherData == "gold" or otherData == "glass" then
                 Sound.playCollisionSound(CellTypes.TYPES.STONE, speed)
             else
                 -- Default to grass sound for empty cells or other types
@@ -587,7 +593,8 @@ function Collision.preSolve(a, b, coll)
         local otherData = otherFixture:getUserData()
 
         if Props.ghostPasses(ballObject, otherData) or Props.drills(ballObject, otherData)
-           or Props.ownTrail(ballObject, otherData, otherFixture) then
+           or Props.ownTrail(ballObject, otherData, otherFixture)
+           or (otherData == "glass" and ballObject and ballObject.pendingShatter) then -- (smashing through)
             coll:setEnabled(false)
             return
         end
@@ -597,7 +604,7 @@ function Collision.preSolve(a, b, coll)
         -- When NOT launched (ball resting on terrain) collisions are kept enabled.
         if ballObject and ballObject.ballType == Balls.TYPES.BULLET
                 and ballObject.isLaunched and (ballObject.penetrationEnergy or 0) > 0 then
-            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" then
+            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" or otherData == "glass" then
                 coll:setEnabled(false)
                 return
             end

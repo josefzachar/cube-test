@@ -92,6 +92,16 @@ function GameUpdate.update(Game, dt)
         local ballStopped = Game.ball:update(dt)
         if Game.ball.updateStatus then Game.ball:updateStatus(dt, Game.level) end
 
+        -- Glass the ball hit hard enough shatters; the ball goes through, slower
+        if Game.ball.pendingShatter and Game.level then
+            local s = Game.ball.pendingShatter
+            Game.ball.pendingShatter = nil
+            if require("src.glass").shatter(Game.level, s.x, s.y, nil, s.vx, s.vy) > 0 and Game.ball.body then
+                local vx, vy = Game.ball.body:getLinearVelocity()
+                Game.ball.body:setLinearVelocity(vx * 0.75, vy * 0.75)
+            end
+        end
+
         -- Crush cells when Growing Ball lands
         if Game.ball.pendingCrush and Game.level then
             Game.ball.pendingCrush = false

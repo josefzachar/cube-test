@@ -1,7 +1,8 @@
 -- src/lava.lua - Lava: a slow liquid that eats through sand and dirt
 --
 -- * flows like water, but more slowly
--- * eats the sand / dirt it touches (they burn away); every bite costs it a
+-- * melts the sand it touches into glass (src/glass.lua)
+-- * eats the dirt it touches (it burns away); every bite costs it a
 --   little heat, so a lava cell turns to stone after about 1 / SPEND_CHANCE
 --   bites: lava can't eat a whole level, a pool burns a pit and crusts over
 -- * stone stops it
@@ -22,6 +23,7 @@ local Lava = {}
 Lava.FLOW_CHANCE = 0.45   -- chance per update that a lava cell that can move does
 Lava.EAT_CHANCE = 0.015   -- chance per update to eat a sand / dirt neighbour
 Lava.SPEND_CHANCE = 0.3   -- chance that a bite turns the lava cell to stone
+Lava.GLASS_CHANCE = 0.04   -- chance per update to melt a sand neighbour into glass
 Lava.COOL_CHANCE = 0.3    -- chance that a water cell boiling off on it turns it to stone
 
 local EDIBLE = { [T.SAND] = true, [T.DIRT] = true }
@@ -72,7 +74,15 @@ function Lava.update(cell, dt, level)
         end
     end
 
-    if food and math.random() < Lava.EAT_CHANCE then
+    -- sand melts into glass (src/glass.lua); dirt burns
+    if food and level:getCellType(food[1], food[2]) == T.SAND then
+        if math.random() < Lava.GLASS_CHANCE then
+            level:setCellType(food[1], food[2], T.GLASS)
+            Events.emit("glass_made")
+            if math.random() < Lava.SPEND_CHANCE then level:setCellType(x, y, STONE) end
+            return true
+        end
+    elseif food and math.random() < Lava.EAT_CHANCE then
         require("src.fire").createFire(level, food[1], food[2])
         if math.random() < Lava.SPEND_CHANCE then level:setCellType(x, y, STONE) end
         return true
