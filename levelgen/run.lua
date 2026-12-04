@@ -28,7 +28,8 @@ local Props = require("src.balls.props")
 local Run = {}
 Run.__index = Run
 
-Run.HOLES = 6               -- default number of holes (a run can set its own)
+Run.HOLES = 6               -- default number of holes of a dev run (a run can set its own)
+Run.STORY_HOLES = 8         -- holes of a normal run
 Run.REROLL_COST = 10
 
 -- opts (all optional, for the lab: start anywhere in a run):
@@ -39,7 +40,11 @@ function Run.new(seed, opts)
     local self = setmetatable({}, Run)
     self.seed = seed or os.time()
     self.rng = love.math.newRandomGenerator(self.seed)
-    self.holes = opts.holes or Run.HOLES
+    -- "story" (the menu's Run): it starts with holes that teach the game, then
+    -- they get bigger and harder; "dev" (Dev run, the tools): everything from
+    -- the first hole
+    self.mode = opts.mode or "dev"
+    self.holes = opts.holes or (self.mode == "story" and Run.STORY_HOLES or Run.HOLES)
     self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
     self.coins = opts.coins or 0
     self.slots = {}
@@ -66,8 +71,48 @@ function Run.new(seed, opts)
     return self
 end
 
+-- The first holes of a story run: each shows one thing, no words needed
+--   1  tee, a short flat floor and the hole: aim and shoot (a hand shows how)
+--   2  one obstacle on the way (a pond or a bunker), coins to fly through
+--   3  a wall with a barrel in front of it: blow it up
+--   4  lava: jump it or put it out
+-- then generated holes, a room and a bit wider each time, gates from hole 6
+local LESSONS = {
+    { rooms = {}, start = "flat", coins = 2, width = 0.9 },
+    { rooms = { { "pond" }, { "bunker" } }, start = "flat", coins = 3, width = 1.0 },
+    { rooms = { { "corridor", "rock wall" }, { "rock wall" } }, coins = 3, width = 1.1 },
+    { rooms = { { "lava pit", "corridor" }, { "dam" }, { "corridor", "lava pit" } }, coins = 4, width = 1.2 },
+}
+Run.LESSONS = LESSONS
+
+local function storyParams(p, seed, i)
+    local lesson = LESSONS[i]
+    if lesson then
+        p.roomPlan = #lesson.rooms > 0 and lesson.rooms[(seed + i) % #lesson.rooms + 1] or {}
+        p.startVariant = lesson.start
+        p.roomWidth = lesson.width
+        p.roomGates = 0
+        p.barrels = 0
+        p.coins = lesson.coins
+        p.decor = 0.4
+        p.height = 100
+        p.openness = 0.6
+        p.width = 400 -- (one row)
+        return p
+    end
+    local k = i - #LESSONS -- 1, 2, 3 ...
+    p.roomCount = math.min(8, 1 + k)
+    p.roomGates = (k >= 5 and 2) or (k >= 2 and 1) or 0
+    p.width = 150 + math.min(100, k * 15)
+    p.height = math.min(160, 110 + k * 10)
+    p.roomWidth = math.min(1.6, 1.2 + k * 0.08)
+    p.barrels = 1 + math.floor(k / 2)
+    p.coins = 3 + k
+    return p
+end
+
 -- Generator parameters for hole i: longer courses and more gates later
-function Run.holeParams(seed, i)
+function Run.holeParams(seed, i, mode)
     local p = Params.defaults()
     p.archetype = "rooms"
     p.seed = seed * 100 + i
@@ -83,6 +128,10 @@ function Run.holeParams(seed, i)
     p.featureFirst = i == 1
     -- coins hanging around the hole (src/coins.lua)
     p.coins = 2 + i
+    if mode == "story" then
+        p.featureFirst = false
+        return storyParams(p, seed, i)
+    end
     return p
 end
 
@@ -99,7 +148,7 @@ end
 
 -- Level data (game format) for the current hole
 function Run:buildHole()
-    local r = Generator.generate(Run.holeParams(self.seed, self.hole))
+    local r = Generator.generate(Run.holeParams(self.seed, self.hole, self.mode))
     -- the game balls the slots stand in for (gates, chests)
     local names = Loadout.names(self.slots)
     local balls = {}
@@ -108,14 +157,14 @@ function Run:buildHole()
     local slots = {}
     for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
-        name = string.format("Run %d - hole %d/%d", self.seed, self.hole, self.holes),
+        name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
         par = Run.estimatePar(r), session = true, mutations = {}, slots = slots,
     })
 end
 
 -- What hole i of a run looks like (for the lab's progression strip)
-function Run.preview(seed, i)
-    local r = Generator.generate(Run.holeParams(seed, i))
+function Run.preview(seed, i, mode)
+    local r = Generator.generate(Run.holeParams(seed, i, mode))
     local names, gates = {}, 0
     for _, room in ipairs(r.rooms or {}) do
         if room.name == "start" and room.variant then
@@ -130,11 +179,11 @@ end
 
 -- A plausible state at the start of hole n: holes 1..n-1 played at par and a
 -- random offer taken after each (the lab's "typical loadout")
-function Run.simulateTo(seed, n, holes)
-    local run = Run.new(seed, { holes = holes })
+function Run.simulateTo(seed, n, holes, mode)
+    local run = Run.new(seed, { holes = holes, mode = mode })
     local Scoring = require("src.scoring")
     while run.hole < n do
-        local par = Run.estimatePar(Generator.generate(Run.holeParams(seed, run.hole)))
+        local par = Run.estimatePar(Generator.generate(Run.holeParams(seed, run.hole, mode)))
         run:holeWon(par, Scoring.result(par, par))
         if run.state ~= "reward" then break end
         run:choose(run.rng:random(1, #run.offers))
@@ -171,6 +220,7 @@ function Run.optsFromArgs(args)
     for i, a in ipairs(args or {}) do
         local v = args[i + 1]
         if a == "--hole" then opts.hole = tonumber(v)
+        elseif a == "--story" then opts.mode = "story"
         elseif a == "--holes" then opts.holes = tonumber(v)
         elseif a == "--coins" then opts.coins = tonumber(v)
         elseif a == "--slots" then

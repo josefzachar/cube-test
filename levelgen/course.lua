@@ -149,7 +149,12 @@ function Course.plan(rng, p)
         isGate[slots[k]] = true
         table.remove(slots, k)
     end
-    local plan = { { name = "start", build = Rooms.start } }
+    local plan = { { name = "start", build = function(r) return Rooms.start(r, p.startVariant) end } }
+    if p.roomPlan then -- the middle rooms given by name (the run's first holes)
+        for _, name in ipairs(p.roomPlan) do plan[#plan + 1] = { name = name, build = Rooms.ALL[name] } end
+        plan[#plan + 1] = { name = "green", build = Rooms.green }
+        return plan
+    end
     for i = 1, count do
         local list = isGate[i] and Rooms.GATES or Rooms.PLAIN
         if i == 1 and p.featureFirst and not isGate[i] then list = Rooms.FEATURES end

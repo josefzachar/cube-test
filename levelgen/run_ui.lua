@@ -1053,7 +1053,7 @@ function Run:key(key)
         if key == "backspace" then self:back() end
         return true
     elseif self.state == "complete" then
-        if key == "n" then Run.start(os.time()) end
+        if key == "n" then Run.start(os.time(), { mode = self.mode }) end
         return true
     end
     return false

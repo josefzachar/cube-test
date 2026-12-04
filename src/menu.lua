@@ -33,7 +33,8 @@ Menu.selectedOption = 1
 -- Create menu options based on device type
 Menu.options = {
     { text = "Play" },
-    { text = "Run" }, -- a roguelike series of generated holes (levelgen/run.lua)
+    { text = "Run" },     -- a roguelike series of holes, starting with ones that teach (levelgen/run.lua)
+    { text = "Dev run" }, -- the same with everything from the first hole (testing the generator)
 }
 
 -- Only add Editor option if not on a mobile device
@@ -385,6 +386,9 @@ function Menu.executeOption(optionIndex)
     elseif selectedOption.text == "Run" then
         Menu.active = false
         return { action = "run" }
+    elseif selectedOption.text == "Dev run" then
+        Menu.active = false
+        return { action = "devrun" }
     elseif selectedOption.text == "Editor" then
         -- EDITOR
         Menu.active = false
