@@ -96,7 +96,11 @@ function BallIcon.draw(spec, cx, cy, scale, opts)
     end
     Looks.drawOnBall(ball)
     if not opts.still then
-        for _, id in ipairs(require("src.balls.props").list(ball)) do drawAura(id, t + hash(cx, cy) * 3, opts.alpha or 1) end
+        -- (a phase per ball kind, not per place: a moving icon would jump in time)
+        local phase = 0
+        for _, id in ipairs(spec.props or {}) do phase = phase + #id * 0.37 end
+        phase = phase + #(spec.body or "") * 0.21
+        for _, id in ipairs(require("src.balls.props").list(ball)) do drawAura(id, t + phase, opts.alpha or 1) end
         if ball.props.magnet then
             for k = 0, 1 do
                 local ang = t * 4 + k * math.pi

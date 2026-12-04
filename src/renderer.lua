@@ -291,6 +291,7 @@ function Renderer.drawLevel(level, debug, noCull)
     local GOLD        = CellTypes.TYPES.GOLD
     local NUGGET      = CellTypes.TYPES.NUGGET
     local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, FIRE, SMOKE}
+    local steamCells = require("src.fire").steamCells or {}
     local now = love.timer.getTime()
 
     -- Clear only the dynamic batches
@@ -315,6 +316,11 @@ function Renderer.drawLevel(level, debug, noCull)
                         local v = cell.colorVariation.r
                         if cellType == LAVA then -- slow glow moving through the pool
                             v = 0.82 + 0.18 * math.sin(now * 2.5 + x * 0.55 + y * 0.9) + (v - 1) * 0.5
+                        elseif cellType == SMOKE and steamCells[x .. "," .. y] then -- steam: white, not grey
+                            batch:setColor(0.92, 0.94, 1, 0.75)
+                            batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
+                            visCount = visCount + 1
+                            goto continue
                         elseif cellType == GOLD or cellType == NUGGET then -- a glint now and then
                             local g = math.sin(now * 3 + x * 1.7 + y * 2.3)
                             if g > 0.92 then v = v + (g - 0.92) * 6 end
@@ -323,6 +329,7 @@ function Renderer.drawLevel(level, debug, noCull)
                         batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                         visCount = visCount + 1
                     end
+                    ::continue::
                 end
             end
         end

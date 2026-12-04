@@ -5,7 +5,8 @@
 --   little heat, so a lava cell turns to stone after about 1 / SPEND_CHANCE
 --   bites: lava can't eat a whole level, a pool burns a pit and crusts over
 -- * stone stops it
--- * water cools it to stone (the water boils off as steam); ice melts first
+-- * water boils off on it as steam; some of the water cools it to stone
+--   (about 1 cell in 3), so a little water only steams; ice melts first
 -- * a ball that falls in burns: the game puts it back where it last lay, one
 --   penalty shot (src/game_update.lua). The ice ball and the frost mutation
 --   cool the lava they touch to stone instead.
@@ -21,6 +22,7 @@ local Lava = {}
 Lava.FLOW_CHANCE = 0.45   -- chance per update that a lava cell that can move does
 Lava.EAT_CHANCE = 0.015   -- chance per update to eat a sand / dirt neighbour
 Lava.SPEND_CHANCE = 0.3   -- chance that a bite turns the lava cell to stone
+Lava.COOL_CHANCE = 0.3    -- chance that a water cell boiling off on it turns it to stone
 
 local EDIBLE = { [T.SAND] = true, [T.DIRT] = true }
 local WATERY = { [T.WATER] = true, [T.SPRAY_WATER] = true }
@@ -52,10 +54,13 @@ function Lava.update(cell, dt, level)
         if nx >= 0 and ny >= 0 and nx < w and ny < h then
             local t = level:getCellType(nx, ny)
             if WATERY[t] then
-                -- water + lava = stone, the water boils off
-                level:setCellType(x, y, STONE)
+                -- the water boils off into steam; the lava cools to stone
+                -- only now and then: it takes a lot of water to crust it
                 require("src.fire").createSteam(level, nx, ny)
-                Events.emit("lava_cooled", { x = x, y = y, water = true })
+                if math.random() < Lava.COOL_CHANCE then
+                    level:setCellType(x, y, STONE)
+                    Events.emit("lava_cooled", { x = x, y = y, water = true })
+                end
                 return true
             elseif t == T.ICE then
                 level:setCellType(nx, ny, T.WATER)

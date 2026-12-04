@@ -92,6 +92,10 @@ test("water poured on lava turns it to stone", function()
         for y = 30, 37 do if a.level:getCellType(x, y) == T.STONE then crust = crust + 1 end end
     end
     assertTrue(crust >= 10, "no stone crust: " .. crust)
+    -- the water boiled off: little of it is left, steam went up
+    local water = a:count(T.WATER)
+    print("LAVAPROBE water left", water, "crust", crust)
+    assertTrue(water < 66 * 0.4, "water left on the lava: " .. water)
 end)
 
 -- A fake Game for GameUpdate.burnBall

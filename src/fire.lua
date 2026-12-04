@@ -228,10 +228,13 @@ function Fire.update(dt, level)
             if math.random() < riseChance then
                 local newY = steamCell.y - 1 -- Move up
                 
-                -- Check if the position is valid and empty
-                if newY >= 0 and level:getCellType(steamCell.x, newY) == CellTypes.TYPES.EMPTY then
+                -- Check if the position is valid and empty (or water: the
+                -- steam bubbles up through it and the water sinks)
+                local above = newY >= 0 and level:getCellType(steamCell.x, newY)
+                local bubble = above == CellTypes.TYPES.WATER or above == CellTypes.TYPES.SPRAY_WATER
+                if newY >= 0 and (above == CellTypes.TYPES.EMPTY or bubble) then
                     -- Move steam upward
-                    level:setCellType(steamCell.x, steamCell.y, CellTypes.TYPES.EMPTY)
+                    level:setCellType(steamCell.x, steamCell.y, bubble and above or CellTypes.TYPES.EMPTY)
                     level:setCellType(steamCell.x, newY, CellTypes.TYPES.SMOKE)
                     
                     -- Update position in steam cells table
