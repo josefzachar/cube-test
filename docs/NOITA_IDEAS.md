@@ -136,6 +136,30 @@ Stav platí k 2026-12-01 (větev `major/terrain-surface-colliders`).
 
 ---
 
+## Materiály a biomy (stav k 2026-12-04)
+
+Každý biom přidává jedno pravidlo (nový materiál nebo mechaniku), které reaguje
+s tím, co už ve hře je (pravidlo č. 1 z `NOITA_FEEDBACK.md`). Biomy jdou po
+úsecích dvou jamek (`Run.HOLES_PER_BIOME`), před úsekem si hráč vybírá ze dvou.
+
+| Biom (`levelgen/themes.lua`) | Pravidlo | Reakce |
+|---|---|---|
+| course – propadlé hřiště (první) | TURF (fairway), vozíky, zavlažovače, trubky | stříkající voda + písek = MUD; výbuch prorazí PIPE → výtrysk vody; výbuch odhodí vozíky |
+| glass – sklárna | GLASS | láva + písek = sklo; rychlý/těžký míček ho rozbije na písek |
+| bog – rašeliniště | GAS, MUD, ventily | plyn stoupá, hromadí se pod stropy; oheň/láva/výbuch/ohnivý míček ho zapálí (řetěz malých výbuchů) |
+| salt – solný důl | SALT | voda rozpouští sůl a spotřebuje se (cca 2 buňky na kapku) |
+| classic / desert / ice / volcanic | barvy, materiál podlah, váhy místností | – |
+
+Další drobnosti: voda na lávě se odpaří (bílá pára, kámen jen z 1/3),
+pára probublává vodou; láva vysuší bláto na hlínu. Tvorové (`src/creatures.lua`):
+netopýři (dekorace), jiskroví brouci (krok k sudu s každou ranou, odpálí ho).
+Statické pevné materiály (TURF, MUD, PIPE, SALT) se kreslí do statického plátna.
+
+Nápady, které zbývají z brainstormu: lunapark/mechanismy (drahé, odloženo),
+gejzíry jako úprava místnosti, med (vyřazen – totéž co bláto).
+
+---
+
 ## Známé chyby nalezené při práci na tomhle
 
 - **Krátery od běžného nárazu skoro nefungují** (`src/collision.lua`):

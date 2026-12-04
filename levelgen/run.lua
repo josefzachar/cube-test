@@ -715,7 +715,10 @@ function Run:startHole()
     self.beforeShot, self.restSpot = nil, nil
     love.window.setTitle("Square Golf - " .. data.name)
     if data.theme and data.theme ~= "classic" then
-        require("src.discoveries").toast(string.format("HOLE %d: %s", self.hole, require("levelgen.themes").TITLE[data.theme]))
+        local Themes = require("levelgen.themes")
+        local blurb = Themes.BLURB[data.theme]
+        require("src.discoveries").toast(string.format("HOLE %d: %s%s", self.hole, Themes.TITLE[data.theme],
+            (blurb and self:actOf(self.hole) ~= self:actOf(self.hole - 1)) and (" - " .. blurb) or ""))
     end
     self.surprise = data.surprise
     for _, s in ipairs(Run.SURPRISES) do
