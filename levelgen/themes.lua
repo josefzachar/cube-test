@@ -28,12 +28,15 @@ Themes.ROOMS = {
     volcanic = { ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5 },
 }
 
--- A theme for hole i of a run with this seed: the first holes (or a lesson)
--- classic, then any, never the same twice in a row
-function Themes.pick(seed, i, from)
-    if i < (from or 1) then return "classic" end
-    local rng = love.math.newRandomGenerator(seed * 31 + i * 7)
-    local prev = i > (from or 1) and Themes.pick(seed, i - 1, from) or nil
+-- A theme for hole i of a run with this seed: holes before `from` (the
+-- lessons) classic; then the holes go in stretches of `per` holes with the
+-- same theme (one biome), the next stretch always a different one
+function Themes.pick(seed, i, from, per)
+    from, per = from or 1, per or 1
+    if i < from then return "classic" end
+    local act = math.floor((i - from) / per)
+    local rng = love.math.newRandomGenerator(seed * 31 + act * 7)
+    local prev = act > 0 and Themes.pick(seed, i - per, from, per) or nil
     for _ = 1, 10 do
         local t = Themes.LIST[rng:random(1, #Themes.LIST)]
         if t ~= prev then return t end

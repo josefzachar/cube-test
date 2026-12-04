@@ -293,13 +293,19 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         if theme == "ice" then assertTrue(r.themeStats.icy > 10, "ice " .. r.themeStats.icy) end
         if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
     end
-    -- a run doesn't repeat a theme twice in a row, and uses more than one
+    -- holes go in stretches of 2 with one theme, the next stretch another
     local seen = {}
-    for i = 2, 9 do
-        local a, b = Themes.pick(5, i, 2), Themes.pick(5, i + 1, 2)
-        assertTrue(a ~= b, "same theme twice in a row")
+    for i = 2, 17, 2 do
+        local a, a2, b = Themes.pick(5, i, 2, 2), Themes.pick(5, i + 1, 2, 2), Themes.pick(5, i + 2, 2, 2)
+        assertTrue(a == a2, "a stretch changed its theme")
+        assertTrue(a ~= b, "the same theme in the next stretch")
         seen[a] = true
     end
+    -- and the view behind goes one step deeper per stretch
+    local Run = require("levelgen.run")
+    assertTrue(Run.depth(1, 6) == 0 and Run.depth(2, 6) == 0 and Run.depth(3, 6) == 0.5 and Run.depth(6, 6) == 1, "depth steps")
+    assertTrue(Run.view(1, 8) == "surface" and Run.view(2, 8) == "surface" and Run.view(3, 8) == "dusk"
+        and Run.view(5, 8) == "cave" and Run.view(8, 8) == "magma", "views of an 8-hole run")
     local n = 0
     for _ in pairs(seen) do n = n + 1 end
     assertTrue(n >= 3, "themes used " .. n)

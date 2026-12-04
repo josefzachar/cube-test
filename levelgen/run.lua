@@ -31,6 +31,34 @@ Run.__index = Run
 Run.HOLES = 6               -- default number of holes of a dev run (a run can set its own)
 Run.STORY_HOLES = 8         -- holes of a normal run
 Run.REROLL_COST = 10
+-- Holes go in stretches of this many in one biome: the same theme (sand,
+-- ice, fire caves) and the same view behind; then deeper and a new one
+Run.HOLES_PER_BIOME = 2
+
+-- How deep hole i of n is, 0..1, a step per stretch
+function Run.depth(i, n)
+    local per = Run.HOLES_PER_BIOME
+    local acts = math.ceil(n / per)
+    return math.floor((i - 1) / per) / math.max(1, acts - 1)
+end
+
+-- What shows behind hole i of n (src/backdrop.lua): one view per stretch,
+-- going down; a run always starts at the surface and ends in magma, the
+-- views between as many as there are stretches for
+local VIEWS = {
+    [1] = { "cave" },
+    [2] = { "surface", "magma" },
+    [3] = { "surface", "cave", "magma" },
+    [4] = { "surface", "dusk", "cave", "magma" },
+    [5] = { "surface", "dusk", "cave", "deep", "magma" },
+}
+function Run.view(i, n)
+    local per = Run.HOLES_PER_BIOME
+    local acts = math.ceil(n / per)
+    local act = math.floor((i - 1) / per) + 1
+    local list = VIEWS[math.min(5, acts)]
+    return list[math.min(#list, act)]
+end
 -- The shop between holes: 3 more offers for coins (they stay until bought)
 Run.SHOP_SIZE = 3
 Run.PRICE = { body = 15, prop = 20 }
@@ -199,10 +227,10 @@ function Run.holeParams(seed, i, mode)
     p.coins = 2 + i
     if mode == "story" then
         p.featureFirst = false
-        p.theme = require("levelgen.themes").pick(seed, i, #LESSONS + 1)
+        p.theme = require("levelgen.themes").pick(seed, i, #LESSONS + 1, Run.HOLES_PER_BIOME)
         return storyParams(p, seed, i)
     end
-    p.theme = require("levelgen.themes").pick(seed, i, 2)
+    p.theme = require("levelgen.themes").pick(seed, i, 2, Run.HOLES_PER_BIOME)
     p.modifiers = 0.4
     Run.pickLayout(p, seed, i)
     if i >= 2 then Run.applySurprise(p, seed, i) end
@@ -237,7 +265,7 @@ function Run:buildHole()
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
         par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
-        depth = (self.hole - 1) / math.max(1, self.holes - 1), -- (what shows behind: src/backdrop.lua)
+        depth = Run.depth(self.hole, self.holes), scene = Run.view(self.hole, self.holes), -- (what shows behind: src/backdrop.lua)
     })
 end
 
