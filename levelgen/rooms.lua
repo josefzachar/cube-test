@@ -225,16 +225,44 @@ function Rooms.start(rng, variant)
 end
 
 -- Green: the hole near the right wall, closed on the right
-function Rooms.green(rng)
+-- The hole is a portal, and not always in the ground (variant, random when
+-- nil, Rooms.GREEN_VARIANTS):
+--   floor  in the floor, in a funnel: a ball landing near it rolls in
+--   wall   set into the far wall halfway up: fly into it
+--   air    hanging in the middle of the room: hit it in flight
+Rooms.GREEN_VARIANTS = { { name = "floor", weight = 3 }, { name = "wall", weight = 1.5 }, { name = "air", weight = 1.5 } }
+function Rooms.green(rng, variant)
+    variant = variant or Rooms.pick(rng, Rooms.GREEN_VARIANTS).name
     local room = newRoom("green", rng:random(26, 34))
+    room.variant = variant
     local f = rng:random(r(24), r(30))
     room.entry = { y = f }
     local hx = room.w - rng:random(11, 14)
-    -- a funnel around the hole: a ball landing near it rolls in
     local ceil = openCeil(f - r(18))
-    local function bowl(x) return math.max(0, 4 - math.floor(math.abs(x - hx) / 3)) end
-    carveProfile(room, function(x) return f + bowl(x) end, function() return ceil end)
-    room.hole = carveHole(room, hx, f + 4)
+    if variant == "floor" then
+        local function bowl(x) return math.max(0, 4 - math.floor(math.abs(x - hx) / 3)) end
+        carveProfile(room, function(x) return f + bowl(x) end, function() return ceil end)
+        room.hole = carveHole(room, hx, f + 4)
+        return room
+    end
+    carveProfile(room, function() return f end, function() return ceil end)
+    local hy = math.max(ceil + 4, f - (variant == "wall" and rng:random(6, 9) or rng:random(7, 10)))
+    if variant == "wall" then hx = room.w - 4 end
+    for dy = -2, 2 do
+        for dx = -2, 2 do
+            if math.abs(dx) + math.abs(dy) <= 2 then
+                room.grid:set(hx + dx, hy + dy, T.WIN_HOLE)
+                room.keep[(hy + dy) * room.w + hx + dx + 1] = true
+            end
+        end
+    end
+    -- keep the air around it clear (decor must not grow rock into it)
+    for y = hy - 5, hy + 5 do
+        for x = hx - 5, hx + 5 do
+            if room.grid:get(x, y) == T.EMPTY then room.keep[y * room.w + x + 1] = true end
+        end
+    end
+    room.hole = { x = hx, y = hy }
     return room
 end
 
@@ -844,8 +872,12 @@ function Rooms.slide(rng, depth)
         carveCol(x, math.floor(room.exit.y - (room.exit.y - mid) * t + 0.5)) -- and back
     end
     -- the turn
-    for x = x1 - 4, x1 + 2 do
-        for y = mid - OPEN, mid + 2 do g:set(x, y, T.EMPTY) end
+    for x = x1 - 6, x1 + 2 do
+        for y = mid - OPEN - 2, mid + 2 do g:set(x, y, T.EMPTY) end
+    end
+    -- the tunnel is narrow: decor must not grow rock into it
+    for i = 1, w * room.h do
+        if g.cells[i] == T.EMPTY then room.keep[i] = true end
     end
     return room
 end
@@ -903,7 +935,12 @@ function Rooms.transition(rng, depth, used)
     for name in pairs(used or {}) do bias[name] = 0.15 end
     local def = Rooms.pick(rng, Rooms.TRANSITIONS, bias)
     if used then used[def.name] = true end
-    return def.build(rng, depth)
+    local room = def.build(rng, depth)
+    -- the way down must stay open: decor must not grow rock into it
+    for i = 1, room.w * room.h do
+        if room.grid.cells[i] == T.EMPTY then room.keep[i] = true end
+    end
+    return room
 end
 
 -- Flip a room left-right (for a course that runs right to left)

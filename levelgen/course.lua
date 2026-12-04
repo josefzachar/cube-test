@@ -152,7 +152,7 @@ function Course.plan(rng, p)
     local plan = { { name = "start", build = function(r) return Rooms.start(r, p.startVariant) end } }
     if p.roomPlan then -- the middle rooms given by name (the run's first holes)
         for _, name in ipairs(p.roomPlan) do plan[#plan + 1] = { name = name, build = Rooms.ALL[name] } end
-        plan[#plan + 1] = { name = "green", build = Rooms.green }
+        plan[#plan + 1] = { name = "green", build = function(r) return Rooms.green(r, p.greenVariant) end }
         return plan
     end
     -- weights: the theme's, rooms already in this hole much rarer, rooms of
@@ -171,7 +171,7 @@ function Course.plan(rng, p)
         used[def.name] = true
         plan[#plan + 1] = { name = def.name, build = def.build }
     end
-    plan[#plan + 1] = { name = "green", build = Rooms.green }
+    plan[#plan + 1] = { name = "green", build = function(r) return Rooms.green(r, p.greenVariant) end }
     return plan
 end
 

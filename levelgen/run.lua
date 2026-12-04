@@ -98,6 +98,7 @@ local function storyParams(p, seed, i)
     if lesson then
         p.roomPlan = #lesson.rooms > 0 and lesson.rooms[(seed + i) % #lesson.rooms + 1] or {}
         p.startVariant = lesson.start
+        p.greenVariant = "floor" -- (portals in walls and in the air come later)
         p.roomWidth = lesson.width
         p.roomGates = 0
         p.barrels = 0
@@ -122,7 +123,7 @@ local function storyParams(p, seed, i)
     p.bonusChests = ((seed + i) % 3 ~= 0) and 1 or 0 -- two holes in three
     p.modifiers = 0.35
     Run.pickLayout(p, seed, i)
-    applySurprise(p, seed, i)
+    Run.applySurprise(p, seed, i)
     return p
 end
 
@@ -149,7 +150,7 @@ function Run.pickSurprise(seed, i)
         roll = roll - s.chance
     end
 end
-local function applySurprise(p, seed, i)
+function Run.applySurprise(p, seed, i)
     local s = Run.pickSurprise(seed, i)
     if not s then return end
     p.surprise = s.id
@@ -204,7 +205,7 @@ function Run.holeParams(seed, i, mode)
     p.theme = require("levelgen.themes").pick(seed, i, 2)
     p.modifiers = 0.4
     Run.pickLayout(p, seed, i)
-    if i >= 2 then applySurprise(p, seed, i) end
+    if i >= 2 then Run.applySurprise(p, seed, i) end
     return p
 end
 

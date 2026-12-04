@@ -659,6 +659,10 @@ test("run: surprises - a golden hole pays double, a powder cave has barrels, a h
     assertTrue(Run.holeParams(s, i, "dev").surprise == "powder" and Run.holeParams(s, i, "dev").barrels >= 9, "powder barrels")
     s, i = found.hoard[1], found.hoard[2]
     assertTrue(Run.holeParams(s, i, "dev").coins >= 9, "hoard coins")
+    -- every hole of both kinds of run builds
+    for i = 1, 10 do
+        assertTrue(Run.holeParams(3, i, "story") and Run.holeParams(3, i, "dev"), "hole " .. i)
+    end
     -- the lessons of a story run never surprise
     for seed = 1, 50 do
         for i = 1, #Run.LESSONS do assertTrue(Run.holeParams(seed, i, "story").surprise == nil, "a lesson with a surprise") end
