@@ -350,30 +350,82 @@ function PASS.bog(grid, keep, rng, result)
     return { mud = mud, gas = gas, vents = #result.vents }
 end
 
--- the glassworks: glass crust over lava, glass under sand, glassy walls
+-- the glassworks: glass crust over lava, glass under sand, the earth round
+-- the caves fired to glass (no brown dirt, no grass: glassy teal walls),
+-- glass icicles hanging from the ceilings and lava glowing behind glass
+-- windows in the rock (the furnaces)
 function PASS.glass(grid, keep, rng, result)
-    local w = grid.w
+    local w, h = grid.w, grid.h
     local seed = rng:random() * 100
-    local crust, beds, walls = 0, 0, 0
-    for y = 1, grid.h - 2 do
+    local cells = grid.cells
+    local crust, beds, walls, spikes, furnaces = 0, 0, 0, 0, 0
+    local function at(x, y) return cells[y * w + x + 1] end
+    local function nearAir(x, y, r)
+        for dy = -r, r do
+            for dx = -r, r do
+                local xx, yy = x + dx, y + dy
+                if xx >= 0 and yy >= 0 and xx < w and yy < h and at(xx, yy) == T.EMPTY then return true end
+            end
+        end
+        return false
+    end
+    for y = 1, h - 2 do
         for x = 1, w - 2 do
             local i = y * w + x + 1
-            local t = grid.cells[i]
-            if t == T.LAVA and grid.cells[i - w] == T.EMPTY and noise(x, seed) > 0.38 then
-                grid.cells[i - w] = T.GLASS -- a crust over the lava
+            local t = cells[i]
+            if t == T.LAVA and cells[i - w] == T.EMPTY and noise(x, seed) > 0.38 then
+                cells[i - w] = T.GLASS -- a crust over the lava
                 crust = crust + 1
-            elseif t == T.SAND and (grid.cells[i + w] == T.STONE or grid.cells[i + w] == T.DIRT) and not keep[i] then
-                grid.cells[i] = T.GLASS -- glass under the sand
+            elseif t == T.SAND and (cells[i + w] == T.STONE or cells[i + w] == T.DIRT) and not keep[i] then
+                cells[i] = T.GLASS -- glass under the sand
                 beds = beds + 1
-            elseif t == T.DIRT and not keep[i] and noise(x + y * 0.7, seed + 7) > 0.62 then
-                -- glassy patches in the earth next to the open cave
-                local open = grid.cells[i - 1] == T.EMPTY or grid.cells[i + 1] == T.EMPTY
-                    or grid.cells[i - w] == T.EMPTY or grid.cells[i + w] == T.EMPTY
-                if open then grid.cells[i] = T.GLASS; walls = walls + 1 end
+            elseif t == T.DIRT and not keep[i] and nearAir(x, y, 3) then
+                cells[i] = T.GLASS -- the earth round the caves, fired
+                walls = walls + 1
             end
         end
     end
-    return { crust = crust, beds = beds, walls = walls }
+    -- glass icicles: 2-5 cells down from a ceiling with room below them
+    for x = 2, w - 3 do
+        for y = 2, h - 12 do
+            local i = y * w + x + 1
+            if (cells[i] == T.STONE or cells[i] == T.GLASS) and cells[i + w] == T.EMPTY and rng:random() < 0.05 then
+                local len = rng:random(2, 5)
+                local ok = true
+                for d = 1, len + 6 do
+                    local j = (y + d) * w + x + 1
+                    if cells[j] ~= T.EMPTY or keep[j] then ok = false; break end
+                end
+                if ok then
+                    for d = 1, len do cells[(y + d) * w + x + 1] = T.GLASS end
+                    spikes = spikes + 1
+                end
+            end
+        end
+    end
+    -- furnaces: a pocket of lava behind glass in the rock beside a cave
+    local tries = 0
+    while furnaces < 10 and tries < 600 do
+        tries = tries + 1
+        local x0, y0 = rng:random(2, w - 8), rng:random(2, h - 7)
+        local ok = nearAir(x0 + 2, y0 + 2, 4)
+        for y = y0, y0 + 3 do
+            for x = x0, x0 + 4 do
+                local i = y * w + x + 1
+                if not ok or cells[i] ~= T.STONE or keep[i] then ok = false end
+            end
+        end
+        if ok then
+            for y = y0, y0 + 3 do
+                for x = x0, x0 + 4 do
+                    local inner = y > y0 and y < y0 + 3 and x > x0 and x < x0 + 4
+                    cells[y * w + x + 1] = inner and T.LAVA or T.GLASS
+                end
+            end
+            furnaces = furnaces + 1
+        end
+    end
+    return { crust = crust, beds = beds, walls = walls, spikes = spikes, furnaces = furnaces }
 end
 
 -- After the rooms, decor and the underground (levelgen/course.lua)

@@ -81,6 +81,19 @@ local function staticExtraColor(cell)
     return c[1] * v, c[2] * v, c[3] * v, c[4]
 end
 
+-- The rock takes the biome's colour (levelgen/themes.lua): sandstone in the
+-- desert, blue-grey in the ice, scorched in the fire caves, dark green-blue
+-- glassy rock in the glassworks, peaty in the bog
+local STONE_TINT = {
+    desert = { 1.12, 0.98, 0.78 }, ice = { 0.86, 0.95, 1.12 }, volcanic = { 0.78, 0.62, 0.6 },
+    glass = { 0.62, 0.8, 0.82 }, bog = { 0.8, 0.82, 0.68 }, salt = { 1.05, 0.95, 0.97 },
+}
+local function stoneColor(level)
+    local c, t = CellTypes.COLORS[CellTypes.TYPES.STONE], STONE_TINT[level.theme or ""]
+    if not t then return c end
+    return { c[1] * t[1], c[2] * t[2], c[3] * t[3], c[4] }
+end
+
 -- Draw all cells in the level
 -- Static background canvas (STONE + DIRT + ICE, rebuilt only when dirty)
 Renderer.staticCanvas      = nil
@@ -118,7 +131,7 @@ function Renderer.buildStaticCanvas(level)
     -- STONE
     if spriteBatches[STONE] then
         spriteBatches[STONE]:clear()
-        local sc = COLORS[STONE]
+        local sc = stoneColor(level)
         if level.cellsByType and level.cellsByType[STONE] then
             for _, cd in pairs(level.cellsByType[STONE]) do
                 local lc = level.cells[cd.y][cd.x]
@@ -194,7 +207,9 @@ function Renderer.patchStaticCanvas(level)
     for _, cell in ipairs(level.staticCanvasChanged) do
         local t = cell.type
         local c = nil
-        if t == STONE or t == ICE then
+        if t == STONE then
+            c = stoneColor(level)
+        elseif t == ICE then
             c = COLORS[t]
         elseif t == DIRT then
             c = cell.hasGrass and grassColor or COLORS[DIRT]
