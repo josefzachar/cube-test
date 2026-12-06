@@ -497,7 +497,7 @@ local function drawSlotBoxes(self, u, opts)
     local sw = vw()
     love.graphics.setFont(font(16))
     love.graphics.setColor(0.7, 0.7, 0.75, 1)
-    love.graphics.printf(opts.dragging and "DROP IT ON A BALL" or "YOUR BALLS", 0, top() + 74, sw, "center")
+    if opts.dragging then love.graphics.printf("DROP IT ON A BALL", 0, top() + 74, sw, "center") end
     local targets = opts.offer and slotTargets(self, opts.offer)
     local pulse = 0.5 + 0.5 * math.sin(u.t * 7)
     for i, r in ipairs(slotBoxes()) do
@@ -567,7 +567,7 @@ local function drawCard(w, h, i, o, hot, t)
     BallIcon.draw(offerSpec(o), cx, cy, 3 + 0.4 * hot)
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.printf(i .. ".  " .. title, 12, 120, w - 24, "center")
+    love.graphics.printf(title, 12, 120, w - 24, "center")
     love.graphics.setColor(0.8, 0.8, 0.86, 1)
     love.graphics.printf(text, 14, 150, w - 28, "center")
     if o.goodFor then -- helps in the next hole's biome
@@ -956,9 +956,7 @@ local function drawHeader(self, u, y0, sw)
     love.graphics.pop()
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, 1)
-    local sub = string.format("%d shots%s%s   +%d coins for the hole%s", l.shots or 0, l.par and ("  (par " .. l.par .. ")") or "",
-        l.term and ("  " .. l.term) or "", l.coins or 0,
-        (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "")
+    local sub = string.format("%s   +%d coins", l.term or (l.shots or 0) .. " shots", (l.coins or 0) + (l.found or 0))
     love.graphics.printf(sub, 20, y0 + 40, sw - 40, "center")
 end
 
@@ -1032,20 +1030,15 @@ function Run:draw()
             drawSlotBoxes(self, u, { offer = dragging and self.offers[u.drag.i] or nil, dragging = dragging })
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.setFont(font(16))
-            love.graphics.printf("THE STAND: DRAG A CARD ONTO A BALL TO BUY IT  (1/2/3)", 0, y0 + 192, sw, "center")
             local can = self.coins >= Run.REROLL_COST
             local rr = rerollRect()
             drawButton(rr, nil, GOLD, can and inside(rr, u.mx, u.my), can)
             love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
-            love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 6, rr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, can and 1 or 0.5)
-            love.graphics.printf("three new offers", rr.x, rr.y + 26, rr.w, "center")
+            love.graphics.printf("REROLL  " .. Run.REROLL_COST, rr.x, rr.y + 14, rr.w, "center")
             local nr = nextRect()
             drawButton(nr, nil, { 0.45, 1, 0.55 }, inside(nr, u.mx, u.my), true)
             love.graphics.setColor(0.6, 1, 0.65, 1)
-            love.graphics.printf("NEXT HOLE (Enter)", nr.x, nr.y + 6, nr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, 1)
-            love.graphics.printf("keep the coins for later", nr.x, nr.y + 26, nr.w, "center")
+            love.graphics.printf("NEXT HOLE", nr.x, nr.y + 14, nr.w, "center")
             if #self.offers == 0 then
                 love.graphics.setColor(0.7, 0.7, 0.75, 1)
                 love.graphics.printf("sold out", 0, y0 + 320, sw, "center")
@@ -1054,14 +1047,12 @@ function Run:draw()
             local okF, why = self:canFuse()
             drawButton(fr, nil, GOLD, okF and inside(fr, u.mx, u.my), okF)
             love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
-            love.graphics.printf("FUSE (F) - " .. Loadout.FUSE_COST .. " coins", fr.x, fr.y + 6, fr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, okF and 1 or 0.5)
-            love.graphics.printf(okF and "two balls into one" or why, fr.x, fr.y + 26, fr.w, "center")
+            love.graphics.printf("FUSE  " .. Loadout.FUSE_COST, fr.x, fr.y + 14, fr.w, "center")
             if self.biomeChoice then -- which way next: two biomes
                 local Themes = require("levelgen.themes")
                 local Backdrop = require("src.backdrop")
                 love.graphics.setColor(1, 0.85, 0.2, 1)
-                love.graphics.printf("THE NEXT " .. Run.HOLES_PER_BIOME .. " HOLES - WHICH WAY DOWN?  (B)", 0, y0 + 526, sw, "center")
+                love.graphics.printf("NEXT:", 0, y0 + 526, sw, "center")
                 for k, r in ipairs(biomeRects()) do
                     local t = self.biomeChoice.options[k]
                     local chosen = self.biomeChoice.chosen == k
@@ -1075,9 +1066,7 @@ function Run:draw()
                         love.graphics.setLineWidth(1)
                     end
                     love.graphics.setColor(1, 1, 1, chosen and 1 or 0.75)
-                    love.graphics.printf((chosen and "> " or "") .. (Themes.TITLE[t] or t), r.x + 14, r.y + 6, r.w - 20, "left")
-                    love.graphics.setColor(0.75, 0.75, 0.8, chosen and 1 or 0.7)
-                    love.graphics.printf(Themes.BLURB[t] or "", r.x + 14, r.y + 26, r.w - 20, "left")
+                    love.graphics.printf(Themes.TITLE[t] or t, r.x, r.y + 14, r.w, "center")
                 end
             end
             if u.fused then -- the fused ball pops in its box

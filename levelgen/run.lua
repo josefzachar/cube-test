@@ -635,11 +635,11 @@ end
 -- How an offer is shown: title, text, colour
 function Run.describe(o)
     if o.kind == "body" then
-        return "BALL: " .. string.upper(o.id), "a new body (how the ball moves); keeps no properties",
+        return "BALL: " .. string.upper(o.id), "a new ball",
             Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
     elseif o.kind == "prop" then
         local p = Props.byId[o.id]
-        return "PROPERTY: " .. string.upper(p.name), p.text .. " - put it on a ball or start a new one", p.color
+        return string.upper(p.name), p.text, p.color
     else
         return "+" .. o.n .. " SPARE STROKES", "more shots over par allowed for the rest of the run", { 0.6, 1, 0.6 }
     end
