@@ -62,14 +62,10 @@ end
 -- The stand between holes: 3 cards, nothing is free. A property costs more
 -- the more properties your balls already have (all of them together: the
 -- 1st 12, the 2nd 22, ... - a ball with four is a reward for playing well),
--- a new ball body a flat price. Coins kept earn interest: +1 per
--- INTEREST_PER held when a hole is cleared, at most INTEREST_MAX. Prices
--- set with a simulation of a run's income: tools/economy_sim.py (keep them
--- in sync).
+-- a new ball body a flat price. Prices set with a simulation of a run's
+-- income: tools/economy_sim.py (keep them in sync).
 Run.PROP_PRICES = { 12, 22, 34, 48, 64, 82, 102, 124 }
 Run.BODY_PRICE = 15
-Run.INTEREST_PER = 10
-Run.INTEREST_MAX = 5
 -- Undo the last shot while playing (the ball back where it was, the shot
 -- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
 Run.UNDO_COST = 4
@@ -354,12 +350,9 @@ end
 function Run:holeWon(shots, score)
     local coins = score and score.coins or 10
     if self.surprise == "golden" then coins = coins * 2 end
-    -- interest on what was saved (the coins held before this hole's pot;
-    -- coins picked up in the hole are already in)
-    local interest = self.hole < self.holes and self:interest() or 0
-    self.coins = self.coins + coins + interest
+    self.coins = self.coins + coins
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
-                  found = self.goldThisHole or 0, interest = interest }
+                  found = self.goldThisHole or 0 }
     -- the run's scorecard
     self.card = self.card or {}
     self.card[#self.card + 1] = { hole = self.hole, theme = self.data and self.data.theme, shots = shots,
@@ -371,11 +364,6 @@ function Run:holeWon(shots, score)
         self:offerBiomes()
         self.offers = self:makeOffers()
     end
-end
-
--- Interest on the coins held now
-function Run:interest()
-    return math.min(Run.INTEREST_MAX, math.floor(self.coins / Run.INTEREST_PER))
 end
 
 -- Properties on all the balls together (what the next one's price goes by)

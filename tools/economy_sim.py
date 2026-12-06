@@ -55,6 +55,5 @@ FREE=None
 print("before: one free card after every hole -> 7 properties at the end for everyone (+ the shop)")
 report("flat 20", [20]*8, None)
 report("rising A", [10,20,35,55,80,110,140,170], None)
-report("rising A + interest", [10,20,35,55,80,110,140,170], (10,5))
-report("rising B + interest (the game)", [12,22,34,48,64,82,102,124], (10,5))
-report("rising B + interest, saver", [12,22,34,48,64,82,102,124], (10,5), policy="saver")
+report("rising B (the game)", [12,22,34,48,64,82,102,124], None)
+report("rising B + interest (tried, dropped: too hard to explain)", [12,22,34,48,64,82,102,124], (10,5))

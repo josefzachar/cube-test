@@ -219,8 +219,8 @@ local FLY = 0.55
 local function enter(self, u, from, to)
     u.since = 0
     if to == "reward" and from == "playing" then
-        -- the hole's coins (and the interest) fly into the counter
-        local got = self.last and (self.last.coins + (self.last.interest or 0)) or 0
+        -- the hole's coins fly into the counter
+        local got = self.last and self.last.coins or 0
         u.coinShown = self.coins - got
         u.lastCoins = self.coins
         local sw = vw()
@@ -958,10 +958,9 @@ local function drawHeader(self, u, y0, sw)
     love.graphics.pop()
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, 1)
-    local sub = string.format("%d shots%s%s   +%d coins for the hole%s%s", l.shots or 0, l.par and ("  (par " .. l.par .. ")") or "",
+    local sub = string.format("%d shots%s%s   +%d coins for the hole%s", l.shots or 0, l.par and ("  (par " .. l.par .. ")") or "",
         l.term and ("  " .. l.term) or "", l.coins or 0,
-        (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "",
-        (l.interest or 0) > 0 and string.format(", +%d interest", l.interest) or "")
+        (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "")
     love.graphics.printf(sub, 20, y0 + 40, sw - 40, "center")
 end
 
@@ -1048,7 +1047,7 @@ function Run:draw()
             love.graphics.setColor(0.6, 1, 0.65, 1)
             love.graphics.printf("NEXT HOLE (Enter)", nr.x, nr.y + 6, nr.w, "center")
             love.graphics.setColor(0.7, 0.7, 0.75, 1)
-            love.graphics.printf(string.format("saved coins: +%d interest", self:interest()), nr.x, nr.y + 26, nr.w, "center")
+            love.graphics.printf("keep the coins for later", nr.x, nr.y + 26, nr.w, "center")
             if #self.offers == 0 then
                 love.graphics.setColor(0.7, 0.7, 0.75, 1)
                 love.graphics.printf("sold out", 0, y0 + 320, sw, "center")

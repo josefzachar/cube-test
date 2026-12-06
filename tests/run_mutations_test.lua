@@ -416,13 +416,6 @@ test("run: no shot limit; coins (more under par), offers, reroll, complete", fun
     run.state = "playing"
     run:holeWon(15, Scoring.result(15, 4))
     assertTrue(run.state == "reward" and run.coins == 5 + Scoring.MIN_POT, "way over par " .. run.coins)
-    -- interest on saved coins: +1 per 10 held, at most 5
-    run.state, run.coins = "playing", 37
-    run:holeWon(4, Scoring.result(4, 4))
-    assertTrue(run.coins == 37 + 10 + 3 and run.last.interest == 3, "interest " .. run.coins)
-    run.state, run.coins = "playing", 200
-    run:holeWon(4, Scoring.result(4, 4))
-    assertTrue(run.last.interest == Run.INTEREST_MAX, "interest cap")
     assertTrue(Scoring.pot(2, 4) == 20 and Scoring.pot(4, 4) == 10 and Scoring.pot(7, 4) == Scoring.MIN_POT, "pot")
     -- last hole -> complete
     local done = Run.new(1)
@@ -471,7 +464,7 @@ test("run: start anywhere (lab), skip a hole, typical loadout", function()
     assertTrue(run.hole == 3 and run.holes == 8 and run.coins == 50, "opts")
     assertTrue(Loadout.name(run.slots[1]) == "ICE + BOUNCY", "old-style opts fill the slots: " .. Loadout.name(run.slots[1]))
     run.par = 5
-    assertTrue(run:skip() and run.state == "reward" and run.coins == 50 + 10 + 5, "skip counts as par (+ interest)")
+    assertTrue(run:skip() and run.state == "reward" and run.coins == 60, "skip counts as par")
     local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--slots", "heavy:ice,exploding" })
     assertTrue(opts.hole == 4 and opts.slots[1].body == "heavy" and opts.slots[2].props[1] == "explosive", "args")
     local sim = Run.simulateTo(9, 4, 6)
