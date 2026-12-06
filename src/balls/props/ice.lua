@@ -18,7 +18,7 @@ function IceBall.apply(self)
 
     self.fixture:destroy()
     self.fixture = love.physics.newFixture(self.body, self.shape, 1.2)
-    self.fixture:setRestitution(0.65) -- Bouncy, icy feel
+    self.fixture:setRestitution(0.1)  -- lands dead and skids on (ice slides, it does not bounce)
     self.fixture:setFriction(0.04)    -- Extremely slippery
     self.fixture:setUserData("ball")
 
