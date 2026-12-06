@@ -76,7 +76,7 @@ function Chaos.update(dt, Game)
     Chaos.popups[#Chaos.popups + 1] = { text = table.concat(words, " + "), coins = coins, x = c.x, y = c.y - 30, t = 0 }
     Coins.fly(c.x, c.y - 20, coins)
     local Sound = require("src.sound")
-    if Sound.play then pcall(Sound.play, "coin", 0.8, 1.1) end
+    if Sound.play then pcall(Sound.play, "coin", 0.5, 1.05) end
 end
 
 local font

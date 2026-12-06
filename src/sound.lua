@@ -78,20 +78,21 @@ function Sound.load()
     print("Sound system initialized")
 end
 
--- A coin's "cink": two short bell tones (a fifth apart), the second ringing
--- out; made here, no sound file
+-- A coin's soft "cink": two short, mellow bell tones (a fourth apart, an
+-- octave lower than a classic arcade coin, pure sines with a soft attack);
+-- made here, no sound file
 function Sound.makeCoin()
     local rate = 44100
-    local len = math.floor(rate * 0.32)
+    local len = math.floor(rate * 0.28)
     local data = love.sound.newSoundData(len, rate, 16, 1)
-    local split = math.floor(rate * 0.055)
+    local split = math.floor(rate * 0.06)
     for i = 0, len - 1 do
-        local t = i / rate
-        local f, t0 = 1975.5, t -- B6, then E7
-        if i >= split then f, t0 = 2637.0, (i - split) / rate end
-        local env = math.exp(-t0 * (i >= split and 14 or 40)) * math.min(1, t0 * 800)
-        local v = math.sin(2 * math.pi * f * t0) + 0.35 * math.sin(2 * math.pi * f * 2.76 * t0) * math.exp(-t0 * 30)
-        data:setSample(i, 0.32 * env * v)
+        local second = i >= split
+        local t0 = second and (i - split) / rate or i / rate
+        local f = second and 1174.7 or 880.0 -- A5, then D6
+        local env = math.exp(-t0 * (second and 16 or 45)) * math.min(1, t0 / 0.006)
+        local v = math.sin(2 * math.pi * f * t0) + 0.15 * math.sin(2 * math.pi * f * 2 * t0)
+        data:setSample(i, 0.22 * env * v)
     end
     return data
 end
@@ -248,7 +249,7 @@ end
 -- Function to play nice sound
 function Sound.playNice()
     -- (was a voice clip; now a lower coin chime - a chest opened)
-    Sound.play("coin", 0.8, 0.8)
+    Sound.play("coin", 0.5, 0.8)
 end
 
 -- Function to update timers

@@ -65,7 +65,7 @@ end
 -- a new ball body a flat price. Prices set with a simulation of a run's
 -- income: tools/economy_sim.py (keep them in sync).
 Run.PROP_PRICES = { 12, 22, 34, 48, 64, 82, 102, 124 }
-Run.BODY_PRICE = 15
+Run.BODY_PRICE = 35 -- (a second ball: not before hole 2-3, tools/economy_sim.py)
 -- Undo the last shot while playing (the ball back where it was, the shot
 -- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
 Run.UNDO_COST = 4

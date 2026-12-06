@@ -122,7 +122,7 @@ function GameUpdate.update(Game, dt)
         local gold = Gold.collect(Game.level, Game.ball) + Coins.collect(Game.level, Game.ball)
         if gold > 0 then
             Game.coinsCollected = (Game.coinsCollected or 0) + gold
-            Sound.play("coin", 0.8, 0.97 + math.random() * 0.06)
+            Sound.play("coin", 0.5, 0.97 + math.random() * 0.06)
         end
 
         -- Lava: the ball burns and goes back to where it last lay, +1 shot.

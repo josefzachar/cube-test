@@ -57,3 +57,21 @@ report("flat 20", [20]*8, None)
 report("rising A", [10,20,35,55,80,110,140,170], None)
 report("rising B (the game)", [12,22,34,48,64,82,102,124], None)
 report("rising B + interest (tried, dropped: too hard to explain)", [12,22,34,48,64,82,102,124], (10,5))
+
+# A second ball (a new body): after which hole can a player who saves for it
+# first afford it? (a ball body has a flat price)
+def first_ball(prof, price, holes=8):
+    coins = 0
+    for i in range(holes - 1):
+        coins += hole_income(i, prof, None)
+        if coins >= price: return i + 1
+    return None
+print("\n== a second ball: the hole after which it is affordable (saving for it)")
+for price in (15, 25, 35, 45):
+    row = []
+    for prof in PROFILES:
+        hs = [first_ball(prof, price) for _ in range(4000)]
+        after1 = sum(1 for h in hs if h == 1) / len(hs)
+        ok = [h for h in hs if h]
+        row.append(f"{prof} {st.mean(ok):.1f} (after hole 1: {after1*100:3.0f} %)")
+    print(f"  price {price:3d}: " + ",  ".join(row))
