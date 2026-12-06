@@ -108,14 +108,17 @@ function Renderer.buildStaticCanvas(level)
     local ICE      = CellTypes.TYPES.ICE
     local DIRT     = CellTypes.TYPES.DIRT
     local grassColor = {0.2, 0.7, 0.2, 1}
-    local levelW   = level.width  * Cell.SIZE
-    local levelH   = level.height * Cell.SIZE
+    -- one texel per CELL (every cell is one flat colour): 100x less memory
+    -- than one per game pixel - a big level was a 8000x7000 texture before.
+    -- Drawn scaled up by Cell.SIZE with nearest filtering.
+    local levelW   = level.width
+    local levelH   = level.height
 
     -- (Re-)create canvas when switching levels or first run
     if not Renderer.staticCanvas
        or Renderer.staticCanvas:getWidth()  ~= levelW
        or Renderer.staticCanvas:getHeight() ~= levelH then
-        -- dpiscale 1: one texel per game pixel. The default (the display's DPI
+        -- dpiscale 1: one texel per cell. The default (the display's DPI
         -- scale) makes the texture 4-9x bigger on phones for no visible gain.
         Renderer.staticCanvas = love.graphics.newCanvas(levelW, levelH, {dpiscale = 1})
         Renderer.staticCanvas:setFilter("nearest", "nearest")
@@ -127,6 +130,7 @@ function Renderer.buildStaticCanvas(level)
     love.graphics.setCanvas(Renderer.staticCanvas)
     love.graphics.clear(0, 0, 0, 0)
     love.graphics.origin()
+    love.graphics.scale(1 / Cell.SIZE) -- (cells are drawn at game pixels below)
 
     -- STONE
     if spriteBatches[STONE] then
@@ -203,6 +207,7 @@ function Renderer.patchStaticCanvas(level)
     love.graphics.push()
     love.graphics.setCanvas(Renderer.staticCanvas)
     love.graphics.origin()
+    love.graphics.scale(1 / CS)
     love.graphics.setBlendMode("replace")
     for _, cell in ipairs(level.staticCanvasChanged) do
         local t = cell.type
@@ -329,7 +334,7 @@ function Renderer.drawLevel(level, debug, noCull)
             Renderer.patchStaticCanvas(level)
         end
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(Renderer.staticCanvas, 0, 0)
+        love.graphics.draw(Renderer.staticCanvas, 0, 0, 0, Cell.SIZE, Cell.SIZE)
     end
 
     -- 2. Dynamic cells via sparse per-type sets — skip the full 34k grid scan

@@ -143,7 +143,9 @@ local function storyParams(p, seed, i)
         return p
     end
     local k = i - #LESSONS -- 1, 2, 3 ...
-    p.roomCount = math.min(8, 1 + k)
+    -- (after the lessons the holes get big at once: 5 rooms, then one more
+    -- each hole - 2 rooms made the first generated holes short "noodles")
+    p.roomCount = math.min(9, 4 + k)
     p.roomGates = (k >= 5 and 2) or (k >= 2 and 1) or 0
     -- long rows (fewer shafts down), tall open rooms
     p.width = math.min(420, 260 + k * 30)
@@ -193,7 +195,7 @@ end
 
 -- The shape of a hole: one long row, a snake of rows, or a descent (short
 -- rows: more ways down). Sets p.width; p.layout says which.
-Run.LAYOUTS = { { "long", 3 }, { "snake", 4 }, { "descent", 2 } }
+Run.LAYOUTS = { { "long", 2 }, { "snake", 5 }, { "descent", 2 } }
 function Run.pickLayout(p, seed, i)
     local rng = love.math.newRandomGenerator(seed * 53 + i * 11)
     local total = 0
