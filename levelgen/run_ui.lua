@@ -310,8 +310,6 @@ function Run:animate(dt)
                         vy = math.random(-160, -60), t = 0, life = 0.9, col = GOLD, size = 6 }
                 end
                 float(u, "-" .. (before - after), r.x + r.w + 24, r.y + 18, { 1, 0.45, 0.4 })
-                local Sound = require("src.sound")
-                if Sound.play then pcall(Sound.play, "nice", 0.35, 0.6) end
             end
         end
         u.potShots = shots

@@ -73,8 +73,27 @@ function Sound.load()
         end
     end
     
+    Sound.sounds.coin = love.audio.newSource(Sound.makeCoin())
     Sound.loaded = true
     print("Sound system initialized")
+end
+
+-- A coin's "cink": two short bell tones (a fifth apart), the second ringing
+-- out; made here, no sound file
+function Sound.makeCoin()
+    local rate = 44100
+    local len = math.floor(rate * 0.32)
+    local data = love.sound.newSoundData(len, rate, 16, 1)
+    local split = math.floor(rate * 0.055)
+    for i = 0, len - 1 do
+        local t = i / rate
+        local f, t0 = 1975.5, t -- B6, then E7
+        if i >= split then f, t0 = 2637.0, (i - split) / rate end
+        local env = math.exp(-t0 * (i >= split and 14 or 40)) * math.min(1, t0 * 800)
+        local v = math.sin(2 * math.pi * f * t0) + 0.35 * math.sin(2 * math.pi * f * 2.76 * t0) * math.exp(-t0 * 30)
+        data:setSample(i, 0.32 * env * v)
+    end
+    return data
 end
 
 -- Function to play a sound with optional parameters
@@ -212,10 +231,7 @@ function Sound.playWin()
     -- Add a small camera shake for feedback
     Sound.startCameraShake(0.3, 5)
 
-    Sound.play("win", 0.1)
-    
-    -- Schedule the nice sound to play after a delay
-    Sound.scheduleNiceSound(1.5) -- Play nice sound 1.5 seconds after winning
+    -- (no win sound any more)
 end
 
 -- Timer for the nice sound
@@ -231,11 +247,8 @@ end
 
 -- Function to play nice sound
 function Sound.playNice()
-    -- Play nice sound at full volume with slight pitch variation
-    local pitchVariation = 0.95 + math.random() * 0.1 -- Random pitch between 0.95 and 1.05
-    Sound.play("nice", 1.0, pitchVariation)
-    
-    print("Nice sound played!")
+    -- (was a voice clip; now a lower coin chime - a chest opened)
+    Sound.play("coin", 0.8, 0.8)
 end
 
 -- Function to update timers
