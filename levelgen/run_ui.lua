@@ -83,7 +83,7 @@ local function cardRects()
 end
 
 local function rerollRect() return { x = vw() / 2 - 340, y = top() + 470, w = 216, h = 48 } end
-local function shopRect() return { x = vw() / 2 - 108, y = top() + 470, w = 216, h = 48 } end
+local function nextRect() return { x = vw() / 2 - 108, y = top() + 470, w = 216, h = 48 } end
 local function fuseRect() return { x = vw() / 2 + 124, y = top() + 470, w = 216, h = 48 } end
 -- the choice of the next biome (before a new stretch of holes)
 local function biomeRects()
@@ -218,10 +218,9 @@ local FLY = 0.55
 
 local function enter(self, u, from, to)
     u.since = 0
-    if to == "shop" or (to == "reward" and from == "shop") then u.deal, u.cards = 0, {} end
     if to == "reward" and from == "playing" then
-        -- the hole's coins fly into the counter
-        local got = self.last and self.last.coins or 0
+        -- the hole's coins (and the interest) fly into the counter
+        local got = self.last and (self.last.coins + (self.last.interest or 0)) or 0
         u.coinShown = self.coins - got
         u.lastCoins = self.coins
         local sw = vw()
@@ -257,7 +256,7 @@ local function finishOutro(self)
     local u = ui(self)
     local o = u.outro
     u.outro = nil
-    if not (o and o.stay) then self:startHole() end -- (bought in the shop: back to it)
+    if not (o and o.stay) then self:startHole() end -- (bought at the stand: back to it)
 end
 
 function Run:animate(dt)
@@ -331,7 +330,7 @@ function Run:animate(dt)
     for i = 1, 3 do
         local c = u.cards[i] or { hover = 0, bx = 0, by = 0 }
         u.cards[i] = c
-        local hot = (self.state == "reward" or self.state == "shop") and not u.drag and inside(cardRects()[i], u.mx, u.my)
+        local hot = self.state == "reward" and not u.drag and inside(cardRects()[i], u.mx, u.my)
         c.hover = approach(c.hover, hot and 1 or 0, 14, dt)
         c.bx, c.by = approach(c.bx, 0, 10, dt), approach(c.by, 0, 10, dt)
     end
@@ -610,7 +609,7 @@ local function drawCards(self, u, list)
     local rects = cardRects()
     for i, r in ipairs(rects) do
         local o = list and list[i]
-        if o and o.price then o.afford = self.coins >= o.price end
+        if o then o.price = self:priceOf(o); o.afford = self.coins >= o.price end
         local c = u.cards[i]
         if o and c and not (u.drag and u.drag.i == i and u.drag.kind == "offer") then
             -- dealt in one after another: up from below, turning upright
@@ -959,9 +958,10 @@ local function drawHeader(self, u, y0, sw)
     love.graphics.pop()
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, 1)
-    local sub = string.format("%d shots%s%s   +%d coins for the hole%s", l.shots or 0, l.par and ("  (par " .. l.par .. ")") or "",
+    local sub = string.format("%d shots%s%s   +%d coins for the hole%s%s", l.shots or 0, l.par and ("  (par " .. l.par .. ")") or "",
         l.term and ("  " .. l.term) or "", l.coins or 0,
-        (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "")
+        (l.found or 0) > 0 and string.format(", +%d picked up", l.found) or "",
+        (l.interest or 0) > 0 and string.format(", +%d interest", l.interest) or "")
     love.graphics.printf(sub, 20, y0 + 40, sw - 40, "center")
 end
 
@@ -1035,7 +1035,7 @@ function Run:draw()
             drawSlotBoxes(self, u, { offer = dragging and self.offers[u.drag.i] or nil, dragging = dragging })
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.setFont(font(16))
-            love.graphics.printf("PICK ONE: DRAG IT ONTO A BALL, OR CLICK IT  (1/2/3)", 0, y0 + 192, sw, "center")
+            love.graphics.printf("THE STAND: DRAG A CARD ONTO A BALL TO BUY IT  (1/2/3)", 0, y0 + 192, sw, "center")
             local can = self.coins >= Run.REROLL_COST
             local rr = rerollRect()
             drawButton(rr, nil, GOLD, can and inside(rr, u.mx, u.my), can)
@@ -1043,13 +1043,16 @@ function Run:draw()
             love.graphics.printf("REROLL (R) - " .. Run.REROLL_COST .. " coins", rr.x, rr.y + 6, rr.w, "center")
             love.graphics.setColor(0.7, 0.7, 0.75, can and 1 or 0.5)
             love.graphics.printf("three new offers", rr.x, rr.y + 26, rr.w, "center")
-            local sr = shopRect()
-            local okS = self.shop and #self.shop > 0
-            drawButton(sr, nil, GOLD, okS and inside(sr, u.mx, u.my), okS)
-            love.graphics.setColor(okS and 1 or 0.5, okS and 0.85 or 0.5, okS and 0.2 or 0.5, 1)
-            love.graphics.printf("SHOP (S)", sr.x, sr.y + 6, sr.w, "center")
-            love.graphics.setColor(0.7, 0.7, 0.75, okS and 1 or 0.5)
-            love.graphics.printf(okS and "buy more for coins" or "sold out", sr.x, sr.y + 26, sr.w, "center")
+            local nr = nextRect()
+            drawButton(nr, nil, { 0.45, 1, 0.55 }, inside(nr, u.mx, u.my), true)
+            love.graphics.setColor(0.6, 1, 0.65, 1)
+            love.graphics.printf("NEXT HOLE (Enter)", nr.x, nr.y + 6, nr.w, "center")
+            love.graphics.setColor(0.7, 0.7, 0.75, 1)
+            love.graphics.printf(string.format("saved coins: +%d interest", self:interest()), nr.x, nr.y + 26, nr.w, "center")
+            if #self.offers == 0 then
+                love.graphics.setColor(0.7, 0.7, 0.75, 1)
+                love.graphics.printf("sold out", 0, y0 + 320, sw, "center")
+            end
             local fr = fuseRect()
             local okF, why = self:canFuse()
             drawButton(fr, nil, GOLD, okF and inside(fr, u.mx, u.my), okF)
@@ -1087,19 +1090,6 @@ function Run:draw()
                 love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
             end
             drawCards(self, u)
-        elseif self.state == "shop" then
-            drawSlotBoxes(self, u, {})
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.setFont(font(16))
-            love.graphics.printf("SHOP: BUY AS MANY AS YOU CAN PAY FOR  (click or 1/2/3, Esc: back)", 0, y0 + 192, sw, "center")
-            if #self.shop == 0 then
-                love.graphics.setColor(0.7, 0.7, 0.75, 1)
-                love.graphics.printf("sold out", 0, y0 + 320, sw, "center")
-            end
-            drawCards(self, u, self.shop)
-            local br = backRect()
-            br.x, br.y = sw / 2 - br.w / 2, y0 + 472
-            drawButton(br, "BACK TO THE OFFERS", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
         elseif self.state == "place" then
             local targets, opts, skip = slotTargets(self)
             love.graphics.setFont(font(16))
@@ -1126,7 +1116,6 @@ function Run:draw()
             end
             local idx = 1
             for i, o in ipairs(self.offers or {}) do if o == self.pending then idx = i end end
-            for i, o in ipairs(self.shop or {}) do if o == self.pending then idx = i end end
             drawCardAt(idx, self.pending, 0, u.t, cx, cy, s, rot)
         elseif self.state == "fuse" then
             love.graphics.setFont(font(16))
@@ -1181,6 +1170,12 @@ function Run:pressed(x, y)
         for i, r in ipairs(cardRects()) do
             local p = u.deal - 0.12 * (i - 1)
             if self.offers[i] and inside(r, x, y) and p > 0.2 then
+                local price = self:priceOf(self.offers[i])
+                if self.coins < price then -- can't pay: the price shakes
+                    u.cards[i].bx = 14
+                    float(u, "NEEDS " .. price .. " COINS", r.x + r.w / 2, r.y - 10, { 1, 0.45, 0.4 })
+                    return true
+                end
                 local cx, cy = center(r)
                 grab(u, "offer", i, x, y, cx, cy, 1, 0.6)
                 return true
@@ -1192,19 +1187,8 @@ function Run:pressed(x, y)
             end
         end
         if inside(rerollRect(), x, y) then self:reroll() end
-        if inside(shopRect(), x, y) then self:openShop() end
+        if inside(nextRect(), x, y) and self:continue() then self:startHole() end
         if inside(fuseRect(), x, y) then self:startFuse() end
-        return true
-    elseif self.state == "shop" then
-        for i, r in ipairs(cardRects()) do
-            if self.shop[i] and inside(r, x, y) then
-                if self:buy(i) then local cx, cy = center(r); u.fly = { t = 0, x = cx, y = cy, s = 1 } end
-                return true
-            end
-        end
-        local br = backRect()
-        br.x, br.y = vw() / 2 - br.w / 2, top() + 472
-        if inside(br, x, y) then self:back() end
         return true
     elseif self.state == "place" then
         local cx, cy, s = pendingCard()
@@ -1274,8 +1258,7 @@ function Run:released(x, y)
         if not d.moved then chooseOffer(self, d.i); return true end
         local targets = slotTargets(self, offer)
         for i, r in ipairs(slotBoxes()) do
-            if inside(r, x, y) and targets[i].main then
-                self:choose(d.i)
+            if inside(r, x, y) and targets[i].main and self:choose(d.i) then
                 from.small = true
                 self:commitPlace(targets[i].main, from)
                 return true
@@ -1326,13 +1309,8 @@ function Run:key(key)
         if i then chooseOffer(self, i) end
         if key == "r" then self:reroll() end
         if key == "f" then self:startFuse() end
-        if key == "s" then self:openShop() end
+        if (key == "return" or key == "kpenter" or key == "space") and self:continue() then self:startHole() end
         if key == "b" and self.biomeChoice then self:chooseBiome(3 - self.biomeChoice.chosen) end
-        return true
-    elseif self.state == "shop" then
-        local i = tonumber(key)
-        if i then self:buy(i) end
-        if key == "backspace" then self:back() end
         return true
     elseif self.state == "place" or self.state == "fuse" then
         local i = tonumber(key)

@@ -30,7 +30,7 @@ Run.__index = Run
 
 Run.HOLES = 6               -- default number of holes of a dev run (a run can set its own)
 Run.STORY_HOLES = 8         -- holes of a normal run
-Run.REROLL_COST = 10
+Run.REROLL_COST = 4
 -- Holes go in stretches of this many in one biome: the same theme (sand,
 -- ice, fire caves) and the same view behind; then deeper and a new one
 Run.HOLES_PER_BIOME = 2
@@ -59,9 +59,17 @@ function Run.view(i, n)
     local list = VIEWS[math.min(5, acts)]
     return list[math.min(#list, act)]
 end
--- The shop between holes: 3 more offers for coins (they stay until bought)
-Run.SHOP_SIZE = 3
-Run.PRICE = { body = 15, prop = 20 }
+-- The stand between holes: 3 cards, nothing is free. A property costs more
+-- the more properties your balls already have (all of them together: the
+-- 1st 12, the 2nd 22, ... - a ball with four is a reward for playing well),
+-- a new ball body a flat price. Coins kept earn interest: +1 per
+-- INTEREST_PER held when a hole is cleared, at most INTEREST_MAX. Prices
+-- set with a simulation of a run's income: tools/economy_sim.py (keep them
+-- in sync).
+Run.PROP_PRICES = { 12, 22, 34, 48, 64, 82, 102, 124 }
+Run.BODY_PRICE = 15
+Run.INTEREST_PER = 10
+Run.INTEREST_MAX = 5
 -- Undo the last shot while playing (the ball back where it was, the shot
 -- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
 Run.UNDO_COST = 4
@@ -294,16 +302,18 @@ function Run.simulateTo(seed, n, holes, mode)
         local par = Run.estimatePar(Generator.generate(Run.holeParams(seed, run.hole, mode)))
         run:holeWon(par, Scoring.result(par, par))
         if run.state ~= "reward" then break end
-        run:choose(run.rng:random(1, #run.offers))
-        if run.state == "place" then
-            -- take the first place that adds something, else let it go
-            local opts = run:placeOptions()
-            local pick = #opts
-            for i, o in ipairs(opts) do
-                if o.kind == "add" or o.kind == "new" then pick = i; break end
+        -- buy what it can pay for: the first place that adds something
+        for i = #run.offers, 1, -1 do
+            if run:choose(i) then
+                local opts = run:placeOptions()
+                local pick = #opts
+                for k, o in ipairs(opts) do
+                    if o.kind == "add" or o.kind == "new" then pick = k; break end
+                end
+                run:place(pick)
             end
-            run:place(pick)
         end
+        run:continue()
     end
     return run
 end
@@ -344,9 +354,12 @@ end
 function Run:holeWon(shots, score)
     local coins = score and score.coins or 10
     if self.surprise == "golden" then coins = coins * 2 end
-    self.coins = self.coins + coins
+    -- interest on what was saved (the coins held before this hole's pot;
+    -- coins picked up in the hole are already in)
+    local interest = self.hole < self.holes and self:interest() or 0
+    self.coins = self.coins + coins + interest
     self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
-                  found = self.goldThisHole or 0 }
+                  found = self.goldThisHole or 0, interest = interest }
     -- the run's scorecard
     self.card = self.card or {}
     self.card[#self.card + 1] = { hole = self.hole, theme = self.data and self.data.theme, shots = shots,
@@ -355,10 +368,27 @@ function Run:holeWon(shots, score)
         self.state = "complete"
     else
         self.state = "reward"
-        self.offers = self:makeOffers()
         self:offerBiomes()
-        self.shop = self:makeShop()
+        self.offers = self:makeOffers()
     end
+end
+
+-- Interest on the coins held now
+function Run:interest()
+    return math.min(Run.INTEREST_MAX, math.floor(self.coins / Run.INTEREST_PER))
+end
+
+-- Properties on all the balls together (what the next one's price goes by)
+function Run:propsOwned()
+    local n = 0
+    for i = 1, Loadout.SLOTS do n = n + (self.slots[i] and #self.slots[i].props or 0) end
+    return n
+end
+
+-- What offer o costs now
+function Run:priceOf(o)
+    if o.kind == "body" then return Run.BODY_PRICE end
+    return Run.PROP_PRICES[math.min(#Run.PROP_PRICES, self:propsOwned() + 1)]
 end
 
 -- Biomes: holes go in stretches (Run.HOLES_PER_BIOME) from `themeFrom` on;
@@ -398,18 +428,18 @@ function Run:offerBiomes()
     self.biomes[act] = a
 end
 
--- Pick biome k (1 / 2) of the choice; the shop restocks for it (if nothing
+-- Pick biome k (1 / 2) of the choice; the stand restocks for it (if nothing
 -- was bought there yet)
 function Run:chooseBiome(k)
     local c = self.biomeChoice
     if not (c and c.options[k]) or self.state == "playing" then return false end
     c.chosen = k
     self.biomes[c.act] = c.options[k]
-    if not self.shopBought then self.shop = self:makeShop() end
+    if not self.bought then self.offers = self:makeOffers() end
     return true
 end
 
--- What helps in a biome: the shop offers it more often (marked "good for ...")
+-- What helps in a biome: the stand offers it more often (marked "good for ...")
 Run.SHOP_FAVOURS = {
     glass = { heavy = true, bullet = true, fiery = true, grip = true },
     ice = { fiery = true, grip = true, heavy = true },
@@ -420,32 +450,29 @@ Run.SHOP_FAVOURS = {
     salt = { water = true, spray = true, digger = true, explosive = true },
 }
 
--- The theme of the next hole (what the shop prepares for)
+-- The theme of the next hole (what the stand prepares for)
 function Run:nextTheme()
     if self.hole >= self.holes then return nil end
     return self:themeFor(self.hole + 1)
 end
 
--- The shop's offers: others than the free ones, each with a price; things
--- that help in the next hole's biome come up four times as often
-function Run:makeShop()
-    local taken = {}
-    for _, o in ipairs(self.offers or {}) do taken[o.kind .. ":" .. o.id] = true end
+-- The stand's 3 cards: bodies no slot has, properties; things that help in
+-- the next hole's biome come up four times as often
+function Run:makeOffers()
     local theme = self:nextTheme()
     local favours = Run.SHOP_FAVOURS[theme or ""] or {}
     local haveBody = {}
     for _, spec in pairs(self.slots) do haveBody[spec.body] = true end
     local pool, total = {}, 0
     local function add(kind, id)
-        if taken[kind .. ":" .. id] then return end
         local w = favours[id] and 4 or 1
         pool[#pool + 1] = { kind = kind, id = id, w = w }
         total = total + w
     end
     for _, b in ipairs(Loadout.BODIES) do if not haveBody[b] then add("body", b) end end
     for _, p in ipairs(Props.LIST) do add("prop", p.id) end
-    local shop = {}
-    while #shop < Run.SHOP_SIZE and #pool > 0 do
+    local offers = {}
+    while #offers < 3 and #pool > 0 do
         local roll = self.rng:random() * total
         local k = #pool
         for i, o in ipairs(pool) do
@@ -454,49 +481,7 @@ function Run:makeShop()
         end
         local o = table.remove(pool, k)
         total = total - o.w
-        shop[#shop + 1] = { kind = o.kind, id = o.id, price = Run.PRICE[o.kind] or 20,
-                            goodFor = favours[o.id] and theme or nil }
-    end
-    return shop
-end
-
-function Run:openShop()
-    if self.state ~= "reward" or not self.shop then return false end
-    self.state = "shop"
-    return true
-end
-
--- Buy shop item i: like an offer, it goes to the place screen; paid when it
--- is placed (leaving it costs nothing), then back to the shop
-function Run:buy(i)
-    if self.state ~= "shop" then return false end
-    local o = self.shop and self.shop[i]
-    if not o or self.coins < o.price then return false end
-    self.pending, self.buying = o, i
-    self.state = "place"
-    return true
-end
-
--- 3 different offers from: bodies no slot has, properties
-function Run:makeOffers()
-    local pool = {}
-    local haveBody = {}
-    for _, spec in pairs(self.slots) do haveBody[spec.body] = true end
-    for _, b in ipairs(Loadout.BODIES) do
-        if not haveBody[b] then pool[#pool + 1] = { kind = "body", id = b } end
-    end
-    for _, p in ipairs(Props.LIST) do
-        pool[#pool + 1] = { kind = "prop", id = p.id }
-    end
-    local offers, taken = {}, {}
-    while #offers < 3 and #pool > 0 do
-        local k = self.rng:random(1, #pool)
-        local o = table.remove(pool, k)
-        local key = o.kind .. ":" .. tostring(o.id or o.n)
-        if not taken[key] then
-            taken[key] = true
-            offers[#offers + 1] = o
-        end
+        offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = favours[o.id] and theme or nil }
     end
     return offers
 end
@@ -510,18 +495,25 @@ end
 
 local function nextHole(self)
     self.hole = self.hole + 1
-    self.shopBought = nil
+    self.bought = nil
     self.offers, self.pending = nil, nil
     self.state = "playing"
 end
 
--- Pick offer i: a body or property goes to the "place" screen (where does
--- it go?)
+-- Leave the stand: on to the next hole (the caller starts it)
+function Run:continue()
+    if self.state ~= "reward" then return false end
+    nextHole(self)
+    return true
+end
+
+-- Pick offer i (if you can pay for it): off to the "place" screen (where
+-- does it go?); paid when it is placed
 function Run:choose(i)
     if self.state ~= "reward" then return false end
     local o = self.offers and self.offers[i]
-    if not o then return false end
-    self.pending = o
+    if not o or self.coins < self:priceOf(o) then return false end
+    self.pending, self.pendingIndex, self.pendingPrice = o, i, self:priceOf(o)
     self.state = "place"
     return true
 end
@@ -565,29 +557,19 @@ function Run:place(i)
     if self.state ~= "place" then return false end
     local opt = self:placeOptions()[i]
     if not opt then return false end
-    if self.buying then
-        if opt.spec then
-            self.slots[opt.slot] = opt.spec
-            self.coins = self.coins - self.pending.price
-            table.remove(self.shop, self.buying)
-            self.shopBought = true
-        end
-        self.buying, self.pending, self.state = nil, nil, "shop"
-        return true
+    if opt.spec then
+        self.slots[opt.slot] = opt.spec
+        self.coins = self.coins - self.pendingPrice
+        table.remove(self.offers, self.pendingIndex)
+        self.bought = true
     end
-    if opt.spec then self.slots[opt.slot] = opt.spec end
-    nextHole(self)
+    self.pending, self.pendingIndex, self.pendingPrice, self.state = nil, nil, nil, "reward"
     return true
 end
 
--- Back: from the place screen to the offers (or the shop), from the shop
--- or fusion to the offers
+-- Back: from the place screen or fusion to the stand
 function Run:back()
-    if self.state == "place" and self.buying then
-        self.state, self.pending, self.buying = "shop", nil, nil
-        return true
-    end
-    if self.state == "place" or self.state == "fuse" or self.state == "shop" then
+    if self.state == "place" or self.state == "fuse" then
         self.state, self.pending = "reward", nil
         return true
     end

@@ -407,8 +407,8 @@ test("run: no shot limit; coins (more under par), offers, reroll, complete", fun
         assertTrue(o.kind == "body" or o.kind == "prop", "offer " .. o.kind)
         assertTrue(not (o.kind == "body" and o.id == "standard"), "a body the slots have is offered")
     end
-    assertTrue(run:reroll() and run.coins == 10, "reroll costs coins")
-    assertTrue(run:reroll() and run.coins == 0 and not run:reroll(), "can't reroll without coins")
+    for _ = 1, 5 do assertTrue(run:reroll(), "reroll") end
+    assertTrue(run.coins == 0 and not run:reroll(), "rerolls cost coins: " .. run.coins)
     -- over par the pot shrinks: 5 at a bogey, then the minimum
     run.state, run.par = "playing", 4
     run:holeWon(5, Scoring.result(5, 4))
@@ -416,6 +416,13 @@ test("run: no shot limit; coins (more under par), offers, reroll, complete", fun
     run.state = "playing"
     run:holeWon(15, Scoring.result(15, 4))
     assertTrue(run.state == "reward" and run.coins == 5 + Scoring.MIN_POT, "way over par " .. run.coins)
+    -- interest on saved coins: +1 per 10 held, at most 5
+    run.state, run.coins = "playing", 37
+    run:holeWon(4, Scoring.result(4, 4))
+    assertTrue(run.coins == 37 + 10 + 3 and run.last.interest == 3, "interest " .. run.coins)
+    run.state, run.coins = "playing", 200
+    run:holeWon(4, Scoring.result(4, 4))
+    assertTrue(run.last.interest == Run.INTEREST_MAX, "interest cap")
     assertTrue(Scoring.pot(2, 4) == 20 and Scoring.pot(4, 4) == 10 and Scoring.pot(7, 4) == Scoring.MIN_POT, "pot")
     -- last hole -> complete
     local done = Run.new(1)
@@ -427,7 +434,7 @@ end)
 test("run: a body or property goes to a slot, onto a ball, or replaces one; fusion", function()
     local run = Run.new(8)
     local function offer(o)
-        run.state, run.offers = "reward", { o }
+        run.state, run.offers, run.coins = "reward", { o }, 100
         assertTrue(run:choose(1) and run.state == "place", "place screen")
     end
     local function pickKind(kind, slot)
@@ -439,7 +446,8 @@ test("run: a body or property goes to a slot, onto a ball, or replaces one; fusi
     -- a property onto the standard ball
     offer({ kind = "prop", id = "ice" })
     pickKind("add", 1)
-    assertTrue(Loadout.name(run.slots[1]) == "ICE" and run.state == "playing" and run.hole == 2, "ice onto ball 1")
+    assertTrue(Loadout.name(run.slots[1]) == "ICE" and run.state == "reward" and run.hole == 1, "ice onto ball 1")
+    assertTrue(run.coins == 100 - Run.PROP_PRICES[1] and #run.offers == 0, "paid, the card gone: " .. run.coins)
     -- a body into the free slot
     offer({ kind = "body", id = "heavy" })
     pickKind("new", 2)
@@ -449,6 +457,7 @@ test("run: a body or property goes to a slot, onto a ball, or replaces one; fusi
     for _, o in ipairs(run:placeOptions()) do assertTrue(o.kind == "replace" or o.kind == "skip", "full: " .. o.kind) end
     assertTrue(run:back() and run.state == "reward", "back to the offers")
     -- fusion: body of ball 2 (heavy), properties of both
+    run.state = "reward"
     run.coins = Loadout.FUSE_COST
     assertTrue(run:canFuse() and run:startFuse(), "can fuse")
     local opts = run:fuseOptions()
@@ -462,7 +471,7 @@ test("run: start anywhere (lab), skip a hole, typical loadout", function()
     assertTrue(run.hole == 3 and run.holes == 8 and run.coins == 50, "opts")
     assertTrue(Loadout.name(run.slots[1]) == "ICE + BOUNCY", "old-style opts fill the slots: " .. Loadout.name(run.slots[1]))
     run.par = 5
-    assertTrue(run:skip() and run.state == "reward" and run.coins == 60, "skip counts as par")
+    assertTrue(run:skip() and run.state == "reward" and run.coins == 50 + 10 + 5, "skip counts as par (+ interest)")
     local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--slots", "heavy:ice,exploding" })
     assertTrue(opts.hole == 4 and opts.slots[1].body == "heavy" and opts.slots[2].props[1] == "explosive", "args")
     local sim = Run.simulateTo(9, 4, 6)
@@ -576,29 +585,27 @@ test("sand trail: a steady trail that doesn't slow its own ball", function()
     assertTrue(cells >= 12, "trail cells " .. cells)
 end)
 
-test("run: the shop sells more offers for coins; undo a shot for coins", function()
+test("run: nothing is free - the stand sells the cards, each property dearer; undo a shot for coins", function()
     local Scoring = require("src.scoring")
     local run = Run.new(12)
     run.par = 4
     run:holeWon(4, Scoring.result(4, 4))
-    assertTrue(run.state == "reward" and #run.shop == Run.SHOP_SIZE, "shop stocked")
-    for _, o in ipairs(run.shop) do
-        for _, f in ipairs(run.offers) do assertTrue(not (o.kind == f.kind and o.id == f.id), "shop repeats a free offer") end
-    end
+    assertTrue(run.state == "reward" and #run.offers == 3, "the stand")
+    run.offers = { { kind = "prop", id = "ice" }, { kind = "prop", id = "bouncy" }, { kind = "body", id = "heavy" } }
+    run.coins = Run.PROP_PRICES[1] - 1
+    assertTrue(not run:choose(1), "can't buy without coins")
     run.coins = 100
-    assertTrue(run:openShop() and run.state == "shop", "open shop")
-    local item = run.shop[1]
-    assertTrue(run:buy(1) and run.state == "place", "buy -> place")
-    -- leave it: nothing paid, back in the shop
+    assertTrue(run:priceOf(run.offers[1]) == Run.PROP_PRICES[1] and run:priceOf(run.offers[3]) == Run.BODY_PRICE, "prices")
+    assertTrue(run:choose(1) and run.state == "place", "buy -> place")
+    -- leave it: nothing paid, back at the stand
     local opts = run:placeOptions()
-    assertTrue(run:place(#opts) and run.state == "shop" and run.coins == 100 and run.shop[1] == item, "left it")
-    run:buy(1)
-    for i, o in ipairs(run:placeOptions()) do if o.spec then run:place(i); break end end
-    assertTrue(run.state == "shop" and run.coins == 100 - item.price and #run.shop == Run.SHOP_SIZE - 1, "bought")
-    assertTrue(run.hole == 1, "buying doesn't end the screen")
-    run.coins = 0
-    assertTrue(not run:buy(1), "can't buy without coins")
-    assertTrue(run:back() and run.state == "reward", "back to the offers")
+    assertTrue(run:place(#opts) and run.state == "reward" and run.coins == 100 and #run.offers == 3, "left it")
+    run:choose(1)
+    for i, o in ipairs(run:placeOptions()) do if o.kind == "add" then run:place(i); break end end
+    assertTrue(run.state == "reward" and run.coins == 100 - Run.PROP_PRICES[1] and #run.offers == 2, "bought")
+    -- the next property costs more
+    assertTrue(run:priceOf(run.offers[1]) == Run.PROP_PRICES[2], "dearer: " .. run:priceOf(run.offers[1]))
+    assertTrue(run.hole == 1 and run:continue() and run.hole == 2 and run.state == "playing", "on to the next hole")
 
     -- undo
     local Game = require("src.game")
@@ -673,7 +680,7 @@ test("run: surprises - a golden hole pays double, a powder cave has barrels, a h
     end
 end)
 
-test("run: the shop favours what helps in the next hole's biome", function()
+test("run: the stand favours what helps in the next hole's biome", function()
     local Scoring = require("src.scoring")
     local counts, n = 0, 0
     for seed = 1, 40 do
@@ -682,7 +689,7 @@ test("run: the shop favours what helps in the next hole's biome", function()
         run:holeWon(4, Scoring.result(4, 4))
         local theme = run:nextTheme()
         local fav = Run.SHOP_FAVOURS[theme or ""] or {}
-        for _, o in ipairs(run.shop) do
+        for _, o in ipairs(run.offers) do
             n = n + 1
             if fav[o.id] then counts = counts + 1; assertTrue(o.goodFor == theme, "not marked") end
         end
@@ -701,11 +708,9 @@ test("run: before a new stretch of holes, a choice of two biomes; the shop and t
     assertTrue(c.options[1] ~= "course" and c.options[2] ~= "course", "the course again")
     assertTrue(run:nextTheme() == c.options[1], "the first until chosen")
     assertTrue(run:chooseBiome(2) and run:nextTheme() == c.options[2], "chose the second")
-    for _, o in ipairs(run.shop) do if o.goodFor then assertTrue(o.goodFor == c.options[2], "the shop restocked") end end
+    for _, o in ipairs(run.offers) do if o.goodFor then assertTrue(o.goodFor == c.options[2], "the stand restocked") end end
     -- the next hole is built in it, and so is the one after (same stretch)
-    run:choose(1)
-    local opts = run:placeOptions()
-    run:place(#opts)
+    run:continue()
     assertTrue(run.hole == 2 and run:themeFor(2) == c.options[2] and run:themeFor(3) == c.options[2], "the stretch")
     local data = run:buildHole()
     assertTrue(data.theme == c.options[2], "built in " .. tostring(data.theme))
