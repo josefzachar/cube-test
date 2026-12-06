@@ -298,7 +298,7 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
             assertTrue(r.themeStats.mud > 10 and r.themeStats.gas > 10, "bog mud " .. r.themeStats.mud .. " gas " .. r.themeStats.gas)
         end
         if theme == "course" then
-            assertTrue(r.themeStats.turf > 30 and #r.carts >= 1 and #r.flags >= 1, "course turf " .. r.themeStats.turf .. " carts " .. #r.carts .. " flags " .. #r.flags)
+            assertTrue(r.themeStats.turf > 30 and #r.carts <= 1 and #r.flags == 0, "course turf " .. r.themeStats.turf .. " carts " .. #r.carts .. " flags " .. #r.flags)
         end
     end
     -- holes go in stretches of 2 with one theme, the next stretch another

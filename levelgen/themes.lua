@@ -198,7 +198,9 @@ function PASS.course(grid, keep, rng, result)
     end
     result.carts, result.flags = result.carts or {}, result.flags or {}
     local tries = 0
-    while #result.carts < math.min(2, math.floor(#spots / 150) + 1) and tries < 60 and #spots > 0 do
+    -- (a cart now and then, not in every hole: one is a find, more are clutter)
+    local wantCarts = (#spots >= 80 and rng:random() < 0.35) and 1 or 0
+    while #result.carts < wantCarts and tries < 60 and #spots > 0 do
         tries = tries + 1
         local s = spots[rng:random(1, #spots)]
         if flat(s[1], s[2], 6, 4) then
@@ -224,12 +226,7 @@ function PASS.course(grid, keep, rng, result)
             end
         end
     end
-    tries = 0
-    while #result.flags < math.min(4, math.floor(#spots / 60) + 1) and tries < 60 and #spots > 0 do
-        tries = tries + 1
-        local s = spots[rng:random(1, #spots)]
-        if flat(s[1], s[2], 1, 6) then result.flags[#result.flags + 1] = { x = s[1] * 10 + 3, y = s[2] * 10 } end
-    end
+    -- (no old flags: the only flag in a hole is the one at the goal)
     -- old irrigation pipes in the rock under the fairway: 3-5 cells down,
     -- level runs of 12-30 cells through rock only (a blast bursts them)
     result.pipes = result.pipes or {}
