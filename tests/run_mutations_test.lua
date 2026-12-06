@@ -700,8 +700,11 @@ test("run: before a new stretch of holes, a choice of two biomes; the shop and t
     assertTrue(c and #c.options == 2 and c.options[1] ~= c.options[2], "a choice after hole 1")
     assertTrue(c.options[1] ~= "course" and c.options[2] ~= "course", "the course again")
     assertTrue(run:nextTheme() == c.options[1], "the first until chosen")
+    local cards = run.offers
     assertTrue(run:chooseBiome(2) and run:nextTheme() == c.options[2], "chose the second")
-    for _, o in ipairs(run.offers) do if o.goodFor then assertTrue(o.goodFor == c.options[2], "the stand restocked") end end
+    assertTrue(run.offers == cards, "choosing a biome rerolled the cards")
+    local fav = Run.SHOP_FAVOURS[c.options[2]] or {}
+    for _, o in ipairs(run.offers) do assertTrue((o.goodFor ~= nil) == (fav[o.id] == true), "good-for marks follow the choice") end
     -- the next hole is built in it, and so is the one after (same stretch)
     run:continue()
     assertTrue(run.hole == 2 and run:themeFor(2) == c.options[2] and run:themeFor(3) == c.options[2], "the stretch")

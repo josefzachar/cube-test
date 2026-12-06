@@ -443,6 +443,13 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 
+-- y to print one line of the current font at so that its capitals sit in the
+-- middle of a box (y, h): the pixel font's capitals are not centred in its
+-- line height
+local function midY(y, h)
+    return math.floor(y + h / 2 - love.graphics.getFont():getAscent() * 0.6 + 0.5)
+end
+
 local function drawButton(r, label, col, hot, enabled, textX)
     if enabled == nil then enabled = true end
     love.graphics.setColor(hot and enabled and 0.24 or 0.13, hot and enabled and 0.24 or 0.13, hot and enabled and 0.32 or 0.18, 0.95)
@@ -457,7 +464,7 @@ local function drawButton(r, label, col, hot, enabled, textX)
     if label then
         love.graphics.setColor(1, 1, 1, a)
         local tx = textX or (r.x + 14)
-        love.graphics.printf(label, tx, r.y + (r.h - love.graphics.getFont():getHeight()) / 2, r.x + r.w - tx - 8, "left")
+        love.graphics.printf(label, tx, midY(r.y, r.h), r.x + r.w - tx - 8, "left")
     end
 end
 
@@ -586,7 +593,7 @@ local function drawCard(w, h, i, o, hot, t)
         love.graphics.rectangle("line", w - bw - 6, 14, bw, 28, 6, 6)
         Coins.drawIcon(w - bw + 12, 28, 3, i)
         love.graphics.setColor(ok and 1 or 1, ok and 0.9 or 0.45, ok and 0.5 or 0.4, 1)
-        love.graphics.print(label, w - bw + 26, 19)
+        love.graphics.print(label, w - bw + 26, midY(14, 28))
     end
 end
 
@@ -796,10 +803,10 @@ local function drawUndo(self, u)
     love.graphics.setFont(font(16))
     drawButton(r, nil, { 0.6, 0.85, 1 }, ok and inside(r, u.mx, u.my), ok)
     love.graphics.setColor(1, 1, 1, ok and 1 or 0.45)
-    love.graphics.print("UNDO SHOT (U)", r.x + 16, r.y + 9)
-    Coins.drawIcon(r.x + 24, r.y + 41, 3, 0)
+    love.graphics.print("UNDO SHOT (U)", r.x + 16, midY(r.y, 30) + 2)
+    Coins.drawIcon(r.x + 24, r.y + 43, 3, 0)
     love.graphics.setColor(ok and 1 or 1, ok and 0.85 or 0.45, ok and 0.2 or 0.4, ok and 1 or 0.7)
-    love.graphics.print(tostring(self:undoCost()), r.x + 36, r.y + 33)
+    love.graphics.print(tostring(self:undoCost()), r.x + 36, midY(r.y + 30, 30) - 2)
 end
 
 local function drawSlotBar()
@@ -1034,11 +1041,11 @@ function Run:draw()
             local rr = rerollRect()
             drawButton(rr, nil, GOLD, can and inside(rr, u.mx, u.my), can)
             love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
-            love.graphics.printf("REROLL  " .. Run.REROLL_COST, rr.x, rr.y + 14, rr.w, "center")
+            love.graphics.printf("REROLL  " .. Run.REROLL_COST, rr.x, midY(rr.y, rr.h), rr.w, "center")
             local nr = nextRect()
             drawButton(nr, nil, { 0.45, 1, 0.55 }, inside(nr, u.mx, u.my), true)
             love.graphics.setColor(0.6, 1, 0.65, 1)
-            love.graphics.printf("NEXT HOLE", nr.x, nr.y + 14, nr.w, "center")
+            love.graphics.printf("NEXT HOLE", nr.x, midY(nr.y, nr.h), nr.w, "center")
             if #self.offers == 0 then
                 love.graphics.setColor(0.7, 0.7, 0.75, 1)
                 love.graphics.printf("sold out", 0, y0 + 320, sw, "center")
@@ -1047,7 +1054,7 @@ function Run:draw()
             local okF, why = self:canFuse()
             drawButton(fr, nil, GOLD, okF and inside(fr, u.mx, u.my), okF)
             love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
-            love.graphics.printf("FUSE  " .. Loadout.FUSE_COST, fr.x, fr.y + 14, fr.w, "center")
+            love.graphics.printf("FUSE  " .. Loadout.FUSE_COST, fr.x, midY(fr.y, fr.h), fr.w, "center")
             if self.biomeChoice then -- which way next: two biomes
                 local Themes = require("levelgen.themes")
                 local Backdrop = require("src.backdrop")
@@ -1066,7 +1073,7 @@ function Run:draw()
                         love.graphics.setLineWidth(1)
                     end
                     love.graphics.setColor(1, 1, 1, chosen and 1 or 0.75)
-                    love.graphics.printf(Themes.TITLE[t] or t, r.x, r.y + 14, r.w, "center")
+                    love.graphics.printf(Themes.TITLE[t] or t, r.x, midY(r.y, r.h), r.w, "center")
                 end
             end
             if u.fused then -- the fused ball pops in its box

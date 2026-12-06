@@ -416,14 +416,15 @@ function Run:offerBiomes()
     self.biomes[act] = a
 end
 
--- Pick biome k (1 / 2) of the choice; the stand restocks for it (if nothing
--- was bought there yet)
+-- Pick biome k (1 / 2) of the choice. The cards stay (choosing is not a
+-- reroll); only their "good for" marks follow the choice.
 function Run:chooseBiome(k)
     local c = self.biomeChoice
     if not (c and c.options[k]) or self.state == "playing" then return false end
     c.chosen = k
     self.biomes[c.act] = c.options[k]
-    if not self.bought then self.offers = self:makeOffers() end
+    local favours = Run.SHOP_FAVOURS[c.options[k]] or {}
+    for _, o in ipairs(self.offers or {}) do o.goodFor = favours[o.id] and c.options[k] or nil end
     return true
 end
 
