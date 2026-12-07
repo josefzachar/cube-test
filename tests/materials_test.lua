@@ -500,4 +500,47 @@ test("glass ball: a hard landing on rock shatters it, sand / snow / water take i
     assertTrue(why[1] == nil, "a gentle landing shattered it")
 end)
 
+test("materials in the run: new balls among the cards (glass, ice rarer; the biome's own more often), their card says what they do", function()
+    local Run = require("levelgen.run")
+    local seen, n = {}, 0
+    local function count(theme)
+        local c = {}
+        for seed = 1, 300 do
+            local run = Run.new(seed)
+            run.slots = { { body = "standard", props = {} } }
+            run.nextTheme = function() return theme end
+            for _, o in ipairs(run:makeOffers()) do
+                if o.kind == "body" then c[o.id] = (c[o.id] or 0) + 1; seen[o.id] = true end
+            end
+        end
+        return c
+    end
+    local plain, fire = count("classic"), count("volcanic")
+    for _, b in ipairs(Loadout.BODIES) do
+        if b ~= "standard" then assertTrue(seen[b], "never offered: " .. b) end
+    end
+    assertTrue((plain.glass or 0) < (plain.wood or 0) and (plain.ice_block or 0) < (plain.heavy or 0), "glass / ice not rarer")
+    assertTrue((fire.pumice or 0) > (plain.pumice or 0) * 2, "the fire caves don't bring pumice: " .. (fire.pumice or 0) .. " vs " .. (plain.pumice or 0))
+    -- the card's line comes from the material's numbers
+    local function line(body) return (select(2, Run.describe({ kind = "body", id = body }))) end
+    assertTrue(line("wood"):find("floats") and line("wood"):find("burns"), "wood: " .. line("wood"))
+    assertTrue(line("glass"):find("shatters on rock"), "glass: " .. line("glass"))
+    assertTrue(line("ice_block"):find("melts") and line("ice_block"):find("slides"), "ice: " .. line("ice_block"))
+    assertTrue(line("heavy"):find("sinks") and line("heavy"):find("lava%-proof") and line("heavy"):find("heavy"), "metal: " .. line("heavy"))
+    for _, b in ipairs(Loadout.BODIES) do
+        assertTrue(line(b):find(Materials.traitLine(b), 1, true), b .. ": the card's line isn't its traits")
+    end
+    -- a run's ball (a spec from the run, built for the level) is the lab's ball
+    local a = Arena.new(20, 20)
+    for _, b in ipairs(Loadout.BODIES) do
+        local spec = Loadout.parse(Loadout.toString({ body = b, props = { "fiery" }, cap = 3 }))
+        local r = Balls.createSpec(a.world, 100, 100, spec)
+        local l = Balls.createSpec(a.world, 100, 100, { body = b, props = { "fiery" } })
+        assertTrue(math.abs(r.body:getMass() - l.body:getMass()) < 1e-6 and r.bodyType == l.bodyType
+            and Materials.of(r) == Materials.of(l), b .. ": the run's ball differs from the lab's")
+        r.body:destroy(); l.body:destroy()
+    end
+    assertTrue(Run.new(1).slots[1].body == "standard", "a run doesn't start with the basic ball")
+end)
+
 return tests

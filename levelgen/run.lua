@@ -435,11 +435,21 @@ function Run:chooseBiome(k)
     c.chosen = k
     self.biomes[c.act] = c.options[k]
     local favours = Run.SHOP_FAVOURS[c.options[k]] or {}
-    for _, o in ipairs(self.offers or {}) do o.goodFor = favours[o.id] and c.options[k] or nil end
+    local matFav = Run.MATERIAL_FAVOURS[c.options[k]] or {}
+    for _, o in ipairs(self.offers or {}) do
+        local fav = (o.kind == "body" and matFav[o.id]) or favours[o.id]
+        o.goodFor = fav and c.options[k] or nil
+    end
     return true
 end
 
 -- What helps in a biome: the stand offers it more often (marked "good for ...")
+-- Materials a biome brings to the cards more often (x3)
+Run.MATERIAL_FAVOURS = {
+    volcanic = { pumice = true, heavy = true }, ice = { ice_block = true }, glass = { glass = true },
+    bog = { wood = true }, desert = { glass = true },
+}
+
 Run.SHOP_FAVOURS = {
     glass = { heavy = true, bullet = true, fiery = true, grip = true },
     ice = { fiery = true, grip = true, heavy = true },
@@ -478,7 +488,16 @@ function Run:makeOffers()
         pool[#pool + 1] = { kind = kind, id = id, w = w }
         total = total + w
     end
-    for _, b in ipairs(Loadout.BODIES) do if not haveBody[b] then add("body", b) end end
+    -- new balls: their material's rarity (glass, ice rarer), the biome's
+    -- materials three times as often
+    local matFav = Run.MATERIAL_FAVOURS[theme or ""] or {}
+    for _, b in ipairs(Loadout.BODIES) do
+        if not haveBody[b] then
+            local w = (require("src.balls.materials").forBody(b).rarity or 1) * ((matFav[b] or favours[b]) and 3 or 1)
+            pool[#pool + 1] = { kind = "body", id = b, w = w }
+            total = total + w
+        end
+    end
     for _, p in ipairs(Props.LIST) do add("prop", p.id) end
     -- "+1 SLOT" while a ball has room to grow
     local grow = false
@@ -497,7 +516,8 @@ function Run:makeOffers()
         end
         local o = table.remove(pool, k)
         total = total - o.w
-        offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = favours[o.id] and theme or nil,
+        local fav = (o.kind == "body" and matFav[o.id]) or favours[o.id]
+        offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = fav and theme or nil,
                                 cap = o.kind == "body" and self:bodyCap() or nil }
     end
     return offers
@@ -679,7 +699,9 @@ end
 function Run.describe(o)
     if o.kind == "body" then
         local cap = o.cap or Loadout.START_CAP
-        return "BALL: " .. Loadout.bodyName(o.id), string.format("a new ball - %d upgrade slots", cap),
+        -- (what it does, from its material's numbers: src/balls/materials.lua)
+        return "BALL: " .. Loadout.bodyName(o.id),
+            require("src.balls.materials").traitLine(o.id) .. string.format("\n%d upgrade slots", cap),
             Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
     elseif o.kind == "slot" then
         return "+1 SLOT", "one more upgrade fits on a ball (up to " .. Loadout.MAX_PROPS .. ")", { 0.9, 0.9, 1 }

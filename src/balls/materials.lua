@@ -25,27 +25,29 @@ Materials.LAVA_DENSITY = 3
 --   heatProof   lava doesn't burn it (it sinks in it, or floats)
 --   flammable   catches fire when hot: seconds of fuel, then it is burnt up
 --   magnetic    (pulled by magnets - later)
+--   rarity      how often it is among the run's cards (1 = like an upgrade)
+--   bores, grows  what its body does (the bullet, the growing ball): for its card
 Materials.BY_BODY = {
     -- basic: the golf ball, the reference the others are told against
     -- (a real one is 1.13 and sinks)
     standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4,  friction = 0.5 },
-    heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, friction = 0.5, heatProof = true, magnetic = true },
-    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10,  flammable = 3 },
-    bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, heatProof = true, magnetic = true },
-    growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5 },
-    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, flammable = 6 },
+    heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, friction = 0.5, heatProof = true, magnetic = true, rarity = 1 },
+    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10,  flammable = 3, rarity = 1 },
+    bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, heatProof = true, magnetic = true, rarity = 0.8, bores = true },
+    growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5, rarity = 0.8, grows = true },
+    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, flammable = 6, rarity = 1 },
     -- pumice: volcanic stone full of air - light (floats on water and on
     -- lava, digs no craters, breaks no ice, a blast blows it away), rough
     -- (hardly rolls), lava doesn't burn it. Nothing more: its drawbacks come
     -- from the numbers. (A row may have crumbles = speed: a hard hit knocks a
     -- bit off - the rule is in src/balls/status.lua, no material uses it now.)
-    pumice   = { id = "pumice", name = "Pumice", density = 0.8,  bounce = 0.15, friction = 0.8, heatProof = true },
+    pumice   = { id = "pumice", name = "Pumice", density = 0.8,  bounce = 0.15, friction = 0.8, heatProof = true, rarity = 0.8 },
     -- ice: slides on everything; heat melts it (smaller, dripping water) -
     -- in lava it melts fast instead of burning
-    ice_block = { id = "ice",   name = "Ice",    density = 0.9,  bounce = 0.15, friction = 0.02, melts = true },
+    ice_block = { id = "ice",   name = "Ice",    density = 0.9,  bounce = 0.15, friction = 0.02, melts = true, rarity = 0.5 },
     -- glass: bounces, heavy; a hard landing on rock shatters it - sand, snow,
     -- water, mud take it softly
-    glass    = { id = "glass",  name = "Glass",  density = 2.5,  bounce = 0.35, friction = 0.2, brittle = 450 },
+    glass    = { id = "glass",  name = "Glass",  density = 2.5,  bounce = 0.35, friction = 0.2, brittle = 450, rarity = 0.5 },
 }
 
 -- Coatings, in the same words. Only what they change in the ball itself;
@@ -111,6 +113,33 @@ function Materials.bounce(ball)
     if anyCoating(ball, "bounce", "none") then return 0 end -- (no bounce wins over more)
     if ball.props and ball.props.bouncy then b = b + (1 - b) * 0.75 end
     return b
+end
+
+-- What a material does, in a few words, read from its row (never written
+-- per material): its card in the run - the player must not be surprised.
+-- Returns a list of { word, risky }.
+function Materials.traits(body)
+    local m = Materials.forBody(body)
+    local basic = Materials.BY_BODY.standard
+    local t = {}
+    local function add(w, risky) t[#t + 1] = { w, risky or false } end
+    if m.density < Materials.WATER_DENSITY then add("floats") else add("sinks") end
+    if m.density >= 2 then add("heavy") elseif m.density < basic.density * 0.8 then add("light") end
+    if m.heatProof then add(m.density < Materials.LAVA_DENSITY and "floats on lava" or "lava-proof") end
+    if m.flammable then add("burns", true) end
+    if m.melts then add("melts", true) end
+    if m.brittle then add("shatters on rock", true) end
+    if m.crumbles then add("crumbles", true) end
+    if m.friction <= 0.1 then add("slides") elseif m.friction >= 5 then add("sticks") elseif m.friction >= 0.8 and m.bounce <= 0.2 then add("rough") end
+    if m.bores then add("bores") end
+    if m.grows then add("grows") end
+    return t
+end
+
+function Materials.traitLine(body)
+    local words = {}
+    for _, w in ipairs(Materials.traits(body)) do words[#words + 1] = w[1] end
+    return table.concat(words, " · ")
 end
 
 -- Box2D density per unit of material density: the basic ball (1.13) keeps
