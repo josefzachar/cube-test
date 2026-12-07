@@ -357,6 +357,8 @@ function Rooms.pond(rng)
     local depth = rng:random(4, 6)
     -- water one row below the floor so it stays in the pit
     basin(room, rng, 7, room.w - 8, f, depth + 1, T.WATER, { dry = 1 })
+    -- a coin on the bottom: for a ball that sinks (metal: fast; basic: slowly)
+    room.coins[#room.coins + 1] = { x = math.floor(room.w / 2), y = f + depth - 1 }
     return room
 end
 
@@ -374,6 +376,8 @@ function Rooms.lavaPit(rng)
     local x0, x1 = 9, room.w - 10
     -- lined with stone (kept), lava one row below the floor
     basin(room, rng, x0, x1, f, depth + 1, T.LAVA, { dry = 1, lining = T.STONE, keep = true })
+    -- a coin skimming the lava: a ball that floats on it (pumice) takes it safely
+    room.coins[#room.coins + 1] = { x = math.floor((x0 + x1) / 2), y = f }
     if rng:random() < 0.5 then
         room.barrels[#room.barrels + 1] = { x = x0 - 4, y = f - 1, kind = "water" }
     end
@@ -611,6 +615,14 @@ function Rooms.lake(rng)
         local top = f - rng:random(0, 3)
         fillRect(room, px, top, px + pw - 1, f + depth - 1, T.STONE, true)
         room.coins[#room.coins + 1] = { x = px + math.floor(pw / 2), y = top - 4 }
+    end
+    -- a coin near the bottom, in open water by the first bank (a sinking ball's)
+    for cx = x0 + 5, x1 do
+        if room.grid:get(cx, f) == T.WATER then
+            local y = f
+            while room.grid:get(cx, y + 1) == T.WATER do y = y + 1 end
+            if y >= f + 2 then room.coins[#room.coins + 1] = { x = cx, y = y }; break end
+        end
     end
     return room
 end
@@ -974,6 +986,175 @@ function Rooms.vault(rng)
 end
 
 ---------------------------------------------------------------------------
+-- Rooms built on what the materials do (docs/ROOMS.md): each asks one
+-- question with more than one answer. The basic ball always gets through
+-- (a lob, more shots); the right material or upgrade is a shortcut or pays
+-- in coins - never the only key.
+---------------------------------------------------------------------------
+
+-- A room taller than Rooms.H (its width scaled like newRoom's)
+local function tallRoom(name, w, h)
+    local room = newRoom(name, w, h)
+    room.w = math.floor(w * Rooms.widthScale + 0.5)
+    room.grid = Grid.new(room.w, h, T.STONE)
+    return room
+end
+
+-- A lava river across the whole floor, too wide to roll round. Lob it - a
+-- rock islet in the middle breaks it into two shorter lobs - or float
+-- across on a ball that is lighter than lava and that lava can't burn
+-- (pumice), slowly: a shot out of lava is weak. Coins skim the lava: only
+-- a floating ball picks them up safely. A heavy heat-proof ball (metal)
+-- sinks and crawls along the bottom.
+function Rooms.lavaRiver(rng)
+    local room = newRoom("lava river", rng:random(46, 56))
+    local f = rng:random(r(24), r(28))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(17), r(20)))
+    local cb = bumps(rng, 2)
+    carveProfile(room, function() return f end, function(x) return ceil + math.max(0, cb(x)) end)
+    local x0, x1 = 7, room.w - 8
+    local depth = rng:random(3, 4)
+    basin(room, rng, x0, x1, f, depth + 1, T.LAVA, { dry = 1, lining = T.STONE, keep = true })
+    -- the islet: a rock standing in the river, its top a little over the floor
+    local iw = rng:random(3, 5)
+    local mid = math.floor((x0 + x1) / 2) + rng:random(-3, 3)
+    local i0 = mid - math.floor(iw / 2)
+    fillRect(room, i0, f - rng:random(1, 3), i0 + iw - 1, f + depth + 1, T.STONE, true)
+    -- coins skimming the lava (the dry row over it), one on each side of the islet
+    room.coins[#room.coins + 1] = { x = math.floor((x0 + i0) / 2), y = f }
+    room.coins[#room.coins + 1] = { x = math.floor((i0 + iw + x1) / 2), y = f }
+    room.river = { x0 = x0, x1 = x1, top = f + 1, islet = { x0 = i0, x1 = i0 + iw - 1 } }
+    return room
+end
+
+-- A dome in the ceiling over the way through, full of bog gas (it rises
+-- and stays up there), and over the dome, behind a thin crust of earth, a
+-- pocket of coins. Light the gas - the barrel under it, a fiery ball, a
+-- blast - and it burns in a flash with small blasts that break the crust:
+-- lob up into the pocket for the coins. Or just go through under it (a wet
+-- ball doesn't catch, a dry wooden one does).
+function Rooms.gasDome(rng)
+    local h = math.max(Rooms.H, 44)
+    local room = tallRoom("gas dome", rng:random(36, 44), h)
+    local w = room.w
+    local f = h - rng:random(9, 12)
+    room.entry, room.exit = { y = f }, { y = f }
+    -- a low chamber: the gas hangs within a barrel blast's reach of the floor
+    local ceil = f - OPEN - rng:random(2, 3)
+    carveProfile(room, function() return f end, function() return ceil end)
+    -- the dome: an arch up from the ceiling, flat on top over the pocket
+    local dw = rng:random(12, 16)
+    local d0 = math.floor((w - dw) / 2) + rng:random(-3, 3)
+    local d1 = d0 + dw - 1
+    local dh = rng:random(5, 7)
+    local pw = rng:random(6, 8)
+    local p0 = math.floor((d0 + d1 - pw) / 2) + 1
+    local p1 = p0 + pw - 1
+    local top = ceil - dh -- (the dome's top row of gas)
+    for x = d0, d1 do
+        local t = (x - d0 + 0.5) / dw
+        local hx = (x >= p0 and x <= p1) and dh or math.max(2, math.floor(dh * math.sin(t * math.pi) ^ 0.6 + 0.5))
+        -- gas from the dome's top down into the chamber's top two rows
+        for y = ceil - hx + 1, ceil + 2 do
+            room.grid:set(x, y, T.GAS)
+            room.keep[y * w + x + 1] = true
+        end
+    end
+    -- the crust (2 rows of earth) and the pocket over it, coins inside
+    fillRect(room, p0 - 1, top - 6, p1 + 1, top - 1, T.STONE, true)
+    fillRect(room, p0, top - 2, p1, top - 1, T.DIRT, true)
+    fillRect(room, p0, top - 5, p1, top - 3, T.EMPTY, true)
+    for k = 0, 2 do room.coins[#room.coins + 1] = { x = p0 + 1 + math.floor(k * (pw - 3) / 2), y = top - 4 } end
+    -- the spark: a barrel right under the dome
+    room.barrels[1] = { x = math.floor((d0 + d1) / 2) + rng:random(-2, 2), y = f - 1, kind = "explosive" }
+    room.dome = { x0 = d0, x1 = d1, top = top, ceil = ceil, crust = rectCells(room, p0, top - 2, p1, top - 1),
+                  pocket = { x0 = p0, x1 = p1, y0 = top - 5, y1 = top - 3 } }
+    return room
+end
+
+-- A pillar of rock across the chamber standing on a foot of rock salt, and
+-- a water barrel by it: burst the barrel (or bring water: the water ball, a
+-- soaked ball) and the water eats the salt away from under the pillar. A
+-- blast or the bullet goes through too. (The salt mine's own gate.)
+function Rooms.saltPlug(rng)
+    local room, wx, f, ceil = pillarRoom(rng, "salt plug")
+    local cells, _, edges = pillar(room, rng, wx, ceil, f, T.STONE, nil)
+    -- the foot: the bottom rows of the pillar, a cell wider each side, are salt
+    local footH = OPEN - 3
+    local g = room.grid
+    for y = f - footH, f - 1 do
+        local e = edges[y]
+        if e then
+            for x = e[1] - 1, e[2] + 1 do
+                local i = y * room.w + x + 1
+                if g:get(x, y) == T.EMPTY then cells[#cells + 1] = i end
+                g:set(x, y, T.SALT)
+                room.keep[i] = true
+            end
+        end
+    end
+    room.barrels[1] = { x = edges[f - 1][1] - 3, y = f - 1, kind = "water" }
+    room.gate = { cells = cells, solvers = { "standard", "water", "exploding", "bullet" }, required = false }
+    room.foot = { y0 = f - footH, y1 = f - 1 }
+    return room
+end
+
+-- A floor of glass over a cave with coins in it. A heavy ball (metal)
+-- lands and breaks through; the basic ball has to come down hard (a high
+-- lob); a glass ball shatters on it. Out of the cave: shoot back up through
+-- the hole. Rolling over it is the plain way through.
+function Rooms.glassFloor(rng)
+    local room = newRoom("glass floor", rng:random(34, 42))
+    local f = rng:random(r(20), r(24))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(15), r(18)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local cw = rng:random(10, 13)
+    local c0 = math.floor((room.w - cw) / 2) + rng:random(-3, 3)
+    local c1 = c0 + cw - 1
+    fillRect(room, c0 - 1, f, c1 + 1, f + 8, T.STONE, true)
+    fillRect(room, c0, f + 2, c1, f + 6, T.EMPTY, true)
+    fillRect(room, c0, f, c1, f + 1, T.GLASS, true)
+    for k = 0, 2 do room.coins[#room.coins + 1] = { x = c0 + 2 + math.floor(k * (cw - 5) / 2), y = f + 5 } end
+    room.lid = rectCells(room, c0, f, c1, f + 1)
+    return room
+end
+
+-- A slope up to a high exit, under deep snow. Snow catches a fast ball (it
+-- ploughs in and stops): no long rolls up the slope - lob onto the ledge,
+-- where the snow takes the landing softly. Heat melts it (the fiery ball,
+-- a blast) and in the ice caves the melt freezes again, into a slide.
+function Rooms.snowSlope(rng)
+    local room = newRoom("snow slope", rng:random(36, 44))
+    local e, x = clampRow(rng:random(r(30), r(33))), rng:random(r(14), r(17))
+    room.entry, room.exit = { y = e }, { y = x }
+    local s0, s1 = rng:random(6, 9), room.w - rng:random(10, 13)
+    local fb = bumps(rng, 1)
+    local function floorAt(cx)
+        if cx < s0 then return e elseif cx > s1 then return x end
+        return math.floor(lerp(e, x, (cx - s0) / (s1 - s0)) + 0.5) + fb(cx)
+    end
+    carveProfile(room, floorAt, function() return 3 end)
+    -- the snow: 2-3 cells deep on the slope and the ledge's front
+    local g = room.grid
+    for cx = s0, room.w - 5 do
+        local fl
+        for y = room.h - 3, 2, -1 do
+            if g:get(cx, y) == T.EMPTY and g:isSolid(cx, y + 1) then fl = y + 1; break end
+        end
+        if fl then
+            local d = (cx > s1 + 3) and 2 or rng:random(2, 3)
+            for y = fl - d, fl - 1 do
+                g:set(cx, y, T.SNOW)
+                room.keep[y * room.w + cx + 1] = true
+            end
+        end
+    end
+    return room
+end
+
+---------------------------------------------------------------------------
 -- Turns: a shaft that takes the course down to the next row
 ---------------------------------------------------------------------------
 
@@ -1160,6 +1341,27 @@ function Rooms.mirror(room)
         local pit = room.trap.pit
         if pit then pit.x0, pit.x1 = w - 1 - pit.x1, w - 1 - pit.x0 end
     end
+    -- (the cells and spans the tests read)
+    for _, key in ipairs({ "lid" }) do
+        if room[key] then
+            local cells = {}
+            for k, i in ipairs(room[key]) do cells[k] = flip(i) end
+            room[key] = cells
+        end
+    end
+    if room.dome then
+        local d = room.dome
+        local cells = {}
+        for k, i in ipairs(d.crust) do cells[k] = flip(i) end
+        d.crust = cells
+        d.x0, d.x1 = w - 1 - d.x1, w - 1 - d.x0
+        d.pocket.x0, d.pocket.x1 = w - 1 - d.pocket.x1, w - 1 - d.pocket.x0
+    end
+    if room.river then
+        local rv = room.river
+        rv.x0, rv.x1 = w - 1 - rv.x1, w - 1 - rv.x0
+        rv.islet.x0, rv.islet.x1 = w - 1 - rv.islet.x1, w - 1 - rv.islet.x0
+    end
     for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins }) do
         for _, o in ipairs(list) do o.x = w - 1 - o.x end
     end
@@ -1207,6 +1409,12 @@ Rooms.PLAIN = {
     { name = "ice bridge", build = Rooms.iceBridge, weight = 1.5 },
     { name = "glass hopper", build = Rooms.glassHopper, weight = 1 },
     { name = "frozen dam", build = Rooms.frozenDam, weight = 1 },
+    { name = "lava river", build = Rooms.lavaRiver, weight = 1.5 },
+    { name = "gas dome", build = Rooms.gasDome, weight = 1 },
+    { name = "glass floor", build = Rooms.glassFloor, weight = 1 },
+    -- (only = the biomes a room belongs to: snow outside the ice caves would
+    -- be out of place; levels without a biome take every room)
+    { name = "snow slope", build = Rooms.snowSlope, weight = 1.5, only = { ice = true } },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
@@ -1229,6 +1437,7 @@ Rooms.GATES = {
     { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
     { name = "dirt plug", build = Rooms.dirtPlug, weight = 2 },
     { name = "glass wall", build = Rooms.glassWall, weight = 1 },
+    { name = "salt plug", build = Rooms.saltPlug, weight = 1.5, only = { salt = true } },
 }
 
 -- bias: optional {room name = weight multiplier} (a theme's)

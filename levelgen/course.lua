@@ -220,8 +220,14 @@ function Course.plan(rng, p)
         table.remove(slots, k)
     end
     local plan = { { name = "start", build = function(r) return Rooms.start(r, p.startVariant) end } }
-    if p.roomPlan then -- the middle rooms given by name (the run's first holes)
-        for _, name in ipairs(p.roomPlan) do plan[#plan + 1] = { name = name, build = Rooms.ALL[name] } end
+    if p.roomPlan then -- the middle rooms given by name (the run's first holes;
+        -- the tools: --set "roomPlan=lava river,gas dome")
+        local names = p.roomPlan
+        if type(names) == "string" then
+            names = {}
+            for name in p.roomPlan:gmatch("[^,]+") do names[#names + 1] = name end
+        end
+        for _, name in ipairs(names) do plan[#plan + 1] = { name = name, build = assert(Rooms.ALL[name], "no room " .. name) } end
         plan[#plan + 1] = { name = "green", build = function(r) return Rooms.green(r, p.greenVariant) end }
         return plan
     end
@@ -236,6 +242,8 @@ function Course.plan(rng, p)
         for _, r in ipairs(list) do
             bias[r.name] = (themeBias[r.name] or 1) * (used[r.name] and 0.04 or 1)
                 * ((p.avoidRooms and p.avoidRooms[r.name]) and 0.4 or 1)
+                -- (a room that belongs to some biomes only: not in the others)
+                * ((r.only and p.theme and not r.only[p.theme]) and 0 or 1)
         end
         local def = Rooms.pick(rng, list, bias)
         used[def.name] = true

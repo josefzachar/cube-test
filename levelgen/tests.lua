@@ -705,4 +705,167 @@ test("course: no barrel stands buried in the theme's snow or sand (it shot out a
     end
 end)
 
+-- Rooms built on the materials (docs/ROOMS.md) ------------------------------
+
+test("rooms: coins for a material - on the bottom of the pond and the lake, skimming the lava", function()
+    for seed = 1, 12 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        for _, name in ipairs({ "pond", "lake", "lava pit", "lava river" }) do
+            local room = Rooms.ALL[name](love.math.newRandomGenerator(seed))
+            if seed > 6 then Rooms.mirror(room) end
+            local where = name .. " seed " .. seed
+            local wet = 0
+            for _, c in ipairs(room.coins) do
+                local t, below = room.grid:get(c.x, c.y), room.grid:get(c.x, c.y + 1)
+                if name == "pond" or name == "lake" then
+                    if t == T.WATER and below ~= T.EMPTY then wet = wet + 1 end
+                elseif t == T.EMPTY and below == T.LAVA then
+                    wet = wet + 1
+                end
+            end
+            local want = (name == "lava river") and 2 or 1
+            assertTrue(wet >= want, where .. ": " .. wet .. " coins where they belong")
+        end
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("rooms: the lava river - a pumice ball floats on it and picks up the coin skimming it", function()
+    local Balls = require("src.balls")
+    local CS = require("src.cell_types").SIZE
+    local Coins = require("src.coins")
+    for seed = 1, 4 do
+        Rooms.setHeight(40); Rooms.setOpenness(0.7)
+        local room = Rooms.lavaRiver(love.math.newRandomGenerator(seed))
+        local rv = room.river
+        assertTrue(rv.x1 - rv.x0 > 30, "seed " .. seed .. ": the river is narrow (" .. (rv.x1 - rv.x0) .. ")")
+        local c = room.coins[1]
+        local a = roomArena(room)
+        local ball = a:addBall(c.x, c.y - 4, Balls.TYPES.PUMICE)
+        a:run(240)
+        local bx, by = ball.body:getPosition()
+        local d = math.sqrt((bx - (c.x + 0.5) * CS) ^ 2 + (by - (c.y + 0.5) * CS) ^ 2)
+        assertTrue(ball.inLava, "seed " .. seed .. ": not in the lava")
+        assertTrue(d < Coins.PICK_RADIUS, "seed " .. seed .. ": floats " .. math.floor(d) .. " px from the coin")
+        ball.body:destroy()
+    end
+end)
+
+test("rooms: the gas dome - the gas stays up; the barrel lights it and the blasts break the crust", function()
+    local CS = require("src.cell_types").SIZE
+    local Barrel = require("src.barrel")
+    for seed = 1, 6 do
+        math.randomseed(seed)
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        local room = Rooms.gasDome(love.math.newRandomGenerator(seed))
+        if seed > 3 then Rooms.mirror(room) end
+        local where = "seed " .. seed
+        local a = roomArena(room)
+        local function crust()
+            local n = 0
+            for _, i in ipairs(room.dome.crust) do
+                local x, y = cellXY(room, i)
+                if a.level:getCellType(x, y) == T.DIRT then n = n + 1 end
+            end
+            return n
+        end
+        local gas0 = a:count(T.GAS)
+        a:run(120)
+        assertTrue(a:count(T.GAS) > gas0 * 0.9 and crust() == #room.dome.crust, where .. ": it changed by itself")
+        local b = room.barrels[1]
+        local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, "explosive")
+        barrel.armed = true
+        a.level.barrels = { barrel }
+        a:run(30)
+        barrel.pendingExplosion = true
+        barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+        a:run(300)
+        assertTrue(a:count(T.GAS) < gas0 * 0.2, where .. ": the gas didn't burn (" .. a:count(T.GAS) .. " of " .. gas0 .. ")")
+        assertTrue(crust() < #room.dome.crust, where .. ": the crust held")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("rooms: the salt plug - shut until its water barrel bursts, then the water eats the foot away", function()
+    local CS = require("src.cell_types").SIZE
+    local Barrel = require("src.barrel")
+    for seed = 1, 6 do
+        math.randomseed(seed)
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        local room = Rooms.saltPlug(love.math.newRandomGenerator(seed))
+        local where = "seed " .. seed
+        local a = roomArena(room)
+        a:run(60)
+        assertTrue(not pillarOpen(a, room), where .. ": open from the start")
+        local b = room.barrels[1]
+        local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, "water")
+        a.level.barrels = { barrel }
+        a:run(30)
+        barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+        a:run(900)
+        assertTrue(pillarOpen(a, room), where .. ": still shut")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("rooms: the glass floor - a metal ball dropped on it breaks in, a basic ball rolling over doesn't", function()
+    local Balls = require("src.balls")
+    for seed = 1, 4 do
+        Rooms.setHeight(40); Rooms.setOpenness(0.7)
+        local room = Rooms.glassFloor(love.math.newRandomGenerator(seed))
+        local where = "seed " .. seed
+        local function broken(a)
+            local n = 0
+            for _, i in ipairs(room.lid) do
+                local x, y = cellXY(room, i)
+                if a.level:getCellType(x, y) ~= T.GLASS then n = n + 1 end
+            end
+            return n
+        end
+        local x0 = cellXY(room, room.lid[1])
+        local mid = x0 + 5
+        local f = room.entry.y
+        -- the basic ball: put down on it, rolled across
+        local a = roomArena(room)
+        local ball = a:addBall(x0 - 4, f - 2, Balls.TYPES.STANDARD)
+        a:run(20)
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(260, 0)
+        a:run(120)
+        assertTrue(broken(a) == 0, where .. ": the basic ball broke it rolling")
+        -- metal, dropped from 12 cells up
+        a = roomArena(room)
+        a:addBall(mid, f - 12, Balls.TYPES.HEAVY)
+        a.ball.isLaunched = true
+        for _ = 1, 90 do -- (the game shatters what the ball hit after the step: src/game_update.lua)
+            a:step()
+            local s = a.ball.pendingShatter
+            if s then
+                a.ball.pendingShatter = nil
+                require("src.glass").shatter(a.level, s.x, s.y, nil, s.vx, s.vy, s.crack)
+            end
+        end
+        assertTrue(broken(a) > 0, where .. ": the metal ball didn't break in")
+    end
+end)
+
+test("rooms: biome-only rooms (snow slope, salt plug) come up only in their biome", function()
+    local function names(theme)
+        local seen = {}
+        for seed = 1, 40 do
+            local p = params({ archetype = "rooms", seed = seed, roomCount = 6, roomGates = 2, theme = theme })
+            for _, step in ipairs(Course.plan(love.math.newRandomGenerator(seed), p)) do seen[step.name] = true end
+        end
+        return seen
+    end
+    local ice, salt, volcanic = names("ice"), names("salt"), names("volcanic")
+    assertTrue(ice["snow slope"] and not salt["snow slope"] and not volcanic["snow slope"], "snow slope")
+    assertTrue(salt["salt plug"] and not ice["salt plug"] and not volcanic["salt plug"], "salt plug")
+    assertTrue(not ice.dam, "a dam in the ice caves (its outflow freezes)")
+    assertTrue(volcanic["lava river"], "no lava river in the fire caves")
+end)
+
 return tests
