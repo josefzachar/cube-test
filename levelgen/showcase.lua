@@ -6,9 +6,14 @@
 --           (glass grows), glass icicles, a glass slab hanging on a neck
 --           under a rock overhang (shoot the neck: it falls and shatters)
 --   GRASS   a grassy hill with a fairway strip, a barrel and a sand dune on
---           it (a grass fire, glazed sand)
---   ICE     a pond that freezes over, ice icicles, snow drifts, a drift on a
+--           it (a grass fire, glazed sand); over it a hopper of sand on a
+--           glass floor (shatter it: the sand pours down)
+--   ICE     a pond that freezes over, over it a tank of water on an ice floor
+--           (melt it: a flood), big ice icicles, snow drifts, a drift on a
 --           ledge, a barrel between the pond and the snow (thaw, flood)
+--
+-- 640 x 170 cells - big on purpose: it is also the performance test with
+-- everything moving at once
 --   BOG     mud, bog gas under a low ceiling, gas vents
 --   SALT    a block of salt with a water barrel on it (the water eats in), a
 --           salt slab on a salt neck under an overhang (wash the neck away), an old
@@ -20,9 +25,9 @@ local T = CellTypes.TYPES
 
 local Showcase = {}
 
-Showcase.W, Showcase.H = 330, 100
-local FLOOR = 85 -- the cave floor's top row
-local CEIL = 15  -- the first row of air
+Showcase.W, Showcase.H = 640, 170
+local FLOOR = 150 -- the cave floor's top row
+local CEIL = 15   -- the first row of air
 
 -- The balls: one per reaction (src/loadout.lua specs)
 Showcase.SLOTS = {
@@ -42,10 +47,19 @@ function Showcase.build()
             for x = math.max(0, x1), math.min(W - 1, x2) do g[y][x] = t end
         end
     end
+    -- big icicles hanging from row `top`: tapered, 5-11 cells wide at the
+    -- root, 20-46 long, side by side between x1 and x2
     local function icicles(x1, x2, top, t, seed)
-        for x = x1, x2, 2 do
-            local len = 2 + (x * 7 + seed) % 5
-            fill(x, top, x, top + len - 1, t)
+        local x = x1
+        while x <= x2 do
+            local w = 5 + (x * 7 + seed) % 7
+            local len = 20 + (x * 13 + seed * 3) % 27
+            for r = 0, len - 1 do
+                local half = (w / 2) * (1 - r / len)
+                local c = x + math.floor(w / 2)
+                fill(math.floor(c - half + 0.5), top + r, math.floor(c + half - 0.5), top + r, t)
+            end
+            x = x + w + 1 + (x * 5 + seed) % 3
         end
     end
     local barrels, vents, pipes = {}, {}, {}
@@ -55,73 +69,83 @@ function Showcase.build()
     -- the cave
     fill(3, CEIL, W - 4, FLOOR - 1, T.EMPTY)
 
-    -- GLASS (x 26-78)
-    fill(30, 52, 35, FLOOR - 1, T.GLASS)              -- a pillar to smash
-    barrel(39)
-    fill(42, FLOOR, 62, FLOOR + 6, T.STONE)           -- the pit: sand, lava beside it
-    fill(42, FLOOR - 2, 52, FLOOR + 5, T.SAND)
-    fill(53, FLOOR, 61, FLOOR + 5, T.LAVA)
-    icicles(40, 58, CEIL, T.GLASS, 3)                 -- glass icicles
-    fill(64, CEIL, 76, 30, T.STONE)                   -- a rock overhang ...
-    fill(69, 31, 70, 33, T.GLASS)                     -- ... a glass neck ...
-    fill(65, 34, 75, 38, T.GLASS)                     -- ... and the slab it holds
+    -- GLASS (x 50-170)
+    fill(58, FLOOR - 55, 71, FLOOR - 1, T.GLASS)      -- a pillar to smash
+    barrel(78)
+    fill(84, FLOOR, 124, FLOOR + 12, T.STONE)         -- the pit: sand, lava beside it
+    fill(84, FLOOR - 3, 104, FLOOR + 10, T.SAND)
+    fill(106, FLOOR, 122, FLOOR + 10, T.LAVA)
+    icicles(78, 128, CEIL, T.GLASS, 3)                -- glass icicles
+    fill(132, CEIL, 162, 40, T.STONE)                 -- a rock overhang ...
+    fill(146, 41, 148, 45, T.GLASS)                   -- ... a glass neck ...
+    fill(134, 46, 160, 56, T.GLASS)                   -- ... and the slab it holds
 
-    -- GRASS (x 80-132): a hill of earth (grass grows on it), a fairway strip
-    for x = 82, 130 do
-        local h = math.floor(7 * math.sin((x - 82) / 48 * math.pi) + 0.5)
+    -- GRASS (x 172-285): a hill of earth (grass grows on it), a fairway strip
+    for x = 175, 282 do
+        local h = math.floor(14 * math.sin((x - 175) / 107 * math.pi) + 0.5)
         fill(x, FLOOR - 1 - h, x, FLOOR - 1, T.DIRT)
     end
-    for x = 98, 112 do
-        for y = 0, H - 1 do
+    for x = 210, 240 do
+        for y = 1, H - 1 do
             if g[y][x] == T.DIRT and g[y - 1][x] == T.EMPTY then g[y][x] = T.TURF; break end
         end
     end
-    barrel(105)
-    for x = 116, 128 do                               -- a sand dune on the slope
+    barrel(225)
+    for x = 250, 276 do                               -- a sand dune on the slope
         local top = FLOOR - 1
         while g[top][x] ~= T.EMPTY do top = top - 1 end
-        local h = 4 - math.floor(math.abs(x - 122) / 2)
+        local h = 9 - math.floor(math.abs(x - 263) * 0.7)
         if h > 0 then fill(x, top - h + 1, x, top, T.SAND) end
     end
+    -- a hopper of sand over the hill on a glass floor (shatter it: the sand pours)
+    fill(190, 28, 262, 58, T.STONE)
+    fill(192, 28, 260, 54, T.SAND)
+    fill(192, 55, 260, 56, T.GLASS)
+    fill(200, 57, 252, 58, T.EMPTY)                   -- (the glass shows from below)
 
-    -- ICE (x 136-198)
-    fill(138, FLOOR, 166, FLOOR + 8, T.STONE)
-    fill(140, FLOOR, 164, FLOOR + 6, T.WATER)         -- a pond (it freezes over)
-    fill(140, FLOOR, 148, FLOOR, T.ICE)               -- (from the left bank already)
-    icicles(140, 164, CEIL, T.ICE, 5)
-    barrel(168)
-    fill(171, FLOOR - 5, 196, FLOOR - 1, T.SNOW)      -- a drift
-    fill(176, 58, 192, 60, T.STONE)                   -- a ledge with snow on it
-    fill(176, 54, 192, 57, T.SNOW)
+    -- ICE (x 290-412)
+    fill(293, FLOOR, 349, FLOOR + 14, T.STONE)
+    fill(295, FLOOR, 347, FLOOR + 12, T.WATER)        -- a pond (it freezes over)
+    fill(295, FLOOR, 312, FLOOR, T.ICE)               -- (from the left bank already)
+    icicles(356, 410, CEIL, T.ICE, 5)                 -- ice icicles
+    -- a tank of water over the pond on an ice floor (melt it: a flood)
+    fill(293, 28, 349, 60, T.STONE)
+    fill(295, 28, 347, 54, T.WATER)
+    fill(295, 55, 347, 57, T.ICE)
+    fill(300, 58, 342, 60, T.EMPTY)
+    barrel(352)
+    fill(356, FLOOR - 9, 410, FLOOR - 1, T.SNOW)      -- a drift
+    fill(362, 96, 396, 99, T.STONE)                   -- a ledge with snow on it
+    fill(362, 88, 396, 95, T.SNOW)
 
-    -- BOG (x 202-248)
-    fill(202, FLOOR - 3, 226, FLOOR - 1, T.MUD)
-    fill(228, CEIL, 248, 44, T.STONE)                 -- a low ceiling, a cup ...
-    fill(228, 45, 229, 55, T.STONE)
-    fill(247, 45, 248, 55, T.STONE)
-    fill(230, 45, 246, 53, T.GAS)                     -- ... the gas caught in it
-    vents[#vents + 1] = { x = 233, y = FLOOR }
-    vents[#vents + 1] = { x = 242, y = FLOOR }
-    barrel(222)
+    -- BOG (x 415-500)
+    fill(415, FLOOR - 3, 460, FLOOR - 1, T.MUD)
+    fill(465, CEIL, 500, 70, T.STONE)                 -- a low ceiling, a cup ...
+    fill(465, 71, 467, 86, T.STONE)
+    fill(498, 71, 500, 86, T.STONE)
+    fill(468, 71, 497, 85, T.GAS)                     -- ... the gas caught in it
+    vents[#vents + 1] = { x = 474, y = FLOOR }
+    vents[#vents + 1] = { x = 490, y = FLOOR }
+    barrel(455)
 
-    -- SALT (x 252-292)
-    fill(254, FLOOR - 22, 268, FLOOR - 1, T.SALT)     -- a block of rock salt ...
-    barrel(261, "water")                              -- ... a water barrel on it (burst it)
-    fill(270, CEIL, 284, 27, T.STONE)                 -- a rock overhang, a neck of salt
-    fill(276, 28, 278, 31, T.SALT)                    -- (wash it away with the water ball) ...
-    fill(271, 32, 283, 37, T.SALT)                    -- ... and the salt slab it holds
+    -- SALT (x 505-595)
+    fill(508, FLOOR - 40, 535, FLOOR - 1, T.SALT)     -- a block of rock salt ...
+    barrel(521, "water")                              -- ... a water barrel on it (burst it)
+    fill(542, CEIL, 574, 40, T.STONE)                 -- a rock overhang, a neck of salt
+    fill(557, 41, 559, 46, T.SALT)                    -- (wash it away with the water ball) ...
+    fill(544, 47, 572, 56, T.SALT)                    -- ... and the salt slab it holds
     local pipe = {}
-    for x = 262, 280 do g[FLOOR + 1][x] = T.PIPE; pipe[#pipe + 1] = x; pipe[#pipe + 1] = FLOOR + 1 end
+    for x = 540, 578 do g[FLOOR + 1][x] = T.PIPE; pipe[#pipe + 1] = x; pipe[#pipe + 1] = FLOOR + 1 end
     pipes[1] = { cells = pipe }
-    barrel(271)
-    fill(287, CEIL, 293, 46, T.STONE)                 -- rock hanging from the roof, gold ore in it
-    for y = 30, 44, 3 do fill(288 + y % 2, y, 291, y + 1, T.GOLD) end
+    barrel(560)
+    fill(582, CEIL, 594, 80, T.STONE)                 -- rock hanging from the roof, gold ore in it
+    for y = 40, 76, 4 do fill(584 + y % 3, y, 591, y + 2, T.GOLD) end
 
-    -- LAVA (x 296-314), then the hole
-    fill(297, FLOOR, 309, FLOOR + 6, T.STONE)
-    fill(299, FLOOR, 307, FLOOR + 4, T.LAVA)
-    barrel(312, "water")
-    local hx, hy = 321, FLOOR + 1
+    -- LAVA (x 597-625), then the hole
+    fill(598, FLOOR, 622, FLOOR + 10, T.STONE)
+    fill(600, FLOOR, 620, FLOOR + 8, T.LAVA)
+    barrel(625, "water")
+    local hx, hy = 632, FLOOR + 1
     for dy = -2, 2 do
         for dx = -2, 2 do
             if math.abs(dx) + math.abs(dy) <= 2 then g[hy + dy][hx + dx] = T.WIN_HOLE end
@@ -150,7 +174,7 @@ function Showcase.build()
     for i, s in ipairs(Showcase.SLOTS) do slots[i] = s end
     return {
         name = "Materials lab", width = W, height = H,
-        startX = 10, startY = FLOOR - 2, winHoleX = hx, winHoleY = hy,
+        startX = 16, startY = FLOOR - 2, winHoleX = hx, winHoleY = hy,
         cells = cells, barrels = barrels, vents = vents, pipes = pipes,
         boulders = {}, chests = {}, coins = {},
         availableBalls = { standard = true }, session = true, mutations = {}, slots = slots,
