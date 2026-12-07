@@ -25,6 +25,8 @@ Status.COOL_RATE = 0.5        -- heat lost per second, nothing heating it
 Status.FIRE_HEAT = 1          -- touching fire / burning gas
 Status.LAVA_HEAT = 2
 Status.FUSE_TIME = 1.5        -- s from lit to bang
+Status.STEAM_LIFT_BELOW = 0.7 -- density: lighter balls ride rising steam
+Status.STEAM_DENSITY = 0.9    -- how hard steam lifts, in the liquids' units (wood rises in it)
 Status.BOB_DAMPING = 4       -- per s: how fast the liquid calms a floating ball's bobbing
 Status.LAVA_DRAG = 0.05       -- (water: the body's getWaterDragCoefficient)
 Status.LAVA_SHOT = 0.55       -- a shot out of lava has this much of its power
@@ -40,26 +42,38 @@ function Status.liquids(ball, level)
     if not (level and ball.body) then return 0, 0 end
     local x, y = ball.body:getPosition()
     local s = ball.size or 20
-    local w, l = 0, 0
+    local w, l, st = 0, 0, 0
+    local steam = require("src.fire").steamCells
     for _, oy in ipairs(OFFS) do
         local gy = math.floor((y + oy * s) / CS)
         local row = level.cells[gy]
         if row then
             for _, ox in ipairs(OFFS) do
-                local c = row[math.floor((x + ox * s) / CS)]
+                local gx = math.floor((x + ox * s) / CS)
+                local c = row[gx]
                 local t = c and c.type
-                if t == T.WATER or t == T.SPRAY_WATER then w = w + 1 elseif t == T.LAVA then l = l + 1 end
+                if t == T.WATER or t == T.SPRAY_WATER then w = w + 1 elseif t == T.LAVA then l = l + 1
+                elseif t == T.SMOKE and steam and steam[gx .. "," .. gy] then st = st + 1 end
             end
         end
     end
-    return w / 9, l / 9
+    return w / 9, l / 9, st / 9
 end
 
 -- Ball:update: buoyancy from the material's density (a ball lighter than
 -- the liquid floats, heavier sinks - slower the closer it is), lava's drag
 function Status.liquidForces(ball, level)
-    local fw, fl = Status.liquids(ball, level)
+    local fw, fl, fs = Status.liquids(ball, level)
     ball.waterFraction, ball.inLava = fw, fl > 0
+    -- rising steam lifts a light ball (lighter than STEAM_LIFT_BELOW: wood),
+    -- as much as there is steam round it (a steam chimney)
+    local mat = Materials.of(ball)
+    if fs > 0 and mat.density < Status.STEAM_LIFT_BELOW then
+        local body = ball.body
+        local _, gy = body:getWorld():getGravity()
+        local weight = body:getMass() * gy * body:getGravityScale()
+        body:applyForce(0, -weight * fs * Status.STEAM_DENSITY / mat.density)
+    end
     if fw > 0 and Materials.of(ball).density < Materials.WATER_DENSITY then ball.floatedThisLevel = true end
     if fw == 0 and fl == 0 then return end
     local body = ball.body

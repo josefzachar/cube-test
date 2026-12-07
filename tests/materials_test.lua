@@ -580,4 +580,27 @@ test("unlocks: three materials from the start, the others by their tasks; only u
     Progress.reset()
 end)
 
+test("rising steam lifts a light ball (wood), not the basic one", function()
+    local Fire = require("src.fire")
+    local function ride(body)
+        local a = Arena.new(30, 60)
+        a:fill(1, 56, 28, 58, T.STONE)
+        local ball = newBall(a, 15, 50, { body = body, props = {} })
+        a:run(20)
+        local y0 = ball.body:getY()
+        for _ = 1, 90 do
+            for y = 40, 55 do -- (a steam chimney round the ball)
+                for x = 13, 17 do
+                    if a.level:getCellType(x, y) == T.EMPTY then Fire.createSteam(a.level, x, y) end
+                end
+            end
+            a:step()
+        end
+        return (y0 - ball.body:getY()) / CS
+    end
+    local wood, basic = ride("wood"), ride("standard")
+    assertTrue(wood > 3, "steam didn't lift wood: " .. wood .. " cells")
+    assertTrue(basic < 1, "steam lifted the basic ball: " .. basic)
+end)
+
 return tests

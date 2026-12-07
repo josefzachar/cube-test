@@ -81,6 +81,16 @@ function Arena:step()
             ball.pendingCrush = false
             ball:crushCells(level)
         end
+        -- glass the ball hit hard shatters, the ball goes on slower (as in
+        -- src/game_update.lua)
+        if ball.pendingShatter then
+            local s = ball.pendingShatter
+            ball.pendingShatter = nil
+            if require("src.glass").shatter(level, s.x, s.y, nil, s.vx, s.vy, s.crack) > 0 and ball.body then
+                local vx, vy = ball.body:getLinearVelocity()
+                ball.body:setLinearVelocity(vx * 0.75, vy * 0.75)
+            end
+        end
     end
     for _ = 1, 30 do -- barrel chain reactions
         local pending = false
