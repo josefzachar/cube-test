@@ -691,6 +691,10 @@ function Run:startHole()
     Game.run = self
     self.state = "playing"
     self.shotsTaken = 0
+    -- the materials lab on a desktop: the material under the mouse is named
+    if self.mode == "lab" and Game.level and not require("src.menu").isMobileDevice() then
+        Game.level.hoverProbe = true
+    end
     self.goldThisHole = 0
     self.beforeShot, self.restSpot = nil, nil
     love.window.setTitle("Square Golf - " .. data.name)

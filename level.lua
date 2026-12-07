@@ -596,6 +596,11 @@ function Level:draw(debug, noCull)
     Renderer.drawLevel(self, debug, noCull)
     -- grass and roots, behind the objects (src/foliage.lua)
     require("src.foliage").draw(self, Renderer.getBall())
+    -- the materials lab on a desktop: where the mouse points in the world
+    -- (the label is drawn by levelgen/run_ui.lua)
+    if self.hoverProbe then
+        self.hoverX, self.hoverY = love.graphics.inverseTransformPoint(love.mouse.getPosition())
+    end
     
     -- the sunken course: old flags, golf carts (src/golfcourse.lua)
     if self.flags then require("src.golfcourse").drawFlags(self.flags) end

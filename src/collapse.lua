@@ -1,6 +1,7 @@
 -- src/collapse.lua - What loses its hold falls (Noita does it with its rigid
--- bodies). Glass, ice and snow hold on only where they touch something firm
--- (rock, earth, salt, sand, the edge of the map). When a cell next to them
+-- bodies). Glass, ice, snow, rock salt and gold ore hold on only where they
+-- touch something firm (rock, earth, sand, the edge of the map). Rock and
+-- earth themselves never fall: they are the level's frame. When a cell next to them
 -- goes (shattered, melted, blown away, dug out), the piece they belong to is
 -- checked: if nothing firm holds it any more, it drops -
 -- * a piece of glass / ice of MIN_BODY cells or more becomes a rigid body
@@ -18,11 +19,11 @@ local Collapse = {}
 Collapse.MAX_PIECE = 400
 Collapse.MIN_BODY = 4
 
-local LOOSE = { [T.GLASS] = true, [T.ICE] = true, [T.SNOW] = true }
+local LOOSE = { [T.GLASS] = true, [T.ICE] = true, [T.SNOW] = true, [T.SALT] = true, [T.GOLD] = true }
 -- what holds them up (anything else - air, water, lava, fire... - does not)
 local FIRM = {
     [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true,
-    [T.SALT] = true, [T.GOLD] = true, [T.SAND] = true, [T.NUGGET] = true, [T.WIN_HOLE] = true,
+    [T.SAND] = true, [T.NUGGET] = true, [T.WIN_HOLE] = true,
 }
 Collapse.LOOSE, Collapse.FIRM = LOOSE, FIRM
 
@@ -68,6 +69,8 @@ local function drop(level, list)
         level:setCellType(c[1], c[2], T.EMPTY)
         if c[3] == T.ICE and not asBody then
             level:setCellType(c[1], c[2], T.WATER) -- (a bit of ice drips away)
+        elseif c[3] == T.GOLD and not asBody then
+            level:setCellType(c[1], c[2], T.NUGGET) -- (a bit of ore: loose gold)
         elseif c[3] == T.SNOW or not asBody then
             table.insert(Collision.sandToConvert, {
                 x = c[1], y = c[2], shouldConvert = true,

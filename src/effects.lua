@@ -35,6 +35,8 @@ function Effects.processSandConversion(sandToConvert, level)
                 cellTypeName = "snow"
             elseif cellType == CellTypes.TYPES.GLASS then
                 cellTypeName = "glass"
+            elseif cellType == CellTypes.TYPES.SALT then
+                cellTypeName = "salt"
 
             elseif cellType == CellTypes.TYPES.EMPTY then
                 -- For cells that are already empty, check if we have an originalType
@@ -87,6 +89,12 @@ function Effects.processSandConversion(sandToConvert, level)
                         visualParticle.willSettle = false
                         visualParticle.maxLifetime = 0.9 + math.random() * 0.8
                         visualParticle.size = math.random() < 0.5 and 5 or nil
+                    end
+                    if cellType == CellTypes.TYPES.SALT then -- (salt crumbs: gone)
+                        local c = CellTypes.COLORS[CellTypes.TYPES.SALT]
+                        visualParticle.color = { c[1], c[2], c[3] }
+                        visualParticle.willSettle = false
+                        visualParticle.maxLifetime = 1.5
                     end
                     if cellType == CellTypes.TYPES.SNOW then -- (a white puff that settles as snow)
                         local c = require("src.snow").COLOR

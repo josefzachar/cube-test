@@ -10,7 +10,8 @@
 --   ICE     a pond that freezes over, ice icicles, snow drifts, a drift on a
 --           ledge, a barrel between the pond and the snow (thaw, flood)
 --   BOG     mud, bog gas under a low ceiling, gas vents
---   SALT    a block of salt with a water barrel on it (the water eats in), an old
+--   SALT    a block of salt with a water barrel on it (the water eats in), a
+--           salt slab on a salt neck under an overhang (wash the neck away), an old
 --           pipe under a barrel, gold ore in rock hanging from the roof
 --   LAVA    a lava pit and a water barrel next to it, then the hole
 
@@ -106,6 +107,9 @@ function Showcase.build()
     -- SALT (x 252-292)
     fill(254, FLOOR - 22, 268, FLOOR - 1, T.SALT)     -- a block of rock salt ...
     barrel(261, "water")                              -- ... a water barrel on it (burst it)
+    fill(270, CEIL, 284, 27, T.STONE)                 -- a rock overhang, a neck of salt
+    fill(276, 28, 278, 31, T.SALT)                    -- (wash it away with the water ball) ...
+    fill(271, 32, 283, 37, T.SALT)                    -- ... and the salt slab it holds
     local pipe = {}
     for x = 262, 280 do g[FLOOR + 1][x] = T.PIPE; pipe[#pipe + 1] = x; pipe[#pipe + 1] = FLOOR + 1 end
     pipes[1] = { cells = pipe }
@@ -126,8 +130,8 @@ function Showcase.build()
 
     -- the barrels stand on whatever is under them
     for _, b in ipairs(wanted) do
-        local y = CEIL
-        while g[y][b.x] == T.EMPTY do y = y + 1 end
+        local y = FLOOR -- (up from the floor through what stands on it)
+        while g[y - 1][b.x] ~= T.EMPTY do y = y - 1 end
         barrels[#barrels + 1] = { x = (b.x + 0.5) * 10, y = y * 10 - 14, kind = b.kind }
     end
 

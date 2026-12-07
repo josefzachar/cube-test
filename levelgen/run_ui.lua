@@ -819,6 +819,63 @@ local function drawUndo(self, u)
     love.graphics.print(tostring(self:undoCost()), r.x + 36, midY(r.y + 30, 30) - 2)
 end
 
+-- The materials lab on a desktop: the name of what the mouse points at
+local T = require("src.cell_types").TYPES
+local MATERIAL_NAMES = {
+    [T.SAND] = "SAND", [T.STONE] = "ROCK", [T.WATER] = "WATER", [T.SPRAY_WATER] = "SPRAYED WATER",
+    [T.DIRT] = "EARTH", [T.FIRE] = "FIRE", [T.SMOKE] = "SMOKE / STEAM", [T.WIN_HOLE] = "THE HOLE",
+    [T.ICE] = "ICE", [T.LAVA] = "LAVA", [T.GOLD] = "GOLD ORE", [T.NUGGET] = "GOLD NUGGET",
+    [T.GLASS] = "GLASS", [T.TURF] = "FAIRWAY", [T.MUD] = "MUD", [T.PIPE] = "OLD PIPE",
+    [T.GAS] = "BOG GAS", [T.SALT] = "ROCK SALT", [T.SNOW] = "SNOW",
+}
+local function hoverName(level)
+    local x, y = level.hoverX, level.hoverY
+    if not x then return nil end
+    for _, b in ipairs(level.barrels or {}) do
+        if b.body and not b.exploded then
+            for _, f in ipairs(b.body:getFixtures()) do
+                if f:testPoint(x, y) then return string.upper(b.kind or "explosive") .. " BARREL" end
+            end
+        end
+    end
+    for _, b in ipairs(level.boulders or {}) do
+        if b.body then
+            for _, f in ipairs(b.body:getFixtures()) do
+                if f:testPoint(x, y) then
+                    return b.material and ("FALLEN " .. (MATERIAL_NAMES[b.material] or "PIECE")) or "BOULDER"
+                end
+            end
+        end
+    end
+    local CS = require("src.cell_types").SIZE
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local row = level.cells[gy]
+    local cell = row and row[gx]
+    if not cell then return nil end
+    if cell.type == T.DIRT and cell.burnt then return "EARTH (burnt grass)" end
+    if cell.type == T.DIRT and cell.hasGrass then return "EARTH (grass)" end
+    return MATERIAL_NAMES[cell.type]
+end
+local function drawHoverName()
+    local Game = require("src.game")
+    local level = Game.level
+    if not (level and level.hoverProbe) then return end
+    local name = hoverName(level)
+    if not name then return end
+    local mx, my = love.mouse.getPosition()
+    mx, my = mx / uiScale(), my / uiScale()
+    love.graphics.setFont(font(16))
+    local f = love.graphics.getFont()
+    local w, h = f:getWidth(name) + 16, 26
+    local x, y = mx + 16, my - h - 6
+    if x + w > vw() then x = mx - w - 16 end
+    if y < 0 then y = my + 20 end
+    love.graphics.setColor(0, 0, 0, 0.75)
+    love.graphics.rectangle("fill", x, y, w, h, 4, 4)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.print(name, x + 8, midY(y, h))
+end
+
 local function drawSlotBar()
     local Game = require("src.game")
     local list = Loadout.gameBalls(Game)
@@ -993,7 +1050,7 @@ function Run:draw()
     love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
-    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawPot(self, u) end
+    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawPot(self, u); drawHoverName() end
 
     if overlay then
         local y0 = top()

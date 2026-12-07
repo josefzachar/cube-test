@@ -521,10 +521,40 @@ test("the materials lab: every material, a ball for each reaction, the barrels s
         local gx, gy = math.floor(b.x / 10), math.floor((b.y + 14) / 10)
         local row = d.cells[tostring(gy)]
         assertTrue(row and row[tostring(gx)], "a barrel floats at " .. gx .. "," .. gy)
+        local above = d.cells[tostring(gy - 1)]
+        assertTrue(not (above and above[tostring(gx)]), "a barrel is stuck in the rock at " .. gx .. "," .. gy)
     end
     local game = { session = { slots = {} } }
     for i, str in ipairs(d.slots) do game.session.slots[i] = Loadout.parse(str) end
     assertTrue(#Loadout.gameBalls(game) == 8, "the ball bar doesn't show all 8 balls")
+end)
+
+test("collapse: rock salt and gold ore fall too, rock and earth never do", function()
+    local a = Arena.new(60, 60)
+    a:fill(1, 1, 58, 3, T.STONE)
+    a:fill(1, 56, 58, 58, T.STONE)
+    a:fill(29, 4, 30, 5, T.SALT)       -- a salt neck ...
+    a:fill(24, 6, 35, 9, T.SALT)       -- ... holding a salt slab
+    a:fill(10, 4, 11, 5, T.STONE)      -- a rock "neck" ...
+    a:fill(5, 6, 16, 9, T.STONE)       -- ... holding a rock slab
+    a:fill(44, 4, 45, 5, T.DIRT)       -- an earth one
+    a:fill(40, 6, 50, 9, T.DIRT)
+    a:run(2)
+    local before = #a.level.boulders
+    for _, x in ipairs({ 29, 30, 10, 11, 44, 45 }) do a.level:setCellType(x, 4, T.EMPTY) end
+    a:run(1)
+    assertTrue(#a.level.boulders == before + 1, "pieces: " .. (#a.level.boulders - before))
+    assertTrue(a:count(T.SALT) == 0, "salt left hanging")
+    assertTrue(a.level:getCellType(10, 7) == T.STONE and a.level:getCellType(45, 7) == T.DIRT, "rock / earth fell")
+    -- a bit of ore that loses its hold: loose gold
+    local b = Arena.new(40, 40)
+    b:fill(1, 36, 38, 38, T.STONE)
+    b:fill(20, 10, 20, 11, T.GOLD)
+    b:fill(20, 9, 20, 9, T.STONE)
+    b:run(1)
+    b.level:setCellType(20, 9, T.EMPTY)
+    b:run(1)
+    assertTrue(b:count(T.GOLD) == 0 and b:count(T.NUGGET) == 2, "ore bits: gold " .. b:count(T.GOLD) .. " nuggets " .. b:count(T.NUGGET))
 end)
 
 return tests
