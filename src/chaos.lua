@@ -1,9 +1,11 @@
 -- src/chaos.lua - A bonus for making a mess: coins for a chain of barrels,
--- for blowing up a lot of rock, for drowning lava in water.
+-- for blowing up a lot of rock, for drowning lava in water, for smashing
+-- glass and ice, setting gas and grass alight, bringing a roof down,
+-- bursting a pipe.
 --
 -- What happens close together in time is one "combo": it stays open while
 -- things keep happening and is paid out WINDOW seconds after the last one.
--- At most CAP coins per level, so playing for the hole stays the way to earn.
+-- At most CAP coins per level (a level itself pays a fixed sum: src/scoring.lua).
 -- The coins go to Game.coinsCollected (a run adds them to its coins) and fly
 -- into the counter (src/coins.lua).
 
@@ -14,7 +16,7 @@ local CS = require("src.cell_types").SIZE
 local Chaos = {}
 
 Chaos.WINDOW = 1.2
-Chaos.CAP = 15
+Chaos.CAP = 30
 Chaos.popups = {}
 
 local combo   -- {barrels, cells, cooled, x, y, quiet}
@@ -22,7 +24,7 @@ local paid = 0  -- coins paid in this level
 local level     -- the level they were paid in
 
 local function open()
-    combo = combo or { barrels = 0, cells = 0, cooled = 0, quiet = 0 }
+    combo = combo or { barrels = 0, cells = 0, cooled = 0, glass = 0, ice = 0, gas = 0, grass = 0, caveIns = 0, pipes = 0, quiet = 0 }
     combo.quiet = 0
     return combo
 end
@@ -41,6 +43,15 @@ Events.on("lava_cooled", function(e)
     if not c.x then c.x, c.y = (e.x + 0.5) * CS, (e.y + 0.5) * CS end
 end)
 
+-- the rest: counted (they say no place: the popup goes over the ball)
+local function count(field, n) local c = open(); c[field] = c[field] + (n or 1) end
+Events.on("glass_shattered", function(n) count("glass", type(n) == "number" and n or 1) end)
+Events.on("ice_shattered", function() count("ice") end)
+Events.on("gas_burned", function() count("gas") end)
+Events.on("grass_burned", function() count("grass") end)
+Events.on("cave_in", function() count("caveIns") end)
+Events.on("pipe_burst", function() count("pipes") end)
+
 -- What a finished combo is worth: list of {text, coins}
 function Chaos.score(c)
     local list = {}
@@ -49,6 +60,15 @@ function Chaos.score(c)
     elseif c.cells >= 250 then list[#list + 1] = { "DEMOLITION", 2 } end
     if c.cooled >= 25 then list[#list + 1] = { "STEAM BATH!", 4 }
     elseif c.cooled >= 10 then list[#list + 1] = { "STEAM BATH", 2 } end
+    if c.glass >= 60 then list[#list + 1] = { "SHATTERED!", 4 }
+    elseif c.glass >= 15 then list[#list + 1] = { "SMASH", 2 } end
+    if c.ice >= 10 then list[#list + 1] = { "ICEBREAKER", 2 } end
+    if c.gas >= 100 then list[#list + 1] = { "INFERNO!", 4 }
+    elseif c.gas >= 30 then list[#list + 1] = { "FIREBALL", 2 } end
+    if c.grass >= 60 then list[#list + 1] = { "WILDFIRE!", 4 }
+    elseif c.grass >= 20 then list[#list + 1] = { "WILDFIRE", 2 } end
+    if c.caveIns > 0 then list[#list + 1] = { c.caveIns > 1 and ("CAVE-IN x" .. c.caveIns) or "CAVE-IN", 3 * math.min(2, c.caveIns) } end
+    if c.pipes > 0 then list[#list + 1] = { "BURST PIPE", 2 } end
     return list
 end
 
@@ -65,6 +85,7 @@ function Chaos.update(dt, Game)
     local c = combo
     combo = nil
     local list = Chaos.score(c)
+    if not c.x and Game.ball and Game.ball.body then c.x, c.y = Game.ball.body:getPosition() end
     if #list == 0 or not c.x then return end
     local coins, words = 0, {}
     for _, s in ipairs(list) do coins, words[#words + 1] = coins + s[2], s[1] end

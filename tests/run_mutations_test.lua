@@ -393,14 +393,15 @@ test("run: holes get longer, carry par, the run's slots", function()
     assertTrue(d1.availableBalls.heavy and d1.availableBalls.ice and not d1.availableBalls.bullet, "balls the slots stand in for")
 end)
 
-test("run: no shot limit; coins (more under par), offers, reroll, complete", function()
+test("run: no shot limit; coins (the same however many shots), offers, reroll, complete", function()
     local run = Run.new(7)
     local Scoring = require("src.scoring")
     assertTrue(#run.slots == 1 and run.slots[1].body == "standard", "start with a standard ball")
-    -- hole 1 in 3 shots, par 5: 10 coins + 5 per shot under par
+    -- a level pays the same however many shots it took (no pot)
     run.par = 5
     run:holeWon(3, Scoring.result(3, 5))
-    assertTrue(run.coins == 20 and run.state == "reward", "coins " .. run.coins)
+    assertTrue(run.coins == Scoring.LEVEL_COINS and run.state == "reward", "coins " .. run.coins)
+    run.coins = 20
     assertTrue(#run.offers == 3, "offers " .. #run.offers)
     local keys = {}
     for _, o in ipairs(run.offers) do
@@ -412,14 +413,9 @@ test("run: no shot limit; coins (more under par), offers, reroll, complete", fun
     end
     for _ = 1, 5 do assertTrue(run:reroll(), "reroll") end
     assertTrue(run.coins == 0 and not run:reroll(), "rerolls cost coins: " .. run.coins)
-    -- over par the pot shrinks: 5 at a bogey, then the minimum
     run.state, run.par = "playing", 4
-    run:holeWon(5, Scoring.result(5, 4))
-    assertTrue(run.coins == 5, "bogey " .. run.coins)
-    run.state = "playing"
     run:holeWon(15, Scoring.result(15, 4))
-    assertTrue(run.state == "reward" and run.coins == 5 + Scoring.MIN_POT, "way over par " .. run.coins)
-    assertTrue(Scoring.pot(2, 4) == 20 and Scoring.pot(4, 4) == 10 and Scoring.pot(7, 4) == Scoring.MIN_POT, "pot")
+    assertTrue(run.state == "reward" and run.coins == Scoring.LEVEL_COINS, "way over par " .. run.coins)
     -- last hole -> complete
     local done = Run.new(1)
     done.hole = done.holes
@@ -549,7 +545,7 @@ test("chaos: a chain of barrels pays a bonus once it calms down, capped per leve
     Chaos.update(2, Game)
     assertTrue(Game.coinsCollected == 8, "single barrel paid")
     -- the cap
-    for _ = 1, 3 do
+    for _ = 1, 6 do
         for _ = 1, 4 do Events.emit("barrel_blast", { x = 100, y = 100, cells = 10 }) end
         Chaos.update(2, Game)
     end
@@ -560,6 +556,16 @@ test("chaos: a chain of barrels pays a bonus once it calms down, capped per leve
     Events.emit("barrel_blast", { x = 1, y = 1, cells = 10 }); Events.emit("barrel_blast", { x = 1, y = 1, cells = 10 })
     Chaos.update(2, Game)
     assertTrue(Game.coinsCollected == Chaos.CAP + 2, "new level " .. Game.coinsCollected)
+    -- smashing glass, a gas fire, a cave-in: bonuses too (over the ball: they say no place)
+    Game.level, Game.coinsCollected = {}, 0
+    Game.ball = { body = { getPosition = function() return 50, 50 end } }
+    Chaos.update(0, Game)
+    Events.emit("glass_shattered", 70)
+    for _ = 1, 40 do Events.emit("gas_burned") end
+    Events.emit("cave_in")
+    Chaos.update(2, Game)
+    -- shattered (4) + fireball (2) + cave-in (3) + combo (2)
+    assertTrue(Game.coinsCollected == 11, "glass/gas/cave-in bonus " .. Game.coinsCollected)
 end)
 
 test("sand trail: a steady trail that doesn't slow its own ball", function()

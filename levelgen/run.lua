@@ -3,8 +3,8 @@
 --   love . --run [seed]        (or "START RUN" in the lab)
 --
 -- * 5 holes from the room generator, getting longer and gated
--- * no shot limit: take as many shots as you need. Par only pays: a hole
---   gives coins, more for shots under par (Scoring.coins)
+-- * no shot limit: take as many shots as you need. A level pays the same
+--   coins however many it took (Scoring.coins)
 -- * coins hang around the holes (src/coins.lua): fly through them
 -- * your balls are SLOTS (src/loadout.lua, docs/BALL_SLOTS.md): 2 balls, each
 --   a body + up to 4 properties; you start with a standard ball
@@ -819,7 +819,7 @@ function Run:startHole()
     for _, s in ipairs(Run.SURPRISES) do
         if s.id == data.surprise then require("src.discoveries").toast(s.title) end
     end
-    require("src.chaos").CAP = data.surprise == "powder" and 30 or 15
+    require("src.chaos").CAP = data.surprise == "powder" and 60 or 30
 end
 
 -- The level was reset (Game.init cleared Game.run and the shot counter): the

@@ -138,8 +138,6 @@ local function menuRect()
     local sx, sy, sw = safe()
     return { x = sx + sw - 96, y = sy + 8, w = 86, h = 40 }
 end
--- The pot while playing (under the status line)
-local function potRect() return { x = 6, y = 64, w = 168, h = 40 } end
 
 local function coinBadge() local m = menuRect(); return { x = m.x - 192, y = m.y + 2, w = 180, h = 46 } end
 
@@ -331,29 +329,6 @@ function Run:animate(dt)
     end
     if #u.flyers == 0 then u.coinShown = self.coins end
     u.coinPulse = u.coinPulse + dt
-
-    -- a shot taken: a coin falls off the pot
-    u.potHit = (u.potHit or 9) + dt
-    if self.state == "playing" then
-        local Game = require("src.game")
-        local shots = Game.attempts or 0
-        if u.potShots and shots > u.potShots then
-            local r = potRect()
-            local before = require("src.scoring").pot(u.potShots + 1, self.par)
-            local after = require("src.scoring").pot(shots + 1, self.par)
-            if after < before then
-                u.potHit = 0
-                for k = 1, 4 do
-                    u.particles[#u.particles + 1] = { x = r.x + 62 + math.random(-6, 6), y = r.y + r.h / 2, vx = math.random(-40, 40),
-                        vy = math.random(-160, -60), t = 0, life = 0.9, col = GOLD, size = 6 }
-                end
-                float(u, "-" .. (before - after), r.x + r.w + 24, r.y + 18, { 1, 0.45, 0.4 })
-            end
-        end
-        u.potShots = shots
-    else
-        u.potShots = nil
-    end
 
     -- the dragged card
     local d = u.drag
@@ -1016,43 +991,6 @@ local function drawStatus(self)
     return cx, 46
 end
 
--- The pot: what holing the next shot pays (src/scoring.lua). It drops with
--- every shot: a coin falls off it and it shakes.
-
-local function potValue(self)
-    local Game = require("src.game")
-    local Scoring = require("src.scoring")
-    local v = Scoring.pot((Game.attempts or 0) + 1, self.par)
-    if self.surprise == "golden" then v = v * 2 end
-    return v
-end
-
-local function drawPot(self, u)
-    local r = potRect()
-    local v = potValue(self)
-    local hit = clamp01(1 - (u.potHit or 9) / 0.4) -- (just dropped)
-    local shake = hit > 0 and math.sin(u.t * 60) * 3 * hit or 0
-    local Scoring = require("src.scoring")
-    local low = v <= Scoring.MIN_POT * (self.surprise == "golden" and 2 or 1)
-    local col = low and { 0.6, 0.6, 0.62 } or (v < 10 and { 1, 0.6, 0.3 } or GOLD)
-    love.graphics.setColor(0.06, 0.06, 0.09, 0.8)
-    love.graphics.rectangle("fill", r.x + shake, r.y, r.w, r.h, 6, 6)
-    love.graphics.setColor(col[1], col[2], col[3], 0.6 + 0.4 * hit)
-    love.graphics.rectangle("line", r.x + shake, r.y, r.w, r.h, 6, 6)
-    love.graphics.setFont(font(16))
-    love.graphics.setColor(0.8, 0.8, 0.85, 1)
-    love.graphics.print("POT", r.x + 10 + shake, r.y + 11)
-    Coins.drawIcon(r.x + 62 + shake, r.y + r.h / 2, low and 3 or 4, 0, low and 0.5 or 1)
-    love.graphics.setFont(font(28))
-    love.graphics.setColor(col[1], col[2], col[3], 1)
-    love.graphics.print(tostring(v), r.x + 78 + shake, r.y + 4)
-    if self.surprise == "golden" then
-        love.graphics.setFont(font(16))
-        love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 1)
-        love.graphics.print("x2", r.x + r.w - 26 + shake, r.y + 11)
-    end
-end
-
 -- The end of a run: a golf scorecard - every hole, its biome, shots against
 -- par, coins - and the totals
 drawScorecard = function(self, u, sw, sh)
@@ -1149,7 +1087,7 @@ function Run:draw()
     love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
-    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawPot(self, u); drawHoverName(); drawLabHint(self) end
+    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawHoverName(); drawLabHint(self) end
 
     if overlay then
         local y0 = top()
