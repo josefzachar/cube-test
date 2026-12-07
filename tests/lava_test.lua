@@ -919,4 +919,25 @@ test("beams: timber burns (fire next to it, a fuse of powder), burnt away it's g
     assertTrue(not Beam.ignite(b.level, 8, 12), "a wet beam caught")
 end)
 
+test("far from the camera the world runs slower, not stopped: sand far off the view falls a step in three, sand in view every step", function()
+    local Updater = require("src.updater")
+    local a = Arena.new(200, 40)
+    a:fill(1, 35, 198, 38, T.STONE)
+    a:fill(10, 5, 12, 5, T.SAND)    -- in view
+    a:fill(180, 5, 182, 5, T.SAND)  -- far off it
+    a.level.viewMinX, a.level.viewMinY, a.level.viewMaxX, a.level.viewMaxY = 0, 0, 40, 39
+    a:run(25)
+    local function lowest(x0)
+        local m = 0
+        for y = 0, 39 do for x = x0, x0 + 2 do if a.level:getCellType(x, y) == T.SAND then m = math.max(m, y) end end end
+        return m
+    end
+    local near, far = lowest(10), lowest(180)
+    assertTrue(near > far + 2 and far > 5, "near " .. near .. ", far " .. far)
+    a:run(300)
+    assertTrue(lowest(180) == 34, "the far sand never landed: " .. lowest(180))
+    a.level.viewMinX = nil
+    assertTrue(Updater.FAR_EVERY > 1, "no throttle")
+end)
+
 return tests

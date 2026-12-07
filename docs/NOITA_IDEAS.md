@@ -52,7 +52,12 @@ Stav platí k 2026-12-01 (větev `major/terrain-surface-colliders`).
 
 ### Kandidáti
 
-**1. Rozpočet simulace na snímek (místo vypínání mimo viewport)**
+**1. Rozpočet simulace na snímek (místo vypínání mimo viewport)** — první krok HOTOVO
+- 2026-12-08: chunky dál než `Updater.FAR_MARGIN` (24) buněk za okrajem pohledu
+  se simulují jen každý `FAR_EVERY` (3.) krok; práce čeká v jejich obdélníku, nic
+  se neztratí. lab-chaos p95 ~21 → ~15 ms, lab-chaos-far ~21 → ~11 ms. Blízko
+  kamery dál stojí voda ~4 µs a písek ~2 µs na aktualizaci (hlavně
+  `setCellType`): další krok je plochá mřížka (bod 4) nebo časový rozpočet.
 - Není přímo z přednášky, ale řeší náš hlavní konflikt výše.
 - Dirty chunky zpracovat od nejbližšího ke kameře; po vyčerpání rozpočtu (např.
   4 ms na mobilu) zbytek odložit na další snímek. Nic se nezahodí, mimo obrazovku

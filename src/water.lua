@@ -4,6 +4,8 @@ local CellTypes = require("src.cell_types")
 local WATER = CellTypes.TYPES.WATER
 local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
 local EMPTY = CellTypes.TYPES.EMPTY
+local SALT = CellTypes.TYPES.SALT
+local Salt, Frost, Mud -- (required at the first update: src/salt.lua requires nothing of this, but keep the load order free)
 
 local Water = {}
 
@@ -107,18 +109,23 @@ function Water.update(cell, dt, level)
     local x, y = cell.x, cell.y
     local myType = cell.type  -- preserve WATER or SPRAY_WATER when moving
 
-    -- Water dissolves rock salt (src/salt.lua)
-    if require("src.salt").dissolve(level, x, y) then return true end
+    -- (the modules, once: a require per water update cost more than the rest)
+    if not Salt then Salt, Frost, Mud = require("src.salt"), require("src.frost"), require("src.mud") end
+
+    -- Water dissolves rock salt (src/salt.lua) - only where there is salt
+    local counts = level.typeCount
+    if (not counts or (counts[SALT] or 0) > 0) and Salt.dissolve(level, x, y) then return true end
 
     -- Below zero (src/frost.lua): sprayed drops fall as snow, running water
     -- runs a while and then sets
-    local Frost = require("src.frost")
-    if myType == SPRAY_WATER and Frost.spray(level, x, y) then return true end
-    if Frost.water(level, x, y, dt) then return true end
+    if (level.temperature or 15) < 0 then
+        if myType == SPRAY_WATER and Frost.spray(level, x, y) then return true end
+        if Frost.water(level, x, y, dt) then return true end
+    end
 
     -- Sprayed water (sprinklers, the water ball) soaks into the sand it
     -- lands on: mud (src/mud.lua). (Pooled water leaves sand alone.)
-    if myType == SPRAY_WATER and require("src.mud").soak(level, x, y) then return true end
+    if myType == SPRAY_WATER and Mud.soak(level, x, y) then return true end
 
     -- Early return if at bottom of level
     if y >= levelHeight - 1 then
@@ -126,7 +133,7 @@ function Water.update(cell, dt, level)
     end
 
     -- Get cell types
-    local belowType = level:getCellType(x, y + 1)
+    local belowType = level.cells[y + 1][x].type
 
     -- Check if there's empty space below
     if belowType == EMPTY then

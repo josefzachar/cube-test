@@ -68,7 +68,9 @@ function Sand.update(cell, dt, level)
     end
     
     -- Get cell types
-    local belowType = level:getCellType(x, y + 1)
+    local cells = level.cells
+    local belowRow = cells[y + 1]
+    local belowType = belowRow[x].type
     
     -- Falling straight down (through air, or sinking through water): a
     -- grain picks up speed - it starts slowly and falls faster and faster up
@@ -115,8 +117,8 @@ function Sand.update(cell, dt, level)
     local canCheckRight = x < levelWidth - 1
     
     -- Get diagonal cell types
-    local leftType = canCheckLeft and level:getCellType(x - 1, y + 1)
-    local rightType = canCheckRight and level:getCellType(x + 1, y + 1)
+    local leftType = canCheckLeft and belowRow[x - 1].type
+    local rightType = canCheckRight and belowRow[x + 1].type
     
     local leftEmpty = leftType == EMPTY
     local rightEmpty = rightType == EMPTY

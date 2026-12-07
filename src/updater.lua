@@ -15,17 +15,37 @@ local STONE = CellTypes.TYPES.STONE
 -- falling material behaves the same as a full-grid scan, alternating the
 -- horizontal direction per row and frame to avoid a left/right bias.
 -- Returns the number of cells simulated and the number of active chunks.
+-- Far from the camera the world runs slower: a chunk more than FAR_MARGIN
+-- cells off the screen (the renderer's view: level.viewMinX...) is
+-- simulated one step in FAR_EVERY - its work waits in its rect, nothing is
+-- lost, it only happens slower where nobody sees it. Without a view (tests,
+-- the bot's simulations) everything runs every step.
+Updater.FAR_MARGIN = 24
+Updater.FAR_EVERY = 3
+
 function Updater.updateCells(level, dt)
     local chunks, cols, rows = level.chunks, level.chunkCols, level.chunkRows
     local cells = level.cells
     local frame = level.frameCount
+    local vx0, vy0, vx1, vy1
+    if level.viewMinX and Updater.FAR_EVERY > 1 then
+        local m = Updater.FAR_MARGIN
+        vx0, vy0, vx1, vy1 = level.viewMinX - m, level.viewMinY - m, level.viewMaxX + m, level.viewMaxY + m
+    end
 
-    -- Promote next-frame rects to current and reset them
+    -- Promote next-frame rects to current and reset them (a far chunk out
+    -- of its turn keeps its rect for later)
     local activeChunks = 0
     for i = 1, #chunks do
         local ch = chunks[i]
-        ch.curMinX, ch.curMinY, ch.curMaxX, ch.curMaxY = ch.nextMinX, ch.nextMinY, ch.nextMaxX, ch.nextMaxY
-        ch.nextMinX, ch.nextMinY, ch.nextMaxX, ch.nextMaxY = 1, 1, 0, 0
+        local far = vx0 and ch.nextMinX <= ch.nextMaxX and (frame + i) % Updater.FAR_EVERY ~= 0
+            and (ch.nextMaxX < vx0 or ch.nextMinX > vx1 or ch.nextMaxY < vy0 or ch.nextMinY > vy1)
+        if far then
+            ch.curMinX, ch.curMinY, ch.curMaxX, ch.curMaxY = 1, 1, 0, 0
+        else
+            ch.curMinX, ch.curMinY, ch.curMaxX, ch.curMaxY = ch.nextMinX, ch.nextMinY, ch.nextMaxX, ch.nextMaxY
+            ch.nextMinX, ch.nextMinY, ch.nextMaxX, ch.nextMaxY = 1, 1, 0, 0
+        end
         if ch.curMinX <= ch.curMaxX then activeChunks = activeChunks + 1 end
     end
     if activeChunks == 0 then return 0, 0 end
