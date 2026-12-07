@@ -673,4 +673,29 @@ test("snow doesn't stay hanging in the air: puffs don't settle on smoke, a loose
     assertTrue(hanging == 0, hanging .. " snow cells hang in the air")
 end)
 
+test("the ball isn't put back into a solid: lava sends it to its lie, glass has formed there - it goes on top", function()
+    local Spot = require("src.spot")
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 38, T.STONE)
+    local ball = a:addBall(20, 28)
+    a:run(30)
+    local lx, ly = ball.body:getPosition()
+    local game = { ball = ball, level = a.level, world = a.world, attempts = 0,
+                   lie = { x = lx, y = ly }, tee = { x = lx, y = ly } }
+    a:fill(17, 22, 23, 29, T.GLASS) -- (the lie is inside glass now)
+    a:run(1)
+    ball.body:setPosition(45 * CS, 28 * CS)
+    require("src.game_update").burnBall(game)
+    local x, y = ball.body:getPosition()
+    assertTrue(not Spot.embedded(a.level, x, y) and Spot.isFree(a.level, a.world, x, y, ball.body),
+        "put back into the glass at " .. x .. "," .. y)
+    assertTrue(math.abs(x - lx) < 30 and y < 22 * CS, "not on top of the glass: " .. x .. "," .. y)
+    -- and a ball that ends up inside a solid anyway is moved out of it
+    ball.body:setPosition(20 * CS, 26 * CS)
+    ball.body:setLinearVelocity(0, 0)
+    for _ = 1, 30 do a:step(); Spot.update(game) end
+    x, y = ball.body:getPosition()
+    assertTrue(not Spot.embedded(a.level, x, y), "still stuck in the glass")
+end)
+
 return tests

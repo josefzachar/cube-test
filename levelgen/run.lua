@@ -586,8 +586,8 @@ function Run:undo()
     self.undos = (self.undos or 0) + 1
     local b = self.beforeShot
     self.beforeShot = nil
-    Game.ball:reset(b.x, b.y)
-    Game.lie = { x = b.x, y = b.y }
+    local x, y = require("src.spot").place(Game, Game.ball, b.x, b.y)
+    Game.lie = { x = x, y = y }
     Game.attempts = math.max(0, Game.attempts - 1)
     self.shotsTaken = Game.attempts
     return true

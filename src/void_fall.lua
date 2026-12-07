@@ -62,7 +62,7 @@ function VoidFall.update(Game, dt)
         ball.voided = nil
         ball.body:setActive(true)
         local spot = Game.lie or Game.tee
-        if spot then ball:reset(spot.x, spot.y) end
+        if spot then require("src.spot").place(Game, ball, spot.x, spot.y) end
         ball.bandaged, ball.bandageFlew = true, nil
         Game.attempts = Game.attempts + 1
         require("src.events").emit("ball_voided")

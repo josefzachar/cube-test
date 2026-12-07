@@ -35,8 +35,9 @@ function GameUpdate.burnBall(Game)
 
     local spot = Game.lie or Game.tee
     if spot then
-        ball:reset(spot.x, spot.y)
-        if Lava.ballBurns(level, ball) and Game.tee then ball:reset(Game.tee.x, Game.tee.y) end
+        local Spot = require("src.spot")
+        Spot.place(Game, ball, spot.x, spot.y) -- (the level may have changed there)
+        if Lava.ballBurns(level, ball) and Game.tee then Spot.place(Game, ball, Game.tee.x, Game.tee.y) end
     end
     ball.wet = 0
     Game.attempts = Game.attempts + 1
@@ -140,12 +141,14 @@ function GameUpdate.update(Game, dt)
         -- Lava: the ball burns and goes back to where it last lay, +1 shot.
         -- While it rests, its spot is the lie it goes back to.
         require("src.void_fall").update(Game, dt)
+        require("src.spot").update(Game) -- (a ball stuck inside a solid is moved out)
         if not Game.ball.hasWon and not Game.ball.voided then
             if Lava.ballBurns(Game.level, Game.ball) then
                 GameUpdate.burnBall(Game)
             elseif not Game.ball.isLaunched then
                 local bx, by = Game.ball.body:getPosition()
-                Game.lie = { x = bx, y = by }
+                -- (a ball stuck inside a solid lies nowhere: the last good lie stays)
+                if not require("src.spot").embedded(Game.level, bx, by) then Game.lie = { x = bx, y = by } end
                 Game.tee = Game.tee or Game.lie
             end
         end
