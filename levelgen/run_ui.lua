@@ -166,7 +166,8 @@ end
 local TAGS = {
     add = { "+ ADD", { 0.45, 1, 0.5 } },
     new = { "NEW BALL", { 0.5, 0.8, 1 } },
-    replace = { "SWAP", { 1, 0.45, 0.4 } },
+    replace = { "THROW AWAY", { 1, 0.45, 0.4 } },
+    swap = { "SWAP", { 1, 0.75, 0.3 } }, -- (an upgrade instead of one on a full ball)
 }
 
 -- Per slot: the option of putting the offer there (main) and, when that is
@@ -705,7 +706,8 @@ local function drawPlacePanel(self, u, i, r, targets, opts)
     if t.alt then
         local ar = altRect({ x = r.x, y = ry, w = r.w, h = r.h })
         local ah = hot and u.hot.alt
-        drawButton(ar, t.alt .. ".  OR THROW IT AWAY", TAGS.replace[2], ah, true)
+        local ao = opts[t.alt]
+        drawButton(ar, t.alt .. ".  OR " .. (ao and ao.short or "THROW IT AWAY"), TAGS[ao and ao.kind or "replace"][2], ah, true)
     end
 end
 

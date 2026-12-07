@@ -356,7 +356,7 @@ local Loadout = require("src.loadout")
 
 test("loadout: names, properties cap, gates by property, fusion, parse", function()
     local ice = Loadout.fromName("ice")
-    assertTrue(Loadout.name(ice) == "ICE" and Loadout.name({ body = "heavy", props = {} }) == "METAL", "names")
+    assertTrue(Loadout.name(ice) == "BASIC + ICE" and Loadout.name({ body = "heavy", props = {} }) == "METAL", "names: " .. Loadout.name(ice))
     local heavyIce = Loadout.withProp({ body = "heavy", props = {} }, "ice")
     assertTrue(Loadout.name(heavyIce) == "METAL + ICE", Loadout.name(heavyIce))
     assertTrue(Loadout.satisfies(heavyIce, "ice") and Loadout.satisfies(heavyIce, "heavy"), "heavy ice opens ice and heavy gates")
@@ -443,7 +443,7 @@ test("run: a body or property goes to a slot, onto a ball, or replaces one; fusi
     -- a property onto the standard ball
     offer({ kind = "prop", id = "ice" })
     pickKind("add", 1)
-    assertTrue(Loadout.name(run.slots[1]) == "ICE" and run.state == "reward" and run.hole == 1, "ice onto ball 1")
+    assertTrue(Loadout.name(run.slots[1]) == "BASIC + ICE" and run.state == "reward" and run.hole == 1, "ice onto ball 1")
     assertTrue(run.coins == 100 - Run.PROP_PRICES[1] and #run.offers == 0, "paid, the card gone: " .. run.coins)
     -- a body into the free slot
     offer({ kind = "body", id = "heavy" })
@@ -463,10 +463,32 @@ test("run: a body or property goes to a slot, onto a ball, or replaces one; fusi
     assertTrue(not run:canFuse(), "one ball can't fuse")
 end)
 
+test("run: an upgrade card goes only ON a ball (add, or swap for one of its upgrades when full) - never a new ball, never throws one away", function()
+    local run = Run.new(8)
+    run.slots = { { body = "standard", props = { "ice", "bouncy" } } } -- (full) and a free slot
+    run.state, run.offers, run.coins = "reward", { { kind = "prop", id = "digger" } }, 100
+    assertTrue(run:choose(1) and run.state == "place", "place screen")
+    local kinds = {}
+    for _, o in ipairs(run:placeOptions()) do
+        assertTrue(o.kind ~= "new" and o.kind ~= "replace", "an upgrade card offers " .. o.kind)
+        kinds[o.kind] = (kinds[o.kind] or 0) + 1
+    end
+    assertTrue(kinds.swap == 2 and kinds.skip == 1, "a full ball: swap its last or its first")
+    local i
+    for k, o in ipairs(run:placeOptions()) do if o.kind == "swap" then i = k; break end end
+    assertTrue(run:place(i) and Loadout.hasProp(run.slots[1], "digger") and #run.slots[1].props == 2 and not run.slots[2], "swapped, no new ball")
+    -- the shop's cards and the treasure: the same - for every upgrade
+    for _, p in ipairs(require("src.balls.props").LIST) do
+        for _, o in ipairs(run:placeOptions({ kind = "prop", id = p.id })) do
+            assertTrue(o.kind ~= "new" and o.kind ~= "replace", p.id .. " offers " .. o.kind)
+        end
+    end
+end)
+
 test("run: start anywhere (lab), skip a hole, typical loadout", function()
     local run = Run.new(9, { hole = 3, holes = 8, coins = 50, balls = { "ice" }, mutations = { "bouncy" } })
     assertTrue(run.hole == 3 and run.holes == 8 and run.coins == 50, "opts")
-    assertTrue(Loadout.name(run.slots[1]) == "ICE + BOUNCY", "old-style opts fill the slots: " .. Loadout.name(run.slots[1]))
+    assertTrue(Loadout.name(run.slots[1]) == "BASIC + ICE + BOUNCY", "old-style opts fill the slots: " .. Loadout.name(run.slots[1]))
     run.par = 5
     assertTrue(run:skip() and run.state == "reward" and run.coins == 60, "skip counts as par")
     local opts = Run.optsFromArgs({ "--run", "5", "--hole", "4", "--slots", "heavy:ice,exploding" })

@@ -640,7 +640,9 @@ function Run:placeOptions(o)
         list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
         return list
     end
-    local new = o.kind == "body" and { body = o.id, props = {}, cap = o.cap } or Loadout.withProp({ body = "standard", props = {} }, o.id)
+    -- an upgrade goes ON a ball - onto a free place, or in place of one of
+    -- its upgrades (a full ball: its last, or its first); never a ball of
+    -- its own (a ball is a material: only a material card makes one)
     if o.kind == "prop" then
         for i = 1, Loadout.SLOTS do
             local spec = self.slots[i]
@@ -649,9 +651,24 @@ function Run:placeOptions(o)
                 list[#list + 1] = { kind = "add", slot = i, spec = s, short = "ADD TO BALL " .. i,
                                     icons = { { spec = spec }, "->", { spec = s } },
                                     label = string.format("ADD TO BALL %d:  %s  ->  %s", i, Loadout.name(spec), Loadout.name(s)) }
+            elseif spec and not Loadout.hasProp(spec, o.id) and #spec.props > 0 then
+                local n = #spec.props
+                for _, k in ipairs(n > 1 and { n, 1 } or { 1 }) do
+                    local s = Loadout.copy(spec)
+                    local old = table.remove(s.props, k)
+                    s = Loadout.withProp(s, o.id)
+                    s.cap = spec.cap
+                    local oldName = string.upper(Props.byId[old].name)
+                    list[#list + 1] = { kind = "swap", slot = i, spec = s, short = "SWAP " .. oldName,
+                                        icons = { { spec = spec }, "->", { spec = s } },
+                                        label = string.format("BALL %d: %s INSTEAD OF %s", i, string.upper(Props.byId[o.id].name), oldName) }
+                end
             end
         end
+        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
+        return list
     end
+    local new = { body = o.id, props = {}, cap = o.cap }
     local free
     for i = 1, Loadout.SLOTS do if not self.slots[i] then free = free or i end end
     if free then
