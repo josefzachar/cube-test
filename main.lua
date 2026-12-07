@@ -25,6 +25,7 @@ local fpsCounter = {
 }
 
 function love.load(args)
+    require("src.sound").isMuted() -- (the sound is off unless turned on: applies the saved setting)
     -- Performance benchmark mode: `love . --bench`
     local playLevelPath, runSeed, materials
     Perf.context = function() return require("src.perf_context")(Game) end
@@ -139,6 +140,7 @@ end
 function love.draw()
     -- Draw the game
     Draw.draw(Game)
+    if not Editor.active then require("src.sound").drawButton() end
     
     -- Draw FPS counter in debug mode
     if Game.debug then
@@ -153,6 +155,7 @@ end
 -- The editor still relies on the emulated mouse events.
 function love.mousepressed(x, y, button, istouch)
     if istouch and not Editor.active then return end
+    if not Editor.active and require("src.sound").pressed(x, y) then return end
     Game.handleMousePressed(x, y, button)
 end
 
@@ -180,6 +183,7 @@ end
 function love.touchpressed(id, x, y, dx, dy, pressure)
     -- three fingers: the frame profiler's graph (src/perf.lua; F3 on a keyboard)
     if #love.touch.getTouches() == 3 then Perf.showGraph = not Perf.showGraph; return end
+    if require("src.sound").pressed(x, y) then return end
     -- Handle pinch zoom (always process this first to track all touches)
     PinchZoom.touchPressed(id, x, y)
     

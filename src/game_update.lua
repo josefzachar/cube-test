@@ -139,8 +139,10 @@ function GameUpdate.update(Game, dt)
                 GameUpdate.burnBall(Game)
             elseif not Game.ball.isLaunched then
                 local bx, by = Game.ball.body:getPosition()
-                -- (a ball stuck inside a solid lies nowhere: the last good lie stays)
-                if not require("src.spot").embedded(Game.level, bx, by) then Game.lie = { x = bx, y = by } end
+                -- (a ball stuck inside a solid lies nowhere: the last good lie
+                -- stays; nor does one afloat in lava - a heat-proof ball - a
+                -- ball lost there would come back into it, again and again)
+                if not require("src.spot").embedded(Game.level, bx, by) and not Game.ball.inLava then Game.lie = { x = bx, y = by } end
                 Game.tee = Game.tee or Game.lie
             end
         end

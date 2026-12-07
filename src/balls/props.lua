@@ -51,7 +51,7 @@ Props.LIST = {
       module = "src.balls.props.jump", mutation = true },
     { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 },
       mutation = true },
-    { id = "acid",         name = "Acid",            text = "eats the sand and dirt it touches",              color = { 0.55, 1.0, 0.2 },
+    { id = "acid",         name = "Acid",            text = "eats the sand, dirt and grass it touches",              color = { 0.55, 1.0, 0.2 },
       mutation = true },
     { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone); lava can't burn it", color = { 1.0, 0.36, 0.06 },
       mutation = true },
@@ -469,7 +469,7 @@ end
 -- Acid: the sand and dirt right around the ball dissolve (a few cells a frame,
 -- with a puff of smoke), so it eats its way through
 Props.ACID_PER_FRAME = 3
-local ACID = { [T.SAND] = true, [T.DIRT] = true }
+local ACID = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true } -- (grass: dirt with grass, the fairway's turf)
 function Props.dissolve(ball, level)
     local x, y = ball.body:getPosition()
     local r = (ball.size or 20) / 2 + CS * 0.8

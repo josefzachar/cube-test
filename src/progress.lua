@@ -37,6 +37,21 @@ function Progress.save()
     love.filesystem.write(Progress.FILE, json.encode(data))
 end
 
+-- A setting kept with the progress (the sound on / off...)
+function Progress.setting(key, default)
+    ensure()
+    data.settings = data.settings or {}
+    local v = data.settings[key]
+    if v == nil then return default end
+    return v
+end
+function Progress.setSetting(key, value)
+    ensure()
+    data.settings = data.settings or {}
+    data.settings[key] = value
+    Progress.save()
+end
+
 function Progress.isUnlocked(name)
     ensure()
     return data.unlocked[name] == true

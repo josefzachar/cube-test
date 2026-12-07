@@ -149,6 +149,28 @@ test("materials: a fiery ball sunk in water boils it a while (steam bubbles up),
     assertTrue(water0 - a:count(T.WATER) <= boiled + 5, "out, but it still boils")
 end)
 
+test("materials: a ball lost by a lie in lava comes back at the tee, not into the lava again; acid eats grass (turf) too", function()
+    local Game = require("src.game")
+    local Status = require("src.balls.status")
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 33, T.LAVA)
+    local ball = newBall(a, 20, 29, { body = "wood", props = { "lava_trail" } })
+    local saved = { Game.ball, Game.level, Game.lie, Game.tee, Game.session }
+    Game.ball, Game.level, Game.session = ball, a.level, nil
+    Game.lie, Game.tee = { x = 20.5 * CS, y = 30.5 * CS }, { x = 5.5 * CS, y = 10.5 * CS }
+    Status.lose(ball, "BURNT UP!")
+    local x, y = Game.ball.body:getPosition()
+    Game.ball, Game.level, Game.lie, Game.tee, Game.session = saved[1], saved[2], saved[3], saved[4], saved[5]
+    assertTrue(math.abs(x - 5.5 * CS) < 2 * CS and math.abs(y - 10.5 * CS) < 3 * CS, "back at " .. x .. "," .. y)
+    local b = Arena.new(40, 40)
+    b:fill(1, 20, 38, 25, T.TURF)
+    local acid = newBall(b, 20, 18, { body = "standard", props = { "acid" } })
+    local turf0 = b:count(T.TURF)
+    acid:shoot({ x = 0, y = 1 }, 1)
+    b:run(30)
+    assertTrue(b:count(T.TURF) < turf0, "the acid didn't eat the turf")
+end)
+
 ---------------------------------------------------------------------------
 -- The matrix: every combination in the same scenes, the oracle decides
 ---------------------------------------------------------------------------

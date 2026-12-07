@@ -99,6 +99,7 @@ end
 
 -- Function to play a sound with optional parameters
 function Sound.play(name, volume, pitch)
+    if Sound.isMuted() then return end
     -- Check if sounds are loaded
     if not Sound.loaded then
         Sound.load()
@@ -262,6 +263,73 @@ function Sound.update(dt)
             Sound.niceScheduled = false
         end
     end
+end
+
+---------------------------------------------------------------------------
+-- Sound on / off: off by default (testing in quiet); the speaker button in
+-- the top right corner, under MENU, turns it on (saved with the progress)
+---------------------------------------------------------------------------
+
+local muted -- (nil: not read from the save yet)
+function Sound.isMuted()
+    if muted == nil then
+        local ok, on = pcall(function() return require("src.progress").setting("sound", false) end)
+        muted = not (ok and on)
+        if love.audio then love.audio.setVolume(muted and 0 or 1) end
+    end
+    return muted
+end
+
+function Sound.setMuted(m)
+    muted = m
+    if love.audio then love.audio.setVolume(m and 0 or 1) end
+    pcall(function() require("src.progress").setSetting("sound", not m) end)
+end
+
+-- The button (screen pixels): top right, under the MENU button of a run
+function Sound.buttonRect()
+    local w, h = love.graphics.getDimensions()
+    local s = math.min(1, h / 640, w / 1000)
+    local x, y, sw = 0, 0, w
+    if love.window and love.window.getSafeArea then x, y, sw = love.window.getSafeArea() end
+    local size = 40 * s
+    return { x = x + sw - 10 * s - size, y = y + 56 * s, w = size, h = size }
+end
+
+-- A press at (x, y): on the button it toggles the sound. Returns true if so.
+function Sound.pressed(x, y)
+    local r = Sound.buttonRect()
+    if x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
+        Sound.setMuted(not Sound.isMuted())
+        return true
+    end
+    return false
+end
+
+function Sound.drawButton()
+    local r = Sound.buttonRect()
+    local s = r.w / 40
+    local g = love.graphics
+    g.push("all")
+    g.origin()
+    g.setColor(0.06, 0.06, 0.09, 0.7)
+    g.rectangle("fill", r.x, r.y, r.w, r.h, 6 * s, 6 * s)
+    local on = not Sound.isMuted()
+    g.setColor(1, 1, 1, on and 0.9 or 0.45)
+    -- a speaker: a box and a cone
+    local cx, cy = r.x + 15 * s, r.y + r.h / 2
+    g.rectangle("fill", cx - 7 * s, cy - 4 * s, 5 * s, 8 * s)
+    g.polygon("fill", cx - 2 * s, cy - 4 * s, cx + 5 * s, cy - 10 * s, cx + 5 * s, cy + 10 * s, cx - 2 * s, cy + 4 * s)
+    g.setLineWidth(2 * s)
+    if on then -- waves
+        g.arc("line", "open", cx + 6 * s, cy, 6 * s, -0.8, 0.8)
+        g.arc("line", "open", cx + 6 * s, cy, 11 * s, -0.8, 0.8)
+    else -- a cross
+        g.setColor(1, 0.4, 0.35, 0.9)
+        g.line(cx + 9 * s, cy - 5 * s, cx + 17 * s, cy + 5 * s)
+        g.line(cx + 17 * s, cy - 5 * s, cx + 9 * s, cy + 5 * s)
+    end
+    g.pop()
 end
 
 return Sound

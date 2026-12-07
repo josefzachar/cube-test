@@ -124,6 +124,14 @@ function Status.lose(ball, why)
     require("src.events").emit("ball_lost", why)
     if Game.ball ~= ball then return end
     local spot = Game.lie or Game.tee
+    -- (not back into lava: lava may have flowed over the lie since)
+    if spot and Game.tee and Game.level then
+        local CS0 = require("src.cell_types").SIZE
+        local gx, gy = math.floor(spot.x / CS0), math.floor(spot.y / CS0)
+        for dy = -1, 1 do for dx = -1, 1 do
+            if Game.level:getCellType(gx + dx, gy + dy) == T.LAVA then spot = Game.tee end
+        end end
+    end
     local Loadout = require("src.loadout")
     local inRun = Game.session and Game.session.slots
     if inRun then Loadout.loseSlot(Game, why) end
