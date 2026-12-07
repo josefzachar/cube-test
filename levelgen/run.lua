@@ -643,7 +643,7 @@ end
 -- How an offer is shown: title, text, colour
 function Run.describe(o)
     if o.kind == "body" then
-        return "BALL: " .. string.upper(o.id), "a new ball",
+        return "BALL: " .. Loadout.bodyName(o.id), "a new ball",
             Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
     elseif o.kind == "prop" then
         local p = Props.byId[o.id]
