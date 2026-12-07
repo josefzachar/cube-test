@@ -189,7 +189,7 @@ function Boulder.fromCells(level, cells)
         end
     end
     self.brittle = self.material == CellTypes.TYPES.GLASS
-    self.settleType = self.brittle and CellTypes.TYPES.SAND or self.material
+    self.settleType = self.material
     self.mask = PixelMask.new(cols, rows)
     for _, c in ipairs(cells) do
         local shade = (c[1] * 7 + c[2] * 13) % 3
@@ -305,7 +305,10 @@ crumble = function(level, boulder, i, colour, bx, by, radius, gentle)
     crumb.size = p
 
     level.crumbArea = (level.crumbArea or 0) + p * p
-    if level.crumbArea >= Cell.SIZE * Cell.SIZE then
+    if boulder.brittle then -- (glass: shards that are gone)
+        crumb.willSettle = false
+        crumb.maxLifetime = 0.9 + math.random() * 0.8
+    elseif level.crumbArea >= Cell.SIZE * Cell.SIZE then
         level.crumbArea = level.crumbArea - Cell.SIZE * Cell.SIZE
         crumb.willSettle = true
         crumb.settleType = boulder.settleType or CellTypes.TYPES.STONE

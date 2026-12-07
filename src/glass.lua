@@ -22,7 +22,7 @@ end
 
 -- How far a crack runs through the glass behind the hole a hit breaks: the
 -- harder the hit (and the heavier the ball), the more of a glass wall falls
--- in. Cells of cracked glass crumble into sand.
+-- in. Cracked glass falls out in shards.
 Glass.CRACK_PER_SPEED = 1 / 10 -- cells per px/s over the break speed
 Glass.CRACK_MAX = 160
 function Glass.crackBudget(ball, speed)
@@ -35,8 +35,8 @@ function Glass.crackBudget(ball, speed)
 end
 
 -- A crack from the cells in `from` through the glass they touch: up to
--- `budget` cells crumble to sand (the crack wanders: a cell it reaches
--- crumbles 3 times in 4, so it leaves jagged edges). Returns how many.
+-- `budget` cells fall out as shards (the crack wanders: a cell it reaches
+-- breaks 3 times in 4, so it leaves jagged edges). Returns how many.
 function Glass.crack(level, from, budget)
     local queue, head, seen, n = {}, 1, {}, 0
     for _, c in ipairs(from) do queue[#queue + 1] = c end
@@ -50,7 +50,11 @@ function Glass.crack(level, from, budget)
             if not seen[k] and n < budget then
                 seen[k] = true
                 if level:getCellType(x, y) == T.GLASS and math.random() < 0.75 then
-                    level:setCellType(x, y, T.SAND)
+                    level:setCellType(x, y, T.EMPTY)
+                    table.insert(require("src.collision").sandToConvert, {
+                        x = x, y = y, originalType = T.GLASS, shouldConvert = true,
+                        vx = math.random(-50, 50), vy = math.random(-40, 30),
+                    })
                     n = n + 1
                     queue[#queue + 1] = { x, y }
                 end
@@ -79,7 +83,7 @@ function Glass.shatter(level, gx, gy, radius, vx, vy, crack)
                         x = x, y = y,
                         vx = (vx or 0) * 0.15 + dx * 50 + math.random(-60, 60),
                         vy = (vy or 0) * 0.15 + dy * 40 - 100 + math.random(-50, 50),
-                        originalType = T.SAND, shouldConvert = true,
+                        originalType = T.GLASS, shouldConvert = true,
                     })
                     n = n + 1
                 end

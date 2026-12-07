@@ -5,7 +5,7 @@
 -- checked: if nothing firm holds it any more, it drops -
 -- * a piece of glass / ice of MIN_BODY cells or more becomes a rigid body
 --   (a boulder made of its cells, src/boulder.lua); a glass one that lands
---   hard shatters into sand
+--   hard shatters into shards
 -- * smaller bits and all its snow fall as loose grains (snow settles as snow)
 -- A piece bigger than MAX_PIECE cells is taken to hold (and the check stays
 -- cheap): a whole glass wall does not drop because of one hole.
@@ -71,7 +71,7 @@ local function drop(level, list)
         elseif c[3] == T.SNOW or not asBody then
             table.insert(Collision.sandToConvert, {
                 x = c[1], y = c[2], shouldConvert = true,
-                originalType = c[3] == T.GLASS and T.SAND or c[3],
+                originalType = c[3],
                 vx = math.random(-30, 30), vy = 40 + math.random(0, 60),
             })
         end

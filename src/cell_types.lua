@@ -58,6 +58,8 @@ CellTypes.COLORS = {
 CellTypes.PROPERTIES = {
     -- Snow: only its puffs use this (src/snow.lua)
     [CellTypes.TYPES.SNOW] = { velocityMultiplier = 0.6 },
+    -- Glass: only its shards use this (src/glass.lua)
+    [CellTypes.TYPES.GLASS] = { velocityMultiplier = 1.0 },
     -- Sand properties
     [CellTypes.TYPES.SAND] = {
         -- Displacement properties

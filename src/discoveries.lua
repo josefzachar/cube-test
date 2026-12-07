@@ -27,7 +27,7 @@ Discoveries.LIST = {
     { id = "gold_collected",    title = "GOLD RUSH",        text = "blast gold ore loose, fly through the nuggets: coins" },
     { id = "fire_doused",       title = "STEAM",            text = "a wet ball puts out fire" },
     { id = "glass_made",        title = "GLASSBLOWER",      text = "lava melts sand into glass" },
-    { id = "glass_shattered",   title = "SMASH",            text = "a fast or heavy ball breaks glass - the shards are sand again" },
+    { id = "glass_shattered",   title = "SMASH",            text = "a fast or heavy ball breaks glass" },
     { id = "mud_made",          title = "MUDDY LIE",        text = "sprayed water turns sand to mud: the ball plugs, the shot out is weak" },
     { id = "pipe_burst",        title = "BURST PIPE",       text = "a blast broke an old pipe: water gushes out" },
     { id = "gas_burned",        title = "SWAMP FIRE",       text = "bog gas burns in a flash" },

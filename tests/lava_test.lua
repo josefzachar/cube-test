@@ -177,7 +177,7 @@ test("generator: the lava pit room has lava in a stone basin below the floor", f
     end
 end)
 
-test("glass: a slow ball rolls on it, a fast or heavy one shatters it into sand", function()
+test("glass: a slow ball rolls on it, a fast or heavy one shatters it into shards", function()
     local Glass = require("src.glass")
     local Effects = require("src.effects")
     local Collision = require("src.collision")
@@ -206,7 +206,7 @@ test("glass: a slow ball rolls on it, a fast or heavy one shatters it into sand"
     assertTrue(fast:count(T.GLASS) < glass, "a fast ball didn't break it")
     local heavy = rig(Balls.TYPES.HEAVY, 260)
     assertTrue(heavy:count(T.GLASS) < glass, "a heavy ball didn't break it")
-    -- the shards fly off and some land as sand
+    -- the shards fly off, glitter and are gone (no sand)
     local c = Arena.new(60, 40)
     c:fill(1, 30, 58, 32, T.STONE)
     c:fill(25, 22, 34, 29, T.GLASS)
@@ -215,7 +215,7 @@ test("glass: a slow ball rolls on it, a fast or heavy one shatters it into sand"
     c:run(1)
     assertTrue(#c.level.visualSandCells > 0, "no shards flying")
     c:run(400)
-    assertTrue(c:count(T.SAND) > 0, "no sand from the shards")
+    assertTrue(c:count(T.SAND) == 0 and #c.level.visualSandCells == 0, "the shards turned to sand / stayed")
 end)
 
 test("mud: sprayed water soaks sand into mud; a ball plugs in it and comes out weak", function()
@@ -310,7 +310,7 @@ test("salt: water dissolves it and is used up doing it", function()
     assertTrue(b:count(T.STONE) == stone, "stone dissolved")
 end)
 
-test("glass: a hard hit cracks on through the wall (sand), harder and heavier = further", function()
+test("glass: a hard hit cracks on through the wall (shards), harder and heavier = further", function()
     local Glass = require("src.glass")
     local std, heavy = { bodyType = Balls.TYPES.STANDARD }, { bodyType = Balls.TYPES.HEAVY }
     assertTrue(Glass.crackBudget(std, 300) == 0, "a slow hit cracks")
@@ -327,7 +327,9 @@ test("glass: a hard hit cracks on through the wall (sand), harder and heavier = 
     local plain = wall(0)
     local n, c = wall(60)
     assertTrue(n >= plain + 40, "the crack broke only " .. (n - plain))
-    assertTrue(c:count(T.SAND) > 30, "the cracked glass is not sand: " .. c:count(T.SAND))
+    assertTrue(c:count(T.GLASS) == 21 * 20 - n, "glass left " .. c:count(T.GLASS))
+    c:run(1)
+    assertTrue(#c.level.visualSandCells > 30 and c:count(T.SAND) == 0, "the cracked glass didn't fly as shards")
 end)
 
 test("fire melts ice and fuses sand to glass; a blast floods ice and glazes sand", function()
@@ -362,8 +364,27 @@ test("cells step at a fixed rate: Level:update(dt, ball, steps) runs that many s
         for y = 0, 39 do if a.level:getCellType(10, y) == T.SAND then return y end end
     end
     assertTrue(fall(0) == 5, "no step moved the sand")
-    assertTrue(fall(1) == 6, "one step: " .. tostring(fall(1)))
-    assertTrue(fall(3) == 8, "three steps: " .. tostring(fall(3)))
+    -- the same as that many single updates
+    local a = Arena.new(20, 40)
+    a:fill(1, 38, 18, 38, T.STONE)
+    a.level:setCellType(10, 5, T.SAND)
+    for _ = 1, 20 do a.level:update(1 / 60, nil) end
+    local y20
+    for y = 0, 39 do if a.level:getCellType(10, y) == T.SAND then y20 = y end end
+    assertTrue(fall(20) == y20, "20 steps " .. tostring(fall(20)) .. " vs 20 updates " .. tostring(y20))
+end)
+
+test("sand picks up speed as it falls (starts slowly, top speed 40 cells a second)", function()
+    local function fall(steps)
+        local a = Arena.new(20, 120)
+        a:fill(1, 118, 18, 118, T.STONE)
+        a.level:setCellType(10, 2, T.SAND)
+        a.level:update(1 / 60, nil, steps)
+        for y = 0, 119 do if a.level:getCellType(10, y) == T.SAND then return y - 2 end end
+    end
+    assertTrue(fall(10) <= 3, "10 steps from rest: " .. fall(10) .. " cells")
+    assertTrue(fall(60) >= 30 and fall(60) <= 40, "1 s: " .. fall(60) .. " cells")
+    assertTrue(fall(120) - fall(60) >= 38 and fall(120) - fall(60) <= 41, "top speed: " .. (fall(120) - fall(60)) .. " cells a second")
 end)
 
 test("a grass fire runs along the grass and leaves bare earth; lava melts rock salt", function()
@@ -465,7 +486,7 @@ test("collapse: glass, ice and snow that lose their hold fall (a piece = a body,
     a:run(240)
     assertTrue(piece.destroyed or piece.body:getY() > y0 + 200, "the piece didn't fall")
     assertTrue(piece.destroyed, "a glass piece that fell 45 cells didn't shatter")
-    assertTrue(a:count(T.SAND) > 10, "the shards didn't settle as sand: " .. a:count(T.SAND))
+    assertTrue(a:count(T.SAND) == 0 and a:count(T.GLASS) == 0, "the shards left sand / glass")
     -- held pieces stay: a glass wall on the floor with a hole in it
     local b = Arena.new(60, 40)
     b:fill(1, 30, 58, 32, T.STONE)

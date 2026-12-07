@@ -661,6 +661,7 @@ function Level:setCellType(x, y, type)
 
         -- The content that moved here must not be simulated again this frame
         cell.lastFrame = self.frameCount
+        cell.fallSpeed, cell.fallAcc = nil, nil -- (a falling grain's speed: src/sand.lua sets it after a move)
 
         -- Maintain cellsByType sparse sets
         local cellsByType = self.cellsByType

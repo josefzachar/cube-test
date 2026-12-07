@@ -48,6 +48,14 @@ function Sand.createPhysics(cell, world, skipBody)
 end
 
 -- Update sand cell behavior
+-- Falling speed, in cells per step (Level.SIM_HZ steps a second): from
+-- rest a grain needs ~18 steps (0.3 s, ~8 cells) to reach its top speed of
+-- 40 cells (400 px) a second; in water it sinks at a third of that
+Sand.FALL_START = 0.1
+Sand.FALL_GRAVITY = 0.035
+Sand.FALL_MAX = 0.67
+Sand.SINK_MAX = 0.22
+
 function Sand.update(cell, dt, level)
     -- Cache level properties
     local levelHeight = level.height
@@ -62,21 +70,28 @@ function Sand.update(cell, dt, level)
     -- Get cell types
     local belowType = level:getCellType(x, y + 1)
     
-    -- Check if there's empty space below
-    if belowType == EMPTY then
-        -- Fall straight down
-        level:setCellType(x, y, EMPTY)
+    -- Falling straight down (through air, or sinking through water): a
+    -- grain picks up speed - it starts slowly and falls faster and faster up
+    -- to a top speed (it used to fall a whole cell every step from the
+    -- start: a pile came down at once, like a curtain)
+    if belowType == EMPTY or belowType == WATER then
+        local v = (cell.fallSpeed or Sand.FALL_START) + Sand.FALL_GRAVITY
+        local max = belowType == WATER and Sand.SINK_MAX or Sand.FALL_MAX
+        if v > max then v = max end
+        local acc = (cell.fallAcc or 0) + v
+        if acc < 1 then
+            cell.fallSpeed, cell.fallAcc = v, acc
+            level:wakeRect(x, y, x, y) -- (still falling: stay awake)
+            return false
+        end
+        level:setCellType(x, y, belowType)
         level:setCellType(x, y + 1, SAND)
-        
-        return true -- Cell changed
-    -- Check if there's water below - sand should sink in water
-    elseif belowType == WATER then
-        -- Swap positions - sand sinks, water rises
-        level:setCellType(x, y, WATER)
-        level:setCellType(x, y + 1, SAND)
-        
+        cell.fallSpeed, cell.fallAcc = nil, nil
+        local dest = level.cells[y + 1][x]
+        dest.fallSpeed, dest.fallAcc = v, acc - 1
         return true -- Cell changed
     end
+    cell.fallSpeed, cell.fallAcc = nil, nil -- (landed)
     
     -- Check if we're at the edges
     local canCheckLeft = x > 0

@@ -33,6 +33,8 @@ function Effects.processSandConversion(sandToConvert, level)
                 visualType = CellTypes.TYPES.VISUAL_DIRT
             elseif cellType == CellTypes.TYPES.SNOW then
                 cellTypeName = "snow"
+            elseif cellType == CellTypes.TYPES.GLASS then
+                cellTypeName = "glass"
 
             elseif cellType == CellTypes.TYPES.EMPTY then
                 -- For cells that are already empty, check if we have an originalType
@@ -77,6 +79,15 @@ function Effects.processSandConversion(sandToConvert, level)
                     
                     -- ~40 % of grains settle back as real cells; the rest just fly away and fade
                     visualParticle.willSettle = math.random() < 0.40
+                    if cellType == CellTypes.TYPES.GLASS then
+                        -- shards of glass: they glitter, fall and are gone
+                        local c = CellTypes.COLORS[CellTypes.TYPES.GLASS]
+                        local k = math.random() < 0.25 and 1.35 or (0.85 + math.random() * 0.3)
+                        visualParticle.color = { math.min(1, c[1] * k), math.min(1, c[2] * k), math.min(1, c[3] * k) }
+                        visualParticle.willSettle = false
+                        visualParticle.maxLifetime = 0.9 + math.random() * 0.8
+                        visualParticle.size = math.random() < 0.5 and 5 or nil
+                    end
                     if cellType == CellTypes.TYPES.SNOW then -- (a white puff that settles as snow)
                         local c = require("src.snow").COLOR
                         visualParticle.color = { c[1], c[2], c[3] }
