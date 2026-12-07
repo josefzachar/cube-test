@@ -464,15 +464,18 @@ function Ball:shoot(direction, power)
     powerMultiplier = powerMultiplier * require("src.bunker").shot(self, direction.x, direction.y)
     
     -- Apply both linear impulse and angular impulse for more natural movement
+    -- (the shot gives every ball the same speed - a heavier ball carries more
+    -- momentum, it doesn't fly shorter: src/balls/materials.lua)
+    local w = require("src.balls.materials").weight(self)
     self.body:applyLinearImpulse(
-        direction.x * power * powerMultiplier,
-        direction.y * power * powerMultiplier
+        direction.x * power * powerMultiplier * w,
+        direction.y * power * powerMultiplier * w
     )
     
     -- Apply angular impulse for rotation
     local angularMultiplier = self:getAngularMultiplier()
     
-    self.body:applyAngularImpulse(direction.x * angularMultiplier)
+    self.body:applyAngularImpulse(direction.x * angularMultiplier * w)
     
     self.isLaunched = true
 end
@@ -583,11 +586,12 @@ end
 
 
 function Ball:getSandDragCoefficient()
-    return 0.03 -- Default sand drag coefficient
+    return 0.015 -- (the force; a heavier ball is slowed less by it)
 end
 
+-- Speed lost on a hard landing in sand: less the heavier it is
 function Ball:getSandCollisionDamping()
-    return 0.35 -- Default: ball keeps 65% of speed on each sand contact
+    return 0.35 * require("src.balls.materials").weight(self) ^ -0.29
 end
 
 function Ball:getStoppedThreshold()

@@ -155,27 +155,11 @@ function SprayingBall:spraySand(gridX, gridY, dirX, dirY, speed)
 end
 
 -- Override physics properties
-function SprayingBall:getWaterDragCoefficient()
-    return 0.015 -- Slightly more water drag than standard
-end
 
 
-function SprayingBall:getSandDragCoefficient()
-    -- Much less sand drag to prevent the ball from being slowed down by sand
-    return 0.005 -- Significantly reduced from standard (0.03)
-end
 
-function SprayingBall:getStoppedThreshold()
-    return 5 -- Same as standard
-end
 
-function SprayingBall:getPowerMultiplier()
-    return 1.2 -- More power than standard (was 1.1)
-end
 
-function SprayingBall:getAngularMultiplier()
-    return 70 -- More angular impulse than standard (was 60)
-end
 
 -- Constructor (modified to override physics properties)
 -- Turn an existing ball (any body) into this kind
@@ -192,13 +176,7 @@ function SprayingBall.apply(self)
     self.currentMaterial = SprayingBall.MATERIALS[self.currentMaterialIndex]
     self.materialMode = nil -- Not in random mode initially
     
-    -- Override physics properties for spraying ball
-    self.fixture:destroy() -- Remove default fixture
-    self.fixture = love.physics.newFixture(self.body, self.shape, 1.5) -- Lower density (was 2)
-    self.fixture:setRestitution(0.4) -- Higher restitution (was 0.3)
-    self.fixture:setFriction(0.3) -- Lower friction (was 0.5)
-    self.fixture:setUserData("ball")
-    
+    -- (its mass, friction and bounce are its material's)
     return self
 end
 

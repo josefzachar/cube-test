@@ -38,27 +38,14 @@ function HeavyBall:drawDebugInfo(x, y, yOffset)
     love.graphics.print("Heavy Ball", x + 15, y + yOffset)
 end
 
--- Heavy ball has less water resistance
-function HeavyBall:getWaterDragCoefficient()
-    return 0.005 -- Less water drag
-end
 
 
-function HeavyBall:getSandDragCoefficient()
-    return 0.015 -- Less sand drag
-end
 
-function HeavyBall:getSandCollisionDamping()
-    return 0.2 -- Heavier ball carries more momentum through sand contacts
-end
 
 function HeavyBall:getStoppedThreshold()
     return 8 -- Needs more speed to be considered "moving"
 end
 
-function HeavyBall:getPowerMultiplier()
-    return 1.5 -- More power
-end
 
 function HeavyBall:getAngularMultiplier()
     return 80 -- More rotation

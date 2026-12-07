@@ -16,12 +16,7 @@ IceBall.FREEZE_RADIUS = 2
 -- Turn an existing ball (any body) into this kind
 function IceBall.apply(self)
 
-    self.fixture:destroy()
-    self.fixture = love.physics.newFixture(self.body, self.shape, 1.2)
-    self.fixture:setRestitution(0.1)  -- lands dead and skids on (ice slides, it does not bounce)
-    self.fixture:setFriction(0.04)    -- Extremely slippery
-    self.fixture:setUserData("ball")
-
+    -- (slippery: its friction - Materials.COATINGS.ice; its mass is its material's)
     self.body:setLinearDamping(0.0)
 
     return self
@@ -34,26 +29,11 @@ end
 
 -- ── Physics overrides ─────────────────────────────────────────────────────────
 
-function IceBall:getPowerMultiplier()
-    return 1.1
-end
-
-function IceBall:getAngularMultiplier()
-    return 35
-end
-
-function IceBall:getWaterDragCoefficient()
-    return 0.006
-end
 
 
-function IceBall:getSandDragCoefficient()
-    return 0.012 -- Slides over sand somewhat better
-end
 
-function IceBall:getStoppedThreshold()
-    return 4  -- Keeps sliding longer before "stopping"
-end
+
+
 
 -- ── Update – freeze water ─────────────────────────────────────────────────────
 

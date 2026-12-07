@@ -13,12 +13,7 @@ WoodBall.COLOR = { 0.72, 0.5, 0.28, 1 }
 
 function WoodBall.new(world, x, y)
     local self = BaseBall.new(world, x, y, BaseBall.TYPES.WOOD)
-    self.fixture:destroy()
-    -- lighter than the basic ball (2): the same shot flies a little faster,
-    -- a blast throws it further
-    self.fixture = love.physics.newFixture(self.body, self.shape, 1.6)
-    self.fixture:setFriction(0.6)
-    self.fixture:setUserData("ball")
+    -- (light: its mass from its material - a blast throws it further)
     self.body:setLinearDamping(0.0)
     return setmetatable(self, WoodBall)
 end
@@ -44,9 +39,6 @@ function WoodBall:drawDebugInfo(x, y, yOffset)
     love.graphics.print("Wood Ball", x + 15, y + yOffset)
 end
 
-function WoodBall:getWaterDragCoefficient() return 0.012 end
-function WoodBall:getSandDragCoefficient() return 0.02 end
-function WoodBall:getPowerMultiplier() return 1.0 end
 function WoodBall:getAngularMultiplier() return 40 end
 
 return WoodBall

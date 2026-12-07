@@ -11,13 +11,7 @@ local ExplodingBall = {}
 -- Turn an existing ball (any body) into this kind
 function ExplodingBall.apply(self)
     
-    -- Override physics properties for exploding ball
-    self.fixture:destroy() -- Remove default fixture
-    self.fixture = love.physics.newFixture(self.body, self.shape, 2)
-    self.fixture:setRestitution(0.3)
-    self.fixture:setFriction(0.5)
-    self.fixture:setUserData("ball")
-    
+    -- (its mass, friction and bounce are its material's: src/balls/materials.lua)
     -- Add exploding ball specific properties
     self.exploded = false -- Track if the ball has exploded
     
@@ -28,9 +22,6 @@ end
 
 
 
-function ExplodingBall:getPowerMultiplier()
-    return 1.2 -- Slightly more power
-end
 
 function ExplodingBall:shoot(direction, power)
     -- Reset explosion state when shot

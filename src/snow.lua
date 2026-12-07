@@ -19,8 +19,8 @@ Snow.COLOR = { 0.95, 0.97, 1.0 }
 -- if it ploughs through it (the contact is then disabled).
 function Snow.plough(ball, ballBody, body)
     local vx, vy = ballBody:getLinearVelocity()
-    local Balls = require("src.balls")
-    local th = Snow.PLOUGH_SPEED * ((ball and ball.ballType == Balls.TYPES.HEAVY) and 0.5 or 1)
+    -- (a heavier ball ploughs in sooner: its weight, metal ~0.5)
+    local th = Snow.PLOUGH_SPEED * require("src.balls.materials").weight(ball) ^ -0.35
     if vx * vx + vy * vy <= th * th then return false end
     local x, y = body:getPosition()
     local gx, gy = math.floor(x / CellTypes.SIZE), math.floor(y / CellTypes.SIZE)

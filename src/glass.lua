@@ -10,14 +10,13 @@ local Glass = {}
 local T = CellTypes.TYPES
 
 Glass.BREAK_SPEED = 520        -- px/s: a ball hitting glass this fast breaks it
-Glass.HEAVY_BREAK_SPEED = 170  -- the heavy ball breaks it much more easily
 Glass.RADIUS = 2               -- cells around the impact that break
 
 -- Speed a ball needs to break glass
 function Glass.breakSpeed(ball)
-    local Balls = require("src.balls")
-    if ball and ball.bodyType == Balls.TYPES.HEAVY then return Glass.HEAVY_BREAK_SPEED end
-    return Glass.BREAK_SPEED
+    -- (a heavier ball breaks it slower: its weight - metal ~180 px/s)
+    if not ball then return Glass.BREAK_SPEED end
+    return Glass.BREAK_SPEED * require("src.balls.materials").weight(ball) ^ -0.55
 end
 
 -- How far a crack runs through the glass behind the hole a hit breaks: the
@@ -26,11 +25,10 @@ end
 Glass.CRACK_PER_SPEED = 1 / 10 -- cells per px/s over the break speed
 Glass.CRACK_MAX = 160
 function Glass.crackBudget(ball, speed)
-    local Balls = require("src.balls")
     local over = speed - Glass.breakSpeed(ball)
     if over <= 0 then return 0 end
     local n = 8 + over * Glass.CRACK_PER_SPEED
-    if ball and ball.bodyType == Balls.TYPES.HEAVY then n = n * 2 end
+    if ball then n = n * require("src.balls.materials").weight(ball) ^ 0.36 end -- (metal ~2x)
     return math.min(Glass.CRACK_MAX, math.floor(n))
 end
 

@@ -158,7 +158,7 @@ function StickyBall:isMoving()
 end
 
 function StickyBall:getPowerMultiplier()
-    return 0.8 -- Less power
+    return 1.6 -- (the speed it always had: its old light fixture doubled its 0.8)
 end
 
 function StickyBall:getAngularMultiplier()

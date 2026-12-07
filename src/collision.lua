@@ -5,11 +5,14 @@ local CellTypes = require("src.cell_types")
 local Balls = require("src.balls")
 local Sound = require("src.sound")
 local Props = require("src.balls.props")
+local Materials = require("src.balls.materials")
 
 local Collision = {}
 
 -- Tables to track sand cells
 Collision.sandToConvert = {} -- Table to store sand cells that need to be converted to flying sand
+Collision.ICE_BREAK_WEIGHT = 3 -- a ball this much heavier than the basic one breaks ice it hits
+
 -- What a boring ball (the bullet, the steel tip) flies through (it bores it)
 Collision.BORED = { sand = true, dirt = true, water = true, ice = true, gold = true, glass = true,
                     turf = true, mud = true, salt = true, snow = true }
@@ -200,14 +203,12 @@ function Collision.beginContact(a, b, coll, level, ball)
             
             -- Adjust threshold based on ball type
             if ballObject and ballObject.ballType then
-                if ballObject.ballType == Balls.TYPES.HEAVY then
-                    -- Heavy ball has a lower threshold for sand/dirt (easier to displace)
-                    -- but not as absurdly low as before — sand still needs a real hit
-                    if cellType ~= CellTypes.TYPES.STONE then
-                        threshold = threshold * 0.35
-                    end
-                    -- Stone is NOT easier to displace for heavy ball
-                elseif ballObject.ballType == Balls.TYPES.STICKY then
+                -- the heavier the ball, the easier it digs in (its weight -
+                -- metal ~0.38 - not its name); stone takes the same blow from all
+                if cellType ~= CellTypes.TYPES.STONE then
+                    threshold = threshold * Materials.weight(ballObject) ^ -0.5
+                end
+                if ballObject.ballType == Balls.TYPES.STICKY then
                     -- Sticky ball has higher threshold (harder to displace terrain)
                     threshold = threshold * 2.0
                 end
@@ -282,20 +283,18 @@ function Collision.beginContact(a, b, coll, level, ball)
                 
                 -- Adjust threshold based on ball type
                 if ballObject and ballObject.ballType then
-                if ballObject.ballType == Balls.TYPES.HEAVY then
-                    -- Heavy ball hits sand/dirt more easily, but doesn't affect stone
-                    if cellType ~= CellTypes.TYPES.STONE then
-                        directHitThreshold = directHitThreshold * 0.35
-                    end
-                elseif ballObject.ballType == Balls.TYPES.STICKY then
+                if cellType ~= CellTypes.TYPES.STONE then -- (by weight, as above)
+                    directHitThreshold = directHitThreshold * Materials.weight(ballObject) ^ -0.5
+                end
+                if ballObject.ballType == Balls.TYPES.STICKY then
                     -- Sticky ball has higher threshold (harder to displace terrain)
                     directHitThreshold = directHitThreshold * 2.0
                     end
                 end
                 
                 -- Only sand, dirt and ice can be displaced on direct hit (stone is never affected)
-                -- ICE can only be broken by the heavy ball
-                local isHeavyBall = ballObject and ballObject.ballType == Balls.TYPES.HEAVY
+                -- ICE breaks only under a heavy ball (weight)
+                local isHeavyBall = ballObject and Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT
                 local canDirectHit = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT
                                       or (cellType == CellTypes.TYPES.ICE and isHeavyBall))
                 
@@ -387,11 +386,8 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- on a fair base value for all ball types.
             -- Heavy ball punches noticeably harder than standard;
             -- standard ball is slightly gentler than the raw baseline.
-            if ballObject and ballObject.ballType == Balls.TYPES.HEAVY then
-                directRadius = directRadius * 1.8
-            elseif ballObject and ballObject.ballType == Balls.TYPES.STANDARD then
-                directRadius = directRadius * 0.75
-            end
+            -- (a heavier ball punches a bigger crater: metal ~1.7x the basic's)
+            if ballObject then directRadius = directRadius * 0.75 * Materials.weight(ballObject) ^ 0.42 end
             -- Whole-cell offsets within the (fractional) radius. Stepping from
             -- -directRadius in steps of 1 visited non-integer cells that don't
             -- exist, so craters only worked when the radius happened to be whole.
@@ -412,7 +408,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                             
                             -- Only sand and dirt are displaced by crater physics (stone is never blasted)
                             -- Ice in crater radius also shatters to water, but only for heavy ball
-                            local isHeavyBall = ballObject and ballObject.ballType == Balls.TYPES.HEAVY
+                            local isHeavyBall = ballObject and Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT
                             local canAffectCell = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT
                                                    or (cellType == CellTypes.TYPES.ICE and isHeavyBall))
                             
@@ -448,20 +444,10 @@ function Collision.beginContact(a, b, coll, level, ball)
                                     local flyVx = dirX * speed * 1.0 * impactFactor
                                     local flyVy = dirY * speed * 1.0 * impactFactor - 200 -- Extra upward boost
                                     
-                                    -- Heavy ball sends sand flying with more force, but not chaotically
-                                    if ballObject and ballObject.ballType == Balls.TYPES.HEAVY then
-                                        flyVx = flyVx * 2.0
-                                        flyVy = flyVy * 2.0
-                                    end
-                                    
-                                    -- Add randomness
-                                    if ballObject and ballObject.ballType == Balls.TYPES.HEAVY then
-                                        flyVx = flyVx + math.random(-100, 100)
-                                        flyVy = flyVy + math.random(-100, 100)
-                                    else
-                                        flyVx = flyVx + math.random(-50, 50)
-                                        flyVy = flyVy + math.random(-50, 50)
-                                    end
+                                    -- a heavier ball sends it flying harder (metal ~2x)
+                                    local heft = ballObject and Materials.weight(ballObject) ^ 0.36 or 1
+                                    flyVx = (flyVx + math.random(-50, 50)) * heft
+                                    flyVy = (flyVy + math.random(-50, 50)) * heft
                                     
                                     -- Queue up sand/dirt cells for conversion (stone is never converted)
                                     local canConvert = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT) and
@@ -684,7 +670,7 @@ function Collision.preSolve(a, b, coll)
             local nx, ny = coll:getNormal()
             local into = (nx ~= 0 or ny ~= 0) and math.abs(vx * nx + vy * ny) or math.sqrt(vx * vx + vy * vy)
             local threshold = Collision.SAND_PLOUGH_SPEED
-            if ballObject.ballType == Balls.TYPES.HEAVY then threshold = threshold * 0.35 end
+            threshold = threshold * Materials.weight(ballObject) ^ -0.5 -- (a heavier ball ploughs in sooner)
             if into > threshold then
                 coll:setEnabled(false)
                 return

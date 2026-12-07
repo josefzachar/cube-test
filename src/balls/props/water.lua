@@ -20,12 +20,8 @@ WaterBall.SCAN_RADIUS = 1
 -- Turn an existing ball (any body) into this kind
 function WaterBall.apply(self)
 
-    self.fixture:destroy()
-    self.fixture = love.physics.newFixture(self.body, self.shape, 1.5)
-    self.fixture:setRestitution(0.0)  -- no bouncing off water surface
-    self.fixture:setFriction(0.1)
-    self.fixture:setUserData("ball")
-
+    -- (no bounce off the water: Materials.COATINGS.water; its mass and
+    -- friction are its material's)
     self.body:setLinearDamping(0.1)
 
     -- Spray state (mirror spraying ball)
@@ -46,11 +42,7 @@ end
 
 -- ── Physics overrides ─────────────────────────────────────────────────────────
 
-function WaterBall:getPowerMultiplier()          return 1.2  end
-function WaterBall:getAngularMultiplier()        return 70   end
 function WaterBall:getWaterDragCoefficient()     return 0.0  end  -- also handled manually
-function WaterBall:getSandDragCoefficient()      return 0.005 end
-function WaterBall:getStoppedThreshold()         return 5    end
 
 -- ── Grid-based water detection (replaces collision-callback approach) ──────────
 -- Scan the level grid cells around the ball position each frame.

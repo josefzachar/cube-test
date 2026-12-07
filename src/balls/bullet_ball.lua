@@ -114,8 +114,11 @@ end
 
 -- ── Physics overrides ─────────────────────────────────────────────────────────
 
+-- (the speed a shot gives it, against the basic ball: as fast as it flew
+-- when it was lighter in Box2D; its energy to bore is ENERGY per power)
+BulletBall.ENERGY = 2.2
 function BulletBall:getPowerMultiplier()
-    return 2.2   -- Fired fast with extra penetration energy
+    return 1.47
 end
 
 function BulletBall:getAngularMultiplier()
@@ -143,7 +146,7 @@ function BulletBall:exitSand(cellX, cellY)  end
 
 function BulletBall:shoot(direction, power)
     -- Reset pen-energy; base it on the shot power so weak shots penetrate less
-    self.penetrationEnergy = power * self:getPowerMultiplier()
+    self.penetrationEnergy = power * BulletBall.ENERGY
     BaseBall.shoot(self, direction, power)
 end
 

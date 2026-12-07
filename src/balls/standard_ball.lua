@@ -134,23 +134,13 @@ function StandardBall:drawDebugInfo(x, y, yOffset)
     love.graphics.print("Standard Ball", x + 15, y + yOffset)
 end
 
--- Standard ball has default physics properties
-function StandardBall:getWaterDragCoefficient()
-    return 0.01 -- Default water drag
-end
 
 
-function StandardBall:getSandDragCoefficient()
-    return 0.015 -- Moderate sand drag: harder than grass/stone but not impossible
-end
 
 function StandardBall:getStoppedThreshold()
     return 5 -- Default stopped threshold
 end
 
-function StandardBall:getPowerMultiplier()
-    return 1.0 -- Default power
-end
 
 function StandardBall:getAngularMultiplier()
     return 50 -- Default angular impulse

@@ -379,4 +379,44 @@ test("the steel tip: any ball bores like the bullet while its shot lasts; boring
     assertTrue(not boom.exploded or boom.body:getX() / CS > 38, "boring set the explosive off in the wall")
 end)
 
+test("materials: mass, grip and bounce come from the material table only - upgrades don't rebuild the ball, their order doesn't matter", function()
+    local a = Arena.new(20, 20)
+    local function props(spec)
+        local ball = Balls.createSpec(a.world, 100, 100, spec)
+        local f = ball.body:getFixtures()[1]
+        local r = { mass = ball.body:getMass(), friction = f:getFriction(), bounce = f:getRestitution(), n = #ball.body:getFixtures() }
+        ball.body:destroy()
+        return r
+    end
+    local basic = props({ body = "standard", props = {} })
+    for _, body in ipairs(Loadout.BODIES) do
+        local m = Materials.forBody(body)
+        local p = props({ body = body, props = {} })
+        local wantMass = basic.mass * m.density / Materials.BY_BODY.standard.density
+        if body ~= "growing" then
+            assertTrue(math.abs(p.mass - wantMass) < wantMass * 0.01, body .. ": mass " .. p.mass .. " vs " .. wantMass)
+        end
+        assertTrue(math.abs(p.friction - m.friction) < 1e-6, body .. ": friction")
+        -- every pair of upgrades, both orders
+        for _, x in ipairs({ "ice", "explosive", "water", "spray", "bouncy", "fiery" }) do
+            for _, y in ipairs({ "ice", "explosive", "water", "spray", "bouncy", "fiery" }) do
+                if x < y then
+                    local A = Balls.createSpec(a.world, 100, 100, { body = body, props = {} })
+                    Props.apply(A, x); Props.apply(A, y)
+                    local B = Balls.createSpec(a.world, 100, 100, { body = body, props = {} })
+                    Props.apply(B, y); Props.apply(B, x)
+                    local fa, fb = A.body:getFixtures()[1], B.body:getFixtures()[1]
+                    assertTrue(math.abs(A.body:getMass() - B.body:getMass()) < 1e-6
+                        and math.abs(fa:getFriction() - fb:getFriction()) < 1e-6
+                        and math.abs(fa:getRestitution() - fb:getRestitution()) < 1e-6,
+                        body .. ": " .. x .. "+" .. y .. " differs from " .. y .. "+" .. x)
+                    assertTrue(math.abs(A.body:getMass() - p.mass) < 1e-6, body .. " + " .. x .. "+" .. y .. ": an upgrade changed the mass")
+                    A.body:destroy(); B.body:destroy()
+                end
+            end
+        end
+    end
+    assertTrue(props({ body = "standard", props = { "ice" } }).friction < 0.1, "the ice upgrade doesn't slide")
+end)
+
 return tests

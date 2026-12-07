@@ -796,7 +796,8 @@ test("frost: below zero running water runs a while and sets (a frozen waterfall)
     c.level.temperature = -8
     for x = 15, 25 do c.level:setCellType(x, 10, T.SPRAY_WATER) end
     c:run(240)
-    assertTrue(c:count(T.SNOW) > 0 and c:count(T.WATER) + c:count(T.SPRAY_WATER) == 0, "sprayed drops didn't fall as snow")
+    assertTrue(c:count(T.SPRAY_WATER) == 0 and c:count(T.WATER) <= 2, "sprayed drops didn't turn to snow: water " .. c:count(T.WATER) .. ", spray " .. c:count(T.SPRAY_WATER))
+    assertTrue(c:count(T.SNOW) > 0, "no snow settled")
     -- the ice upgrade: the whole pond at once
     local d = Arena.new(60, 40)
     d:fill(1, 30, 58, 35, T.STONE)

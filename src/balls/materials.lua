@@ -18,20 +18,22 @@ Materials.WATER_DENSITY = 1
 Materials.LAVA_DENSITY = 3
 
 --   name        shown in the game
---   density     against water = 1, lava = 3: lighter floats
+--   density     against water = 1, lava = 3: lighter floats - and the ball's
+--               mass in Box2D (MASS_SCALE: the basic ball as it always was)
 --   bounce      restitution (the basic golf ball bounces most)
+--   friction    its grip on the ground (resin sticks)
 --   heatProof   lava doesn't burn it (it sinks in it, or floats)
 --   flammable   catches fire when hot: seconds of fuel, then it is burnt up
 --   magnetic    (pulled by magnets - later)
 Materials.BY_BODY = {
     -- basic: the golf ball, the reference the others are told against
     -- (a real one is 1.13 and sinks)
-    standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4 },
-    heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, heatProof = true, magnetic = true },
-    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  flammable = 3 },
-    bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  heatProof = true, magnetic = true },
-    growing  = { id = "growing", name = "Growing", density = 1.15, bounce = 0.3 },
-    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  flammable = 6 },
+    standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4,  friction = 0.5 },
+    heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, friction = 0.5, heatProof = true, magnetic = true },
+    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10,  flammable = 3 },
+    bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, heatProof = true, magnetic = true },
+    growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5 },
+    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, flammable = 6 },
 }
 
 -- Coatings, in the same words. Only what they change in the ball itself;
@@ -43,12 +45,13 @@ Materials.BY_BODY = {
 --   bounce      "none" (the water coating: no bounce off the water) or
 --               "more" (bouncy)
 --   swims       it swims up out of water itself (the water coating)
+--   friction    its grip instead of the material's (ice: slides)
 --   charge      an explosive charge: set off by a hard hit, or by heat
 --               through a fuse (src/balls/status.lua)
 Materials.COATINGS = {
     fiery      = { heatSource = 2, heatProof = true },
     lava_trail = { heatProof = true },
-    ice        = { coldSource = true },
+    ice        = { coldSource = true, friction = 0.04 },
     water      = { bounce = "none", swims = true },
     bouncy     = { bounce = "more" },
     explosive  = { charge = true },
@@ -65,14 +68,25 @@ end
 
 function Materials.forBody(bodyName) return Materials.BY_BODY[bodyName] or Materials.BY_BODY.standard end
 
--- Does any of the ball's coatings have this field?
+-- Does any of the ball's coatings have this field? (In the upgrade list's
+-- order - never the order they came in, nor Lua's order of a table.)
 function Materials.coating(ball, field)
     if not (ball and ball.props) then return nil end
-    for id in pairs(ball.props) do
-        local c = Materials.COATINGS[id]
-        if c and c[field] then return c[field], id end
+    for _, p in ipairs(require("src.balls.props").LIST) do
+        local c = ball.props[p.id] and Materials.COATINGS[p.id]
+        if c and c[field] then return c[field], p.id end
     end
     return nil
+end
+
+-- Does any coating have field == value?
+local function anyCoating(ball, field, value)
+    if not (ball and ball.props) then return false end
+    for id in pairs(ball.props) do
+        local c = Materials.COATINGS[id]
+        if c and c[field] == value then return true end
+    end
+    return false
 end
 
 function Materials.heatProof(ball)
@@ -82,18 +96,40 @@ end
 -- The ball's bounce: its material's, changed by its coatings
 function Materials.bounce(ball)
     local b = Materials.of(ball).bounce
-    if Materials.coating(ball, "bounce") == "none" then return 0 end
+    if anyCoating(ball, "bounce", "none") then return 0 end -- (no bounce wins over more)
     if ball.props and ball.props.bouncy then b = b + (1 - b) * 0.75 end
     return b
 end
 
--- Give the ball's fixtures its bounce (after the body and its coatings made them)
+-- Box2D density per unit of material density: the basic ball (1.13) keeps
+-- the density 2 it always had
+Materials.MASS_SCALE = 2 / 1.13
+
+-- How heavy the ball is against the basic ball (its material: coatings
+-- don't change it). What weight does - digging in, breaking glass,
+-- carrying through sand - is read from this, never from the ball's name.
+function Materials.weight(ball)
+    return Materials.of(ball).density / Materials.BY_BODY.standard.density
+end
+
+function Materials.friction(ball)
+    return Materials.coating(ball, "friction") or Materials.of(ball).friction or 0.5
+end
+
+-- Give the ball's fixtures its material: mass, grip and bounce, as its
+-- coatings change them - the same whatever order they came in
 function Materials.apply(ball)
     if not (ball and ball.body) then return end
-    local b = Materials.bounce(ball)
+    local b, fr = Materials.bounce(ball), Materials.friction(ball)
+    local d = Materials.of(ball).density * Materials.MASS_SCALE
     for _, f in ipairs(ball.body:getFixtures()) do
-        if f:getUserData() == "ball" then f:setRestitution(b) end
+        if f:getUserData() == "ball" then
+            f:setRestitution(b)
+            f:setFriction(fr)
+            f:setDensity(d)
+        end
     end
+    ball.body:resetMassData()
 end
 
 return Materials
