@@ -34,9 +34,15 @@ BulletBall.HARDNESS = {
 BulletBall.BORE_RADIUS = 15
 
 -- Can the bullet bore through this fixture's body? (src/collision.lua)
+-- Is the ball boring now (the bullet, or a ball with the steel tip, in
+-- flight with energy left)?
+function BulletBall.boring(ball)
+    return ball ~= nil and type(ball) == "table" and ball.isLaunched and (ball.penetrationEnergy or 0) > 0
+        and (ball.ballType == BaseBall.TYPES.BULLET or (ball.props and ball.props.tip) == true)
+end
+
 function BulletBall.bores(ball, data)
-    return ball and ball.ballType == BaseBall.TYPES.BULLET and ball.isLaunched
-        and (ball.penetrationEnergy or 0) > 0
+    return BulletBall.boring(ball)
         and type(data) == "table" and data.material and BulletBall.HARDNESS[data.material] ~= nil
         and data.material ~= CellTypes.TYPES.STONE
 end
@@ -148,8 +154,11 @@ end
 
 -- ── Update ────────────────────────────────────────────────────────────────────
 
-function BulletBall:update(dt)
-    if self.isLaunched and self.penetrationEnergy > 0 then
+-- Bore: the cells (and fallen pieces) in front of a flying ball with
+-- penetration energy go, the energy pays their hardness. The bullet's own
+-- update and the steel tip upgrade (src/balls/props/tip.lua) run it.
+function BulletBall.bore(self, dt)
+    if self.isLaunched and (self.penetrationEnergy or 0) > 0 then
         local Game  = require("src.game")
         local level = Game.level
 
@@ -237,6 +246,10 @@ function BulletBall:update(dt)
         end
     end
 
+end
+
+function BulletBall:update(dt)
+    BulletBall.bore(self, dt)
     return BaseBall.update(self, dt)
 end
 

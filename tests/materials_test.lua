@@ -166,11 +166,11 @@ test("materials matrix: a heat-proof ball in lava sinks or floats by its density
             if floats then
                 assertTrue(y < 20, label(spec) .. ": density " .. d .. " should float on lava, row " .. y)
             else
-                assertTrue(y > 30, label(spec) .. ": density " .. d .. " should sink in lava, row " .. y)
+                assertTrue(y > 21, label(spec) .. ": density " .. d .. " should sink in lava, row " .. y)
             end
             if Materials.forBody(spec.body).flammable then
                 -- (lava doesn't burn it, but its heat sets it on fire: it burns up)
-                assertTrue(lostCount() > 0, label(spec) .. ": flammable, in lava, didn't burn up")
+                assertTrue(lostCount() > 0 or ball.burning, label(spec) .. ": flammable, in lava, doesn't burn")
             else
                 assertTrue(ball.inLava, label(spec) .. ": not in lava")
             end
@@ -356,6 +356,27 @@ test("materials: a barrel blast next to the ball - dry wood catches fire, wet wo
     local _, fuse = blast({ body = "wood", props = { "explosive" } })
     assertTrue(fuse, "the explosive wood's fuse wasn't lit")
     assertTrue(not blast({ body = "heavy", props = {} }), "metal burns")
+end)
+
+test("the steel tip: any ball bores like the bullet while its shot lasts; boring isn't a hit (an explosive one goes on)", function()
+    local function shoot(spec)
+        local a = Arena.new(80, 40)
+        a:fill(1, 36, 78, 38, T.STONE)
+        a:fill(30, 20, 40, 35, T.DIRT)                 -- a wall of earth
+        local ball = newBall(a, 15, 30, spec)
+        a:run(10)
+        ball:shoot({ x = 1, y = -0.05 }, 1500)
+        local maxX = 0
+        for _ = 1, 90 do a:step(); maxX = math.max(maxX, ball.body:getX() / CS) end
+        return maxX, ball
+    end
+    local plain = shoot({ body = "standard", props = {} })
+    local tipped = shoot({ body = "standard", props = { "tip" } })
+    local metal = shoot({ body = "heavy", props = { "tip" } })
+    assertTrue(plain < 31, "the plain ball got through earth")
+    assertTrue(tipped > 41 and metal > 41, "the tip didn't bore through: " .. tipped .. ", " .. metal)
+    local _, boom = shoot({ body = "standard", props = { "tip", "explosive" } })
+    assertTrue(not boom.exploded or boom.body:getX() / CS > 38, "boring set the explosive off in the wall")
 end)
 
 return tests

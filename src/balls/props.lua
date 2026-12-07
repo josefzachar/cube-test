@@ -67,6 +67,8 @@ Props.LIST = {
       mutation = true },
     { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 },
       mutation = true },
+    { id = "tip",          name = "Steel tip",       text = "bores through sand, earth, ice, glass while its shot lasts", color = { 0.62, 0.64, 0.7 },
+      module = "src.balls.props.tip" },
 }
 local byId = {}
 for i, p in ipairs(Props.LIST) do p.index = i; byId[p.id] = p end

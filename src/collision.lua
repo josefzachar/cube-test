@@ -10,6 +10,9 @@ local Collision = {}
 
 -- Tables to track sand cells
 Collision.sandToConvert = {} -- Table to store sand cells that need to be converted to flying sand
+-- What a boring ball (the bullet, the steel tip) flies through (it bores it)
+Collision.BORED = { sand = true, dirt = true, water = true, ice = true, gold = true, glass = true,
+                    turf = true, mud = true, salt = true, snow = true }
 Collision.SAND_PLOUGH_SPEED = 150 -- a ball going into sand faster than this ploughs through it
 Collision.iceToMelt = {}    -- Table to store ICE cells that need to convert to WATER (deferred, outside physics lock)
 
@@ -207,9 +210,10 @@ function Collision.beginContact(a, b, coll, level, ball)
                 elseif ballObject.ballType == Balls.TYPES.STICKY then
                     -- Sticky ball has higher threshold (harder to displace terrain)
                     threshold = threshold * 2.0
-                elseif ballObject.ballType == Balls.TYPES.BULLET then
-                    -- Bullet ball skips the standard crater system entirely;
-                    -- penetration is handled in bullet_ball:update()
+                end
+                -- a boring ball (the bullet, the steel tip) skips the crater
+                -- system: BulletBall.bore does it
+                if ballObject.ballType == Balls.TYPES.BULLET or require("src.balls.bullet_ball").boring(ballObject) then
                     threshold = math.huge
                 end
             end
@@ -251,8 +255,10 @@ function Collision.beginContact(a, b, coll, level, ball)
         
         -- Handle exploding ball explosion (on a hit: splashing into water
         -- or dropping into the hole sets nothing off)
+        -- (boring through cells isn't a hit: the bullet / steel tip goes on)
         if ballObject and Props.has(ballObject, "explosive") and speed > 100
-           and otherData ~= "water" and otherData ~= "win_hole" then
+           and otherData ~= "water" and otherData ~= "win_hole"
+           and not (Collision.BORED[otherData] and require("src.balls.bullet_ball").boring(ballObject)) then
             -- Exploding ball explodes on high-speed impact
             ballObject:explode(level, Collision.sandToConvert)
         end
@@ -324,7 +330,8 @@ function Collision.beginContact(a, b, coll, level, ball)
             if otherData == "sand" then
                 -- Special case for spraying/bullet balls - don't slow down
                 if not (ballObject and (Props.has(ballObject, "spray") or
-                                        ballObject.ballType == Balls.TYPES.BULLET)) then
+                                        ballObject.ballType == Balls.TYPES.BULLET
+                                        or require("src.balls.bullet_ball").boring(ballObject))) then
                     -- Damping amount is ball-type specific (heavy ball carries more momentum)
                     local dampingFactor = (ballObject and ballObject.getSandCollisionDamping)
                                          and ballObject:getSandCollisionDamping() or 0.35
@@ -636,9 +643,8 @@ function Collision.preSolve(a, b, coll)
         -- If it's a bullet ball that has been launched, disable collisions with
         -- sand, dirt and water so it physically passes through them.
         -- When NOT launched (ball resting on terrain) collisions are kept enabled.
-        if ballObject and ballObject.ballType == Balls.TYPES.BULLET
-                and ballObject.isLaunched and (ballObject.penetrationEnergy or 0) > 0 then
-            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" or otherData == "glass" or otherData == "turf" or otherData == "mud" or otherData == "salt" or otherData == "snow" then
+        if require("src.balls.bullet_ball").boring(ballObject) then
+            if Collision.BORED[otherData] then
                 coll:setEnabled(false)
                 return
             end
