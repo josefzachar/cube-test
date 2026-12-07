@@ -1,8 +1,18 @@
--- src/frost.lua - In the ice caves (biome "ice") still water freezes over:
--- a water cell on the surface (air above) next to ice, or to the rock at the
--- pond's edge, turns to ice now and then, so a pond grows an ice sheet from
--- its banks - one cell thick, the water under it stays water. Fire melts
--- the ice again (src/fire.lua); a ball lying in the water is not frozen in.
+-- src/frost.lua - Below zero (level.temperature < 0: the ice caves; the
+-- rule reads the temperature, never the biome) water freezes - slowly:
+-- * still water freezes over: a water cell on the surface (air above) next
+--   to ice, or to the rock at the pond's edge, turns to ice now and then, so
+--   a pond grows an ice sheet from its banks - one cell thick, the water
+--   under it stays water (Frost.update, a sweep every TICK)
+-- * running water runs a while, then sets: each step it moves it may
+--   freeze - onto ice or snow fast (ICE_TIME), onto the rock slower
+--   (ROCK_TIME), anyway in RUN_TIME: ice grows out from the wall a stream
+--   runs down
+--   (Frost.water, from src/water.lua: only the water that is awake, so it
+--   costs nothing in a still level) - a burst dam leaves a frozen waterfall
+-- * sprayed drops (the water ball, a spray) fall as snow (Frost.spray)
+-- Fire melts the ice again (src/fire.lua); a ball lying in the water is not
+-- frozen in. `level.frost` (the materials lab) freezes still water only.
 
 local CellTypes = require("src.cell_types")
 local T = CellTypes.TYPES
@@ -16,8 +26,44 @@ Frost.BALL_CLEAR = 3       -- cells around the ball that don't freeze
 
 local BANK = { [T.ICE] = true, [T.STONE] = true, [T.DIRT] = true, [T.SALT] = true, [T.GLASS] = true }
 
+Frost.ICE_TIME = 0.4       -- s: running water touching ice / snow freezes onto it in about this
+Frost.ROCK_TIME = 2        -- s: ... touching the cold rock
+Frost.RUN_TIME = 6         -- s: ... anyway (frozen in mid-air it drops, src/collapse.lua)
+
+function Frost.cold(level) return level and (level.temperature or 15) < 0 end
+
+local COLD = { [T.ICE] = true, [T.SNOW] = true }
+local ROCK = { [T.STONE] = true, [T.DIRT] = true, [T.SALT] = true, [T.GLASS] = true }
+
+-- src/water.lua, for a water cell that is awake (moving or about to): it
+-- may freeze. Returns true if it did.
+function Frost.water(level, x, y, dt)
+    if not Frost.cold(level) then return false end
+    local t = Frost.RUN_TIME
+    for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+        local n = level:getCellType(x + d[1], y + d[2])
+        if COLD[n] then t = Frost.ICE_TIME; break end
+        if ROCK[n] then t = Frost.ROCK_TIME end
+    end
+    if math.random() >= dt / t then return false end
+    level:setCellType(x, y, T.ICE)
+    return true
+end
+
+-- src/water.lua, for a sprayed drop: below zero it falls as a snowflake
+-- (a puff that settles as snow, src/effects.lua). Returns true if it did.
+function Frost.spray(level, x, y)
+    if not Frost.cold(level) then return false end
+    level:setCellType(x, y, T.EMPTY)
+    table.insert(require("src.collision").sandToConvert, {
+        x = x, y = y, originalType = T.SNOW, shouldConvert = true,
+        vx = math.random(-15, 15), vy = 20 + math.random(0, 30),
+    })
+    return true
+end
+
 function Frost.update(level, dt, ball)
-    if not level or (level.theme ~= "ice" and not level.frost) then return end
+    if not level or not (Frost.cold(level) or level.frost) then return end
     level.frostTimer = (level.frostTimer or 0) + dt
     if level.frostTimer < Frost.TICK then return end
     level.frostTimer = 0

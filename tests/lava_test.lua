@@ -421,7 +421,7 @@ test("a grass fire runs along the grass and leaves bare earth; lava melts rock s
     assertTrue(b:count(T.SALT) < salt, "lava didn't melt any salt")
 end)
 
-test("frost: in the ice caves a still pond freezes over from its banks (not round the ball)", function()
+test("frost: below zero a still pond freezes over from its banks (not round the ball)", function()
     local Frost = require("src.frost")
     math.randomseed(2)
     local a = Arena.new(60, 40)
@@ -432,8 +432,8 @@ test("frost: in the ice caves a still pond freezes over from its banks (not roun
     a:run(120)
     local water = a:count(T.WATER)
     for _ = 1, 400 do Frost.update(a.level, 0.25, nil); a.level.frameCount = a.level.frameCount + 50 end
-    assertTrue(a:count(T.ICE) == 0, "froze outside the ice caves")
-    a.level.theme = "ice"
+    assertTrue(a:count(T.ICE) == 0, "froze above zero")
+    a.level.temperature = -8 -- (the ice caves' air: the rule reads it, not the biome)
     for _ = 1, 400 do Frost.update(a.level, 0.25, nil); a.level.frameCount = a.level.frameCount + 50 end
     local ice = a:count(T.ICE)
     assertTrue(ice >= 30, "the pond froze only " .. ice .. " cells")
@@ -767,6 +767,46 @@ test("the explosive ball stays explosive after its blast (it turned into the sta
     assertTrue(Props.has(ball, "explosive") and not ball.shouldSwitchToStandard, "not explosive any more")
     ball:shoot({ x = 0, y = -1 }, 100)
     assertTrue(not ball.exploded, "the next shot doesn't arm it again")
+end)
+
+test("frost: below zero running water runs a while and sets (a frozen waterfall), sprayed drops fall as snow, the ice upgrade freezes the whole pond", function()
+    local Balls = require("src.balls")
+    -- a dam of water bursts down a step: it runs, then sets on the way
+    local a = Arena.new(60, 60)
+    a:fill(1, 56, 58, 58, T.STONE)
+    a:fill(1, 20, 20, 55, T.STONE)              -- the step
+    a:fill(3, 10, 18, 19, T.WATER)              -- the water on it
+    a.level.temperature = -8
+    a:run(60 * 12)
+    local ice, water = a:count(T.ICE), a:count(T.WATER)
+    assertTrue(ice > 40, "little froze: " .. ice .. " ice, " .. water .. " water")
+    local below = 0
+    for y = 21, 55 do for x = 21, 58 do if a.level:getCellType(x, y) == T.ICE then below = below + 1 end end end
+    assertTrue(below > 5, "nothing froze on the way down (no frozen fall): " .. below)
+    -- above zero the same water stays water
+    local b = Arena.new(60, 60)
+    b:fill(1, 56, 58, 58, T.STONE)
+    b:fill(1, 20, 20, 55, T.STONE)
+    b:fill(3, 10, 18, 19, T.WATER)
+    b:run(60 * 12)
+    assertTrue(b:count(T.ICE) == 0, "froze above zero")
+    -- sprayed drops: snow
+    local c = Arena.new(40, 40)
+    c:fill(1, 36, 38, 38, T.STONE)
+    c.level.temperature = -8
+    for x = 15, 25 do c.level:setCellType(x, 10, T.SPRAY_WATER) end
+    c:run(240)
+    assertTrue(c:count(T.SNOW) > 0 and c:count(T.WATER) + c:count(T.SPRAY_WATER) == 0, "sprayed drops didn't fall as snow")
+    -- the ice upgrade: the whole pond at once
+    local d = Arena.new(60, 40)
+    d:fill(1, 30, 58, 35, T.STONE)
+    d:fill(10, 20, 49, 29, T.WATER)
+    d:fill(1, 18, 9, 29, T.STONE); d:fill(50, 18, 58, 29, T.STONE)
+    d.level.temperature = -8
+    local ball = d:addBall(30, 15, Balls.TYPES.ICE_BALL)
+    ball:shoot({ x = 0, y = 1 }, 200)
+    d:run(60)
+    assertTrue(d:count(T.WATER) == 0 and d:count(T.ICE) > 300, "the pond didn't freeze through: water " .. d:count(T.WATER))
 end)
 
 return tests

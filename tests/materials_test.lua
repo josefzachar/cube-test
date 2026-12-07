@@ -253,14 +253,19 @@ test("wood: floats and comes to rest on the water (it can be shot from there); b
     a:fill(1, 25, 38, 45, T.WATER)
     local ball = newBall(a, 20, 10, { body = "wood", props = {} })
     ball.isLaunched = true
-    local rest = 0
-    for _ = 1, 360 do
+    local restAt
+    for f = 1, 360 do
         a:step()
-        if not ball:isMoving() then rest = rest + 1 end
+        if not restAt and not ball:isMoving() then restAt = f end
     end
     local y = ball.body:getY() / CS
     assertTrue(y > 23 and y < 27, "wood doesn't float at the surface: row " .. y)
-    assertTrue(rest > 30, "it bobs for ever (can't be shot)")
+    -- it fell 15 rows (~0.6 s), then within ~2 s it lies still enough to be shot
+    assertTrue(restAt and restAt < 60 * 2.6, "it bobs for ever (can't be shot): at rest after frame " .. tostring(restAt))
+    assertTrue(not ball:isMoving(), "it starts moving again by itself")
+    ball:shoot({ x = 0.7, y = -0.7 }, 800)
+    a:run(5)
+    assertTrue(ball.body:getY() / CS < y - 1, "it can't be shot off the water")
     -- fire: it catches, burns its 6 s, is lost
     local lost = 0
     local off = Events.on("ball_lost", function() lost = lost + 1 end)
@@ -310,6 +315,19 @@ test("wood + explosive: a floating mine - the splash doesn't set it off; wet on 
     assertTrue(lit or m.exploded, "fire didn't light its fuse")
     b:run(120)
     assertTrue(m.exploded, "the fuse didn't set it off")
+end)
+
+test("at rest: a ball in a small box for 0.4 s is at rest; the top of a lob isn't", function()
+    local a = Arena.new(60, 60)
+    local ball = newBall(a, 30, 50, { body = "standard", props = {} })
+    ball:shoot({ x = 0, y = -1 }, 600)
+    local restInAir = false
+    for _ = 1, 60 do
+        a:step()
+        local _, vy = ball.body:getLinearVelocity()
+        if math.abs(vy) < 80 and not ball:isMoving() then restInAir = true end
+    end
+    assertTrue(not restInAir, "at rest at the top of the lob")
 end)
 
 return tests

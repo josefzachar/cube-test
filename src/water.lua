@@ -62,6 +62,12 @@ function Water.update(cell, dt, level)
     -- Water dissolves rock salt (src/salt.lua)
     if require("src.salt").dissolve(level, x, y) then return true end
 
+    -- Below zero (src/frost.lua): sprayed drops fall as snow, running water
+    -- runs a while and then sets
+    local Frost = require("src.frost")
+    if myType == SPRAY_WATER and Frost.spray(level, x, y) then return true end
+    if Frost.water(level, x, y, dt) then return true end
+
     -- Sprayed water (sprinklers, the water ball) soaks into the sand it
     -- lands on: mud (src/mud.lua). (Pooled water leaves sand alone.)
     if myType == SPRAY_WATER and require("src.mud").soak(level, x, y) then return true end

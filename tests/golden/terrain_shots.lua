@@ -2,12 +2,12 @@
 return {
     { x = 2476.11, y = 491.34, frames = 325, dirt = 7963, stone = 1543 }, -- STANDARD -0.60 1200
     { x = 1346.80, y = 459.43, frames = 107, dirt = 7963, stone = 1543 }, -- STANDARD 0.40 2000
-    { x = 111.57, y = 449.46, frames = 166, dirt = 7963, stone = 1543 }, -- STANDARD 3.44 1500
+    { x = 159.49, y = 469.48, frames = 185, dirt = 7964, stone = 1543 }, -- STANDARD 3.44 1500
     { x = 860.15, y = 469.50, frames = 120, dirt = 7940, stone = 1543 }, -- HEAVY 0.90 2500
-    { x = 103.68, y = 446.32, frames = 140, dirt = 7959, stone = 1543 }, -- HEAVY -2.50 2000
+    { x = 105.04, y = 449.42, frames = 129, dirt = 7960, stone = 1543 }, -- HEAVY -2.50 2000
     { x = 1330.51, y = 479.41, frames = 95, dirt = 7964, stone = 1543 }, -- ICE_BALL 0.10 1800
     { x = 2034.16, y = 27.83, frames = 59, dirt = 7964, stone = 1543 }, -- STICKY -0.30 1500
     { x = 692.03, y = 1420.71, frames = 83, dirt = 7877, stone = 1542 }, -- BULLET 1.20 1500
-    { x = 1060.61, y = 459.44, frames = 175, dirt = 7790, stone = 1543 }, -- EXPLODING 0.70 1500
-    { x = 1636.43, y = 376.91, frames = 253, dirt = 7957, stone = 1543 }, -- GROWING_BALL -0.90 1500
+    { x = 1060.61, y = 459.44, frames = 175, dirt = 7791, stone = 1543 }, -- EXPLODING 0.70 1500
+    { x = 1636.43, y = 376.91, frames = 251, dirt = 7957, stone = 1543 }, -- GROWING_BALL -0.90 1500
 }

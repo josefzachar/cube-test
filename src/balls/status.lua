@@ -25,6 +25,7 @@ Status.COOL_RATE = 0.5        -- heat lost per second, nothing heating it
 Status.FIRE_HEAT = 1          -- touching fire / burning gas
 Status.LAVA_HEAT = 2
 Status.FUSE_TIME = 1.5        -- s from lit to bang
+Status.BOB_DAMPING = 4       -- per s: how fast the liquid calms a floating ball's bobbing
 Status.LAVA_DRAG = 0.05       -- (water: the body's getWaterDragCoefficient)
 Status.LAVA_SHOT = 0.55       -- a shot out of lava has this much of its power
 
@@ -61,7 +62,9 @@ function Status.liquidForces(ball, level)
         local weight = body:getMass() * gy * body:getGravityScale()
         local d = Materials.of(ball).density
         local lift = weight * (fw * Materials.WATER_DENSITY + fl * Materials.LAVA_DENSITY) / d
-        body:applyForce(0, -lift)
+        -- (and the water damps its bobbing: a floating ball settles)
+        local _, vy = body:getLinearVelocity()
+        body:applyForce(0, -lift - vy * body:getMass() * Status.BOB_DAMPING * (fw + fl))
     end
     if fl > 0 then
         local vx, vy = body:getLinearVelocity()

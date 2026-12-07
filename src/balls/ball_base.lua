@@ -34,6 +34,10 @@ Ball.COLORS = {
     GROWING_COLOR  = {0.5, 1.0, 0.1, 1}    -- Lime green for growing ball
 }
 
+-- At rest: within REST_BOX px of one spot for REST_TIME s (Ball:update)
+Ball.REST_BOX = 4
+Ball.REST_TIME = 0.4
+
 -- How long the ball stays wet after leaving water (seconds)
 Ball.WET_TIME = 5
 
@@ -268,10 +272,21 @@ function Ball:update(dt)
         self.body:setAngularVelocity(av * 0.99) -- Reduced damping from 0.95 to 0.97
     end
     
-    -- Check if ball has stopped
+    -- Check if ball has stopped: slower than its threshold, or it has stayed
+    -- in a small box for a while - bobbing on the water, creeping, shaking on
+    -- an edge (its speed never drops below the threshold there, and the ball
+    -- couldn't be shot). A whole REST_TIME in the box: the top of a lob is
+    -- only a moment.
     local stoppedThreshold = self:getStoppedThreshold()
-    
-    if speed < stoppedThreshold then
+    local bx, by = self.body:getPosition()
+    local win = self.restWin
+    if not win or math.abs(bx - win.x) > Ball.REST_BOX or math.abs(by - win.y) > Ball.REST_BOX then
+        self.restWin = { x = bx, y = by, t = 0 }
+    else
+        win.t = win.t + dt
+    end
+
+    if speed < stoppedThreshold or self.restWin.t >= Ball.REST_TIME then
         self.isLaunched = false
         return true -- Ball is stationary
     else
@@ -442,6 +457,7 @@ function Ball:shoot(direction, power)
         self.mudLie = false
     end
     self.coatingLit = true -- (the shot lights a fiery coating: src/balls/status.lua)
+    self.restWin = nil -- (it starts moving: no rest from before the shot)
     -- out of lava (a heat-proof ball sank in it): a weak shot
     if self.inLava then powerMultiplier = powerMultiplier * require("src.balls.status").LAVA_SHOT end
     -- out of sand: a weaker shot that blasts the sand out with it (src/bunker.lua)

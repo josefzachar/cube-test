@@ -57,6 +57,25 @@ end
 
 -- ── Update – freeze water ─────────────────────────────────────────────────────
 
+-- The water connected to (x, y) turns to ice (up to MAX_DEEP cells)
+IceBall.MAX_DEEP = 3000
+function IceBall.freezeAll(level, x, y)
+    local W = CellTypes.TYPES.WATER
+    local queue, head, n = { { x, y } }, 1, 0
+    while head <= #queue and n < IceBall.MAX_DEEP do
+        local c = queue[head]; head = head + 1
+        for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local nx, ny = c[1] + d[1], c[2] + d[2]
+            if level:getCellType(nx, ny) == W then
+                level:setCellType(nx, ny, CellTypes.TYPES.ICE)
+                n = n + 1
+                queue[#queue + 1] = { nx, ny }
+            end
+        end
+    end
+    return n
+end
+
 function IceBall:update(dt)
     if self.isLaunched then
         local Game  = require("src.game")
@@ -76,6 +95,9 @@ function IceBall:update(dt)
                         if t == CellTypes.TYPES.WATER then
                             level:setCellType(cx, cy, CellTypes.TYPES.ICE)
                             Events.emit("water_frozen")
+                            -- below zero the cold runs on: the whole pond
+                            -- sets at once, to the bottom (src/frost.lua)
+                            if require("src.frost").cold(level) then IceBall.freezeAll(level, cx, cy) end
                         elseif t == CellTypes.TYPES.LAVA then
                             level:setCellType(cx, cy, CellTypes.TYPES.STONE)
                             Events.emit("lava_cooled")
