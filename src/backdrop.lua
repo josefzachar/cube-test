@@ -28,7 +28,8 @@ Backdrop.THEMES = {
     salt = { wall = { 0.1, 0.07, 0.08 }, crystals = { { 1, 0.85, 0.9 }, { 0.95, 0.95, 1 }, { 1, 0.7, 0.75 } } },
     bog = { wall = { 0.06, 0.08, 0.04 }, crystals = { { 0.7, 0.9, 0.35 }, { 0.9, 0.95, 0.5 }, { 0.5, 0.8, 0.4 } } },
     course = { wall = { 0.05, 0.08, 0.05 }, crystals = { { 0.6, 1, 0.5 }, { 1, 0.95, 0.6 }, { 0.5, 0.9, 0.7 } } },
-    glass = { wall = { 0.03, 0.09, 0.09 }, crystals = { { 0.6, 1, 0.9 }, { 0.85, 1, 0.95 }, { 0.4, 0.9, 0.8 } } },
+    -- the glassworks: a furnace - warm dark walls, amber glow, green glass
+    glass = { wall = { 0.1, 0.06, 0.035 }, crystals = { { 1, 0.62, 0.22 }, { 0.45, 0.85, 0.55 }, { 1, 0.8, 0.4 } } },
 }
 
 -- The layers, far to near: f = how much it moves with the level (0 = fixed
@@ -224,7 +225,7 @@ function Backdrop.sceneFor(level)
 end
 
 -- the theme's tint over a colour (sand warmer, ice bluer, fire redder)
-local TINT = { desert = { 1.25, 1.05, 0.75 }, ice = { 0.85, 1.0, 1.25 }, volcanic = { 1.3, 0.8, 0.7 }, glass = { 0.8, 1.15, 1.1 }, bog = { 0.9, 1.1, 0.75 }, salt = { 1.15, 0.95, 1.0 } }
+local TINT = { desert = { 1.25, 1.05, 0.75 }, ice = { 0.85, 1.0, 1.25 }, volcanic = { 1.3, 0.8, 0.7 }, glass = { 1.15, 1.0, 0.8 }, bog = { 0.9, 1.1, 0.75 }, salt = { 1.15, 0.95, 1.0 } }
 local function tint(c, theme, amount)
     local t = TINT[theme or ""]
     if not t then return c end

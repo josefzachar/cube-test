@@ -57,6 +57,7 @@ end
 
 -- World space, after the terrain, before the ball
 function Foliage.draw(level, ball)
+    local frost = (level.temperature or 15) < 0
     if not level then return end
     if cache.level ~= level then
         cache.level = level
@@ -84,7 +85,11 @@ function Foliage.draw(level, ball)
                     lean = P
                 end
                 local c = b.color
-                love.graphics.setColor(c[1], c[2], c[3], 1)
+                if frost then -- (below zero: rimed, pale)
+                    love.graphics.setColor(c[1] * 0.35 + 0.55, c[2] * 0.35 + 0.6, c[3] * 0.35 + 0.65, 1)
+                else
+                    love.graphics.setColor(c[1], c[2], c[3], 1)
+                end
                 for k = 1, b.h do
                     local off = (k == b.h and b.h > 1) and lean or 0
                     love.graphics.rectangle("fill", b.px + off, gy - k * P, P, P)

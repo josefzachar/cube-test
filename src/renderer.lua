@@ -91,8 +91,19 @@ end
 -- glassy rock in the glassworks, peaty in the bog
 local STONE_TINT = {
     desert = { 1.12, 0.98, 0.78 }, ice = { 0.86, 0.95, 1.12 }, volcanic = { 0.78, 0.62, 0.6 },
-    glass = { 0.62, 0.8, 0.82 }, bog = { 0.8, 0.82, 0.68 }, salt = { 1.05, 0.95, 0.97 },
+    glass = { 0.95, 0.82, 0.7 }, bog = { 0.8, 0.82, 0.68 }, salt = { 1.05, 0.95, 0.97 },
 }
+
+-- The earth too: frozen in the ice caves (frosted, grey-blue - the caves
+-- looked brown, not icy), fired in the glassworks
+local DIRT_MIX = { ice = { { 0.72, 0.8, 0.9 }, 0.6 }, glass = { { 0.55, 0.32, 0.16 }, 0.3 } }
+local FROST_GRASS = { 0.62, 0.74, 0.7, 1 } -- (grass below zero: rimed)
+local function dirtColor(level)
+    local c, m = CellTypes.COLORS[CellTypes.TYPES.DIRT], DIRT_MIX[level.theme or ""]
+    if not m then return c end
+    local k = m[2]
+    return { c[1] + (m[1][1] - c[1]) * k, c[2] + (m[1][2] - c[2]) * k, c[3] + (m[1][3] - c[3]) * k, c[4] }
+end
 local function stoneColor(level)
     local c, t = CellTypes.COLORS[CellTypes.TYPES.STONE], STONE_TINT[level.theme or ""]
     if not t then return c end
@@ -170,11 +181,11 @@ function Renderer.buildStaticCanvas(level)
     end
 
     -- DIRT (hasGrass splits color, ~350 cells, cheaper than a second batch)
-    local dc = COLORS[DIRT]
+    local dc = dirtColor(level)
     if level.cellsByType and level.cellsByType[DIRT] then
         for _, cd in pairs(level.cellsByType[DIRT]) do
             local lc = level.cells[cd.y][cd.x]
-            local c  = lc.hasGrass and grassColor or dc
+            local c  = lc.hasGrass and ((level.temperature or 15) < 0 and FROST_GRASS or grassColor) or dc
             love.graphics.setColor(c[1]*lc.colorVariation.r, c[2]*lc.colorVariation.g,
                                    c[3]*lc.colorVariation.b, c[4])
             love.graphics.rectangle("fill", cd.x*Cell.SIZE, cd.y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
@@ -222,7 +233,7 @@ function Renderer.patchStaticCanvas(level)
         elseif t == ICE then
             c = COLORS[t]
         elseif t == DIRT then
-            c = cell.hasGrass and grassColor or COLORS[DIRT]
+            c = cell.hasGrass and ((level.temperature or 15) < 0 and FROST_GRASS or grassColor) or dirtColor(level)
         end
         if t == CellTypes.TYPES.TURF or t == CellTypes.TYPES.MUD or t == CellTypes.TYPES.PIPE or t == CellTypes.TYPES.SALT
            or t == CellTypes.TYPES.SNOW then
@@ -371,6 +382,9 @@ function Renderer.drawLevel(level, debug, noCull)
     local SALT        = CellTypes.TYPES.SALT
     local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE} -- (turf, mud, pipes, salt: on the static canvas)
     local steamCells = require("src.fire").steamCells or {}
+    local smokeCells = require("src.fire").smokeCells or {}
+    local fireProps = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE]
+    local smokeLife, steamLife = fireProps.smokeLifetime * 0.4, fireProps.smokeLifetime * 0.7
     local now = love.timer.getTime()
 
     -- Clear only the dynamic batches
@@ -420,8 +434,24 @@ function Renderer.drawLevel(level, debug, noCull)
                         local v = cell.colorVariation.r
                         if cellType == LAVA then -- slow glow moving through the pool
                             v = 0.82 + 0.18 * math.sin(now * 2.5 + x * 0.55 + y * 0.9) + (v - 1) * 0.5
-                        elseif cellType == SMOKE and steamCells[x .. "," .. y] then -- steam: white, not grey
-                            batch:setColor(0.92, 0.94, 1, 0.75)
+                        elseif cellType == SMOKE then
+                            -- smoke and steam as puffs, not a flat colour:
+                            -- each cell its own shade that drifts, thinning
+                            -- as it gets old (Fire.smokeCells / steamCells)
+                            local key = x .. "," .. y
+                            local st = steamCells[key]
+                            local sm = not st and smokeCells[key]
+                            local life = (st or sm) and (st or sm).lifetime or 1
+                            local full = st and steamLife or smokeLife
+                            local age = 1 - math.max(0, math.min(1, life / full)) -- (0 new .. 1 old)
+                            local n = math.sin(now * 1.7 + x * 0.9 + y * 1.3) * 0.5 + math.sin(now * 0.8 - x * 0.4 + y * 0.7) * 0.5
+                            if st then -- steam: white-blue, bright and fresh, then thin
+                                local b = 0.88 + 0.1 * n
+                                batch:setColor(b, b + 0.03, 1, (0.85 - 0.55 * age) * (0.85 + 0.15 * n))
+                            else -- smoke: grey-brown fresh (sooty) to light grey, thinning
+                                local g = 0.4 + 0.25 * age + 0.07 * n
+                                batch:setColor(g * 1.05, g, g * 0.92, (0.85 - 0.5 * age) * (0.85 + 0.15 * n))
+                            end
                             batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                             visCount = visCount + 1
                             goto continue
