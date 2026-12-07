@@ -768,4 +768,39 @@ test("run: the scorecard keeps every hole; the complete screen draws it", functi
     run:draw()
 end)
 
+test("upgrade slots: a ball starts with 2, the strings keep the count, fusion keeps all, +1 SLOT grows a ball, bigger balls later in the run", function()
+    local L = require("src.loadout")
+    local b = { body = "standard", props = {} }
+    b = L.withProp(b, "ice"); b = L.withProp(b, "fiery")
+    assertTrue(not L.canAddProp(b, "bouncy"), "a third upgrade fit on a starting ball")
+    local big = L.copy(b); big.cap = 3
+    assertTrue(L.canAddProp(big, "bouncy"), "a 3-slot ball is full at 2")
+    local s = L.toString(L.withProp(big, "bouncy"))
+    local back = L.parse(s)
+    assertTrue(#back.props == 3 and L.cap(back) == 3, "the string lost the slots: " .. s)
+    -- fusion: room for everything
+    local f = L.fuse(b, { body = "heavy", props = { "jump", "magnet" } })
+    assertTrue(f and #f.props == 4 and L.cap(f) == 4, "fusion threw upgrades away")
+    -- the shop's +1 SLOT
+    local run = Run.new(3)
+    run.slots = { L.copy(b) }
+    run.coins = 999
+    run.state = "reward"
+    run.offers = { { kind = "slot", id = "slot" } }
+    assertTrue(run:choose(1), "can't buy +1 SLOT")
+    local opts = run:placeOptions()
+    assertTrue(opts[1].kind == "add" and L.cap(opts[1].spec) == 3, "+1 SLOT doesn't add a slot")
+    run:place(1)
+    assertTrue(L.cap(run.slots[1]) == 3 and run.coins == 999 - Run.SLOT_PRICE, "not placed / not paid")
+    -- bigger balls only later
+    local early, late = Run.new(9), Run.new(9)
+    early.hole, late.hole = 1, early.holes
+    local e3, l3 = 0, 0
+    for _ = 1, 200 do
+        if (early:bodyCap() or 2) > 2 then e3 = e3 + 1 end
+        if (late:bodyCap() or 2) > 2 then l3 = l3 + 1 end
+    end
+    assertTrue(l3 > e3 * 2 and l3 > 60, "bigger balls: early " .. e3 .. ", late " .. l3)
+end)
+
 return tests

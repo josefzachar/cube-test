@@ -41,6 +41,12 @@ Themes.BLURB = {
 }
 Themes.TITLE = { course = "THE SUNKEN COURSE", classic = "THE CAVES", desert = "SAND CAVES", ice = "ICE CAVES", volcanic = "FIRE CAVES", glass = "THE GLASSWORKS", bog = "THE BOG", salt = "THE SALT MINE" }
 
+-- The air's temperature in a biome (°C; the levels without one: 15). Below
+-- zero water freezes (src/frost.lua) - the rule reads the temperature, not
+-- the biome.
+Themes.TEMPERATURE = { ice = -8 }
+function Themes.temperature(theme) return Themes.TEMPERATURE[theme or ""] or 15 end
+
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
     course = { ["ice bridge"] = 0.3, ["frozen dam"] = 0.2, ["glass hopper"] = 0.3, ["glass wall"] = 0.3, bunker = 3, pond = 2.5, lake = 1.5, corridor = 1.5, cavern = 1.5, ["lava pit"] = 0.2, dam = 0.2, ["sand hopper"] = 0.3, vault = 0.5 },

@@ -66,6 +66,8 @@ end
 -- income: tools/economy_sim.py (keep them in sync).
 Run.PROP_PRICES = { 12, 22, 34, 48, 64, 82, 102, 124 }
 Run.BODY_PRICE = 35 -- (a second ball: not before hole 2-3, tools/economy_sim.py)
+Run.SLOT_PRICE = 40 -- "+1 SLOT": one more upgrade fits on a ball (dear)
+Run.SLOT_WEIGHT = 0.7 -- (how often it is among the cards, against an upgrade's 1)
 -- Undo the last shot while playing (the ball back where it was, the shot
 -- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
 Run.UNDO_COST = 4
@@ -274,6 +276,7 @@ function Run:buildHole()
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
         par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
+        temperature = require("levelgen.themes").temperature(r.theme),
         depth = Run.depth(self.hole, self.holes), scene = Run.view(self.hole, self.holes), -- (what shows behind: src/backdrop.lua)
     })
 end
@@ -380,7 +383,8 @@ end
 
 -- What offer o costs now
 function Run:priceOf(o)
-    if o.kind == "body" then return Run.BODY_PRICE end
+    if o.kind == "body" then return Run.BODY_PRICE + ((o.cap or Loadout.START_CAP) - Loadout.START_CAP) * 10 end
+    if o.kind == "slot" then return Run.SLOT_PRICE end
     return Run.PROP_PRICES[math.min(#Run.PROP_PRICES, self:propsOwned() + 1)]
 end
 
@@ -446,6 +450,15 @@ Run.SHOP_FAVOURS = {
     salt = { water = true, spray = true, digger = true, explosive = true },
 }
 
+-- Upgrade slots of a ball in the offers: bigger later in the run (3, 4)
+function Run:bodyCap()
+    local p = self.hole / math.max(1, self.holes)
+    local roll = self.rng:random()
+    if roll < p * 0.25 then return 4 end
+    if roll < p * 0.6 then return 3 end
+    return nil -- (Loadout.START_CAP)
+end
+
 -- The theme of the next hole (what the stand prepares for)
 function Run:nextTheme()
     if self.hole >= self.holes then return nil end
@@ -467,6 +480,13 @@ function Run:makeOffers()
     end
     for _, b in ipairs(Loadout.BODIES) do if not haveBody[b] then add("body", b) end end
     for _, p in ipairs(Props.LIST) do add("prop", p.id) end
+    -- "+1 SLOT" while a ball has room to grow
+    local grow = false
+    for _, spec in pairs(self.slots) do if Loadout.cap(spec) < Loadout.MAX_PROPS then grow = true end end
+    if grow then
+        pool[#pool + 1] = { kind = "slot", id = "slot", w = Run.SLOT_WEIGHT }
+        total = total + Run.SLOT_WEIGHT
+    end
     local offers = {}
     while #offers < 3 and #pool > 0 do
         local roll = self.rng:random() * total
@@ -477,7 +497,8 @@ function Run:makeOffers()
         end
         local o = table.remove(pool, k)
         total = total - o.w
-        offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = favours[o.id] and theme or nil }
+        offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = favours[o.id] and theme or nil,
+                                cap = o.kind == "body" and self:bodyCap() or nil }
     end
     return offers
 end
@@ -520,7 +541,21 @@ function Run:placeOptions(o)
     o = o or self.pending
     if not o then return {} end
     local list = {}
-    local new = o.kind == "body" and { body = o.id, props = {} } or Loadout.withProp({ body = "standard", props = {} }, o.id)
+    if o.kind == "slot" then -- one more upgrade slot on a ball
+        for i = 1, Loadout.SLOTS do
+            local spec = self.slots[i]
+            if spec and Loadout.cap(spec) < Loadout.MAX_PROPS then
+                local s = Loadout.copy(spec)
+                s.cap = Loadout.cap(spec) + 1
+                list[#list + 1] = { kind = "add", slot = i, spec = s, short = "+1 SLOT ON BALL " .. i,
+                                    icons = { { spec = spec }, "->", { spec = s } },
+                                    label = string.format("+1 SLOT ON BALL %d:  %d -> %d upgrades", i, Loadout.cap(spec), s.cap) }
+            end
+        end
+        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
+        return list
+    end
+    local new = o.kind == "body" and { body = o.id, props = {}, cap = o.cap } or Loadout.withProp({ body = "standard", props = {} }, o.id)
     if o.kind == "prop" then
         for i = 1, Loadout.SLOTS do
             local spec = self.slots[i]
@@ -643,8 +678,11 @@ end
 -- How an offer is shown: title, text, colour
 function Run.describe(o)
     if o.kind == "body" then
-        return "BALL: " .. Loadout.bodyName(o.id), "a new ball",
+        local cap = o.cap or Loadout.START_CAP
+        return "BALL: " .. Loadout.bodyName(o.id), string.format("a new ball - %d upgrade slots", cap),
             Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
+    elseif o.kind == "slot" then
+        return "+1 SLOT", "one more upgrade fits on a ball (up to " .. Loadout.MAX_PROPS .. ")", { 0.9, 0.9, 1 }
     elseif o.kind == "prop" then
         local p = Props.byId[o.id]
         return string.upper(p.name), p.text, p.color

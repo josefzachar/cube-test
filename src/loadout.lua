@@ -11,7 +11,14 @@ local Props = require("src.balls.props")
 local Loadout = {}
 
 Loadout.SLOTS = 2
-Loadout.MAX_PROPS = 4
+Loadout.MAX_PROPS = 4   -- upgrades a ball can ever hold
+Loadout.START_CAP = 2   -- upgrade slots of a ball the run starts with (spec.cap: more later -
+                        -- bigger balls in the offers, fusion, "+1 SLOT" in the shop)
+
+-- How many upgrades fit on this ball
+function Loadout.cap(spec)
+    return math.min(Loadout.MAX_PROPS, spec and spec.cap or Loadout.START_CAP)
+end
 Loadout.FUSE_COST = 15
 
 Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing", "wood" }
@@ -36,7 +43,7 @@ function Loadout.copy(spec)
     if not spec then return nil end
     local props = {}
     for i, p in ipairs(spec.props or {}) do props[i] = p end
-    return { body = spec.body or "standard", props = props }
+    return { body = spec.body or "standard", props = props, cap = spec.cap }
 end
 
 function Loadout.fromName(name)
@@ -53,7 +60,7 @@ end
 -- Can property `id` be added? Returns ok, reason
 function Loadout.canAddProp(spec, id)
     if Loadout.hasProp(spec, id) then return false, "already has it" end
-    if #(spec.props or {}) >= Loadout.MAX_PROPS then return false, "full (" .. Loadout.MAX_PROPS .. " properties)" end
+    if #(spec.props or {}) >= Loadout.cap(spec) then return false, "full (" .. Loadout.cap(spec) .. " upgrades)" end
     return true
 end
 
@@ -109,16 +116,22 @@ end
 
 -- Fuse two balls: the body of `keep`, the properties of both.
 -- Returns the spec, or nil and why not.
+-- The fused ball has the bigger of the two balls' slot counts - and room
+-- for all the upgrades of both, up to MAX_PROPS (fusing doesn't throw
+-- anything away: it must not hold back trying things)
 function Loadout.fuse(keep, other)
     local s = Loadout.copy(keep)
+    s.cap = Loadout.MAX_PROPS -- (while merging)
     for _, p in ipairs(other.props or {}) do
         if not Loadout.hasProp(s, p) then
             if #s.props >= Loadout.MAX_PROPS then
-                return nil, "too many properties (max " .. Loadout.MAX_PROPS .. ")"
+                return nil, "too many upgrades (max " .. Loadout.MAX_PROPS .. ")"
             end
             s = Loadout.withProp(s, p)
         end
     end
+    s.cap = math.max(Loadout.cap(keep), Loadout.cap(other), #s.props)
+    if s.cap <= Loadout.START_CAP and not keep.cap and not other.cap then s.cap = nil end
     return s
 end
 
@@ -126,10 +139,13 @@ end
 function Loadout.toString(spec)
     local s = spec.body
     if #(spec.props or {}) > 0 then s = s .. ":" .. table.concat(spec.props, "+") end
+    if spec.cap then s = s .. "/" .. spec.cap end -- (its upgrade slots)
     return s
 end
 
 function Loadout.parse(str)
+    local cap = tonumber(str:match("/(%d+)$"))
+    str = str:gsub("/%d+$", "")
     local body, rest = str:match("^([%w_]+):?(.*)$")
     if not body then return nil end
     if not IS_BODY[body] then
@@ -139,11 +155,13 @@ function Loadout.parse(str)
         body = s.body
         rest = table.concat(s.props, "+") .. (rest ~= "" and ("+" .. rest) or "")
     end
-    local spec = { body = body, props = {} }
+    -- (no slot count given - the command line, the lab: room for what it lists)
+    local spec = { body = body, props = {}, cap = cap or Loadout.MAX_PROPS }
     for id in rest:gmatch("[^+]+") do
         id = Props.resolve(id)
         if id and Loadout.canAddProp(spec, id) then spec = Loadout.withProp(spec, id) end
     end
+    if not cap then spec.cap = #spec.props > Loadout.START_CAP and #spec.props or nil end
     return spec
 end
 

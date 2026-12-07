@@ -189,7 +189,25 @@ local function slotTargets(self, offer)
 end
 
 local function offerSpec(o)
-    return o.kind == "body" and { body = o.id, props = {} } or { body = "standard", props = { o.id } }
+    if o.kind == "body" then return { body = o.id, props = {}, cap = o.cap } end
+    if o.kind == "slot" then return { body = "standard", props = {} } end
+    return { body = "standard", props = { o.id } }
+end
+
+-- A ball's upgrade slots: a pip for each, filled for an upgrade on it
+local function drawPips(spec, x, y)
+    local cap = Loadout.cap(spec)
+    local used = #(spec.props or {})
+    for k = 1, cap do
+        local px = x + (k - 1) * 12
+        if k <= used then
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.rectangle("fill", px, y, 8, 8)
+        else
+            love.graphics.setColor(0.7, 0.7, 0.8, 0.8)
+            love.graphics.rectangle("line", px + 0.5, y + 0.5, 7, 7)
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -555,6 +573,7 @@ local function drawSlotBoxes(self, u, opts)
             local ty = r.y + (r.h - #lines * f:getHeight()) / 2
             love.graphics.print(i .. ".", r.x + 76, ty)
             love.graphics.printf(name, r.x + 96, ty, r.w - 104, "left")
+            drawPips(show, r.x + 96, r.y + r.h - 12)
         else
             love.graphics.setColor(0.4, 0.4, 0.45, 1)
             love.graphics.rectangle("line", r.x + 20, r.y + 12, 40, 40)
