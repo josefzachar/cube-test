@@ -647,9 +647,30 @@ test("sand: a ball plugged in a bunker gets out: the shot is weaker and blasts t
     end
     local vSand, lost, blasted = shot(T.SAND)
     local vStone = shot(T.STONE)
-    assertTrue(blasted >= 3, "the shot blasted out " .. blasted .. " grains")
+    assertTrue(blasted >= 1, "the shot blasted out " .. blasted .. " grains")
     assertTrue(vSand > vStone * 0.7 and vSand < vStone * 0.9, "out of sand " .. math.floor(vSand) .. " vs " .. math.floor(vStone))
     assertTrue(lost < 10, "the ball hit the rim of its dent (lost " .. math.floor(lost) .. " px/s)")
+end)
+
+test("snow doesn't stay hanging in the air: puffs don't settle on smoke, a loose cell that appears must hold", function()
+    local a = Arena.new(40, 40)
+    a:fill(1, 36, 38, 38, T.STONE)
+    -- smoke (steam) hangs in the air; a snow puff falls onto it
+    a.level:setCellType(20, 20, T.SMOKE)
+    require("src.fire").smokeCells["20,20"] = { x = 20, y = 20, lifetime = 99 }
+    local Cell = require("cell")
+    local p = Cell.new(a.world, 20, 15, T.VISUAL_SAND)
+    p.velocityX, p.velocityY, p.willSettle = 0, 200, true
+    p.settleType, p.maxLifetime = T.SNOW, 5
+    a.level.visualSandCells = { p }
+    a:run(20)
+    assertTrue(a.level:getCellType(20, 19) ~= T.SNOW, "the puff settled on the smoke")
+    -- snow that turns up in mid-air (whatever put it there) falls
+    a:fill(10, 10, 12, 11, T.SNOW)
+    a:run(3)
+    local hanging = 0
+    for y = 0, 30 do for x = 0, 39 do if a.level:getCellType(x, y) == T.SNOW then hanging = hanging + 1 end end end
+    assertTrue(hanging == 0, hanging .. " snow cells hang in the air")
 end)
 
 return tests

@@ -70,6 +70,17 @@ function Updater.updateCells(level, dt)
     return simulated, activeChunks
 end
 
+-- What a flying grain can't come to rest on: air, liquids, smoke and steam,
+-- fire, gas (snow settled on steam stayed hanging in the air when it rose)
+local NO_REST = {}
+do
+    local T = require("src.cell_types").TYPES
+    for _, t in ipairs({ T.EMPTY, T.WATER, T.SPRAY_WATER, T.VISUAL_SAND, T.VISUAL_DIRT,
+                         T.SMOKE, T.FIRE, T.GAS }) do
+        if t then NO_REST[t] = true end
+    end
+end
+
 -- Try to place a sand grain back into the grid exactly at (gx, gy).
 -- Only places if that cell is currently empty (no upward stacking that causes towers).
 -- settleType: what the grain becomes (default: sand, or dirt for dirt grains)
@@ -144,11 +155,7 @@ function Updater.updateVisualSand(level, dt)
                 ct = cur and level:getCellType(gx, gy)
             end
 
-            local isSolid = ct ~= nil and
-                            ct ~= CellTypes.TYPES.EMPTY and
-                            ct ~= CellTypes.TYPES.WATER and
-                            ct ~= CellTypes.TYPES.VISUAL_SAND and
-                            ct ~= CellTypes.TYPES.VISUAL_DIRT
+            local isSolid = ct ~= nil and not NO_REST[ct]
 
             if isSolid then
                 -- Grain tunnelled into solid (fast movement) — back up one row
@@ -170,11 +177,7 @@ function Updater.updateVisualSand(level, dt)
                 elseif belowY >= 0 and gx >= 0 and gx < level.width then
                     local belowCell = level.cells[belowY] and level.cells[belowY][gx]
                     local bt = belowCell and level:getCellType(gx, belowY)
-                    belowSolid = bt ~= nil and
-                                 bt ~= CellTypes.TYPES.EMPTY and
-                                 bt ~= CellTypes.TYPES.WATER and
-                                 bt ~= CellTypes.TYPES.VISUAL_SAND and
-                                 bt ~= CellTypes.TYPES.VISUAL_DIRT
+                    belowSolid = bt ~= nil and not NO_REST[bt]
                 end
                 if belowSolid then
                     shouldSettle = true

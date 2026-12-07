@@ -711,6 +711,10 @@ function Level:setCellType(x, y, type)
         self:wakeRect(x - 1, y - 1, x + 1, y + 1)
         -- A solid cell gone: what hung on it may fall (src/collapse.lua)
         if SOLID[oldType] and not SOLID[type] then Collapse.note(self, x, y) end
+        -- A loose cell that appears in play (settled snow, a grain turned to
+        -- glass, frost) must hold on too - it may have come to rest on smoke.
+        -- (Not while the level is being built: what it places hangs as designed.)
+        if Collapse.LOOSE[type] and not SOLID[oldType] and self.frameCount > 0 then Collapse.note(self, x, y) end
         -- Solid neighbours may now be exposed / covered
         if SOLID[oldType] or SOLID[type] then
             self:markSolidRect(x - 1, y - 1, x + 1, y + 1)

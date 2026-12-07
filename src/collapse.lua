@@ -89,6 +89,7 @@ local function drop(level, list)
 end
 
 -- Level:setCellType: the solid cell at (x, y) is gone - check its neighbours
+-- (or a loose cell appeared there - check it)
 function Collapse.note(level, x, y)
     local q = level.collapseQueue
     if not q then q = {}; level.collapseQueue = q end
@@ -105,6 +106,11 @@ function Collapse.update(level)
     local cells = level.cells
     for i = 1, #q, 2 do
         local x, y = q[i], q[i + 1]
+        -- (a loose cell that appeared there: does it hold?)
+        if LOOSE[cells[y][x].type] and not state[y * 65536 + x] then
+            local list = piece(level, x, y, state)
+            if list then drop(level, list); dropped = dropped + 1 end
+        end
         for _, d in ipairs(SIDES) do
             local nx, ny = x + d[1], y + d[2]
             if nx >= 0 and ny >= 0 and nx < level.width and ny < level.height
