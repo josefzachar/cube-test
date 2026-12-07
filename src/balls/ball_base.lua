@@ -70,34 +70,19 @@ function Ball:updateStatus(dt, level)
     end
 end
 
--- When can I shoot? While the ball settles (slow, still moving) a ring
--- fills round it; when it's ready, a white ring flashes out once
+-- When can I shoot? A white ring flashes out once, the moment the ball is
+-- ready after a shot
 function Ball:drawReady()
+    if not self.readyFlash then return end
     local x, y = self.body:getPosition()
     local r = (self.size or 20) * 0.9
-    local dt = love.timer.getDelta()
-    if self.readyFlash then
-        local k = 1 - self.readyFlash / Ball.READY_FLASH
-        love.graphics.setColor(1, 1, 1, 0.8 * (1 - k))
-        love.graphics.setLineWidth(3)
-        love.graphics.circle("line", x, y, r + k * 14)
-        love.graphics.setLineWidth(1)
-        self.readyFlash = self.readyFlash - dt
-        if self.readyFlash <= 0 then self.readyFlash = nil end
-        return
-    end
-    if not self.isLaunched or self.hasWon then return end
-    local vx, vy = self.body:getLinearVelocity()
-    if vx * vx + vy * vy > 120 * 120 then return end -- (flying: no ring)
-    local p = math.min(1, (self.restWin and self.restWin.t or 0) / Ball.REST_TIME)
-    love.graphics.setColor(1, 1, 1, 0.25)
-    love.graphics.setLineWidth(2)
-    love.graphics.circle("line", x, y, r)
-    if p > 0 then
-        love.graphics.setColor(1, 1, 1, 0.85)
-        love.graphics.arc("line", "open", x, y, r, -math.pi / 2, -math.pi / 2 + p * 2 * math.pi)
-    end
+    local k = 1 - self.readyFlash / Ball.READY_FLASH
+    love.graphics.setColor(1, 1, 1, 0.8 * (1 - k))
+    love.graphics.setLineWidth(3)
+    love.graphics.circle("line", x, y, r + k * 14)
     love.graphics.setLineWidth(1)
+    self.readyFlash = self.readyFlash - love.timer.getDelta()
+    if self.readyFlash <= 0 then self.readyFlash = nil end
 end
 
 -- Status icons above the ball (screen-aligned, not rotated with the ball)
@@ -324,7 +309,11 @@ function Ball:update(dt)
     local afloat = (self.waterFraction or 0) > 0 and math.abs(vx) < Ball.AFLOAT_SPEED and math.abs(vy) < Ball.AFLOAT_SPEED
 
     if speed < stoppedThreshold or self.restWin.t >= Ball.REST_TIME or afloat then
-        if self.isLaunched then self.readyFlash = Ball.READY_FLASH end -- (it shows it's ready)
+        -- (it shows it's ready: once a shot - bobbing on the water flips
+        -- ready / not ready, that doesn't flash again)
+        if self.isLaunched and not self.readyShown then
+            self.readyFlash, self.readyShown = Ball.READY_FLASH, true
+        end
         self.isLaunched = false
         return true -- Ball is stationary
     else
@@ -496,6 +485,7 @@ function Ball:shoot(direction, power)
     end
     self.coatingLit = true -- (the shot lights a fiery coating: src/balls/status.lua)
     self.restWin = nil -- (it starts moving: no rest from before the shot)
+    self.readyShown = nil -- (it may show it's ready once more)
     -- out of lava (a heat-proof ball sank in it): a weak shot
     if self.inLava then powerMultiplier = powerMultiplier * require("src.balls.status").LAVA_SHOT end
     -- out of sand: a weaker shot that blasts the sand out with it (src/bunker.lua)
