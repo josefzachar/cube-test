@@ -107,6 +107,23 @@ function Status.lose(ball, why)
     require("src.discoveries").toast(why .. (inRun and "  lost for this level" or "  back to the last spot"))
 end
 
+-- An explosion at (x, y), radius r px (Level:processBlasts): its heat reaches
+-- the ball within 2 r - red hot close, warm at the edge (+2 .. +1). A wet
+-- ball doesn't take it.
+Status.BLAST_REACH = 2
+function Status.blastHeat(ball, x, y, r)
+    if not (ball and ball.body) or (ball.wet or 0) > 0 then return end
+    if (ball.waterFraction or 0) > 0 then return end
+    local bx, by = ball.body:getPosition()
+    local d = math.sqrt((bx - x) ^ 2 + (by - y) ^ 2)
+    local reach = r * Status.BLAST_REACH
+    if d >= reach then return end
+    local h = 1 + (1 - d / reach)
+    if Materials.coating(ball, "coldSource") then return end
+    ball.heat = math.max(ball.heat or 0, h)
+    ball.blastWarm = 0.3 -- (s: the heat isn't cooled off before the next update reads it)
+end
+
 -- Whole again (a new level, a lost ball)
 function Status.restore(ball)
     ball.heat, ball.fuse, ball.burning, ball.coatingLit = 0, nil, false, false
@@ -126,6 +143,11 @@ function Status.update(ball, dt, level)
     -- - a new level, lost: a fiery ball of resin burns up after its shot,
     -- not over and over again at the tee before anyone shot it)
     local source = ball.coatingLit and Materials.coating(ball, "heatSource") or 0
+    if ball.blastWarm then -- (a blast's heat: held a moment)
+        source = math.max(source, heat)
+        ball.blastWarm = ball.blastWarm - dt
+        if ball.blastWarm <= 0 then ball.blastWarm = nil end
+    end
     if ball.inLava then source = math.max(source, Status.LAVA_HEAT) end
     if (ball.wet or 0) <= 0 and touching(level, ball, FIRE) then source = math.max(source, Status.FIRE_HEAT) end
     if ball.burning then source = math.max(source, 1) end
@@ -158,10 +180,11 @@ function Status.update(ball, dt, level)
         for _ = 1, ticks do require("src.balls.props").heat(ball, level) end
     end
 
-    -- an explosive charge, live from the shot until it goes off: heat
-    -- lights its fuse (the fiery coating lights it at every shot: a time bomb)
+    -- an explosive charge, live until it goes off (again from the next shot):
+    -- heat lights its fuse - fire, lava, a blast next to it, the fiery
+    -- coating at every shot (a time bomb)
     if Materials.coating(ball, "charge") and ball.explode then
-        if not ball.fuse and heat >= 1 and ball.isLaunched and not ball.exploded then
+        if not ball.fuse and heat >= 1 and not ball.exploded then
             ball.fuse = Status.FUSE_TIME
             require("src.events").emit("fuse_lit")
         end

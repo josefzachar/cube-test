@@ -330,4 +330,32 @@ test("at rest: a ball in a small box for 0.4 s is at rest; the top of a lob isn'
     assertTrue(not restInAir, "at rest at the top of the lob")
 end)
 
+test("materials: a barrel blast next to the ball - dry wood catches fire, wet wood doesn't, explosive wood lights its fuse", function()
+    local Barrel = require("src.barrel")
+    local Collision = require("src.collision")
+    local function blast(spec, wet)
+        local a = Arena.new(80, 40)
+        a:fill(1, 36, 78, 38, T.STONE)
+        local ball = newBall(a, 40, 34, spec)
+        ball.wet = wet and 5 or 0
+        a:run(20)
+        local barrel = Barrel.new(a.world, 46 * CS, 36 * CS - 14, "explosive")
+        barrel.armed = true
+        a.level.barrels = { barrel }
+        barrel:explode(a.level, Collision.sandToConvert, a.level.barrels, ball)
+        local burning, fuse
+        for _ = 1, 20 do
+            a:step()
+            burning = burning or ball.burning
+            fuse = fuse or ball.fuse or ball.exploded
+        end
+        return burning, fuse
+    end
+    assertTrue(blast({ body = "wood", props = {} }), "dry wood didn't catch")
+    assertTrue(not blast({ body = "wood", props = {} }, true), "wet wood caught")
+    local _, fuse = blast({ body = "wood", props = { "explosive" } })
+    assertTrue(fuse, "the explosive wood's fuse wasn't lit")
+    assertTrue(not blast({ body = "heavy", props = {} }), "metal burns")
+end)
+
 return tests

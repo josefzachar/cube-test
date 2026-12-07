@@ -306,6 +306,9 @@ function Level:processBlasts()
     if #blasts == 0 then return end
     self.pendingBlasts = {}
     for _, b in ipairs(blasts) do
+        -- the blast's heat reaches the ball (it lights wood, a fuse;
+        -- src/balls/status.lua) - it throws the ball out of its fire at once
+        if self.ball then require("src.balls.status").blastHeat(self.ball, b.x, b.y, b.radius) end
         local kept = {}
         local Events = require("src.events")
         for _, boulder in ipairs(self.boulders) do
