@@ -231,8 +231,10 @@ function Collision.beginContact(a, b, coll, level, ball)
             end
         end
         
-        -- Handle exploding ball explosion
-        if ballObject and Props.has(ballObject, "explosive") and speed > 100 then
+        -- Handle exploding ball explosion (on a hit: splashing into water
+        -- or dropping into the hole sets nothing off)
+        if ballObject and Props.has(ballObject, "explosive") and speed > 100
+           and otherData ~= "water" and otherData ~= "win_hole" then
             -- Exploding ball explodes on high-speed impact
             local result = ballObject:explode(level, Collision.sandToConvert)
             
