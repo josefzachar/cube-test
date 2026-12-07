@@ -244,6 +244,8 @@ function Course.plan(rng, p)
                 * ((p.avoidRooms and p.avoidRooms[r.name]) and 0.4 or 1)
                 -- (a room that belongs to some biomes only: not in the others)
                 * ((r.only and p.theme and not r.only[p.theme]) and 0 or 1)
+                -- (a hard room only from this level of a run on; the tools take it any time)
+                * ((r.minStage and p.stage and p.stage < r.minStage) and 0 or 1)
         end
         local def = Rooms.pick(rng, list, bias)
         used[def.name] = true
@@ -356,9 +358,11 @@ function Course.generate(p)
     -- the shaft up from the top row never runs into a room. (Its own
     -- generator: the rooms' random numbers stay as they were.)
     local way = love.math.newRandomGenerator((p.seed or 1) * 7919 + 17)
-    local dir = p.startDir or (way:random() < 0.5 and 1 or -1) -- +1 = this row runs left to right
+    -- (the first levels of a run, p.stage <= 3, are kept plain: left to right, down)
+    local early = p.stage and p.stage <= 3
+    local dir = p.startDir or (early and 1) or (way:random() < 0.5 and 1 or -1) -- +1 = this row runs left to right
     local up = p.climb
-    if up == nil then up = p.layout ~= "descent" and #rows > 1 and way:random() < (p.climbChance or 0.25) end
+    if up == nil then up = not early and p.layout ~= "descent" and #rows > 1 and way:random() < (p.climbChance or 0.25) end
     local usedTransitions = {}
     for k, row in ipairs(rows) do
         if dir < 0 then for _, room in ipairs(row) do Rooms.mirror(room) end end

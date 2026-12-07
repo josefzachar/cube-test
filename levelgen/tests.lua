@@ -703,7 +703,8 @@ test("course: no barrel stands buried in the theme's snow or sand (it shot out a
             local gx, foot = math.floor(b.x / 10), math.floor((b.y + 14) / 10)
             for y = foot - 3, foot - 1 do
                 local t = r.grid:get(gx, y)
-                assertTrue(t == T.EMPTY or t == T.WATER, "seed " .. sh[1] .. " hole " .. sh[2] .. ": a barrel in " .. t)
+                -- (gas is fine: the gas dome's barrel is stashed in it)
+                assertTrue(t == T.EMPTY or t == T.WATER or t == T.GAS, "seed " .. sh[1] .. " hole " .. sh[2] .. ": a barrel in " .. t)
             end
         end
     end
@@ -925,12 +926,6 @@ test("rooms: the steam chimney - its vent blows in bursts; a wooden ball rides t
                 a:step()
                 Gas.updateVents(a.level, 1 / 60)
                 top = math.min(top, ball.body:getY() / CS)
-                if DEBUG_STEAM and _ % 20 == 0 then
-                    local _, _, fs = require("src.balls.status").liquids(ball, a.level)
-                    local n = 0
-                    for _ in pairs(require("src.fire").steamCells) do n = n + 1 end
-                    print("DBG", ballType, _, fs, n, ball.body:getY() / CS, a.level.vents[1].t, Gas.blowing(a.level.vents[1]))
-                end
             end
             return ch.floor - top
         end
@@ -968,6 +963,73 @@ test("rooms: treasure chests with an upgrade stand on rock in hard places (vault
     for _, c in ipairs(r.chests) do if c.content == "upgrade" then up = up + 1 end end
     assertTrue(up >= 1, "no upgrade chest in the level")
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("rooms: the flooded gallery - late levels only; under each curtain a gap a ball dives through", function()
+    local Balls = require("src.balls")
+    local CS = require("src.cell_types").SIZE
+    for seed = 1, 6 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness(0.7)
+        local room = Rooms.floodedGallery(love.math.newRandomGenerator(seed))
+        local gl = room.gallery
+        local where = "seed " .. seed
+        assertTrue(gl.surf - gl.roof <= 4, where .. ": too much air over the water")
+        for _, x in ipairs(gl.curtains) do
+            local gap = 0
+            for y = gl.bottom - 1, gl.roof, -1 do
+                if room.grid:get(x, y) == T.WATER or room.grid:get(x, y) == T.NUGGET then gap = gap + 1 else break end
+            end
+            assertTrue(gap >= 3, where .. ": a gap of " .. gap .. " under a curtain")
+            assertTrue(room.grid:get(x, gl.surf) ~= T.WATER, where .. ": the curtain doesn't reach the water")
+        end
+        -- a metal ball shot along the bottom goes under the first curtain
+        local a = roomArena(room)
+        local x0 = gl.curtains[1] - 5
+        local ball = a:addBall(x0, gl.bottom - 2, Balls.TYPES.HEAVY)
+        a:run(30)
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(500, 0)
+        local maxX = 0
+        for _ = 1, 120 do a:step(); maxX = math.max(maxX, ball.body:getX() / CS) end
+        assertTrue(maxX > gl.curtains[1] + 4, where .. ": stuck at the curtain (x " .. math.floor(maxX) .. ", curtain " .. gl.curtains[1] .. ")")
+    end
+    -- only from level 5 of a run on
+    local seenEarly, seenLate = false, false
+    for seed = 1, 60 do
+        for _, stage in ipairs({ 3, 7 }) do
+            local plan = Course.plan(love.math.newRandomGenerator(seed), params({ archetype = "rooms", seed = seed, roomCount = 7, roomGates = 0, stage = stage }))
+            for _, step in ipairs(plan) do
+                if step.name == "flooded gallery" then
+                    if stage == 3 then seenEarly = true else seenLate = true end
+                end
+            end
+        end
+    end
+    assertTrue(seenLate and not seenEarly, "flooded gallery: early " .. tostring(seenEarly) .. ", late " .. tostring(seenLate))
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("course: the first three levels of a run run left to right and down; later ones both ways, some up", function()
+    local Run = require("levelgen.run")
+    local later = { left = false, up = false }
+    for seed = 1, 12 do
+        for i = 1, 8 do
+            local r = Generator.generate(Run.holeParams(seed, i, seed % 2 == 0 and "story" or "dev"))
+            local tee, hole = r.start, r.hole
+            local climbs = false
+            for _, room in ipairs(r.rooms) do if room.name == "climb shaft" then climbs = true end end
+            local first = r.rooms[1]
+            if i <= 3 then
+                assertTrue(not first.mirrored, "seed " .. seed .. " level " .. i .. ": the first row runs right to left")
+                assertTrue(not climbs, "seed " .. seed .. " level " .. i .. ": climbs")
+            else
+                if first.mirrored then later.left = true end
+                if climbs then later.up = true end
+            end
+        end
+    end
+    assertTrue(later.left and later.up, "later levels: right to left " .. tostring(later.left) .. ", up " .. tostring(later.up))
 end)
 
 return tests

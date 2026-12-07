@@ -218,6 +218,7 @@ function Run.holeParams(seed, i, mode)
     local p = Params.defaults()
     p.archetype = "rooms"
     p.seed = seed * 100 + i
+    p.stage = i -- (which level of the run: some rooms only come late, levelgen/rooms.lua minStage)
     p.roomCount = math.min(8, 1 + i)
     p.roomGates = (i >= 7 and 3) or (i >= 5 and 2) or (i >= 3 and 1) or 0
     p.width = 260 + math.min(140, i * 20)

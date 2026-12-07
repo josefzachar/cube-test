@@ -29,6 +29,14 @@ váhy podle biomu: `Themes.ROOMS`.
 | **glass floor** | sklárna ×4, poušť ×1,5 | skleněná podlaha nad jeskyňkou se 3 mincemi | přejet po skle (valení ho nerozbije) | kov dopadne a probije se dovnitř; basic jen tvrdou ranou dolů; skleněný míček se o sklo rozbije. Ven: ranou zpět dírou |
 | **snow slope** | jen ledové jeskyně | svah k vysokému východu pod hlubokým sněhem | lob na římsu (sníh měkce chytí) | ohnivý vytaví žlab, v mrazu z něj je ledová skluzavka; led klouže |
 
+## Těžké místnosti (jen pozdní levely)
+
+`minStage` v katalogu: místnost přichází až od tohoto levelu runu (`p.stage`).
+
+| místnost | od levelu | otázka |
+|---|---|---|
+| **flooded gallery** (zaplavená štola) | 5 | dlouhá štola zalitá vodou, nad hladinou jen 3–4 řádky vzduchu (žádný lob), ze stropu do vody 2–3 kamenné závěsy, pod každým 3 řádky vody. Míček, který klesá (basic pomalu, kov dobře), se pod závěsem podnoří; plovoucí (dřevo, pemza) se o závěs zastaví, pokud ho nerozbije výbuch. Na dně mezi závěsy zlato. |
+
 ## Úpravy stávajících
 
 - **Schované odměny jsou hromady zlata, ne 1–3 mince** (nugety, 1 mince za kus):
@@ -47,6 +55,8 @@ váhy podle biomu: `Themes.ROOMS`.
   ve výtoku a k lávě nedoteče. Zamrzlá přehrada (frozen dam) zůstává.
 
 ## Směr levelu
+
+- **První tři levely runu** vedou vždy zleva doprava a dolů (`p.stage <= 3`).
 
 - První řada vede náhodně zleva doprava, nebo zprava doleva (dřív vždy zleva).
 - Asi čtvrtina levelů (ne tvar „sestup“) **stoupá**: každá další řada je nad
@@ -89,8 +99,6 @@ Konkrétní místnost na kontaktním archu:
   sloupci páry jen vznášelo nad průduchem.
 - Výkon: když průduch fouká, v komíně je až ~400 buněk páry. Na mobilu
   ověřit.
-- **Zaplavená štola** (bažina, solný důl): dlouhý kanál s nízkým stropem,
-  plovoucí míček se odpálí po hladině, těžký jde po dně.
 - **Zavlažovací fairway** (propadlé hřiště): potrubí a postřikovače už dává
   biom (`PASS.course`); místnost, kde výbuch potrubí zaplaví bunkr na bláto
   nebo naplní jezírko jako most pro dřevo.

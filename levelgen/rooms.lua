@@ -1247,6 +1247,81 @@ function Rooms.steamChimney(rng)
     return room
 end
 
+-- A long flooded gallery for the late levels: the water stands almost to
+-- the roof, a few rows of air over it, and here and there the roof comes
+-- down into the water in a curtain of rock - the way on is under it. A
+-- ball that sinks (basic: slowly; metal: well) dips under, one that floats
+-- (wood, pumice) skims the surface and is stopped by a curtain - unless a
+-- blast takes it out. No room to lob: every shot is a low one. Gold lies
+-- on the bottom between curtains.
+function Rooms.floodedGallery(rng)
+    local room = newRoom("flooded gallery", rng:random(56, 66))
+    local w = room.w
+    local e = rng:random(r(22), r(26))
+    room.entry, room.exit = { y = e }, { y = e }
+    local depth = rng:random(5, 6)          -- water under the openings' floor
+    local bottom = e + depth                -- the gallery's floor
+    local surf = e - 2                      -- the water's surface (2 rows into the openings)
+    local roof = surf - rng:random(3, 4)    -- the roof over the water
+    local g = room.grid
+    -- the gallery: from the entry to the exit, banks at both ends
+    local a, b = 6, w - 7
+    for x = 3, w - 4 do
+        local fl = (x < a or x > b) and e or bottom
+        for y = roof + 1, fl - 1 do g:set(x, y, T.EMPTY) end
+    end
+    for _, x0 in ipairs({ 0, w - 3 }) do
+        for x = x0, x0 + 2 do
+            for y = e - OPEN, e - 1 do g:set(x, y, T.EMPTY) end
+        end
+    end
+    -- (the openings are OPEN tall, the gallery's roof lower: carve a mouth up
+    -- to the roof line at each end so the walls meet)
+    room.entry.open, room.exit.open = OPEN, OPEN
+    for _, x0 in ipairs({ 3, w - 6 }) do
+        for x = x0, x0 + 2 do
+            for y = e - OPEN, e - 1 do g:set(x, y, T.EMPTY) end
+        end
+    end
+    -- water from the gallery's floor up to the surface
+    for x = a, b do
+        for y = surf, bottom - 1 do
+            if g:get(x, y) == T.EMPTY then g:set(x, y, T.WATER); room.keep[y * w + x + 1] = true end
+        end
+    end
+    for x = a - 1, b + 1, b - a + 2 do -- (stone banks: the water stays in)
+        for y = surf, bottom do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
+    end
+    for x = a, b do g:set(x, bottom, T.STONE); room.keep[bottom * w + x + 1] = true end
+    -- curtains: rock from the roof into the water, 3 rows of water under it
+    -- to dive through
+    local n = rng:random(2, 3)
+    local cx = {}
+    for k = 1, n do
+        local x = a + math.floor((b - a) * k / (n + 1)) + rng:random(-2, 2)
+        cx[#cx + 1] = x
+        local tip = bottom - 4 -- (its lowest row: 3 rows of water under it to dive through)
+        local cw = rng:random(2, 3)
+        fillRect(room, x, roof + 1, x + cw - 1, tip, T.STONE, true) -- (rock: earth in water slumps down)
+    end
+    -- gold on the bottom between the curtains
+    local xs = { a + 2 }
+    for _, x in ipairs(cx) do xs[#xs + 1] = x + 4 end
+    for _, x in ipairs(xs) do
+        for k = 0, 2 do
+            if g:get(x + k, bottom - 1) == T.WATER then g:set(x + k, bottom - 1, T.NUGGET) end
+        end
+    end
+    -- (the low air over the water stays clear: no stalactites grown into it)
+    for x = 3, w - 4 do
+        for y = roof + 1, surf - 1 do
+            if g:get(x, y) == T.EMPTY then room.keep[y * w + x + 1] = true end
+        end
+    end
+    room.gallery = { surf = surf, bottom = bottom, roof = roof, curtains = cx, a = a, b = b }
+    return room
+end
+
 ---------------------------------------------------------------------------
 -- Turns: a shaft that takes the course down to the next row
 ---------------------------------------------------------------------------
@@ -1485,6 +1560,11 @@ function Rooms.mirror(room)
         d.x0, d.x1 = w - 1 - d.x1, w - 1 - d.x0
         d.pocket.x0, d.pocket.x1 = w - 1 - d.pocket.x1, w - 1 - d.pocket.x0
     end
+    if room.gallery then
+        local gl = room.gallery
+        gl.a, gl.b = w - 1 - gl.b, w - 1 - gl.a
+        for k, x in ipairs(gl.curtains) do gl.curtains[k] = w - 1 - x end
+    end
     if room.river then
         local rv = room.river
         rv.x0, rv.x1 = w - 1 - rv.x1, w - 1 - rv.x0
@@ -1549,6 +1629,8 @@ Rooms.PLAIN = {
     -- be out of place; levels without a biome take every room)
     { name = "snow slope", build = Rooms.snowSlope, weight = 1.5, only = { ice = true } },
     { name = "steam chimney", build = Rooms.steamChimney, weight = 1.2, only = { volcanic = true, glass = true, bog = true } },
+    -- (minStage = from this level of a run on: a hard room)
+    { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
