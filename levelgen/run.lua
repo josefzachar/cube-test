@@ -406,7 +406,9 @@ function Run:offerBiomes()
     self.biomeChoice = nil
     local nextHole = self.hole + 1
     local act = self:actOf(nextHole)
-    if nextHole > self.holes or act < 0 or act == self:actOf(self.hole) then return end
+    -- (not before the first biome: the first stretch comes as it is - the
+    -- choice is one thing too many on the first reward screens)
+    if nextHole > self.holes or act < 1 or act == self:actOf(self.hole) then return end
     local Themes = require("levelgen.themes")
     local current = self:themeFor(self.hole)
     local a = Run.holeParams(self.seed, nextHole, self.mode).theme
@@ -701,7 +703,7 @@ function Run:startHole()
     if data.theme and data.theme ~= "classic" then
         local Themes = require("levelgen.themes")
         local blurb = Themes.BLURB[data.theme]
-        require("src.discoveries").toast(string.format("HOLE %d: %s%s", self.hole, Themes.TITLE[data.theme],
+        require("src.discoveries").toast(string.format("LEVEL %d: %s%s", self.hole, Themes.TITLE[data.theme],
             (blurb and self:actOf(self.hole) ~= self:actOf(self.hole - 1)) and (" - " .. blurb) or ""))
     end
     self.surprise = data.surprise

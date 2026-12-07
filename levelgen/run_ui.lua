@@ -82,12 +82,21 @@ local function cardRects()
     return rects
 end
 
-local function rerollRect() return { x = vw() / 2 - 340, y = top() + 470, w = 216, h = 48 } end
-local function nextRect() return { x = vw() / 2 - 108, y = top() + 470, w = 216, h = 48 } end
-local function fuseRect() return { x = vw() / 2 + 124, y = top() + 470, w = 216, h = 48 } end
+-- The way on is the big button; the shop's extras are small, at the sides
+-- under the cards (a six-year-old didn't find which button goes on: three
+-- buttons of the same size and the biome choice under them)
+local function nextRect() return { x = vw() / 2 - 170, y = top() + 466, w = 340, h = 68 } end
+local function rerollRect()
+    local c = cardRects()
+    return { x = c[1].x, y = top() + 478, w = 130, h = 44 }
+end
+local function fuseRect()
+    local c = cardRects()
+    return { x = c[3].x + c[3].w - 130, y = top() + 478, w = 130, h = 44 }
+end
 -- the choice of the next biome (before a new stretch of holes)
 local function biomeRects()
-    return { { x = vw() / 2 - 340, y = top() + 548, w = 330, h = 48 }, { x = vw() / 2 + 10, y = top() + 548, w = 330, h = 48 } }
+    return { { x = vw() / 2 - 340, y = top() + 568, w = 330, h = 44 }, { x = vw() / 2 + 10, y = top() + 568, w = 330, h = 44 } }
 end
 
 -- "YOUR BALLS": one box per slot (the cards are dropped on them)
@@ -907,7 +916,7 @@ end
 local function drawStatus(self)
     love.graphics.setFont(font(16))
     local f = love.graphics.getFont()
-    local text = string.format("RUN  hole %d/%d   par %d", self.hole, self.holes, self.par or 0)
+    local text = string.format("RUN  level %d/%d   par %d", self.hole, self.holes, self.par or 0)
     local coins = self.coins - Coins.inFlight()
     local cx = 6 + f:getWidth(text) + 26
     local tail = "   S: skip"
@@ -1026,7 +1035,7 @@ local function drawHeader(self, u, y0, sw)
     love.graphics.translate(sw / 2, y0 + 14)
     love.graphics.scale(s)
     love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.printf(string.format("HOLE %d CLEARED", hole), -sw / 2, -14, sw, "center")
+    love.graphics.printf(string.format("LEVEL %d CLEARED", hole), -sw / 2, -14, sw, "center")
     love.graphics.pop()
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, 1)
@@ -1103,30 +1112,44 @@ function Run:draw()
             local dragging = u.drag and u.drag.kind == "offer" and u.drag.moved
             drawSlotBoxes(self, u, { offer = dragging and self.offers[u.drag.i] or nil, dragging = dragging })
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.setFont(font(16))
+            love.graphics.setFont(font(14))
             local can = self.coins >= Run.REROLL_COST
             local rr = rerollRect()
-            drawButton(rr, nil, GOLD, can and inside(rr, u.mx, u.my), can)
-            love.graphics.setColor(can and 1 or 0.5, can and 0.85 or 0.5, can and 0.2 or 0.5, 1)
-            love.graphics.printf("REROLL  " .. Run.REROLL_COST, rr.x, midY(rr.y, rr.h), rr.w, "center")
+            local DIM = { 0.55, 0.5, 0.35 }
+            drawButton(rr, nil, DIM, can and inside(rr, u.mx, u.my), can)
+            love.graphics.setColor(can and 0.85 or 0.45, can and 0.75 or 0.45, can and 0.45 or 0.45, 1)
+            love.graphics.printf("NEW CARDS " .. Run.REROLL_COST, rr.x, midY(rr.y, rr.h), rr.w, "center")
+            -- the way on: big, green, breathing, an arrow
             local nr = nextRect()
-            drawButton(nr, nil, { 0.45, 1, 0.55 }, inside(nr, u.mx, u.my), true)
-            love.graphics.setColor(0.6, 1, 0.65, 1)
-            love.graphics.printf("NEXT HOLE", nr.x, midY(nr.y, nr.h), nr.w, "center")
+            local hot = inside(nr, u.mx, u.my)
+            local pulse = 0.5 + 0.5 * math.sin(u.t * 3)
+            love.graphics.setColor(0.15, 0.55 + 0.1 * pulse, 0.25, 0.95)
+            love.graphics.rectangle("fill", nr.x, nr.y, nr.w, nr.h, 10, 10)
+            love.graphics.setColor(0.55, 1, 0.6, 0.6 + 0.4 * (hot and 1 or pulse))
+            love.graphics.setLineWidth(hot and 4 or 3)
+            love.graphics.rectangle("line", nr.x, nr.y, nr.w, nr.h, 10, 10)
+            love.graphics.setLineWidth(1)
+            love.graphics.setFont(font(24))
+            love.graphics.setColor(1, 1, 1, 1)
+            local ax = nr.x + nr.w - 46 + pulse * 6 -- (the arrow nudges on)
+            love.graphics.printf("NEXT LEVEL", nr.x, midY(nr.y, nr.h), nr.w - 40, "center")
+            love.graphics.polygon("fill", ax, nr.y + nr.h / 2 - 14, ax + 20, nr.y + nr.h / 2, ax, nr.y + nr.h / 2 + 14)
+            love.graphics.setFont(font(14))
             if #self.offers == 0 then
                 love.graphics.setColor(0.7, 0.7, 0.75, 1)
                 love.graphics.printf("sold out", 0, y0 + 320, sw, "center")
             end
             local fr = fuseRect()
             local okF, why = self:canFuse()
-            drawButton(fr, nil, GOLD, okF and inside(fr, u.mx, u.my), okF)
-            love.graphics.setColor(okF and 1 or 0.5, okF and 0.85 or 0.5, okF and 0.2 or 0.5, 1)
-            love.graphics.printf("FUSE  " .. Loadout.FUSE_COST, fr.x, midY(fr.y, fr.h), fr.w, "center")
+            drawButton(fr, nil, DIM, okF and inside(fr, u.mx, u.my), okF)
+            love.graphics.setColor(okF and 0.85 or 0.45, okF and 0.75 or 0.45, okF and 0.45 or 0.45, 1)
+            love.graphics.printf("FUSE " .. Loadout.FUSE_COST, fr.x, midY(fr.y, fr.h), fr.w, "center")
+            love.graphics.setFont(font(16))
             if self.biomeChoice then -- which way next: two biomes
                 local Themes = require("levelgen.themes")
                 local Backdrop = require("src.backdrop")
                 love.graphics.setColor(1, 0.85, 0.2, 1)
-                love.graphics.printf("NEXT:", 0, y0 + 526, sw, "center")
+                love.graphics.printf("WHERE NEXT:", 0, y0 + 546, sw, "center")
                 for k, r in ipairs(biomeRects()) do
                     local t = self.biomeChoice.options[k]
                     local chosen = self.biomeChoice.chosen == k
