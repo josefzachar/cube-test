@@ -119,12 +119,33 @@ end
 Fire.MAX_FIRE_LIFETIME = 5.0
 Fire.MELT_CHANCE = 0.04 -- per step (1/60 s) and ice neighbour: it melts to water
 Fire.FUSE_CHANCE = 0.01 -- per step and sand neighbour: it fuses to glass
+Fire.GRASS_CHANCE = 0.1  -- per step and grassy neighbour (grass, fairway): it catches
+Fire.GRASS_HOLD = 0.45   -- s a grass fire keeps to the ground before it rises
+
+-- The grass on the earth at (x, y) burns (a fairway burns down to bare
+-- earth): the flame sits on it a moment, so a grass fire runs along the ground
+function Fire.burnGrass(level, x, y)
+    local cell = level.cells[y] and level.cells[y][x]
+    if not cell then return end
+    if cell.type == CellTypes.TYPES.TURF then level:setCellType(x, y, CellTypes.TYPES.DIRT) end
+    cell = level.cells[y][x]
+    cell.hasGrass, cell.burnt = false, true
+    if not level.staticCanvasDirty and level.staticCanvasChanged then
+        level.staticCanvasChanged[#level.staticCanvasChanged + 1] = cell
+    end
+    if level:getCellType(x, y - 1) == CellTypes.TYPES.EMPTY then
+        Fire.createFire(level, x, y - 1)
+        Fire.fireCells[x .. "," .. (y - 1)].hold = Fire.GRASS_HOLD
+    end
+    require("src.events").emit("grass_burned")
+end
 Fire.MAX_SMOKE_LIFETIME = 2.0
 
 -- Update fire and smoke behavior
 function Fire.update(dt, level)
     -- Update fire cells
     local firesToRemove = {}
+    local grassToBurn = {}
     for key, fireCell in pairs(Fire.fireCells) do
         -- Reduce lifetime
         fireCell.lifetime = fireCell.lifetime - dt
@@ -139,8 +160,10 @@ function Fire.update(dt, level)
                 Fire.createSmoke(level, fireCell.x, fireCell.y)
             end
         else
-            -- Fire rises upward
-            if fireCell.y > 0 and math.random() < 0.2 then
+            -- Fire rises upward (a grass fire keeps to the ground a moment)
+            if fireCell.hold and fireCell.hold > 0 then
+                fireCell.hold = fireCell.hold - dt
+            elseif fireCell.y > 0 and math.random() < 0.2 then
                 local aboveType = level:getCellType(fireCell.x, fireCell.y - 1)
                 if aboveType == CellTypes.TYPES.EMPTY then
                     -- Move fire upward
@@ -162,7 +185,8 @@ function Fire.update(dt, level)
             end
             
             -- Fire has a reduced chance to burn out and turn to smoke
-            if math.random() < 0.03 then -- Reduced from 0.05 to 0.03
+            -- (a grass fire burns on while it holds to the ground)
+            if not (fireCell.hold and fireCell.hold > 0) and math.random() < 0.03 then -- Reduced from 0.05 to 0.03
                 -- Mark for removal
                 table.insert(firesToRemove, key)
                 
@@ -191,8 +215,13 @@ function Fire.update(dt, level)
                             -- fire melts ice and fuses sand to glass
                             if cellType == CellTypes.TYPES.ICE and math.random() < Fire.MELT_CHANCE then
                                 level:setCellType(newX, newY, CellTypes.TYPES.WATER)
+                                require("src.events").emit("ice_melted")
                             elseif cellType == CellTypes.TYPES.SAND and math.random() < Fire.FUSE_CHANCE then
                                 level:setCellType(newX, newY, CellTypes.TYPES.GLASS)
+                                require("src.events").emit("sand_fused")
+                            elseif (cellType == CellTypes.TYPES.TURF or (cellType == CellTypes.TYPES.DIRT
+                                    and level.cells[newY][newX].hasGrass)) and math.random() < Fire.GRASS_CHANCE then
+                                grassToBurn[#grassToBurn + 1] = { newX, newY } -- (after the loop: no new keys while in pairs)
                             elseif cellType == CellTypes.TYPES.WATER then
                                 -- Water has a chance to be boiled away by fire
                                 if math.random() < 0.3 then
@@ -220,6 +249,11 @@ function Fire.update(dt, level)
     -- Remove expired fire cells
     for _, key in ipairs(firesToRemove) do
         Fire.fireCells[key] = nil
+    end
+    for _, g in ipairs(grassToBurn) do
+        if level.cells[g[2]][g[1]].hasGrass or level:getCellType(g[1], g[2]) == CellTypes.TYPES.TURF then
+            Fire.burnGrass(level, g[1], g[2])
+        end
     end
     
     -- Update steam cells

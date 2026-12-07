@@ -225,7 +225,12 @@ function Props.update(ball, dt, level)
     end
     if ball.ghosting then Props.ghostUpdate(ball, level, dt) end
     require("src.mud").update(ball, dt)
-    if ball.props.fiery then Props.heat(ball, level) end
+    -- what the ball does to the cells runs at the cells' fixed rate (one
+    -- step per 1/60 s, also on a 120 Hz screen; see Level.SIM_HZ)
+    ball.cellAcc = (ball.cellAcc or 0) + dt * 60
+    local ticks = math.min(2, math.floor(ball.cellAcc))
+    ball.cellAcc = math.min(1, ball.cellAcc - ticks)
+    if ball.props.fiery then for _ = 1, ticks do Props.heat(ball, level) end end
 
     if ball.pendingBlast then
         local b = ball.pendingBlast
@@ -258,7 +263,7 @@ function Props.update(ball, dt, level)
             end
         end
     end
-    if ball.props.acid then Props.dissolve(ball, level) end
+    if ball.props.acid then for _ = 1, ticks do Props.dissolve(ball, level) end end
     if ball.props.digger then Props.drill(ball, level) end
     if ball.props.seeker then Props.seek(ball, level) end
 end

@@ -73,7 +73,8 @@ function Foliage.draw(level, ball)
     for _, g in ipairs(cache.grass) do
         local gx, gy = g.x * CS, g.y * CS
         if gx > x0 - CS and gx < x1 and gy > y0 and gy < y1 + CS
-           and cells[g.y][g.x].type == T.DIRT and cells[g.y - 1][g.x].type == T.EMPTY then
+           and cells[g.y][g.x].type == T.DIRT and cells[g.y - 1][g.x].type == T.EMPTY
+           and not cells[g.y][g.x].burnt then
             for _, b in ipairs(g.blades) do
                 -- the top pixel leans away from a ball close by, and sways now and then
                 local lean = 0

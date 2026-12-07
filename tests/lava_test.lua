@@ -366,4 +366,46 @@ test("cells step at a fixed rate: Level:update(dt, ball, steps) runs that many s
     assertTrue(fall(3) == 8, "three steps: " .. tostring(fall(3)))
 end)
 
+test("a grass fire runs along the grass and leaves bare earth; lava melts rock salt", function()
+    local Fire = require("src.fire")
+    math.randomseed(11)
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+    local a = Arena.new(80, 40)
+    a:fill(1, 30, 78, 35, T.DIRT)
+    for x = 1, 78 do a.level.cells[30][x].hasGrass = true end
+    Fire.burnGrass(a.level, 10, 30)
+    a:run(600)
+    local burnt = 0
+    for x = 1, 78 do if a.level.cells[30][x].burnt then burnt = burnt + 1 end end
+    assertTrue(burnt >= 8, "the fire burnt only " .. burnt .. " cells of grass")
+    assertTrue(not a.level.cells[30][40].hasGrass or burnt < 78, "grass flag")
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+    local b = Arena.new(40, 40)
+    b:fill(1, 30, 38, 35, T.STONE)
+    b:fill(10, 20, 30, 29, T.SALT)
+    b:fill(15, 15, 25, 19, T.LAVA)
+    local salt = b:count(T.SALT)
+    b:run(400)
+    assertTrue(b:count(T.SALT) < salt, "lava didn't melt any salt")
+end)
+
+test("frost: in the ice caves a still pond freezes over from its banks (not round the ball)", function()
+    local Frost = require("src.frost")
+    math.randomseed(2)
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 35, T.STONE)
+    a:fill(1, 20, 9, 29, T.STONE)
+    a:fill(50, 20, 58, 29, T.STONE)
+    a:fill(10, 24, 49, 29, T.WATER)
+    a:run(120)
+    local water = a:count(T.WATER)
+    for _ = 1, 400 do Frost.update(a.level, 0.25, nil); a.level.frameCount = a.level.frameCount + 50 end
+    assertTrue(a:count(T.ICE) == 0, "froze outside the ice caves")
+    a.level.theme = "ice"
+    for _ = 1, 400 do Frost.update(a.level, 0.25, nil); a.level.frameCount = a.level.frameCount + 50 end
+    local ice = a:count(T.ICE)
+    assertTrue(ice >= 30, "the pond froze only " .. ice .. " cells")
+    assertTrue(a:count(T.WATER) == water - ice, "more than the surface froze")
+end)
+
 return tests

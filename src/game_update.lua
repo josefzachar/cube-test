@@ -268,6 +268,7 @@ function GameUpdate.update(Game, dt)
     require("src.gas").updateVents(Game.level, dt)
     require("src.creatures").update(Game, dt)
     require("src.ambient").update(dt, Game.level)
+    require("src.frost").update(Game.level, dt, Game.ball)
 
     -- Chest "new ball" banner
     Chest.updatePopup(dt)
