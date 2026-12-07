@@ -287,9 +287,10 @@ Cíl je **portál**.
 Všechny tři jsou jen řádky tabulky a vzhled (`src/balls/material_ball.lua`). Chování plyne
 z pravidel ve `src/balls/status.lua`:
 
-- **Pemza** (0,8, `heatProof`, `crumbles = 600`): plave na vodě i na lávě a láva ji
-  nespálí. Tvrdý náraz (rychlost podél normály > 600) z ní ulomí kousek: zmenší se o 12 %.
-  Pod 45 % velikosti zmizí („CRUMBLED!“, ikonka drti).
+- **Pemza** (0,8, tření 0,8, odraz 0,15, `heatProof`): jen čísla. Lehká, takže plave na vodě
+  i na lávě, nedělá krátery, nerozbije led a výbuch ji odfoukne. Drsná, takže se po dopadu
+  skoro nekutálí. Láva ji nespálí. Drolení (`crumbles`) je pravidlo, které zatím žádný
+  materiál nepoužívá.
 - **Led** (0,9, tření 0,02, `melts`): klouže. Teplo ho taví: zmenšuje se (oheň
   0,18 a láva 0,7 velikosti za s) a odkapává z něj voda, nad lávou pára. V lávě
   neshoří, roztaje („MELTED!“, ikonka kapky).

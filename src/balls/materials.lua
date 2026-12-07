@@ -34,10 +34,12 @@ Materials.BY_BODY = {
     bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, heatProof = true, magnetic = true },
     growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5 },
     wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, flammable = 6 },
-    -- pumice: volcanic stone full of air - floats on water and on lava, lava
-    -- doesn't burn it; a hard hit crumbles a bit off it (smaller), to nothing
-    pumice   = { id = "pumice", name = "Pumice", density = 0.8,  bounce = 0.15, friction = 0.8, heatProof = true,
-                 crumbles = 600 },
+    -- pumice: volcanic stone full of air - light (floats on water and on
+    -- lava, digs no craters, breaks no ice, a blast blows it away), rough
+    -- (hardly rolls), lava doesn't burn it. Nothing more: its drawbacks come
+    -- from the numbers. (A row may have crumbles = speed: a hard hit knocks a
+    -- bit off - the rule is in src/balls/status.lua, no material uses it now.)
+    pumice   = { id = "pumice", name = "Pumice", density = 0.8,  bounce = 0.15, friction = 0.8, heatProof = true },
     -- ice: slides on everything; heat melts it (smaller, dripping water) -
     -- in lava it melts fast instead of burning
     ice_block = { id = "ice",   name = "Ice",    density = 0.9,  bounce = 0.15, friction = 0.02, melts = true },

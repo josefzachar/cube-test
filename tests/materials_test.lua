@@ -426,7 +426,7 @@ local function lossCounter()
     return why, off
 end
 
-test("pumice: floats on water and on lava (lava doesn't burn it); hard hits crumble it smaller, then away", function()
+test("pumice: floats on water and on lava (lava doesn't burn it), hardly rolls, hard hits do nothing to it", function()
     for _, liquid in ipairs({ T.WATER, T.LAVA }) do
         local a = Arena.new(30, 50)
         a:fill(1, 15, 28, 46, liquid); a:fill(1, 47, 28, 48, T.STONE)
@@ -439,16 +439,11 @@ test("pumice: floats on water and on lava (lava doesn't burn it); hard hits crum
     local a = Arena.new(80, 40)
     a:fill(1, 36, 78, 38, T.STONE)
     local ball = newBall(a, 20, 10, { body = "pumice", props = {} })
-    ball.isLaunched = true
-    ball.body:setLinearVelocity(0, 900)
-    a:run(20)
-    assertTrue((ball.matScale or 1) < 1, "a hard hit didn't crumble it")
-    for _ = 1, 8 do
-        if #why > 0 then break end
+    for _ = 1, 5 do
         ball.body:setPosition(200, 100); ball.body:setLinearVelocity(0, 900); ball.isLaunched = true
         a:run(20)
     end
-    assertTrue(why[1] == "CRUMBLED!", "it never crumbled away: " .. tostring(why[1]))
+    assertTrue(#why == 0 and (ball.matScale or 1) == 1, "a hard hit did something to pumice")
 end)
 
 test("ice ball: slides far, melts smaller next to fire (dripping), melts away in lava - doesn't burn", function()
