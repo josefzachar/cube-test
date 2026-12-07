@@ -755,4 +755,18 @@ test("a fallen piece split in two: the pieces keep its pixels where they were, i
     end
 end)
 
+test("the explosive ball stays explosive after its blast (it turned into the standard ball, even with none in the slots)", function()
+    local Props = require("src.balls.props")
+    local a = Arena.new(60, 60)
+    a:fill(1, 50, 58, 58, T.STONE)
+    local ball = a:addBall(30, 10, Balls.TYPES.EXPLODING)
+    ball.isLaunched = true
+    ball.body:setLinearVelocity(0, 500)
+    a:run(40)
+    assertTrue(ball.exploded, "no blast")
+    assertTrue(Props.has(ball, "explosive") and not ball.shouldSwitchToStandard, "not explosive any more")
+    ball:shoot({ x = 0, y = -1 }, 100)
+    assertTrue(not ball.exploded, "the next shot doesn't arm it again")
+end)
+
 return tests

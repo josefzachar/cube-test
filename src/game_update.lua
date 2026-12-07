@@ -117,15 +117,6 @@ function GameUpdate.update(Game, dt)
             Game.ball:crushCells(Game.level)
         end
 
-        -- Check if the exploding ball should switch to standard ball
-        if Game.ball.shouldSwitchToStandard then
-            Game.currentBallType = Balls.TYPES.STANDARD
-            local newBall = Balls.changeBallType(Game.ball, Game.world, Game.currentBallType)
-            if Game.ball and Game.ball.body then Game.ball.body:destroy() end -- Destroy old ball's body
-            Game.ball = newBall
-            if Game.ball and Game.ball.body then Game.ball.body:setUserData(Game.ball) end -- Set the ball as the user data for the ball body
-            print("Switched to Standard Ball after explosion")
-        end
 
         Perf.add("update.ball.move", t)
         local t2 = Perf.now()

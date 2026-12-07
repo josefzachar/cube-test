@@ -161,9 +161,6 @@ function ExplodingBall:explode(level, sandToConvert)
         end
     end
     
-    -- Switch to standard ball after explosion
-    -- We'll return a special value to indicate that the ball should be switched
-
     -- Chain reaction: trigger any barrels caught within the blast radius
     if level.barrels then
         local blastWorldRadius = explosionRadius * CellTypes.SIZE
@@ -178,7 +175,9 @@ function ExplodingBall:explode(level, sandToConvert)
         end
     end
 
-    return "switch_to_standard"
+    -- (the ball stays what it is - it used to turn into the standard ball,
+    -- even with no standard ball in the slots; the next shot arms it again)
+    return true
 end
 
 return ExplodingBall

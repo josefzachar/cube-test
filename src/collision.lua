@@ -254,14 +254,7 @@ function Collision.beginContact(a, b, coll, level, ball)
         if ballObject and Props.has(ballObject, "explosive") and speed > 100
            and otherData ~= "water" and otherData ~= "win_hole" then
             -- Exploding ball explodes on high-speed impact
-            local result = ballObject:explode(level, Collision.sandToConvert)
-            
-            -- Check if we should switch to standard ball
-            if result == "switch_to_standard" then
-                -- We'll set a flag on the ball object to indicate it should be switched
-                -- The actual switching will happen in the main update loop
-                ballObject.shouldSwitchToStandard = true
-            end
+            ballObject:explode(level, Collision.sandToConvert)
         end
         
         if createCrater then

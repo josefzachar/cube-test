@@ -164,19 +164,7 @@ function GameInput.handleKeyPressed(Game, key)
         -- Trigger explosion
         if Game.ball and Game.ball.explode then
             local result = Game.ball:explode(Game.level, Collision.sandToConvert)
-            if result then
-                print("Exploded!")
-
-                -- Check if we should switch to standard ball
-                if result == "switch_to_standard" then
-                    Game.currentBallType = Balls.TYPES.STANDARD
-                    local newBall = Balls.changeBallType(Game.ball, Game.world, Game.currentBallType)
-                    if Game.ball and Game.ball.body then Game.ball.body:destroy() end
-                    Game.ball = newBall
-                    if Game.ball and Game.ball.body then Game.ball.body:setUserData(Game.ball) end
-                    print("Switched to Standard Ball after explosion")
-                end
-            end
+            if result then print("Exploded!") end
         end
     elseif Game.input:handleKeyPressed(key, Game.ball) then
         -- Reset was performed
