@@ -35,6 +35,7 @@ váhy podle biomu: `Themes.ROOMS`.
 
 | místnost | od levelu | otázka |
 |---|---|---|
+| **rising chamber** (stoupající komora) | 4 | hluboká jáma mezi dvěma vysokými římsami, uprostřed ze stropu visí skála, cesta vede pod ní a nahoru po policích na druhé straně. Na dně voda (v ohnivých jeskyních a sklárně láva), která **stoupne s každou ranou** (`src/tide.lua`, voda o 2 řádky, láva o 1), čárkovaná ryska ukazuje, kde bude po příští ráně. Průchod pod skálou zaplaví po 3–8 ranách. Plovoucí míček se nechá vynést, těžký podplave. Hladina se zastaví pod římsami. |
 | **flooded gallery** (zaplavená štola) | 5 | dlouhá štola zalitá vodou, nad hladinou jen 3–4 řádky vzduchu (žádný lob), ze stropu do vody 2–3 kamenné závěsy, pod každým 3 řádky vody. Míček, který klesá (basic pomalu, kov dobře), se pod závěsem podnoří; plovoucí (dřevo, pemza) se o závěs zastaví, pokud ho nerozbije výbuch. Na dně mezi závěsy zlato. |
 
 ## Úpravy stávajících

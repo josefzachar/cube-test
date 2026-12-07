@@ -308,6 +308,7 @@ function Course.generate(p)
     Rooms.setHeight((p.height or 120) / 2.5)
     Rooms.setOpenness(p.openness)
     Rooms.setWidthScale(p.roomWidth)
+    Rooms.setTheme(p.theme)
 
     local gateBalls, givenBalls = {}, {}
     local units = buildUnits(rng, p, gateBalls, givenBalls)
@@ -479,6 +480,10 @@ function Course.generate(p)
         end
         for _, c in ipairs(room.chests) do
             result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball, content = c.content }
+        end
+        for _, t in ipairs(room.tides or {}) do -- (a rising chamber's tide, src/tide.lua)
+            result.tides = result.tides or {}
+            result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
         end
         for _, v in ipairs(room.vents or {}) do -- (a steam chimney's vent, src/gas.lua)
             result.vents = result.vents or {}

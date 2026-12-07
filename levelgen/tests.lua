@@ -547,6 +547,16 @@ local function roomArena(room)
     return a
 end
 local function cellXY(room, i) return (i - 1) % room.w, math.floor((i - 1) / room.w) end
+-- A clean start for a run of fire and steam (src/fire.lua keeps its cells
+-- in module tables: what an earlier test left there changed the order the
+-- next one burned in - a random result)
+local function freshFire(seed)
+    local Fire = require("src.fire")
+    for _, k in ipairs({ "fireCells", "smokeCells", "steamCells" }) do
+        if type(Fire[k]) == "table" then for key in pairs(Fire[k]) do Fire[k][key] = nil end end
+    end
+    math.randomseed(seed)
+end
 
 test("rooms: the ice bridge - break the neck, the slab drops into the pit and lies there as a bridge", function()
     local CS = require("src.cell_types").SIZE
@@ -770,6 +780,7 @@ test("rooms: the gas dome - the gas stays up; the barrel lights it, a pop sets o
     for seed = 1, 12 do
         Rooms.setHeight(seed % 2 == 0 and 40 or 55)
         Rooms.setOpenness((seed % 3) / 2)
+        freshFire(seed)
         local room = Rooms.gasDome(love.math.newRandomGenerator(seed))
         if seed > 6 then Rooms.mirror(room) end
         local where = "seed " .. seed
@@ -918,6 +929,7 @@ test("rooms: the steam chimney - its vent blows in bursts; a wooden ball rides t
         tops[#tops + 1] = room.exit.y
         for k = 2, #tops do assertTrue(tops[k - 1] - tops[k] <= 9, where .. ": a step of " .. (tops[k - 1] - tops[k]) .. " rows") end
         local function ride(ballType)
+            freshFire(seed)
             local a = roomArena(room)
             a.level.vents = Gas.loadVents(room.vents)
             local ball = a:addBall(math.floor((ch.flue.x0 + ch.flue.x1) / 2), ch.floor - 2, ballType)
@@ -1030,6 +1042,45 @@ test("course: the first three levels of a run run left to right and down; later 
         end
     end
     assertTrue(later.left and later.up, "later levels: right to left " .. tostring(later.left) .. ", up " .. tostring(later.up))
+end)
+
+test("rooms: the rising chamber - the liquid rises with every shot up to under the ledges, the passage under the curtain floods", function()
+    local Tide = require("src.tide")
+    for _, theme in ipairs({ "bog", "volcanic" }) do
+        for seed = 1, 4 do
+            Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+            Rooms.setOpenness(0.7)
+            Rooms.setTheme(theme)
+            local room = Rooms.risingChamber(love.math.newRandomGenerator(seed))
+            if seed > 2 then Rooms.mirror(room) end
+            local where = theme .. " seed " .. seed
+            local c, t = room.chamber, room.tides[1]
+            assertTrue(t.kind == (theme == "volcanic" and "lava" or "water"), where .. ": kind " .. t.kind)
+            local a = roomArena(room)
+            a.level.tides = Tide.load(room.tides)
+            local liquid = theme == "volcanic" and T.LAVA or T.WATER
+            local function under() -- the passage under the curtain: liquid in its top row?
+                return a.level:getCellType(math.floor((c.curtain.x0 + c.curtain.x1) / 2), c.pit - 6) == liquid
+            end
+            a:run(30)
+            assertTrue(not under(), where .. ": flooded from the start")
+            local shots = 0
+            while not under() and shots < 20 do
+                Tide.rise(a.level, 1); shots = shots + 1
+                a:run(20)
+            end
+            assertTrue(shots >= 3 and shots <= 8, where .. ": the passage floods after " .. shots .. " shots")
+            for _ = 1, 60 do Tide.rise(a.level, 1); a:run(2) end
+            assertTrue(a.level.tides[1].top == t.max, where .. ": stopped at row " .. a.level.tides[1].top .. ", not " .. t.max)
+            -- it never spills onto the ledges
+            for x = 0, room.w - 1 do
+                if x < c.a - 1 or x > c.b + 1 then
+                    assertTrue(a.level:getCellType(x, c.ledge - 1) ~= liquid, where .. ": spilled onto a ledge at " .. x)
+                end
+            end
+        end
+    end
+    Rooms.setTheme(nil); Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
 return tests

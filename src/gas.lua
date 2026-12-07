@@ -93,7 +93,7 @@ function Gas.updateVents(level, dt)
                 local Fire = require("src.fire")
                 local half = math.floor(Gas.STEAM_WIDTH / 2)
                 for dx = -half + 1, half do
-                    for dy = 1, 2 do -- (two rows a frame: a dense column; only into empty cells)
+                    for dy = 1, 3 do -- (three rows a frame: a dense column; only into empty cells)
                         if empty(level, v.x + dx, v.y - dy) then Fire.createSteam(level, v.x + dx, v.y - dy) end
                     end
                 end

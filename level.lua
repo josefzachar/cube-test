@@ -625,6 +625,7 @@ function Level:draw(debug, noCull)
     if self.flags then require("src.golfcourse").drawFlags(self.flags) end
     require("src.golfcourse").drawSprinklers(self)
     require("src.gas").drawVents(self)
+    require("src.tide").draw(self)
     for _, cart in ipairs(self.carts or {}) do cart:draw() end
 
     -- Draw boulders
@@ -837,6 +838,7 @@ function Level:clearAllCells()
     -- Clear carts
     for _, cart in ipairs(self.carts or {}) do cart:destroy() end
     self.carts, self.flags, self.sprinklers, self.pipes, self.vents = {}, nil, nil, nil, nil
+    self.tides, self.tideShots = nil, nil
     self.bats, self.beetles = nil, nil
 
     -- Clear barrels

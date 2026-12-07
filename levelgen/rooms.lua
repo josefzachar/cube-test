@@ -1322,6 +1322,51 @@ function Rooms.floodedGallery(rng)
     return room
 end
 
+-- A rising chamber (late levels): a deep pit between two high ledges, a
+-- curtain of rock hanging from the roof into it, and the way on is under
+-- the curtain and up the far side. Water (lava in the fire caves and the
+-- glassworks) stands in the bottom and rises with every shot the player
+-- takes (src/tide.lua) - a dashed mark shows where it will be after the
+-- next one. Go under the curtain before the passage floods; a floating
+-- ball (wood on water, pumice on lava) can let it lift it, a heavy one dive.
+Rooms.theme = nil -- (the level's biome: levelgen/course.lua sets it)
+function Rooms.setTheme(t) Rooms.theme = t end
+function Rooms.risingChamber(rng)
+    local h = math.floor(Rooms.H * 1.4)
+    local room = tallRoom("rising chamber", rng:random(40, 48), h)
+    local w = room.w
+    local e = rng:random(r(15), r(19))         -- both ledges' floor
+    room.entry, room.exit = { y = e }, { y = e }
+    local P = h - 6                             -- the pit's floor
+    local a, b = 9, w - 10                      -- the pit, between the ledges
+    carveProfile(room, function(cx) return (cx < a or cx > b) and e or P end, function() return 3 end)
+    -- the curtain: rock from the roof down to 6 rows over the pit's floor
+    local cw = rng:random(4, 6)
+    local c0 = math.floor((a + b - cw) / 2) + rng:random(-2, 2)
+    fillRect(room, c0, 4, c0 + cw - 1, P - 7, T.STONE, true)
+    -- shelves up the far side (the near side is a drop), at most 8 rows apart
+    local steps = math.ceil((P - e) / 8)
+    local right = true
+    for k = 1, steps - 1 do
+        local y = math.floor(P - k * (P - e) / steps + 0.5)
+        local sw = rng:random(4, 5)
+        local x0 = right and (b - sw + 1) or (c0 + cw)
+        fillRect(room, x0, y, x0 + sw - 1, y + 1, T.STONE, true)
+        right = not right
+    end
+    -- the liquid in the bottom, a row of it to start with
+    local lava = Rooms.theme == "volcanic" or Rooms.theme == "glass"
+    local liquid = lava and T.LAVA or T.WATER
+    for x = a, b do room.grid:set(x, P - 1, liquid) end
+    -- (rock it can't eat round the pit, and no decor in it)
+    for y = 4, P do
+        for x = a - 1, b + 1 do room.keep[y * w + x + 1] = true end
+    end
+    room.tides = { { x0 = a, x1 = b, top = P - 1, max = e + 2, rate = lava and 1 or 2, kind = lava and "lava" or "water" } }
+    room.chamber = { pit = P, ledge = e, curtain = { x0 = c0, x1 = c0 + cw - 1 }, a = a, b = b }
+    return room
+end
+
 ---------------------------------------------------------------------------
 -- Turns: a shaft that takes the course down to the next row
 ---------------------------------------------------------------------------
@@ -1560,6 +1605,12 @@ function Rooms.mirror(room)
         d.x0, d.x1 = w - 1 - d.x1, w - 1 - d.x0
         d.pocket.x0, d.pocket.x1 = w - 1 - d.pocket.x1, w - 1 - d.pocket.x0
     end
+    for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
+    if room.chamber then
+        local c = room.chamber
+        c.a, c.b = w - 1 - c.b, w - 1 - c.a
+        c.curtain.x0, c.curtain.x1 = w - 1 - c.curtain.x1, w - 1 - c.curtain.x0
+    end
     if room.gallery then
         local gl = room.gallery
         gl.a, gl.b = w - 1 - gl.b, w - 1 - gl.a
@@ -1631,6 +1682,7 @@ Rooms.PLAIN = {
     { name = "steam chimney", build = Rooms.steamChimney, weight = 1.2, only = { volcanic = true, glass = true, bog = true } },
     -- (minStage = from this level of a run on: a hard room)
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
+    { name = "rising chamber", build = Rooms.risingChamber, weight = 1.5, minStage = 4 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
