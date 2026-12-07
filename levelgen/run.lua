@@ -88,7 +88,7 @@ function Run.new(seed, opts)
     self.coins = opts.coins or 0
     self.slots = {}
     for i, spec in ipairs(opts.slots or {}) do
-        if i <= Loadout.SLOTS then self.slots[i] = Loadout.copy(spec) end
+        if i <= (opts.maxSlots or Loadout.SLOTS) then self.slots[i] = Loadout.copy(spec) end
     end
     for _, b in ipairs(opts.balls or {}) do
         local spec = Loadout.fromName(b)
@@ -256,6 +256,8 @@ end
 
 -- Level data (game format) for the current hole
 function Run:buildHole()
+    -- the materials lab: one hand-built level, a ball for every reaction
+    if self.mode == "lab" then return require("levelgen.showcase").build() end
     local p = Run.holeParams(self.seed, self.hole, self.mode)
     p.avoidRooms = self.lastRooms -- (the last hole's rooms come up less)
     p.theme = self:themeFor(self.hole) -- (the biome chosen for this stretch)
@@ -350,6 +352,7 @@ end
 
 -- Finished the hole: coins (more under par); then offers (or the end)
 function Run:holeWon(shots, score)
+    if self.mode == "lab" then self:startHole(); return end -- (the lab just starts again)
     local coins = score and score.coins or 10
     if self.surprise == "golden" then coins = coins * 2 end
     self.coins = self.coins + coins
@@ -738,6 +741,16 @@ function Run:update()
 end
 
 require("levelgen.run_ui")(Run) -- the screens: drawing, animations, input
+
+-- The materials lab (menu "Materials", `love . --materials`): one long level
+-- with every material and a ball for each reaction (levelgen/showcase.lua)
+function Run.startLab()
+    local Showcase = require("levelgen.showcase")
+    local slots = {}
+    for _, s in ipairs(Showcase.SLOTS) do slots[#slots + 1] = Loadout.parse(s) end
+    Run.start(1, { mode = "lab", holes = 1, slots = slots, maxSlots = #slots })
+    require("src.discoveries").toast("MATERIALS LAB")
+end
 
 -- Start a run inside the game (main.lua `--run`). Wraps the love callbacks so
 -- the run's screens are drawn on top and take the input while shown.

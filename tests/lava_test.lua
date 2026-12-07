@@ -485,4 +485,25 @@ test("collapse: glass, ice and snow that lose their hold fall (a piece = a body,
     assertTrue(c:count(T.SNOW) < 22 and low > 0, "the snow didn't fall: " .. c:count(T.SNOW) .. " low " .. low)
 end)
 
+test("the materials lab: every material, a ball for each reaction, the barrels stand on the ground", function()
+    local d = require("levelgen.showcase").build()
+    local seen = {}
+    for _, row in pairs(d.cells) do for _, t in pairs(row) do seen[t] = true end end
+    for _, t in ipairs({ T.STONE, T.DIRT, T.SAND, T.WATER, T.LAVA, T.GLASS, T.ICE, T.SNOW, T.TURF, T.MUD, T.GAS,
+                         T.SALT, T.PIPE, T.GOLD, T.WIN_HOLE }) do
+        assertTrue(seen[t], "no cells of type " .. t)
+    end
+    assertTrue(#d.slots == 8 and #d.barrels >= 6 and #d.vents == 2 and #d.pipes == 1, "slots / barrels / vents / pipes")
+    local Loadout = require("src.loadout")
+    for _, str in ipairs(d.slots) do assertTrue(Loadout.parse(str), "bad slot " .. str) end
+    for _, b in ipairs(d.barrels) do
+        local gx, gy = math.floor(b.x / 10), math.floor((b.y + 14) / 10)
+        local row = d.cells[tostring(gy)]
+        assertTrue(row and row[tostring(gx)], "a barrel floats at " .. gx .. "," .. gy)
+    end
+    local game = { session = { slots = {} } }
+    for i, str in ipairs(d.slots) do game.session.slots[i] = Loadout.parse(str) end
+    assertTrue(#Loadout.gameBalls(game) == 8, "the ball bar doesn't show all 8 balls")
+end)
+
 return tests

@@ -17,7 +17,7 @@ Frost.BALL_CLEAR = 3       -- cells around the ball that don't freeze
 local BANK = { [T.ICE] = true, [T.STONE] = true, [T.DIRT] = true, [T.SALT] = true, [T.GLASS] = true }
 
 function Frost.update(level, dt, ball)
-    if not level or level.theme ~= "ice" then return end
+    if not level or (level.theme ~= "ice" and not level.frost) then return end
     level.frostTimer = (level.frostTimer or 0) + dt
     if level.frostTimer < Frost.TICK then return end
     level.frostTimer = 0

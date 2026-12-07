@@ -152,7 +152,7 @@ function Loadout.gameBalls(Game)
     local s = Game.session
     if not (s and s.slots) then return nil end
     local list = {}
-    for i = 1, Loadout.SLOTS do if s.slots[i] then list[#list + 1] = { spec = s.slots[i], index = i } end end
+    for i = 1, math.max(Loadout.SLOTS, #s.slots) do if s.slots[i] then list[#list + 1] = { spec = s.slots[i], index = i } end end
     if s.chestBall then list[#list + 1] = { spec = s.chestBall, index = "chest" } end
     return list
 end

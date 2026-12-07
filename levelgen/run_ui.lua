@@ -137,7 +137,17 @@ local function coinBadge() local m = menuRect(); return { x = m.x - 192, y = m.y
 local function slotBarRects(n)
     local sh = vh()
     local rects = {}
-    for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
+    if n <= 3 then
+        for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
+        return rects
+    end
+    -- many balls (the materials lab): two rows
+    local per = math.ceil(n / 2)
+    local w = math.min(240, math.floor((vw() - 32) / per) - 8)
+    for i = 1, n do
+        local row, col = math.floor((i - 1) / per), (i - 1) % per
+        rects[i] = { x = 16 + col * (w + 8), y = sh - 136 + row * 64, w = w, h = 56 }
+    end
     return rects
 end
 

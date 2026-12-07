@@ -20,7 +20,7 @@ local fpsCounter = {
 
 function love.load(args)
     -- Performance benchmark mode: `love . --bench`
-    local playLevelPath, runSeed
+    local playLevelPath, runSeed, materials
     for i, a in ipairs(args or {}) do
         if a == "--bench" then
             require("src.benchmark").run(args)
@@ -32,6 +32,8 @@ function love.load(args)
             -- Level generator tool (levelgen/)
             require("levelgen").run(args)
             return
+        elseif a == "--materials" then
+            materials = true
         elseif a == "--play-level" then
             playLevelPath = args[i + 1]
         elseif a == "--run" then
@@ -74,6 +76,7 @@ function love.load(args)
         local Run = require("levelgen.run")
         Run.start(runSeed, Run.optsFromArgs(args))
     end
+    if materials then require("levelgen.run").startLab() end
 end
 
 function love.update(dt)
@@ -179,6 +182,8 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
                 require("levelgen.run").start(os.time(), { mode = "story" })
             elseif result.action == "devrun" then
                 require("levelgen.run").start(os.time(), { mode = "dev" })
+            elseif result.action == "materials" then
+                require("levelgen.run").startLab()
             elseif result.action == "sandbox" then
                 Game.currentMode = Game.MODES.SANDBOX
                 Game.init(Game.MODES.SANDBOX)

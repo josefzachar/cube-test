@@ -237,6 +237,7 @@ function GameInit.init(Game, mode, levelNumber)
             -- Coins to pick up
             Game.level.coins = require("src.coins").load(levelData.coins)
             Game.level.theme = levelData.theme -- (the cave wall's colour, src/backdrop.lua)
+            Game.level.frost = levelData.frost -- (still water freezes over, src/frost.lua)
             Game.level.dark = levelData.surprise == "dark" -- (src/darkness.lua)
             Game.level.depth = levelData.depth -- (how deep the run is: what shows behind, src/backdrop.lua)
             Game.level.scene = levelData.scene
