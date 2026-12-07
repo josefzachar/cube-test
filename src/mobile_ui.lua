@@ -32,7 +32,6 @@ function MobileUI.init()
     MobileUI.longPressThreshold = 0.5 -- seconds
     MobileUI.isLongPressing = false
     
-    -- Triple tap detection for reset
     
     print("Mobile UI initialized")
 end
