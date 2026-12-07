@@ -494,7 +494,8 @@ function Run:makeOffers()
     local matFav = Run.MATERIAL_FAVOURS[theme or ""] or {}
     local Unlocks = require("src.unlocks")
     for _, b in ipairs(Loadout.BODIES) do
-        if not haveBody[b] and Unlocks.isUnlocked(b) then -- (materials unlocked between runs)
+        if not haveBody[b] and Unlocks.isUnlocked(b) -- (materials unlocked between runs)
+           and not require("src.balls.materials").forBody(b).lab then -- (lab-only bodies: never on a card)
             local w = (require("src.balls.materials").forBody(b).rarity or 1) * ((matFav[b] or favours[b]) and 3 or 1)
             pool[#pool + 1] = { kind = "body", id = b, w = w }
             total = total + w

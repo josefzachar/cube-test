@@ -505,6 +505,7 @@ test("materials in the run: new balls among the cards (glass, ice rarer; the bio
     local Unlocks = require("src.unlocks")
     local Progress = require("src.progress")
     for _, t in ipairs(Unlocks.TASKS) do Progress.materials()[t.body] = true end -- (all unlocked here)
+    Progress.materials().growing, Progress.materials().bullet = true, true -- (unlocked earlier: still never offered)
     local seen, n = {}, 0
     local function count(theme)
         local c = {}
@@ -520,7 +521,9 @@ test("materials in the run: new balls among the cards (glass, ice rarer; the bio
     end
     local plain, fire = count("classic"), count("volcanic")
     for _, b in ipairs(Loadout.BODIES) do
-        if b ~= "standard" then assertTrue(seen[b], "never offered: " .. b) end
+        local lab = Materials.forBody(b).lab
+        if b ~= "standard" and not lab then assertTrue(seen[b], "never offered: " .. b) end
+        if lab then assertTrue(not seen[b], "a lab-only ball offered: " .. b) end
     end
     assertTrue((plain.glass or 0) < (plain.wood or 0) and (plain.ice_block or 0) < (plain.heavy or 0), "glass / ice not rarer")
     assertTrue((fire.pumice or 0) > (plain.pumice or 0) * 2, "the fire caves don't bring pumice: " .. (fire.pumice or 0) .. " vs " .. (plain.pumice or 0))

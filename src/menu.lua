@@ -208,13 +208,15 @@ function Menu.drawBalls()
     local prev = love.graphics.getFont()
     local cols = math.max(1, math.min(3, math.floor((w - 40) / 260)))
     local cw = math.min(320, (w - 40) / cols)
-    local rows = math.ceil(#Loadout.BODIES / cols)
+    local bodies = {} -- (lab-only bodies aren't collected)
+    for _, b in ipairs(Loadout.BODIES) do if not Materials.forBody(b).lab then bodies[#bodies + 1] = b end end
+    local rows = math.ceil(#bodies / cols)
     local ch = math.min(84, (h - 70) / rows)
     local x0, y0 = (w - cols * cw) / 2, math.max(40, (h - rows * ch) / 2 + 10)
     love.graphics.setFont(Menu.ballsFonts[1])
     love.graphics.setColor(1, 0.85, 0.2, 1)
     love.graphics.printf("BALLS", 0, y0 - 26, w, "center")
-    for i, b in ipairs(Loadout.BODIES) do
+    for i, b in ipairs(bodies) do
         local cx = x0 + ((i - 1) % cols) * cw
         local cy = y0 + math.floor((i - 1) / cols) * ch
         local open = Unlocks.isUnlocked(b)

@@ -20,9 +20,9 @@ Unlocks.TASKS = {
     { body = "sticky",    event = "burning_ball_lit",  text = "set something alight with a burning ball" },
     { body = "ice_block", event = "won_below_zero",    text = "reach a portal in the ice caves" },
     { body = "glass",     event = "heavy_broke_glass", text = "break glass with the metal ball" },
-    { body = "bullet",    event = "run_complete",      text = "finish a whole run" },
-    { body = "growing",   event = "hole_in_one",       text = "reach a portal in one shot" },
 }
+-- (the bullet and the growing ball are lab-only now - Materials.BY_BODY's
+-- `lab`: no tasks; who unlocked them keeps them, they just aren't offered)
 
 function Unlocks.isUnlocked(body)
     return Unlocks.START[body] == true or Progress.materials()[body] == true
