@@ -106,6 +106,34 @@ Suite.SCENARIOS = {
       setup = lab, act = labChaos },
 }
 
+-- The watery rooms of the later levels: a rising chamber (the tide rises a
+-- row a shot), a steam chimney, a flooded gallery, a lake - the bot plays
+-- through them (each shot raises the tide)
+local function roomsLevel(plan, theme)
+    return function()
+        local Run = require("levelgen.run")
+        local orig = Run.holeParams
+        Run.holeParams = function(...)
+            local p = orig(...)
+            p.roomPlan, p.theme, p.stage, p.surprise = plan, theme, 6, nil
+            return p
+        end
+        Run.start(5, { mode = "dev", hole = 3 })
+        Run.holeParams = orig
+    end
+end
+table.insert(Suite.SCENARIOS, { name = "rooms-water", frames = 1200, run = true,
+    about = "a level of a rising chamber, a steam chimney, a flooded gallery, a lake (volcanic): the bot shoots, the tide rises",
+    setup = roomsLevel("rising chamber,steam chimney,flooded gallery,lake", "volcanic"),
+    act = function(frame, state) botShoot(state, frame) end })
+table.insert(Suite.SCENARIOS, { name = "rooms-tide", frames = 900, run = true,
+    about = "two rising chambers (water) and a pond: the tide raised 8 rows at once at frame 60, then the bot",
+    setup = roomsLevel("rising chamber,pond,rising chamber", "classic"),
+    act = function(frame, state)
+        if frame == 60 then require("src.tide").rise(Game().level, 8); Perf.note("tide +8") end
+        botShoot(state, frame)
+    end })
+
 -- Game tests: the bot plays holes of a story run
 for _, seed in ipairs({ 1, 2 }) do
     for hole = 1, 6 do
