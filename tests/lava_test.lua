@@ -594,4 +594,62 @@ test("collapse: a big glass pillar cut at its foot falls (not taken to hold beca
     assertTrue(a.level:getCellType(25, 30) == T.EMPTY, "glass still hanging")
 end)
 
+test("sand: a ball falling with a falling column of sand falls freely (no slow motion)", function()
+    local a = Arena.new(60, 200)
+    a:fill(25, 10, 35, 40, T.SAND)
+    for y = 18, 21 do for x = 29, 31 do a.level:setCellType(x, y, T.EMPTY) end end
+    a:fill(25, 41, 35, 41, T.STONE)
+    a:addBall(30, 20)
+    a:run(40)
+    for x = 25, 35 do a.level:setCellType(x, 41, T.EMPTY) end
+    a.level:wakeAll()
+    local y0 = a.ball.body:getY()
+    a:run(90) -- 1.5 s: a free fall is ~700 px
+    local fell = a.ball.body:getY() - y0
+    assertTrue(fell > 550, "fell only " .. math.floor(fell) .. " px in 1.5 s")
+end)
+
+test("sand: rolling over a bunker digs no craters, the sand brakes the ball", function()
+    local function roll(material)
+        local a = Arena.new(120, 60)
+        a:fill(1, 40, 118, 57, T.STONE)
+        a:fill(1, 38, 118, 39, material)
+        local ball = a:addBall(20, 36)
+        a:run(40)
+        local sand = a:count(T.SAND)
+        local x0 = ball.body:getX()
+        ball.body:setLinearVelocity(250, 0); ball.isLaunched = true
+        a:run(120)
+        return ball.body:getX() - x0, sand - a:count(T.SAND)
+    end
+    local onSand, dug = roll(T.SAND)
+    local onStone = roll(T.STONE)
+    assertTrue(dug == 0, "rolling dug out " .. dug .. " grains")
+    assertTrue(onSand > 20 and onSand < onStone * 0.6, "rolled " .. math.floor(onSand) .. " px on sand, " .. math.floor(onStone) .. " on stone")
+end)
+
+test("sand: a ball plugged in a bunker gets out: the shot is weaker and blasts the sand out", function()
+    local function shot(material)
+        local a = Arena.new(300, 80)
+        a:fill(1, 60, 298, 77, T.STONE)
+        a:fill(1, 50, 60, 59, material)
+        if material == T.SAND then a:fill(19, 50, 22, 52, T.EMPTY) end -- (the dent it dug landing)
+        local ball = a:addBall(20, material == T.SAND and 51 or 48)
+        a:run(60)
+        local sand = a:count(T.SAND)
+        ball:shoot({ x = 0.7071, y = -0.7071 }, 400)
+        local blasted = sand - a:count(T.SAND)
+        a:run(2)
+        local vx, vy = ball.body:getLinearVelocity()
+        a:run(10)
+        local vx2, vy2 = ball.body:getLinearVelocity()
+        return math.sqrt(vx * vx + vy * vy), math.abs(vx2 - vx), blasted
+    end
+    local vSand, lost, blasted = shot(T.SAND)
+    local vStone = shot(T.STONE)
+    assertTrue(blasted >= 3, "the shot blasted out " .. blasted .. " grains")
+    assertTrue(vSand > vStone * 0.7 and vSand < vStone * 0.9, "out of sand " .. math.floor(vSand) .. " vs " .. math.floor(vStone))
+    assertTrue(lost < 10, "the ball hit the rim of its dent (lost " .. math.floor(lost) .. " px/s)")
+end)
+
 return tests

@@ -21,6 +21,7 @@ Discoveries.LIST = {
     { id = "boulder_split",     title = "SPLIT",            text = "a boulder broke in pieces" },
     { id = "boulder_destroyed", title = "RUBBLE",           text = "a boulder blown to bits" },
     { id = "stone_drilled",     title = "DRILL",            text = "the bullet ball bores through stone" },
+    { id = "bunker_shot",       title = "SPLASH SHOT",      text = "a shot out of sand throws the sand out too (a bit weaker)" },
     { id = "sand_stuck",        title = "STICKY SITUATION", text = "sand sticks to the sticky ball" },
     { id = "lava_cooled",       title = "OBSIDIAN",         text = "water (or frost) turns lava to stone" },
     { id = "lava_burned",       title = "TOO HOT",          text = "lava burns the ball: back to its last spot, +1 shot" },

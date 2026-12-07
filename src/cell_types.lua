@@ -64,8 +64,9 @@ CellTypes.PROPERTIES = {
     -- Sand properties
     [CellTypes.TYPES.SAND] = {
         -- Displacement properties
-        displacementThreshold = 50,     -- Speed threshold for creating craters
-        directHitThreshold = 100,       -- Speed threshold for direct hit conversion
+        displacementThreshold = 120,    -- How hard the ball must hit (into the sand) to dig a crater
+                                        -- (was 50: a drop of half a cell dug the ball down to the rock)
+        directHitThreshold = 120,       -- Speed threshold for direct hit conversion
         
         -- Crater size properties
         craterBaseRadius = 0.5,         -- Base radius for craters

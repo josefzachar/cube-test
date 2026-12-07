@@ -252,7 +252,7 @@ function Ball:update(dt)
     end
     
     -- Apply sand resistance if the ball is in sand
-    if self.inSand and speed > 5 then
+    if self.inSand and speed > 5 and self:touchesRestingSand() and not require("src.bunker").dragOff(self, dt) then
         -- Calculate drag force (proportional to velocity squared)
         local sandDragCoefficient = self:getSandDragCoefficient()
         
@@ -440,6 +440,8 @@ function Ball:shoot(direction, power)
         self.mudShotTime = love.timer.getTime()
         self.mudLie = false
     end
+    -- out of sand: a weaker shot that blasts the sand out with it (src/bunker.lua)
+    powerMultiplier = powerMultiplier * require("src.bunker").shot(self, direction.x, direction.y)
     
     -- Apply both linear impulse and angular impulse for more natural movement
     self.body:applyLinearImpulse(
@@ -523,6 +525,22 @@ function Ball:exitSand(cellX, cellY, body)
     end
     
     self.inSand = stillInSand
+end
+
+-- Is any of the sand the ball touches at rest? Grains that started to fall
+-- (the ball and the sand under it dropping together) don't brake it.
+function Ball:touchesRestingSand()
+    local level = require("src.game").level
+    if not level then return true end
+    local CS = require("src.cell_types").SIZE
+    for body in pairs(self.sandCells) do
+        if type(body) ~= "userdata" or body:isDestroyed() then return true end
+        local x, y = body:getPosition()
+        local row = level.cells[math.floor(y / CS)]
+        local c = row and row[math.floor(x / CS)]
+        if c and not c.fallSpeed then return true end
+    end
+    return false
 end
 
 -- Methods to be overridden by specific ball types

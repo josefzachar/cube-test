@@ -10,6 +10,7 @@ local Collision = {}
 
 -- Tables to track sand cells
 Collision.sandToConvert = {} -- Table to store sand cells that need to be converted to flying sand
+Collision.SAND_PLOUGH_SPEED = 150 -- a ball going into sand faster than this ploughs through it
 Collision.iceToMelt = {}    -- Table to store ICE cells that need to convert to WATER (deferred, outside physics lock)
 
 function Collision.beginContact(a, b, coll, level, ball)
@@ -48,6 +49,20 @@ function Collision.beginContact(a, b, coll, level, ball)
         local ballObject = ballBody:getUserData()
         local inWater = ballObject and ballObject.inWater
 
+        -- Sand: grains falling past the ball (a pouring hopper, a column the
+        -- ball falls with) neither brake it nor get blasted - only sand at rest
+        -- does. And what counts is how hard the ball hits it (the speed along
+        -- the contact normal), not its speed: rolling over a bunker digs no
+        -- craters, a ball dropping in plugs.
+        local fallingSand = false
+        if otherData == "sand" then
+            local sgx, sgy = level:getGridCoordinates(otherFixture:getBody():getPosition())
+            local sc = level.cells[sgy] and level.cells[sgy][sgx]
+            fallingSand = sc and sc.fallSpeed ~= nil
+            local nx, ny = coll:getNormal()
+            if nx ~= 0 or ny ~= 0 then speed = math.abs(vx * nx + vy * ny) end
+        end
+
         -- ghost: through a thin wall, no sound, no crater
         if Props.ghostPasses(ballObject, otherData) then return end
         if Props.ownTrail(ballObject, otherData, otherFixture) then return end
@@ -67,7 +82,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             -- For water entry, use a slightly enhanced speed value to make splash more pronounced
             local splashSpeed = math.max(speed, 100) -- Minimum splash volume threshold
             Sound.playCollisionSound(CellTypes.TYPES.WATER, splashSpeed)
-        elseif not inWater then
+        elseif not inWater and not fallingSand then
             -- Play other sounds only if not in water
             if otherData == "sand" or otherData == "snow" then
                 Sound.playCollisionSound(CellTypes.TYPES.SAND, otherData == "snow" and speed * 0.5 or speed)
@@ -146,6 +161,9 @@ function Collision.beginContact(a, b, coll, level, ball)
                 end
             end
         end
+        -- (the contact is kept - the grain may land - but a falling grain
+        -- makes no sound, no crater and doesn't brake the ball)
+        if fallingSand then return end
         
         -- Get the ball object
         local ballObject = ballBody:getUserData()
@@ -317,6 +335,8 @@ function Collision.beginContact(a, b, coll, level, ball)
                     -- Damping amount is ball-type specific (heavy ball carries more momentum)
                     local dampingFactor = (ballObject and ballObject.getSandCollisionDamping)
                                          and ballObject:getSandCollisionDamping() or 0.35
+                    -- (as hard as it hit: a glancing touch hardly brakes)
+                    dampingFactor = dampingFactor * math.min(1, speed / 200)
                     local vx, vy = ballBody:getLinearVelocity()
                     ballBody:setLinearVelocity(vx * (1 - dampingFactor), vy * (1 - dampingFactor))
                     
@@ -634,11 +654,32 @@ function Collision.preSolve(a, b, coll)
         -- Sand is loose: a ball fast enough to blast it ploughs through instead
         -- of bouncing off it like a wall (the crater in beginContact removes the
         -- cells; the sand damping there slows the ball down until it stops)
+        -- Falling grains don't hold the ball up or stop it: it falls with them
+        -- (a static body teleported down a cell at a time stopped a ball that
+        -- caught up with the grains under it dead)
+        if otherData == "sand" then
+            local level = require("src.game").level
+            if level then
+                local CS = CellTypes.SIZE
+                local x, y = otherFixture:getBody():getPosition()
+                local row = level.cells[math.floor(y / CS)]
+                local c = row and row[math.floor(x / CS)]
+                if c and c.fallSpeed then
+                    coll:setEnabled(false)
+                    return
+                end
+            end
+        end
+
+        -- (how fast it goes into the sand counts, not its speed: a ball rolling
+        -- fast over a bunker sank into it)
         if otherData == "sand" and ballObject and ballObject.ballType ~= Balls.TYPES.STICKY then
             local vx, vy = ballBody:getLinearVelocity()
-            local threshold = CellTypes.PROPERTIES[CellTypes.TYPES.SAND].displacementThreshold
+            local nx, ny = coll:getNormal()
+            local into = (nx ~= 0 or ny ~= 0) and math.abs(vx * nx + vy * ny) or math.sqrt(vx * vx + vy * vy)
+            local threshold = Collision.SAND_PLOUGH_SPEED
             if ballObject.ballType == Balls.TYPES.HEAVY then threshold = threshold * 0.35 end
-            if vx * vx + vy * vy > (threshold * 3) ^ 2 then
+            if into > threshold then
                 coll:setEnabled(false)
                 return
             end
