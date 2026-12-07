@@ -34,6 +34,9 @@ Looks.BY_PROP = {
     seeker       = { mark = "antenna" },
     grip         = { mark = "studs" },
     fiery        = { aura = { rate = 14, color = { 1, 0.8, 0.2 }, vx = { -10, 10 }, vy = { -90, -45 }, life = 0.22, flicker = true } },
+    freezer      = { aura = { rate = 3, color = { 0.8, 0.95, 1 }, vx = { -8, 8 }, vy = { 10, 25 }, life = 0.6, from = "bottom" } },
+    charge       = { mark = "spikes" },
+    anchor       = { mark = "studs" },
     greedy       = { aura = { rate = 3, color = { 1, 0.92, 0.35 }, vx = { -14, 14 }, vy = { -14, 14 }, life = 0.35, flicker = true },
                      mark = "coin" },
 }

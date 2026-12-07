@@ -211,6 +211,45 @@ test("deposits: a ball that stops in mud is caked (heavier, less bounce) till wa
     assertTrue(not rb.deposit, "a hard hit didn't shake it off")
 end)
 
+test("upgrades say when they act; 'when it stops': freezer freezes the water round it, charge blasts, anchor holds on a slope till the next shot", function()
+    for _, p in ipairs(Props.LIST) do
+        assertTrue(Props.TRIGGERS[p.trigger or ""], p.id .. " has no trigger")
+    end
+    local function stopIt(a, ball, frames)
+        ball:shoot({ x = 0, y = 1 }, 1)
+        a:run(frames or 120)
+    end
+    -- freezer: a ball stopping by a pool
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 33, T.STONE)
+    a:fill(14, 27, 19, 29, T.WATER); a:fill(13, 27, 13, 29, T.STONE)
+    local f = newBall(a, 21, 27, { body = "standard", props = { "freezer" } })
+    stopIt(a, f)
+    assertTrue(a:count(T.ICE) > 3, "the freezer froze nothing: " .. a:count(T.ICE))
+    -- charge: a hole under it
+    local c = Arena.new(40, 40)
+    c:fill(1, 25, 38, 33, T.SAND)
+    local cb = newBall(c, 20, 23, { body = "standard", props = { "charge" } })
+    local sand0 = c:count(T.SAND)
+    stopIt(c, cb)
+    assertTrue(c:count(T.SAND) < sand0 - 5, "no blast when it stopped")
+    -- anchor: on a slope it holds; the next shot lets it go
+    local s = Arena.new(60, 40)
+    for x = 1, 58 do s:fill(x, 10 + math.floor(x / 2), x, 38, T.STONE) end
+    local ab = newBall(s, 20, 15, { body = "standard", props = { "anchor" } })
+    ab.body:setLinearVelocity(0, 0)
+    ab.isLaunched = true
+    -- (no rest on a slope for an ordinary ball, so: held the moment it settles)
+    s:run(40)
+    require("src.balls.props.anchor").hold(ab)
+    local x0 = ab.body:getX()
+    s:run(120)
+    assertTrue(math.abs(ab.body:getX() - x0) < 1, "slid on: " .. ab.body:getX() - x0)
+    ab:shoot({ x = 1, y = 0 }, 300)
+    s:run(10)
+    assertTrue(ab.body:getType() == "dynamic" and math.abs(ab.body:getX() - x0) > 2, "the shot didn't let it go")
+end)
+
 ---------------------------------------------------------------------------
 -- The matrix: every combination in the same scenes, the oracle decides
 ---------------------------------------------------------------------------

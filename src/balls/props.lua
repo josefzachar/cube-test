@@ -30,45 +30,61 @@ local CS = CellTypes.SIZE
 local Props = {}
 
 -- mutation = true: the run can give it to every ball (src/mutations.lua)
+-- trigger: when it acts - "flight" (while it flies), "hit" (when it hits
+-- something), "rest" (when it stops: Props.onRest), "always" - shown on its
+-- card (Props.TRIGGERS)
 Props.LIST = {
-    { id = "ice",          name = "Ice",             text = "slides, freezes water and cools lava it touches", color = { 0.6, 0.9, 1.0 },
+    { id = "ice",          name = "Ice",             text = "slides, freezes water and cools lava it touches", color = { 0.6, 0.9, 1.0 }, trigger = "always",
       module = "src.balls.props.ice", mutation = true },
-    { id = "water",        name = "Water",           text = "sprays water in flight, swims up out of water",   color = { 0.3, 0.55, 1.0 },
+    { id = "water",        name = "Water",           text = "sprays water in flight, swims up out of water",   color = { 0.3, 0.55, 1.0 }, trigger = "flight",
       module = "src.balls.props.water", mutation = true },
-    { id = "explosive",    name = "Explosive",       text = "one big explosion on a hard hit",                color = { 1.0, 0.4, 0.2 },
+    { id = "explosive",    name = "Explosive",       text = "one big explosion on a hard hit",                color = { 1.0, 0.4, 0.2 }, trigger = "hit",
       module = "src.balls.props.explosive" },
-    { id = "spray",        name = "Spray",           text = "sprays a material behind it in flight",          color = { 0.9, 0.8, 0.3 },
+    { id = "spray",        name = "Spray",           text = "sprays a material behind it in flight",          color = { 0.9, 0.8, 0.3 }, trigger = "flight",
       module = "src.balls.props.spray" },
-    { id = "bouncy",       name = "Bouncy",          text = "bounces much more",                              color = { 0.95, 0.5, 0.9 },
+    { id = "bouncy",       name = "Bouncy",          text = "bounces much more",                              color = { 0.95, 0.5, 0.9 }, trigger = "hit",
       mutation = true },
-    { id = "sand_trail",   name = "Sand trail",      text = "drops sand behind it in flight",                 color = { 0.95, 0.85, 0.5 },
+    { id = "sand_trail",   name = "Sand trail",      text = "drops sand behind it in flight",                 color = { 0.95, 0.85, 0.5 }, trigger = "flight",
       mutation = true },
-    { id = "blast_impact", name = "Blast on impact", text = "a hard hit makes a small explosion",             color = { 1.0, 0.45, 0.15 },
+    { id = "blast_impact", name = "Blast on impact", text = "a hard hit makes a small explosion",             color = { 1.0, 0.45, 0.15 }, trigger = "hit",
       mutation = true },
-    { id = "digger",       name = "Digger",          text = "drills through sand and dirt while it flies fast", color = { 0.7, 0.5, 0.3 },
+    { id = "digger",       name = "Digger",          text = "drills through sand and dirt while it flies fast", color = { 0.7, 0.5, 0.3 }, trigger = "flight",
       mutation = true },
-    { id = "jump",         name = "Double jump",     text = "tap while it flies: one more kick, away from the tap", color = { 0.6, 1.0, 0.6 },
+    { id = "jump",         name = "Double jump",     text = "tap while it flies: one more kick, away from the tap", color = { 0.6, 1.0, 0.6 }, trigger = "flight",
       module = "src.balls.props.jump", mutation = true },
-    { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 },
+    { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 }, trigger = "always",
       mutation = true },
-    { id = "acid",         name = "Acid",            text = "eats the sand, dirt and grass it touches",              color = { 0.55, 1.0, 0.2 },
+    { id = "acid",         name = "Acid",            text = "eats the sand, dirt and grass it touches",              color = { 0.55, 1.0, 0.2 }, trigger = "always",
       mutation = true },
-    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone); lava can't burn it", color = { 1.0, 0.36, 0.06 },
+    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone); lava can't burn it", color = { 1.0, 0.36, 0.06 }, trigger = "flight",
       mutation = true },
-    { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 },
+    { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 }, trigger = "always",
       mutation = true },
-    { id = "ghost",        name = "Ghost",           text = "once a shot it flies through a thin wall",       color = { 0.78, 0.72, 1.0 },
+    { id = "ghost",        name = "Ghost",           text = "once a shot it flies through a thin wall",       color = { 0.78, 0.72, 1.0 }, trigger = "flight",
       module = "src.balls.props.ghost", mutation = true },
-    { id = "seeker",       name = "Seeker",          text = "curves towards the hole when it flies near it",  color = { 0.3, 1.0, 0.85 },
+    { id = "seeker",       name = "Seeker",          text = "curves towards the hole when it flies near it",  color = { 0.3, 1.0, 0.85 }, trigger = "flight",
       mutation = true },
-    { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 },
+    { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 }, trigger = "hit",
       module = "src.balls.props.grip", mutation = true },
-    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, fuses sand to glass, lights barrels", color = { 1.0, 0.22, 0.3 },
+    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, fuses sand to glass, lights barrels", color = { 1.0, 0.22, 0.3 }, trigger = "flight",
       mutation = true },
-    { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 },
+    { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 }, trigger = "always",
       mutation = true },
-    { id = "tip",          name = "Steel tip",       text = "bores through sand, earth, ice, glass while its shot lasts", color = { 0.62, 0.64, 0.7 },
+    { id = "freezer",      name = "Freezer",         text = "when it stops: the water round it freezes",      color = { 0.75, 0.95, 1.0 },
+      trigger = "rest" },
+    { id = "charge",       name = "Charge",          text = "when it stops: a small explosion under it",       color = { 1.0, 0.55, 0.25 },
+      trigger = "rest" },
+    { id = "anchor",       name = "Anchor",          text = "when it stops it holds fast - on a slope too - till the next shot", color = { 0.55, 0.6, 0.75 },
+      module = "src.balls.props.anchor", trigger = "rest" },
+    { id = "tip",          name = "Steel tip",       text = "bores through sand, earth, ice, glass while its shot lasts", color = { 0.62, 0.64, 0.7 }, trigger = "flight",
       module = "src.balls.props.tip" },
+}
+-- what the cards say for a trigger (short: a phone's card)
+Props.TRIGGERS = {
+    flight = { label = "IN FLIGHT", color = { 0.55, 0.8, 1 } },
+    hit    = { label = "ON A HIT", color = { 1, 0.6, 0.35 } },
+    rest   = { label = "WHEN IT STOPS", color = { 0.6, 1, 0.6 } },
+    always = { label = "ALWAYS", color = { 0.85, 0.85, 0.9 } },
 }
 local byId = {}
 for i, p in ipairs(Props.LIST) do p.index = i; byId[p.id] = p end
@@ -214,10 +230,39 @@ function Props.ownTrail(ball, otherData, otherFixture)
     return sy < by + 4
 end
 
+-- The ball stopped after a shot (once a shot): freezer, charge, anchor
+Props.FREEZE_RADIUS = 4
+function Props.onRest(ball, level)
+    if not (ball.body and ball.props) or ball.hasWon or ball.voided then return end
+    local x, y = ball.body:getPosition()
+    if ball.props.freezer then
+        local gx, gy, r = math.floor(x / CS), math.floor(y / CS), Props.FREEZE_RADIUS
+        local n = 0
+        for dy = -r, r do
+            for dx = -r, r do
+                local t = level:getCellType(gx + dx, gy + dy)
+                if dx * dx + dy * dy <= r * r + 1 and (t == T.WATER or t == T.SPRAY_WATER) then
+                    level:setCellType(gx + dx, gy + dy, T.ICE); n = n + 1
+                end
+            end
+        end
+        if n > 0 then Events.emit("water_frozen") end
+    end
+    if ball.props.charge then Props.smallBlast(level, x, y + (ball.size or 20) / 2) end
+    if ball.props.anchor then require("src.balls.props.anchor").hold(ball) end
+end
+
 function Props.update(ball, dt, level)
     if not level or not ball.body or not ball.props then return end
     ball.level = level -- (the contact callbacks need it: ghost)
     ball.blastCooldown = math.max(0, (ball.blastCooldown or 0) - dt)
+
+    -- the ball came to rest after a shot: "when it stops" properties
+    if ball.isLaunched then ball.restDue = true
+    elseif ball.restDue then
+        ball.restDue = false
+        Props.onRest(ball, level)
+    end
 
     if ball.gripHit then
         -- grip: the first hit takes the speed, damping holds the ball there

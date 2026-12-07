@@ -588,6 +588,17 @@ local function drawCard(w, h, i, o, hot, t)
     love.graphics.rectangle("fill", w / 2 - 60, 16, 120, 92, 6, 6)
     BallIcon.draw(offerSpec(o), cx, cy, 3 + 0.4 * hot)
     love.graphics.setFont(font(16))
+    -- an upgrade: when it acts (in flight / on a hit / when it stops / always)
+    local trig = o.kind == "prop" and Props.byId[o.id] and Props.TRIGGERS[Props.byId[o.id].trigger or "always"]
+    if trig then
+        local f = love.graphics.getFont()
+        local tw = f:getWidth(trig.label) + 12
+        love.graphics.setColor(0.04, 0.04, 0.06, 0.92)
+        love.graphics.rectangle("fill", w / 2 - tw / 2, 96, tw, 20, 4, 4)
+        love.graphics.setColor(trig.color[1], trig.color[2], trig.color[3], 1)
+        love.graphics.rectangle("line", w / 2 - tw / 2, 96, tw, 20, 4, 4)
+        love.graphics.printf(trig.label, 0, midY(96, 20), w, "center")
+    end
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.printf(title, 12, 120, w - 24, "center")
     love.graphics.setColor(0.8, 0.8, 0.86, 1)
