@@ -260,8 +260,8 @@ test("wood: floats and comes to rest on the water (it can be shot from there); b
     end
     local y = ball.body:getY() / CS
     assertTrue(y > 23 and y < 27, "wood doesn't float at the surface: row " .. y)
-    -- it fell 15 rows (~0.6 s), then within ~2 s it lies still enough to be shot
-    assertTrue(restAt and restAt < 60 * 2.6, "it bobs for ever (can't be shot): at rest after frame " .. tostring(restAt))
+    -- it fell 15 rows (~0.6 s); ready to shoot within ~1 s of hitting the water
+    assertTrue(restAt and restAt < 60 * 1.7, "it bobs for ever (can't be shot): ready after frame " .. tostring(restAt))
     assertTrue(not ball:isMoving(), "it starts moving again by itself")
     ball:shoot({ x = 0.7, y = -0.7 }, 800)
     a:run(5)

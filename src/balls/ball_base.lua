@@ -37,6 +37,8 @@ Ball.COLORS = {
 -- At rest: within REST_BOX px of one spot for REST_TIME s (Ball:update)
 Ball.REST_BOX = 4
 Ball.REST_TIME = 0.4
+Ball.AFLOAT_SPEED = 40    -- px/s: in water slower than this it's ready
+Ball.READY_FLASH = 0.35   -- s: the ring that shows it's ready again
 
 -- How long the ball stays wet after leaving water (seconds)
 Ball.WET_TIME = 5
@@ -68,11 +70,42 @@ function Ball:updateStatus(dt, level)
     end
 end
 
+-- When can I shoot? While the ball settles (slow, still moving) a ring
+-- fills round it; when it's ready, a white ring flashes out once
+function Ball:drawReady()
+    local x, y = self.body:getPosition()
+    local r = (self.size or 20) * 0.9
+    local dt = love.timer.getDelta()
+    if self.readyFlash then
+        local k = 1 - self.readyFlash / Ball.READY_FLASH
+        love.graphics.setColor(1, 1, 1, 0.8 * (1 - k))
+        love.graphics.setLineWidth(3)
+        love.graphics.circle("line", x, y, r + k * 14)
+        love.graphics.setLineWidth(1)
+        self.readyFlash = self.readyFlash - dt
+        if self.readyFlash <= 0 then self.readyFlash = nil end
+        return
+    end
+    if not self.isLaunched or self.hasWon then return end
+    local vx, vy = self.body:getLinearVelocity()
+    if vx * vx + vy * vy > 120 * 120 then return end -- (flying: no ring)
+    local p = math.min(1, (self.restWin and self.restWin.t or 0) / Ball.REST_TIME)
+    love.graphics.setColor(1, 1, 1, 0.25)
+    love.graphics.setLineWidth(2)
+    love.graphics.circle("line", x, y, r)
+    if p > 0 then
+        love.graphics.setColor(1, 1, 1, 0.85)
+        love.graphics.arc("line", "open", x, y, r, -math.pi / 2, -math.pi / 2 + p * 2 * math.pi)
+    end
+    love.graphics.setLineWidth(1)
+end
+
 -- Status icons above the ball (screen-aligned, not rotated with the ball)
 function Ball:drawStatus()
     if not self.body or (self.scale and self.scale <= 0) then return end
     require("src.balls.looks").drawAura(self)
     require("src.balls.status").draw(self)
+    self:drawReady()
     if self.drawJump then self:drawJump() end
     local wet = self.wet or 0
     if wet <= 0 then return end
@@ -286,7 +319,12 @@ function Ball:update(dt)
         win.t = win.t + dt
     end
 
-    if speed < stoppedThreshold or self.restWin.t >= Ball.REST_TIME then
+    -- in a liquid it's ready as soon as it hardly moves (floating, bobbing:
+    -- played like from the rough, nobody waits for the water to calm)
+    local afloat = (self.waterFraction or 0) > 0 and math.abs(vx) < Ball.AFLOAT_SPEED and math.abs(vy) < Ball.AFLOAT_SPEED
+
+    if speed < stoppedThreshold or self.restWin.t >= Ball.REST_TIME or afloat then
+        if self.isLaunched then self.readyFlash = Ball.READY_FLASH end -- (it shows it's ready)
         self.isLaunched = false
         return true -- Ball is stationary
     else
