@@ -17,6 +17,8 @@ local currentBall       = nil  -- set each frame by Renderer.setBall()
 local prevBallHasWon    = false -- edge-detect the moment ball enters hole
 
 -- Called by draw.lua each frame so the win-hole animator can read ball state
+Renderer.screenLists = {} -- (drawLevel: the screen's dynamic cells by type)
+
 function Renderer.setBall(ball)
     currentBall = ball
 end
@@ -276,6 +278,9 @@ function Renderer.drawLevel(level, debug, noCull)
         maxY = math.min(level.height - 1, math.ceil(viewBottom / Cell.SIZE) + margin)
     end
     
+    -- (the profiler tells work on screen from work off it: src/perf_context.lua)
+    level.viewMinX, level.viewMinY, level.viewMaxX, level.viewMaxY = minX, minY, maxX, maxY
+
     -- Initialize sprite batches if not already done
     if not cellTexture then
         Renderer.initSpriteBatches()
@@ -332,10 +337,16 @@ function Renderer.drawLevel(level, debug, noCull)
 
     -- 1. Static background canvas (STONE, DIRT, ICE)
     if level.cellsByType then
+        local Perf = require("src.perf")
+        local t = Perf.now()
         if level.staticCanvasDirty or (Renderer.staticCanvasLevel ~= level) then
             Renderer.buildStaticCanvas(level)
+            Perf.add("draw.canvasRebuild", t)
+            Perf.note("static canvas rebuilt")
         elseif #level.staticCanvasChanged > 0 then
+            Perf.count("canvasPatched", #level.staticCanvasChanged)
             Renderer.patchStaticCanvas(level)
+            Perf.add("draw.canvasPatch", t)
         end
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.draw(Renderer.staticCanvas, 0, 0, 0, Cell.SIZE, Cell.SIZE)
@@ -371,10 +382,35 @@ function Renderer.drawLevel(level, debug, noCull)
     local visCount = 0
 
     if level.cellsByType then
-        -- Dynamic sprite-batched types
+        -- Dynamic sprite-batched types. Walking every cell of these types
+        -- costs what the whole level holds (the materials lab: 1-4 ms with
+        -- nothing moving on screen); when there are more of them than cells
+        -- on screen, the screen's rows are scanned instead.
+        local onScreen = (maxX - minX + 1) * (maxY - minY + 1)
+        local dynamicTotal = 0
+        local counts = level.typeCount or {}
+        for _, t in ipairs(dynamicTypes) do dynamicTotal = dynamicTotal + (counts[t] or 0) end
+        local scan = level.typeCount and dynamicTotal > onScreen
+        local cellsRows = level.cells
+        -- (one pass over the screen for all the types; the lists are reused)
+        local byType = Renderer.screenLists
+        if scan then
+            for _, t in ipairs(dynamicTypes) do
+                local list = byType[t]
+                if list then for k = #list, 1, -1 do list[k] = nil end else byType[t] = {} end
+            end
+            for y = minY, maxY do
+                local row = cellsRows[y]
+                for x = minX, maxX do
+                    local c = row[x]
+                    local list = byType[c.type]
+                    if list then list[#list + 1] = c end
+                end
+            end
+        end
         for _, cellType in ipairs(dynamicTypes) do
             local batch  = spriteBatches[cellType]
-            local bucket = level.cellsByType[cellType]
+            local bucket = scan and byType[cellType] or level.cellsByType[cellType]
             if batch and bucket then
                 local color = COLORS[cellType]
                 for _, cd in pairs(bucket) do

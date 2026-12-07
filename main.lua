@@ -10,6 +10,11 @@ local TouchInput = require("src.touch_input")
 local InputUtils = require("src.input_utils")
 local MobileUI = require("src.mobile_ui")
 local PinchZoom = require("src.pinch_zoom")
+local Perf = require("src.perf")
+
+-- love's loop with every part of the frame timed: spikes are found, logged
+-- and shown with F3 (src/perf.lua)
+love.run = Perf.run
 
 -- FPS counter for performance monitoring
 local fpsCounter = {
@@ -21,9 +26,16 @@ local fpsCounter = {
 function love.load(args)
     -- Performance benchmark mode: `love . --bench`
     local playLevelPath, runSeed, materials
+    Perf.context = function() return require("src.perf_context")(Game) end
     for i, a in ipairs(args or {}) do
         if a == "--bench" then
             require("src.benchmark").run(args)
+            return
+        elseif a == "--perf" then
+            -- Performance scenarios and game tests (src/perf_suite.lua)
+            Menu.init()
+            Game.init(Game.MODES.SANDBOX)
+            require("src.perf_suite").run(args)
             return
         elseif a == "--test" then
             require("tests.run").run()
@@ -104,6 +116,7 @@ function love.update(dt)
 end
 
 function love.keypressed(key)
+    if key == "f3" then Perf.showGraph = not Perf.showGraph; return end
     -- Handle key presses
     Game.handleKeyPressed(key)
 end
@@ -164,6 +177,8 @@ end
 
 -- Touch event callbacks for touch devices
 function love.touchpressed(id, x, y, dx, dy, pressure)
+    -- three fingers: the frame profiler's graph (src/perf.lua; F3 on a keyboard)
+    if #love.touch.getTouches() == 3 then Perf.showGraph = not Perf.showGraph; return end
     -- Handle pinch zoom (always process this first to track all touches)
     PinchZoom.touchPressed(id, x, y)
     

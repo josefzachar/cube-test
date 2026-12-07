@@ -69,6 +69,7 @@ function Level.new(world, width, height)
     -- Per-type sparse cell sets for fast renderer iteration (avoids scanning full grid)
     -- cellsByType[type][cell] = cell
     self.cellsByType = {}
+    self.typeCount = {} -- (how many cells of each type: cellsByType's sizes)
     -- Flag: true when the static canvas (STONE/DIRT/ICE) must be rebuilt from scratch
     self.staticCanvasDirty = true
     -- Static cells changed since the canvas was built; repainted individually
@@ -245,12 +246,16 @@ function Level:update(dt, ball, steps)
     
     -- Explosions cut into / push boulders (deferred: explosions can happen
     -- inside Box2D callbacks, where bodies can't be changed)
+    local Perf = require("src.perf")
+    local t = Perf.now()
     self:processBlasts()
+    Perf.add("update.blasts", t)
 
     -- Update visual sand cells
     local startTime = love.timer.getTime()
     Updater.updateVisualSand(self, dt)
     self.perfStats.visualSandUpdate = love.timer.getTime() - startTime
+    Perf.add("update.particles", startTime)
     
     -- Update cells in dirty chunk rects
     startTime = love.timer.getTime()
@@ -261,16 +266,20 @@ function Level:update(dt, ball, steps)
         simulated, activeChunks = simulated + n, a
     end
     self.perfStats.sandWaterUpdate = love.timer.getTime() - startTime
+    Perf.add("update.cells", startTime)
     self.perfStats.sandWaterCellsCount = simulated
 
     -- Glass, ice and snow that lost their hold fall
+    t = Perf.now()
     Collapse.update(self)
+    Perf.add("update.collapse", t)
     self.perfStats.activeClustersCount = activeChunks
     
     -- Create/remove sand and water physics bodies where cells changed or the ball moved
     startTime = love.timer.getTime()
     self:updatePhysicsBodies(ball)
     self.perfStats.physicsBodyManagement = love.timer.getTime() - startTime
+    Perf.add("update.bodies", startTime)
     
     -- Update boulders
     startTime = love.timer.getTime()
@@ -278,6 +287,7 @@ function Level:update(dt, ball, steps)
     self:updateBarrels(dt)
     for _, chest in ipairs(self.chests) do chest:update(dt, ball, self) end
     self.perfStats.bouldersUpdate = love.timer.getTime() - startTime
+    Perf.add("update.objects", startTime)
     
     -- Calculate total frame time
     self.perfStats.totalFrameTime = love.timer.getTime() - frameStartTime
@@ -593,9 +603,15 @@ end
 
 function Level:draw(debug, noCull)
     -- Delegate to the Renderer module
+    local Perf = require("src.perf")
+    local t = Perf.now()
     Renderer.drawLevel(self, debug, noCull)
+    Perf.add("draw.cells", t)
     -- grass and roots, behind the objects (src/foliage.lua)
+    t = Perf.now()
     require("src.foliage").draw(self, Renderer.getBall())
+    Perf.add("draw.foliage", t)
+    t = Perf.now()
     -- the materials lab on a desktop: where the mouse points in the world
     -- (the label is drawn by levelgen/run_ui.lua)
     if self.hoverProbe then
@@ -627,12 +643,14 @@ function Level:draw(debug, noCull)
         end
     end
     require("src.creatures").draw(self) -- (bats, spark beetles)
+    Perf.add("draw.objects", t)
 end
 
 -- Populate cellsByType from the current grid. Call once after a level is fully loaded.
 function Level:initCellsByType()
     local EMPTY = Cell.TYPES.EMPTY
     self.cellsByType = {}
+    self.typeCount = {} -- (how many cells of each type: cellsByType's sizes)
     for y = 0, self.height - 1 do
         for x = 0, self.width - 1 do
             local t = self.cells[y][x].type
@@ -640,6 +658,7 @@ function Level:initCellsByType()
                 if not self.cellsByType[t] then self.cellsByType[t] = {} end
                 local cell = self.cells[y][x]
                 self.cellsByType[t][cell] = cell
+                self.typeCount[t] = (self.typeCount[t] or 0) + 1
             end
         end
     end
@@ -669,14 +688,16 @@ function Level:setCellType(x, y, type)
         cell.fallSpeed, cell.fallAcc = nil, nil -- (a falling grain's speed: src/sand.lua sets it after a move)
 
         -- Maintain cellsByType sparse sets
-        local cellsByType = self.cellsByType
-        if oldType ~= EMPTY and cellsByType[oldType] then
+        local cellsByType, typeCount = self.cellsByType, self.typeCount
+        if oldType ~= EMPTY and cellsByType[oldType] and cellsByType[oldType][cell] then
             cellsByType[oldType][cell] = nil
+            typeCount[oldType] = typeCount[oldType] - 1
         end
         if type ~= EMPTY then
             local bucket = cellsByType[type]
             if not bucket then bucket = {}; cellsByType[type] = bucket end
             bucket[cell] = cell
+            typeCount[type] = (typeCount[type] or 0) + 1
         end
 
         -- Static cells changed: repaint them on the static background canvas
@@ -826,6 +847,7 @@ function Level:clearAllCells()
     
     -- Reset per-type sparse cell sets and invalidate static canvas
     self.cellsByType      = {}
+    self.typeCount        = {}
     self.staticCanvasDirty = true
     
     -- Reset dirty rects

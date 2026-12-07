@@ -438,74 +438,35 @@ function Fire.update(dt, level)
     Fire.cleanupStrayCells(level)
 end
 
--- Scan the level for any fire or smoke cells that aren't being tracked
--- and remove them to prevent them from getting stuck
+-- Fire and smoke cells that aren't being tracked (set by other code, or
+-- left behind) are taken in or removed, so they don't get stuck. Every 30
+-- steps; it walks only the fire and smoke cells (level.cellsByType) - it
+-- used to scan a quarter of the whole level each time: 7 ms on a Mac twice a
+-- second with nothing burning (the materials lab), the frame drops that came
+-- from nowhere.
 function Fire.cleanupStrayCells(level)
-    -- Only run this cleanup every 30 frames to save performance
     Fire.cleanupCounter = (Fire.cleanupCounter or 0) + 1
     if Fire.cleanupCounter < 30 then
         return
     end
     Fire.cleanupCounter = 0
-    
-    -- Scan a portion of the level each time (divide into 4 quadrants)
-    -- and rotate through them for better performance
-    Fire.cleanupQuadrant = (Fire.cleanupQuadrant or 0) + 1
-    if Fire.cleanupQuadrant > 4 then
-        Fire.cleanupQuadrant = 1
-    end
-    
-    local startX, endX, startY, endY
-    
-    -- Determine which quadrant to scan
-    if Fire.cleanupQuadrant == 1 then
-        -- Top-left quadrant
-        startX, endX = 0, math.floor(level.width / 2)
-        startY, endY = 0, math.floor(level.height / 2)
-    elseif Fire.cleanupQuadrant == 2 then
-        -- Top-right quadrant
-        startX, endX = math.floor(level.width / 2), level.width - 1
-        startY, endY = 0, math.floor(level.height / 2)
-    elseif Fire.cleanupQuadrant == 3 then
-        -- Bottom-left quadrant
-        startX, endX = 0, math.floor(level.width / 2)
-        startY, endY = math.floor(level.height / 2), level.height - 1
-    else
-        -- Bottom-right quadrant
-        startX, endX = math.floor(level.width / 2), level.width - 1
-        startY, endY = math.floor(level.height / 2), level.height - 1
-    end
-    
-    -- Scan the current quadrant for fire and smoke cells
-    for y = startY, endY do
-        for x = startX, endX do
-            if level.cells[y] and level.cells[y][x] then
-                local cellType = level.cells[y][x].type
-                
-                -- Check for fire cells
-                if cellType == CellTypes.TYPES.FIRE then
-                    local key = x .. "," .. y
-                    -- If this fire cell isn't being tracked, either track it or remove it
-                    if not Fire.fireCells[key] then
-                        -- Add it to the tracking table with a short lifetime
-                        Fire.fireCells[key] = {
-                            x = x,
-                            y = y,
-                            lifetime = 0.5 -- Short lifetime so it will disappear soon
-                        }
-                    end
-                -- Check for smoke cells
-                elseif cellType == CellTypes.TYPES.SMOKE then
-                    local key = x .. "," .. y
-                    -- If this smoke cell isn't being tracked, either track it or remove it
-                    if not Fire.smokeCells[key] and not Fire.steamCells[key] then
-                        -- Just remove it directly
-                        level:setCellType(x, y, CellTypes.TYPES.EMPTY)
-                    end
-                end
-            end
+    local byType = level.cellsByType
+    if not byType then return end
+    local FIRE, SMOKE = CellTypes.TYPES.FIRE, CellTypes.TYPES.SMOKE
+    local stray = {}
+    for _, cell in pairs(byType[FIRE] or {}) do
+        local key = cell.x .. "," .. cell.y
+        -- untracked fire: tracked, with a short lifetime so it goes out soon
+        if not Fire.fireCells[key] then
+            Fire.fireCells[key] = { x = cell.x, y = cell.y, lifetime = 0.5 }
         end
     end
+    for _, cell in pairs(byType[SMOKE] or {}) do
+        local key = cell.x .. "," .. cell.y
+        if not Fire.smokeCells[key] and not Fire.steamCells[key] then stray[#stray + 1] = cell end
+    end
+    -- (removed after the walk: setCellType changes the set being walked)
+    for _, cell in ipairs(stray) do level:setCellType(cell.x, cell.y, CellTypes.TYPES.EMPTY) end
 end
 
 return Fire

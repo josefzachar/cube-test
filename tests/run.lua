@@ -11,6 +11,7 @@ local SUITES = {
     "tests.run_mutations_test",
     "tests.lava_test",
     "tests.gold_test",
+    "tests.perf_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted

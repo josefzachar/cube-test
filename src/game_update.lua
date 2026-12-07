@@ -16,6 +16,7 @@ local Discoveries = require("src.discoveries")
 local Lava = require("src.lava")
 local Gold = require("src.gold")
 local Coins = require("src.coins")
+local Perf = require("src.perf")
 
 local GameUpdate = {}
 
@@ -59,6 +60,7 @@ function GameUpdate.update(Game, dt)
     end
 
     -- Process sand cells that need to be converted to visual sand
+    local t = Perf.now()
     Effects.processSandConversion(Collision.sandToConvert, Game.level)
     Collision.sandToConvert = {} -- Clear the queue
     require("src.snow").flush()
@@ -68,17 +70,21 @@ function GameUpdate.update(Game, dt)
         Game.level:setCellType(cell.x, cell.y, CellTypes.TYPES.WATER)
     end
     Collision.iceToMelt = {}
+    Perf.add("update.sandConvert", t)
 
     -- Cells changed outside the level update (input, fire, ...) must have their
     -- sand/water bodies in place before the physics step
+    t = Perf.now()
     if Game.level then
         Game.level:updatePhysicsBodies(Game.ball)
     end
+    Perf.add("update.bodies", t)
 
     -- Update the physics world
     if Game.world then
         local physicsStart = love.timer.getTime()
         Game.world:update(dt)
+        Perf.add("update.box2d", physicsStart)
         if Game.level and Game.level.perfStats then
             Game.level.perfStats.physicsStep = love.timer.getTime() - physicsStart
         end
@@ -89,6 +95,7 @@ function GameUpdate.update(Game, dt)
     Sound.updateCameraShake(dt)
 
     -- Update the ball
+    t = Perf.now()
     if Game.ball then
         local ballStopped = Game.ball:update(dt)
         if Game.ball.updateStatus then Game.ball:updateStatus(dt, Game.level) end
@@ -119,6 +126,8 @@ function GameUpdate.update(Game, dt)
             print("Switched to Standard Ball after explosion")
         end
 
+        Perf.add("update.ball.move", t)
+        local t2 = Perf.now()
         -- Gold nuggets the ball touches: coins
         local gold = Gold.collect(Game.level, Game.ball) + Coins.collect(Game.level, Game.ball)
         if gold > 0 then
@@ -126,6 +135,8 @@ function GameUpdate.update(Game, dt)
             Sound.play("coin", 0.5, 0.97 + math.random() * 0.06)
         end
 
+        Perf.add("update.ball.gold", t2)
+        t2 = Perf.now()
         -- Lava: the ball burns and goes back to where it last lay, +1 shot.
         -- While it rests, its spot is the lie it goes back to.
         require("src.void_fall").update(Game, dt)
@@ -139,6 +150,8 @@ function GameUpdate.update(Game, dt)
             end
         end
 
+        Perf.add("update.ball.lavaVoid", t2)
+        t2 = Perf.now()
         -- Check for win condition — wait for the spiral animation to finish before showing the win screen
         if Game.ball.hasWon and not Game.gameWon then
             -- Stage 1: animation done → start screen fade
@@ -217,7 +230,10 @@ function GameUpdate.update(Game, dt)
     -- Win message timer is no longer decremented automatically
     -- It will only be reset when the user clicks the continue button or presses R
 
+    Perf.add("update.ball", t)
+
     -- Process barrel explosions (including chain reactions between barrels)
+    t = Perf.now()
     if Game.level and Game.level.barrels and #Game.level.barrels > 0 then
         local anyPending  = true
         local iterations  = 0
@@ -239,6 +255,8 @@ function GameUpdate.update(Game, dt)
         end
     end
 
+    Perf.add("update.explosions", t)
+
     -- The cells (sand, water, smoke...) step at a fixed rate, whatever the
     -- screen's refresh rate (60 or 120 Hz); at most 4 steps after a long frame
     local Level = require("level")
@@ -246,30 +264,44 @@ function GameUpdate.update(Game, dt)
     local simSteps = math.floor(Game.simAccum)
     Game.simAccum = Game.simAccum - simSteps
     if simSteps > 4 then simSteps = 4 end
+    Perf.count("simSteps", simSteps)
 
     -- Update the level (always update all clusters)
     if Game.level then
         Game.level:update(dt, Game.ball, simSteps)
 
         -- Update boulders if they exist
+        t = Perf.now()
         if Game.level.boulders then
             for _, boulder in ipairs(Game.level.boulders) do
                 boulder:update(dt)
             end
         end
+        Perf.add("update.boulders", t)
     end
 
 
     -- Update fire and smoke
+    t = Perf.now()
     for _ = 1, simSteps do Fire.update(1 / Level.SIM_HZ, Game.level) end
+    Perf.add("update.fire", t)
+    t = Perf.now()
     Gold.update(dt)
     Coins.update(dt)
     require("src.chaos").update(dt, Game)
+    Perf.add("update.goldChaos", t)
+    t = Perf.now()
     require("src.golfcourse").update(Game.level, dt) -- (sprinklers)
     require("src.gas").updateVents(Game.level, dt)
+    Perf.add("update.sprinklersVents", t)
+    t = Perf.now()
     require("src.creatures").update(Game, dt)
     require("src.ambient").update(dt, Game.level)
+    Perf.add("update.creaturesAmbient", t)
+    t = Perf.now()
     require("src.frost").update(Game.level, dt, Game.ball)
+    Perf.add("update.frost", t)
+    t = Perf.now()
 
     -- Chest "new ball" banner
     Chest.updatePopup(dt)
@@ -283,6 +315,7 @@ function GameUpdate.update(Game, dt)
     -- Update UI (mobile UI is updated from love.update in main.lua)
     local mouseX, mouseY = love.mouse.getPosition()
     UI.update(mouseX, mouseY)
+    Perf.add("update.uiInput", t)
 end
 
 return GameUpdate

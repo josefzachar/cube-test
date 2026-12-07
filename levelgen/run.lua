@@ -770,6 +770,8 @@ function Run.start(seed, opts)
     local mousemoved, touchmoved = love.mousemoved, love.touchmoved
     function love.update(dt)
         if update then update(dt) end
+        local Perf = require("src.perf")
+        local t = Perf.now()
         if active() then
             current:animate(dt)
             local Game = require("src.game")
@@ -778,10 +780,14 @@ function Run.start(seed, opts)
                 current:update()
             end
         end
+        Perf.add("update.run", t)
     end
     function love.draw()
         if draw then draw() end
+        local Perf = require("src.perf")
+        local t = Perf.now()
         if active() then current:draw() end
+        Perf.add("draw.runUI", t)
     end
     function love.mousepressed(x, y, button, istouch, presses)
         if active() and current.state ~= "playing" then

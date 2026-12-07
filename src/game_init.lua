@@ -32,6 +32,14 @@ function GameInit.init(Game, mode, levelNumber)
     -- Reset camera
     Camera.reset()
 
+    -- The previous level's world goes: LÖVE keeps whatever was given to
+    -- setUserData (balls, boulders, barrels... and through them the whole old
+    -- level) until the world is destroyed - every new hole kept the old one
+    -- (the materials lab: +70 MB each time, the garbage collector walking it all)
+    if Game.world and not Game.testPlayMode and not Game.world:isDestroyed() then
+        Game.world:destroy()
+    end
+
     -- Set up the physics world with gravity
     Game.world = love.physics.newWorld(0, 9.81 * 64, true)
 

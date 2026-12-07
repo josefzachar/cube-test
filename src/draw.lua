@@ -9,6 +9,7 @@ local Camera = require("src.camera")
 local Cell = require("cell")
 local Renderer = require("src.renderer")
 local Chest = require("src.chest")
+local Perf = require("src.perf")
 
 local Draw = {}
 
@@ -60,7 +61,9 @@ function Draw.draw(Game)
     local levelHeight = Game.level.height * Cell.SIZE
     
     -- The cave wall behind the level (src/backdrop.lua)
+    local t = Perf.now()
     require("src.backdrop").draw(Game.level)
+    Perf.add("draw.backdrop", t)
     
     
     -- If editor is active, draw editor
@@ -75,6 +78,7 @@ function Draw.draw(Game)
     Renderer.setBall(Game.ball)
     -- Draw the level (only if editor is not active)
     Game.level:draw(Game.debug) -- Pass debug flag to level:draw
+    t = Perf.now()
     require("src.ambient").draw()
     
     -- Draw input (aim line, power indicator) BEFORE the ball so ball appears on top
@@ -95,6 +99,7 @@ function Draw.draw(Game)
         if Game.ball.drawStatus then Game.ball:drawStatus() end
     end
     require("src.gold").drawPopups()
+    Perf.add("draw.ballDarkness", t)
 
     -- While the ball is at rest (the player is about to shoot), show how far
     -- the blast of nearby armed barrels reaches
@@ -114,6 +119,7 @@ function Draw.draw(Game)
     
     -- Reset camera transformation before drawing UI
     love.graphics.pop()
+    t = Perf.now()
     
     -- Debug info sidebar (drawn in screen space, after camera transform reset)
     Debug.drawDebugInfo(Game.level, Game.ball, Game.attempts, Game.debug)
@@ -194,6 +200,7 @@ function Draw.draw(Game)
         Draw.drawWinScreen(Game)
     end
     
+    Perf.add("draw.ui", t)
     -- Store rendering time
     if Game.level and Game.level.perfStats then
         Game.level.perfStats.renderingTime = love.timer.getTime() - renderStart
