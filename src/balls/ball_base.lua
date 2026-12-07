@@ -502,6 +502,7 @@ function Ball:shoot(direction, power)
         self.mudLie = false
     end
     self.coatingLit = true -- (the shot lights a fiery coating: src/balls/status.lua)
+    self.dunked = nil
     self.restWin = nil -- (it starts moving: no rest from before the shot)
     self.readyShown = nil -- (it may show it's ready once more)
     -- out of lava (a heat-proof ball sank in it): a weak shot

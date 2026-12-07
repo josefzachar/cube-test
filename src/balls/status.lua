@@ -25,6 +25,8 @@ Status.COOL_RATE = 0.5        -- heat lost per second, nothing heating it
 Status.FIRE_HEAT = 1          -- touching fire / burning gas
 Status.LAVA_HEAT = 2
 Status.FUSE_TIME = 1.5        -- s from lit to bang
+Status.QUENCH_RATE = 0.5     -- heat a hot ball loses a second in water (fiery 2: it boils ~2 s)
+Status.BOIL_PER_FRAME = 1    -- water cells it boils away a frame meanwhile
 Status.STEAM_LIFT_BELOW = 0.7 -- density: lighter balls ride rising steam
 Status.STEAM_DENSITY = 1.5    -- how hard steam lifts, in the liquids' units (wood rises in it: rising steam is broken, a ball only ever sits in about half of it)
 Status.BOB_DAMPING = 4       -- per s: how fast the liquid calms a floating ball's bobbing
@@ -214,9 +216,21 @@ function Status.update(ball, dt, level)
     if ball.inLava then source = math.max(source, Status.LAVA_HEAT) end
     if (ball.wet or 0) <= 0 and touching(level, ball, FIRE) then source = math.max(source, Status.FIRE_HEAT) end
     if ball.burning then source = math.max(source, 1) end
-    if (ball.waterFraction or 0) > 0 and not ball.inLava then
-        if heat >= 1 then require("src.fire").createSteam(level, math.floor(ball.body:getX() / CS), math.floor(ball.body:getY() / CS) - 1) end
-        heat, source, ball.burning = 0, 0, false -- (quenched)
+    -- in water: a flame goes out at once, but a hot ball (the fiery coating,
+    -- metal out of lava) boils the water round it while it cools - steam
+    -- bubbles up - and a fiery coating is out then until the next shot
+    local underwater = (ball.waterFraction or 0) > 0 and not ball.inLava
+    if underwater then
+        -- (a lit coating heats it once as it goes in, then only cools)
+        if source > heat and not ball.dunked then heat = source end
+        ball.dunked = true
+        ball.burning, source = false, 0
+        heat = math.max(0, heat - Status.QUENCH_RATE * dt)
+        if heat >= 1 then
+            require("src.balls.props").heat(ball, level, Status.BOIL_PER_FRAME)
+        else
+            ball.coatingLit = false
+        end
     end
     if cold then source = 0; heat = 0 end
     if touching(level, ball, COLD) then heat = math.max(0, heat - dt * 3) end
@@ -269,7 +283,7 @@ function Status.update(ball, dt, level)
 
     -- hot: it melts snow and ice, fuses sand, lights gas and barrels
     -- (the fiery coating in flight, metal out of lava, a burning ball)
-    if heat >= 1.5 or ball.burning then
+    if (heat >= 1.5 or ball.burning) and not underwater then
         ball.heatAcc = (ball.heatAcc or 0) + dt * 60
         local ticks = math.min(2, math.floor(ball.heatAcc))
         ball.heatAcc = ball.heatAcc - ticks

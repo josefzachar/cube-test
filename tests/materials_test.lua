@@ -131,6 +131,24 @@ test("materials: the explosive charge - heat lights a fuse (the fiery coating at
     assertTrue(not ball.exploded, "a resting fiery explosive ball went off")
 end)
 
+test("materials: a fiery ball sunk in water boils it a while (steam bubbles up), then it's out until the next shot", function()
+    local a = Arena.new(40, 40)
+    a:fill(1, 36, 38, 38, T.STONE)
+    a:fill(1, 10, 1, 35, T.STONE); a:fill(38, 10, 38, 35, T.STONE)
+    a:fill(2, 16, 37, 35, T.WATER)
+    local water0 = a:count(T.WATER)
+    local ball = newBall(a, 20, 30, { body = "heavy", props = { "fiery" } }) -- (metal: it stays down)
+    ball:shoot({ x = 0, y = 1 }, 1)
+    a:run(30)
+    assertTrue(ball.heat >= 1, "quenched at once: heat " .. ball.heat)
+    a:run(240)
+    local boiled = water0 - a:count(T.WATER)
+    assertTrue(boiled >= 40 and boiled <= 200, "boiled " .. boiled .. " cells of water")
+    assertTrue(ball.heat < 1 and not ball.coatingLit, "still hot after 4.5 s in water")
+    a:run(120)
+    assertTrue(water0 - a:count(T.WATER) <= boiled + 5, "out, but it still boils")
+end)
+
 ---------------------------------------------------------------------------
 -- The matrix: every combination in the same scenes, the oracle decides
 ---------------------------------------------------------------------------

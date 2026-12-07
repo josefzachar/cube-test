@@ -434,14 +434,15 @@ end
 ---------------------------------------------------------------------------
 
 Props.HEAT_PER_FRAME = 4
-function Props.heat(ball, level)
+function Props.heat(ball, level, max)
+    max = max or Props.HEAT_PER_FRAME
     local x, y = ball.body:getPosition()
     local r = (ball.size or 20) / 2 + CS * 0.8
     local n = 0
     local Fire = require("src.fire")
     for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do
         for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
-            if n < Props.HEAT_PER_FRAME then
+            if n < max then
                 local t = level:getCellType(gx, gy)
                 if t == T.ICE or t == T.SNOW then
                     level:setCellType(gx, gy, T.WATER); n = n + 1
