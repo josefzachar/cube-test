@@ -276,21 +276,11 @@ function Draw.drawWinScreen(Game)
     
     love.graphics.setColor(0, 1, 1, 1) -- Cyan for text
     local score = Game.score
-    if score and score.par then
-        love.graphics.print(string.format("SHOTS: %d   PAR: %d   %s", Game.attempts, score.par, score.term), textX, textY)
-    else
-        love.graphics.print("SHOTS FIRED: " .. Game.attempts, textX, textY)
-    end
+    love.graphics.print("SHOTS FIRED: " .. Game.attempts .. (score and score.holeInOne and "   HOLE IN ONE!" or ""), textX, textY)
     textY = textY + lineHeight
     if score and score.coins then
         love.graphics.setColor(1, 0.85, 0.2, 1)
         love.graphics.print("COINS +" .. score.coins, textX, textY)
-        love.graphics.setColor(0, 1, 1, 1)
-        textY = textY + lineHeight
-    end
-    if score and score.beatBot then
-        love.graphics.setColor(1, 0.85, 0.2, 1)
-        love.graphics.print("YOU BEAT THE BOT!", textX, textY)
         love.graphics.setColor(0, 1, 1, 1)
         textY = textY + lineHeight
     end

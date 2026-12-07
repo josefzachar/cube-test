@@ -144,8 +144,6 @@ function GameInit.init(Game, mode, levelNumber)
     if mode == GameState.MODES.PLAY then -- Use GameState.MODES for comparison
         -- Load the specified level
         local levelData = Menu.loadLevel(levelNumber)
-        -- Par for the hole (generated levels: the level generator bot's result)
-        Game.par = levelData and tonumber(levelData.par) or nil
         -- Lab / run level: balls come only from the level and its chests
         -- (nothing saved), mutations from the level data
         if levelData and levelData.session then
@@ -456,7 +454,6 @@ function GameInit.init(Game, mode, levelNumber)
     require("src.gold").popups = {}
     require("src.coins").popups = {}
     Game.score = nil
-    if mode ~= GameState.MODES.PLAY then Game.par = nil end
 
     -- Initialize editor
     Editor.init(Game.level, Game.world)

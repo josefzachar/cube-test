@@ -972,8 +972,8 @@ end
 local function drawStatus(self)
     love.graphics.setFont(font(16))
     local f = love.graphics.getFont()
-    local text = self.holes == math.huge and string.format("RUN  level %d   par %d", self.hole, self.par or 0)
-        or string.format("RUN  level %d/%d   par %d", self.hole, self.holes, self.par or 0)
+    local text = self.holes == math.huge and string.format("RUN  level %d", self.hole)
+        or string.format("RUN  level %d/%d", self.hole, self.holes)
     local coins = self.coins - Coins.inFlight()
     local cx = 6 + f:getWidth(text) + 26
     local tail = "   S: skip"
@@ -993,7 +993,7 @@ local function drawStatus(self)
 end
 
 -- The end of a run: a golf scorecard - every hole, its biome, shots against
--- par, coins - and the totals
+-- coins - and the totals
 drawScorecard = function(self, u, sw, sh)
     local Themes = require("levelgen.themes")
     local card = self.card or {}
@@ -1005,26 +1005,22 @@ drawScorecard = function(self, u, sw, sh)
     love.graphics.setFont(font(16))
     local w = math.min(620, sw - 40)
     local x0 = (sw - w) / 2
-    local cols = { x0, x0 + 60, x0 + w - 230, x0 + w - 150, x0 + w - 70 }
+    local cols = { x0, x0 + 60, x0 + w - 150, x0 + w - 70 }
     love.graphics.setColor(0.7, 0.7, 0.75, 1)
-    for k, h in ipairs({ "LEVEL", "WHERE", "SHOTS", "PAR", "COINS" }) do love.graphics.print(h, cols[k], y) end
+    for k, h in ipairs({ "LEVEL", "WHERE", "SHOTS", "COINS" }) do love.graphics.print(h, cols[k], y) end
     y = y + 24
-    local shots, par, coins = 0, 0, 0
+    local shots, coins = 0, 0
     for i, c in ipairs(card) do
         local reveal = clamp01((u.since - i * 0.15) / 0.3) -- (rows come in one by one)
         if reveal > 0 then
             love.graphics.setColor(1, 1, 1, reveal)
             love.graphics.print(tostring(c.hole), cols[1], y)
             love.graphics.print(Themes.TITLE[c.theme or ""] or "", cols[2], y)
-            local diff = c.par and (c.shots - c.par) or 0
-            if diff < 0 then love.graphics.setColor(0.5, 1, 0.55, reveal) elseif diff > 0 then love.graphics.setColor(1, 0.55, 0.45, reveal) end
             love.graphics.print(tostring(c.shots), cols[3], y)
-            love.graphics.setColor(0.8, 0.8, 0.85, reveal)
-            love.graphics.print(tostring(c.par or "-"), cols[4], y)
             love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], reveal)
-            love.graphics.print(tostring(c.coins), cols[5], y)
+            love.graphics.print(tostring(c.coins), cols[4], y)
         end
-        shots, par, coins = shots + c.shots, par + (c.par or 0), coins + c.coins
+        shots, coins = shots + c.shots, coins + c.coins
         y = y + 22
     end
     if clamp01((u.since - #card * 0.15 - 0.2) / 0.3) > 0 then
@@ -1033,13 +1029,9 @@ drawScorecard = function(self, u, sw, sh)
         y = y + 10
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.print("TOTAL", cols[1], y)
-        local diff = shots - par
-        local verdict = diff < 0 and (-diff .. " UNDER PAR") or (diff > 0 and (diff .. " OVER PAR") or "LEVEL PAR")
-        love.graphics.print(verdict, cols[2], y)
         love.graphics.print(tostring(shots), cols[3], y)
-        love.graphics.print(tostring(par), cols[4], y)
         love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 1)
-        love.graphics.print(tostring(coins), cols[5], y)
+        love.graphics.print(tostring(coins), cols[4], y)
         y = y + 30
         -- the next material to unlock between runs (src/unlocks.lua)
         local nextTask = require("src.unlocks").next()

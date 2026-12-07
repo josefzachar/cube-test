@@ -168,7 +168,7 @@ function GameUpdate.update(Game, dt)
                     Game.winFadeAlpha = 1.0  -- stay fully black under modal
                     Game.gameWon = true
                     Game.winMessageTimer = 999999.0
-                    Game.score = Scoring.result(Game.attempts, Game.par)
+                    Game.score = Scoring.result(Game.attempts)
                     Events.emit("hole_won", Game.score)
                     print("GAME WON! Congratulations!")
                     if Game.currentMode == Game.MODES.PLAY and Menu.currentLevel < Menu.totalLevels then

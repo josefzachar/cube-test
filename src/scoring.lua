@@ -1,24 +1,13 @@
--- src/scoring.lua - A hole's result against its par
---
--- Par comes from the level file (`"par"`); generated levels get it from the
--- level generator's bot, so finishing under par means beating the bot.
+-- src/scoring.lua - A level's result: the shots, the coins
 
 local Scoring = {}
 
-local TERMS = {
-    [-4] = "CONDOR", [-3] = "ALBATROSS", [-2] = "EAGLE", [-1] = "BIRDIE",
-    [0] = "PAR", [1] = "BOGEY", [2] = "DOUBLE BOGEY", [3] = "TRIPLE BOGEY",
-}
-
--- strokes: shots taken; par: number or nil (level without par)
--- Returns { strokes, par, diff, term, beatBot, holeInOne }
-function Scoring.result(strokes, par)
-    local r = { strokes = strokes, par = par, holeInOne = strokes == 1 }
-    if par then
-        r.diff = strokes - par
-        r.term = TERMS[r.diff] or (r.diff > 0 and ("+" .. r.diff) or tostring(r.diff))
-        r.beatBot = strokes < par
-    end
+-- strokes: shots taken. Returns { strokes, holeInOne, term, coins }
+-- (no par: a level pays the same however many shots it took - the run has
+-- no limit, so a par meant nothing; the level generator's tool still shows
+-- the bot's par as a developer's number)
+function Scoring.result(strokes)
+    local r = { strokes = strokes, holeInOne = strokes == 1 }
     if r.holeInOne then r.term = "HOLE IN ONE" end
     r.coins = Scoring.coins(r)
     return r

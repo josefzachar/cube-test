@@ -204,8 +204,7 @@ function Input:draw(ball, attempts)
     love.graphics.push()
     love.graphics.origin()
     love.graphics.setColor(1, 1, 1, 1) -- White
-    local par = require("src.game").par
-    love.graphics.print("Shots: " .. attempts .. (par and ("   Par: " .. par) or ""), 0, 16)
+    love.graphics.print("Shots: " .. attempts, 0, 16)
     love.graphics.pop()
     
     -- Draw aim line if ball is not moving and user is aiming

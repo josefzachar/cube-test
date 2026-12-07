@@ -47,17 +47,14 @@ end
 -- Par and score
 ---------------------------------------------------------------------------
 
-test("score against par: golf terms, beating the bot, hole in one", function()
-    local function term(s, p) return Scoring.result(s, p).term end
-    assertTrue(term(4, 4) == "PAR" and term(3, 4) == "BIRDIE" and term(2, 4) == "EAGLE", "terms under/at par")
-    assertTrue(term(5, 4) == "BOGEY" and term(6, 4) == "DOUBLE BOGEY" and term(9, 4) == "+5", "terms over par")
-    assertTrue(term(1, 3) == "HOLE IN ONE", "hole in one")
-    assertTrue(Scoring.result(3, 4).beatBot and not Scoring.result(4, 4).beatBot, "beat the bot = under par")
-    local noPar = Scoring.result(3, nil)
-    assertTrue(noPar.term == nil and not noPar.beatBot, "no par: no term")
+test("a level's result: no par - the same coins however many shots, a hole in one pays more", function()
+    local r4, r1 = Scoring.result(4), Scoring.result(1)
+    assertTrue(r4.term == nil and r4.par == nil and r4.coins == Scoring.LEVEL_COINS, "4 shots: " .. tostring(r4.term))
+    assertTrue(r1.term == "HOLE IN ONE" and r1.coins == Scoring.LEVEL_COINS + 10, "hole in one")
+    assertTrue(Scoring.result(30).coins == Scoring.LEVEL_COINS, "many shots pay the same")
 end)
 
-test("a level's par is read from the level file", function()
+test("a level file's par is ignored: the game has no par", function()
     local cells = {}
     for x = 0, 39 do
         cells["28"] = cells["28"] or {}
@@ -71,7 +68,7 @@ test("a level's par is read from the level file", function()
     require("levelgen.play").start(love.filesystem.getSaveDirectory() .. "/par_test.json")
     love.filesystem.remove("par_test.json")
     local Game = require("src.game")
-    assertTrue(Game.par == 3, "par " .. tostring(Game.par))
+    assertTrue(Game.par == nil, "the game has no par: " .. tostring(Game.par))
 end)
 
 ---------------------------------------------------------------------------
@@ -95,13 +92,11 @@ test("a discovery unlocks once, is saved and shows a banner", function()
     end)
 end)
 
-test("finishing under par unlocks 'beat the bot', one shot 'hole in one'", function()
+test("one shot unlocks 'hole in one'; a level in a few shots is no discovery (no par, no 'beat the bot')", function()
     withTestProgress(function()
-        Events.emit("hole_won", Scoring.result(4, 4))
-        assertTrue(Discoveries.count() == 0, "par is not a discovery")
-        Events.emit("hole_won", Scoring.result(3, 4))
-        assertTrue(Progress.isDiscovered("beat_bot"), "beat the bot")
-        Events.emit("hole_won", Scoring.result(1, 2))
+        Events.emit("hole_won", Scoring.result(3))
+        assertTrue(Discoveries.count() == 0, "a few shots is a discovery")
+        Events.emit("hole_won", Scoring.result(1))
         assertTrue(Progress.isDiscovered("hole_in_one"), "hole in one")
     end)
 end)

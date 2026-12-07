@@ -262,7 +262,8 @@ function Run.holeParams(seed, i, mode)
     return p
 end
 
--- Par estimate for a room course (the bot takes too long to run in the game):
+-- Par estimate for a room course - a developer's number only (the level
+-- generator's lab, levelgen/lab.lua: Run.preview); the game has no par.
 -- about one shot per room, plus tee/green, plus one per gate
 function Run.estimatePar(result)
     local rooms, gates, climb = 0, 0, 0
@@ -295,7 +296,7 @@ function Run:buildHole()
     for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - level %d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole),
-        par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
+        session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
         temperature = require("levelgen.themes").temperature(r.theme),
         depth = Run.depth(self.hole, self.holes), scene = Run.view(self.hole, self.holes), -- (what shows behind: src/backdrop.lua)
     })
@@ -322,8 +323,7 @@ function Run.simulateTo(seed, n, holes, mode)
     local run = Run.new(seed, { holes = holes, mode = mode })
     local Scoring = require("src.scoring")
     while run.hole < n do
-        local par = Run.estimatePar(Generator.generate(Run.holeParams(seed, run.hole, mode)))
-        run:holeWon(par, Scoring.result(par, par))
+        run:holeWon(3, Scoring.result(3))
         if run.state ~= "reward" then break end
         -- buy what it can pay for: the first place that adds something
         for i = #run.offers, 1, -1 do
@@ -344,8 +344,7 @@ end
 -- Skip the current hole (lab: see the progression quickly): counts as par
 function Run:skip()
     if self.state ~= "playing" then return false end
-    local par = self.par or 4
-    self:holeWon(par, require("src.scoring").result(par, par))
+    self:holeWon(3, require("src.scoring").result(3))
     return true
 end
 
@@ -373,18 +372,18 @@ function Run.optsFromArgs(args)
     return opts
 end
 
--- Finished the hole: coins (more under par); then offers (or the end)
+-- Finished the level: its coins; then offers (or the end)
 function Run:holeWon(shots, score)
     if self.mode == "lab" then self:startHole(); return end -- (the lab just starts again)
     local coins = score and score.coins or 10
     if self.surprise == "golden" then coins = coins * 2 end
     self.coins = self.coins + coins
-    self.last = { shots = shots, par = score and score.par, term = score and score.term, coins = coins,
+    self.last = { shots = shots, term = score and score.term, coins = coins,
                   found = self.goldThisHole or 0 }
     -- the run's scorecard
     self.card = self.card or {}
     self.card[#self.card + 1] = { hole = self.hole, theme = self.data and self.data.theme, shots = shots,
-                                  par = score and score.par, coins = coins + (self.goldThisHole or 0) }
+                                  coins = coins + (self.goldThisHole or 0) }
     if self.hole >= self.holes then
         self.state = "complete"
         require("src.events").emit("run_complete")
@@ -775,7 +774,7 @@ function Run.describe(o)
         local p = Props.byId[o.id]
         return string.upper(p.name), p.text, p.color
     else
-        return "+" .. o.n .. " SPARE STROKES", "more shots over par allowed for the rest of the run", { 0.6, 1, 0.6 }
+        return "+" .. o.n .. " SPARE STROKES", "more shots for the rest of the run", { 0.6, 1, 0.6 }
     end
 end
 
@@ -807,7 +806,6 @@ function Run:startHole()
     local Game = require("src.game")
     local Menu = require("src.menu")
     local data = self:buildHole()
-    self.par = data.par
     self.data = data
     self.inGame = true
     if current and current ~= self then current.inGame = false end

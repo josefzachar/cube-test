@@ -44,7 +44,6 @@ Discoveries.LIST = {
     { id = "beetle_lit_barrel", title = "FUSE BUG",         text = "a spark beetle got to the barrel" },
     { id = "ball_voided",       title = "INTO THE VOID",    text = "out of the level: back on the last spot with a plaster" },
     { id = "hole_in_one",       title = "HOLE IN ONE",      text = "one shot!" },
-    { id = "beat_bot",          title = "BEAT THE BOT",     text = "fewer shots than the level's par" },
 }
 
 local byId = {}
@@ -82,14 +81,13 @@ end
 
 -- Events that unlock discoveries
 for _, d in ipairs(Discoveries.LIST) do
-    if d.id ~= "hole_in_one" and d.id ~= "beat_bot" then
+    if d.id ~= "hole_in_one" then
         Events.on(d.id, function() Discoveries.unlock(d.id) end)
     end
 end
 Events.on("hole_won", function(score)
     if not score then return end
     if score.holeInOne then Discoveries.unlock("hole_in_one") end
-    if score.beatBot then Discoveries.unlock("beat_bot") end
 end)
 
 -- Show banners one after another

@@ -386,9 +386,8 @@ test("run: holes get longer, carry par, the run's slots", function()
     local d1 = run:buildHole()
     run.hole = 5
     local d5 = run:buildHole()
-    assertTrue(d1.session and d1.par and d1.par >= 3, "hole 1 data")
+    assertTrue(d1.session and not d1.par, "hole 1 data (no par)")
     assertTrue(d5.width > d1.width or d5.height > d1.height, "hole 5 should be bigger")
-    assertTrue(d5.par > d1.par, "par " .. d1.par .. " -> " .. d5.par)
     assertTrue(d1.slots[1] == "heavy:ice" and #d1.mutations == 0, "slots")
     assertTrue(d1.availableBalls.heavy and d1.availableBalls.ice and not d1.availableBalls.bullet, "balls the slots stand in for")
 end)
@@ -399,7 +398,7 @@ test("run: no shot limit; coins (the same however many shots), offers, reroll, c
     assertTrue(#run.slots == 1 and run.slots[1].body == "standard", "start with a standard ball")
     -- a level pays the same however many shots it took (no pot)
     run.par = 5
-    run:holeWon(3, Scoring.result(3, 5))
+    run:holeWon(3, Scoring.result(3))
     assertTrue(run.coins == Scoring.LEVEL_COINS and run.state == "reward", "coins " .. run.coins)
     run.coins = 20
     assertTrue(#run.offers == 3, "offers " .. #run.offers)
@@ -414,18 +413,18 @@ test("run: no shot limit; coins (the same however many shots), offers, reroll, c
     for _ = 1, 5 do assertTrue(run:reroll(), "reroll") end
     assertTrue(run.coins == 0 and not run:reroll(), "rerolls cost coins: " .. run.coins)
     run.state, run.par = "playing", 4
-    run:holeWon(15, Scoring.result(15, 4))
+    run:holeWon(15, Scoring.result(15))
     assertTrue(run.state == "reward" and run.coins == Scoring.LEVEL_COINS, "way over par " .. run.coins)
     -- a run is endless (until MENU): level 30 goes on to the stand; one
     -- given a number of holes ends after the last
     local long = Run.new(1, { mode = "story" })
     long.hole, long.state = 30, "playing"
-    long:holeWon(4, Scoring.result(4, 4))
+    long:holeWon(4, Scoring.result(4))
     assertTrue(long.state == "reward" and Run.holeParams(1, 30, "story").roomCount <= 9, "an endless run ended: " .. long.state)
     assertTrue(Run.view(11, long.holes) == Run.view(1, long.holes), "the views don't start again")
     local done = Run.new(1, { holes = 5 })
     done.hole = done.holes
-    done:holeWon(2, Scoring.result(2, 4))
+    done:holeWon(2, Scoring.result(2))
     assertTrue(done.state == "complete", "state " .. done.state)
 end)
 
@@ -475,7 +474,7 @@ test("run: start anywhere (lab), skip a hole, typical loadout", function()
     local sim = Run.simulateTo(9, 4, 6)
     assertTrue(sim.hole == 4 and sim.state == "playing" and #sim.slots >= 1, "simulated to hole 4")
     local pv = Run.preview(9, 2)
-    assertTrue(pv.par > 0 and #pv.rooms >= 3 and pv.result.grid, "preview")
+    assertTrue(pv.par > 0 and #pv.rooms >= 3 and pv.result.grid, "preview (the lab's par: a developer's number)")
 end)
 
 test("run: a hole loads with the run's slots; 1/2 switch balls; a gate's chest of a material gives a ball for the hole", function()
@@ -487,7 +486,6 @@ test("run: a hole loads with the run's slots; 1/2 switch balls; a gate's chest o
     assertTrue(Game.ball.ballType == Balls.TYPES.STANDARD and Game.session.slot == 1, "starts with ball 1")
     for _, on in pairs(UI.availableBalls) do assertTrue(not on, "ball buttons should be hidden") end
     assertTrue(run:key("2") and Game.ball.bodyType == Balls.TYPES.HEAVY and Game.ball.props.sand_trail, "key 2")
-    assertTrue(Game.par and Game.par > 0, "par")
     -- a chest
     local Chest = require("src.chest")
     Chest.grant({ ball = "sticky" })
@@ -495,7 +493,7 @@ test("run: a hole loads with the run's slots; 1/2 switch balls; a gate's chest o
     assertTrue(run:key("3") and Game.ball.bodyType == Balls.TYPES.STICKY, "key 3: the chest's ball")
     run:draw()
     -- the chest's ball stays in the hole
-    run:holeWon(4, require("src.scoring").result(4, 4))
+    run:holeWon(4, require("src.scoring").result(4))
     assertTrue(#run.slots == 2, "chest ball kept")
     Mutations.set({})
 end)
@@ -597,7 +595,7 @@ test("run: nothing is free - the stand sells the cards, each property dearer; un
     local Scoring = require("src.scoring")
     local run = Run.new(12)
     run.par = 4
-    run:holeWon(4, Scoring.result(4, 4))
+    run:holeWon(4, Scoring.result(4))
     assertTrue(run.state == "reward" and #run.offers == 3, "the stand")
     run.offers = { { kind = "prop", id = "ice" }, { kind = "prop", id = "bouncy" }, { kind = "body", id = "heavy" } }
     run.coins = Run.PROP_PRICES[1] - 1
@@ -663,8 +661,8 @@ test("run: surprises - a golden hole pays double, a powder cave has barrels, a h
     local Scoring = require("src.scoring")
     local run = Run.new(1)
     run.surprise = "golden"
-    run:holeWon(4, Scoring.result(4, 4))
-    assertTrue(run.coins == 2 * Scoring.result(4, 4).coins, "golden pays " .. run.coins)
+    run:holeWon(4, Scoring.result(4))
+    assertTrue(run.coins == 2 * Scoring.result(4).coins, "golden pays " .. run.coins)
     -- find seeds with each surprise and compare with the plain parameters
     local found = {}
     for seed = 1, 400 do
@@ -694,7 +692,7 @@ test("run: the stand favours what helps in the next hole's biome", function()
     for seed = 1, 40 do
         local run = Run.new(seed)
         run.par = 4
-        run:holeWon(4, Scoring.result(4, 4))
+        run:holeWon(4, Scoring.result(4))
         local theme = run:nextTheme()
         local fav = Run.SHOP_FAVOURS[theme or ""] or {}
         for _, o in ipairs(run.offers) do
@@ -710,10 +708,10 @@ test("run: before a new stretch of holes, a choice of two biomes; the shop and t
     local Scoring = require("src.scoring")
     local run = Run.new(5) -- dev run: hole 1 is the course, stretches of 2 from hole 2
     run.par = 4
-    run:holeWon(4, Scoring.result(4, 4))
+    run:holeWon(4, Scoring.result(4))
     assertTrue(run.biomeChoice == nil, "a choice before the first biome (it comes later in the run)")
     run.hole, run.state = 3, "playing"
-    run:holeWon(4, Scoring.result(4, 4))
+    run:holeWon(4, Scoring.result(4))
     local c = run.biomeChoice
     assertTrue(c and #c.options == 2 and c.options[1] ~= c.options[2], "a choice after hole 3")
     assertTrue(c.options[1] ~= "course" and c.options[2] ~= "course", "the course again")
@@ -730,7 +728,7 @@ test("run: before a new stretch of holes, a choice of two biomes; the shop and t
     assertTrue(data.theme == c.options[2], "built in " .. tostring(data.theme))
     -- in the middle of a stretch: no choice
     run.state = "playing"
-    run:holeWon(4, Scoring.result(4, 4))
+    run:holeWon(4, Scoring.result(4))
     assertTrue(run.biomeChoice == nil, "a choice mid-stretch")
 end)
 
@@ -772,10 +770,10 @@ test("run: the scorecard keeps every hole; the complete screen draws it", functi
     local Scoring = require("src.scoring")
     local run = Run.new(2, { holes = 2 })
     run.par = 4
-    run:holeWon(3, Scoring.result(3, 4))
+    run:holeWon(3, Scoring.result(3))
     run.state, run.hole = "playing", 2
-    run:holeWon(6, Scoring.result(6, 4))
-    assertTrue(run.state == "complete" and #run.card == 2 and run.card[1].shots == 3 and run.card[2].par == 4, "scorecard")
+    run:holeWon(6, Scoring.result(6))
+    assertTrue(run.state == "complete" and #run.card == 2 and run.card[1].shots == 3 and run.card[2].coins >= 10, "scorecard")
     run:animate(2)
     run:draw()
 end)
