@@ -74,8 +74,25 @@ function Sand.update(cell, dt, level)
     -- grain picks up speed - it starts slowly and falls faster and faster up
     -- to a top speed (it used to fall a whole cell every step from the
     -- start: a pile came down at once, like a curtain)
+    if belowType == SAND then
+        -- the grain under it is still falling: follow it (no sliding off
+        -- sideways in mid-air, no gap opening while the column falls)
+        local below = level.cells[y + 1][x]
+        if below.fallSpeed then
+            cell.fallSpeed = math.min(cell.fallSpeed or below.fallSpeed, below.fallSpeed)
+            level:wakeRect(x, y, x, y)
+            return false
+        end
+    end
     if belowType == EMPTY or belowType == WATER then
-        local v = (cell.fallSpeed or Sand.FALL_START) + Sand.FALL_GRAVITY
+        -- each grain a little different (start, pull): grains that start
+        -- together don't move in step - that drew falling sand as rows
+        local v = cell.fallSpeed
+        if not v then
+            v = Sand.FALL_START * 4 * math.random()
+            cell.fallAcc = math.random()
+        end
+        v = v + Sand.FALL_GRAVITY * (0.75 + math.random() * 0.5)
         local max = belowType == WATER and Sand.SINK_MAX or Sand.FALL_MAX
         if v > max then v = max end
         local acc = (cell.fallAcc or 0) + v

@@ -335,14 +335,21 @@ end)
 test("fire melts ice and fuses sand to glass; a blast floods ice and glazes sand", function()
     local Fire = require("src.fire")
     math.randomseed(5)
-    local a = Arena.new(60, 40)
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+    local a = Arena.new(60, 40)              -- flames between sand and a rock roof
     a:fill(1, 30, 58, 32, T.STONE)
-    a:fill(10, 29, 49, 29, T.SAND)  -- sand under the flames
-    a:fill(10, 27, 49, 27, T.ICE)   -- ice over them
+    a:fill(10, 29, 49, 29, T.SAND)
+    a:fill(1, 27, 58, 27, T.STONE)
     for x = 10, 49 do Fire.createFire(a.level, x, 28) end
     a:run(120)
     assertTrue(a:count(T.GLASS) > 0, "no sand fused")
-    assertTrue(a:count(T.ICE) < 40, "no ice melted")
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+    local i = Arena.new(60, 40)              -- flames under ice
+    i:fill(1, 30, 58, 32, T.STONE)
+    i:fill(10, 27, 49, 27, T.ICE)
+    for x = 10, 49 do Fire.createFire(i.level, x, 28) end
+    i:run(120)
+    assertTrue(i:count(T.ICE) < 40, "no ice melted")
     local b = Arena.new(60, 40)
     b:fill(1, 20, 58, 32, T.ICE)
     b:fill(1, 33, 58, 36, T.SAND)
@@ -360,6 +367,7 @@ test("cells step at a fixed rate: Level:update(dt, ball, steps) runs that many s
         local a = Arena.new(20, 40)
         a:fill(1, 38, 18, 38, T.STONE)
         a.level:setCellType(10, 5, T.SAND)
+        math.randomseed(9)
         a.level:update(1 / 120, nil, steps)
         for y = 0, 39 do if a.level:getCellType(10, y) == T.SAND then return y end end
     end
@@ -368,6 +376,7 @@ test("cells step at a fixed rate: Level:update(dt, ball, steps) runs that many s
     local a = Arena.new(20, 40)
     a:fill(1, 38, 18, 38, T.STONE)
     a.level:setCellType(10, 5, T.SAND)
+    math.randomseed(9)
     for _ = 1, 20 do a.level:update(1 / 60, nil) end
     local y20
     for y = 0, 39 do if a.level:getCellType(10, y) == T.SAND then y20 = y end end
@@ -382,9 +391,11 @@ test("sand picks up speed as it falls (starts slowly, top speed 40 cells a secon
         a.level:update(1 / 60, nil, steps)
         for y = 0, 119 do if a.level:getCellType(10, y) == T.SAND then return y - 2 end end
     end
-    assertTrue(fall(10) <= 3, "10 steps from rest: " .. fall(10) .. " cells")
-    assertTrue(fall(60) >= 30 and fall(60) <= 40, "1 s: " .. fall(60) .. " cells")
-    assertTrue(fall(120) - fall(60) >= 38 and fall(120) - fall(60) <= 41, "top speed: " .. (fall(120) - fall(60)) .. " cells a second")
+    math.randomseed(4)
+    assertTrue(fall(10) <= 5, "10 steps from rest: " .. fall(10) .. " cells")
+    assertTrue(fall(60) >= 28 and fall(60) <= 42, "1 s: " .. fall(60) .. " cells")
+    local top = fall(120) - fall(60)
+    assertTrue(top >= 36 and top <= 43, "top speed: " .. top .. " cells a second")
 end)
 
 test("a grass fire runs along the grass and leaves bare earth; lava melts rock salt", function()
@@ -555,6 +566,21 @@ test("collapse: rock salt and gold ore fall too, rock and earth never do", funct
     b.level:setCellType(20, 9, T.EMPTY)
     b:run(1)
     assertTrue(b:count(T.GOLD) == 0 and b:count(T.NUGGET) == 2, "ore bits: gold " .. b:count(T.GOLD) .. " nuggets " .. b:count(T.NUGGET))
+end)
+
+test("the explosive ball goes off on a hard hit, not when it splashes into water", function()
+    local function drop(material)
+        local a = Arena.new(60, 60)
+        a:fill(1, 50, 58, 58, T.STONE)
+        if material then a:fill(1, 25, 58, 49, material) end
+        local ball = a:addBall(30, 10, Balls.TYPES.EXPLODING)
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(0, 500)
+        a:run(material and 40 or 60)
+        return ball.exploded
+    end
+    assertTrue(not drop(T.WATER), "the splash set the ball off")
+    assertTrue(drop(nil), "a hard hit on rock didn't set it off")
 end)
 
 return tests
