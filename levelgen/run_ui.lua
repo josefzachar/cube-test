@@ -951,9 +951,11 @@ local LOST_ICONS = {
     burnt = { rows = { ".kk.", "kokk", "kkok", ".kk." }, pal = { k = { 0.15, 0.13, 0.12 }, o = { 1, 0.45, 0.1 } } },
     shattered = { rows = { "g..g", ".g.g", "g.g.", ".g.g" }, pal = { g = { 0.6, 0.9, 0.95 } } },
     melted = { rows = { ".b..", ".bb.", "bbbb", ".bb." }, pal = { b = { 0.35, 0.65, 1 } } },
+    crumbled = { rows = { "g...", "..g.", ".g..", "g..g" }, pal = { g = { 0.62, 0.6, 0.56 } } },
 }
 local function drawLostIcon(why, x, y)
-    local key = why:find("BURNT") and "burnt" or why:find("SHATTER") and "shattered" or why:find("MELT") and "melted" or "burnt"
+    local key = why:find("BURNT") and "burnt" or why:find("SHATTER") and "shattered" or why:find("MELT") and "melted"
+        or why:find("CRUMBL") and "crumbled" or "burnt"
     local icon = LOST_ICONS[key]
     require("src.pixelart").draw(icon.rows, x - 10, y - 10, icon.pal, 5)
 end

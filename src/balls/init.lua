@@ -14,6 +14,7 @@ local StickyBall   = require("src.balls.sticky_ball")
 local BulletBall   = require("src.balls.bullet_ball")
 local GrowingBall  = require("src.balls.growing_ball")
 local WoodBall     = require("src.balls.wood_ball")
+local MaterialBall = require("src.balls.material_ball")
 local Props        = require("src.balls.props")
 local Mutations    = require("src.mutations")
 
@@ -27,6 +28,9 @@ local BODIES = {
     [TYPES.BULLET] = BulletBall,
     [TYPES.GROWING_BALL] = GrowingBall,
     [TYPES.WOOD] = WoodBall,
+    [TYPES.PUMICE] = MaterialBall.Pumice,
+    [TYPES.ICE_BLOCK] = MaterialBall.Ice,
+    [TYPES.GLASS] = MaterialBall.Glass,
 }
 
 -- Ball type -> body + properties
@@ -37,6 +41,9 @@ local PRESETS = {
     [TYPES.BULLET]       = { body = TYPES.BULLET },
     [TYPES.GROWING_BALL] = { body = TYPES.GROWING_BALL },
     [TYPES.WOOD]         = { body = TYPES.WOOD },
+    [TYPES.PUMICE]       = { body = TYPES.PUMICE },
+    [TYPES.ICE_BLOCK]    = { body = TYPES.ICE_BLOCK },
+    [TYPES.GLASS]        = { body = TYPES.GLASS },
     [TYPES.ICE_BALL]     = { body = TYPES.STANDARD, props = { "ice" } },
     [TYPES.WATER_BALL]   = { body = TYPES.STANDARD, props = { "water" } },
     [TYPES.EXPLODING]    = { body = TYPES.STANDARD, props = { "explosive" } },
@@ -53,6 +60,7 @@ local Balls = {
     BulletBall = BulletBall,
     GrowingBall = GrowingBall,
     WoodBall = WoodBall,
+    MaterialBall = MaterialBall,
 }
 
 -- A new ball of the given type (preset), with the active mutations
@@ -103,6 +111,7 @@ function Balls.has(ball, id) return Props.has(ball, id) end
 Balls.BODY_TYPES = {
     standard = TYPES.STANDARD, heavy = TYPES.HEAVY, sticky = TYPES.STICKY,
     bullet = TYPES.BULLET, growing = TYPES.GROWING_BALL, wood = TYPES.WOOD,
+    pumice = TYPES.PUMICE, ice_block = TYPES.ICE_BLOCK, glass = TYPES.GLASS,
 }
 
 -- The preset that is exactly this spec, if any

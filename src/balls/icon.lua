@@ -22,7 +22,8 @@ local function classes()
     if not CLASSES then
         local Balls = require("src.balls")
         CLASSES = { standard = Balls.StandardBall, heavy = Balls.HeavyBall, sticky = Balls.StickyBall,
-                    bullet = Balls.BulletBall, growing = Balls.GrowingBall, wood = Balls.WoodBall }
+                    bullet = Balls.BulletBall, growing = Balls.GrowingBall, wood = Balls.WoodBall,
+                    pumice = Balls.MaterialBall.Pumice, ice_block = Balls.MaterialBall.Ice, glass = Balls.MaterialBall.Glass }
     end
     return CLASSES
 end

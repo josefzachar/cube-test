@@ -281,3 +281,19 @@ Cíl je **portál**.
   střílí slabě.
 - Opraveno při tom: lepivý míček se přilepil i ve vzduchu (na vrcholu lobu), teď jen
   když se něčeho dotýká.
+
+## 10. Pemza, led, sklo (2026-12-07)
+
+Všechny tři jsou jen řádky tabulky a vzhled (`src/balls/material_ball.lua`). Chování plyne
+z pravidel ve `src/balls/status.lua`:
+
+- **Pemza** (0,8, `heatProof`, `crumbles = 600`): plave na vodě i na lávě a láva ji
+  nespálí. Tvrdý náraz (rychlost podél normály > 600) z ní ulomí kousek: zmenší se o 12 %.
+  Pod 45 % velikosti zmizí („CRUMBLED!“, ikonka drti).
+- **Led** (0,9, tření 0,02, `melts`): klouže. Teplo ho taví: zmenšuje se (oheň
+  0,18 a láva 0,7 velikosti za s) a odkapává z něj voda, nad lávou pára. V lávě
+  neshoří, roztaje („MELTED!“, ikonka kapky).
+- **Sklo** (2,5, odraz 0,35, `brittle = 450`): tvrdý dopad na tvrdé („SHATTERED!“,
+  střepy). Písek, sníh, voda a bláto ho vezmou měkce. Ve vodě je každý náraz měkký.
+  Vrtání (hrot) se za náraz nepočítá.
+- Velikost (`matScale`) patří míčku na celý level. Obnoví se při ztrátě a v dalším levelu.

@@ -144,6 +144,7 @@ test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. 
         a:run(2)
         local burns = Lava.ballBurns(a.level, ball)
         local expect = not heatProof(spec) and not has(spec, "ice") -- (ice cools the lava round it)
+            and not Materials.forBody(spec.body).melts -- (an ice ball melts in it instead)
         assertTrue(burns == expect, label(spec) .. ": burns " .. tostring(burns) .. ", expected " .. tostring(expect))
     end
 end)
@@ -171,7 +172,7 @@ test("materials matrix: a heat-proof ball in lava sinks or floats by its density
             if Materials.forBody(spec.body).flammable then
                 -- (lava doesn't burn it, but its heat sets it on fire: it burns up)
                 assertTrue(lostCount() > 0 or ball.burning, label(spec) .. ": flammable, in lava, doesn't burn")
-            else
+            elseif not floats then -- (floating, it only dips into the lava now and then)
                 assertTrue(ball.inLava, label(spec) .. ": not in lava")
             end
         end
@@ -417,6 +418,91 @@ test("materials: mass, grip and bounce come from the material table only - upgra
         end
     end
     assertTrue(props({ body = "standard", props = { "ice" } }).friction < 0.1, "the ice upgrade doesn't slide")
+end)
+
+local function lossCounter()
+    local why = {}
+    local off = Events.on("ball_lost", function(w) why[#why + 1] = w end)
+    return why, off
+end
+
+test("pumice: floats on water and on lava (lava doesn't burn it); hard hits crumble it smaller, then away", function()
+    for _, liquid in ipairs({ T.WATER, T.LAVA }) do
+        local a = Arena.new(30, 50)
+        a:fill(1, 15, 28, 46, liquid); a:fill(1, 47, 28, 48, T.STONE)
+        local ball = newBall(a, 15, 10, { body = "pumice", props = {} })
+        a:run(300)
+        assertTrue(ball.body:getY() / CS < 17, "pumice sank in " .. liquid)
+        assertTrue(not Lava.ballBurns(a.level, ball), "lava burns pumice")
+    end
+    local why = lossCounter()
+    local a = Arena.new(80, 40)
+    a:fill(1, 36, 78, 38, T.STONE)
+    local ball = newBall(a, 20, 10, { body = "pumice", props = {} })
+    ball.isLaunched = true
+    ball.body:setLinearVelocity(0, 900)
+    a:run(20)
+    assertTrue((ball.matScale or 1) < 1, "a hard hit didn't crumble it")
+    for _ = 1, 8 do
+        if #why > 0 then break end
+        ball.body:setPosition(200, 100); ball.body:setLinearVelocity(0, 900); ball.isLaunched = true
+        a:run(20)
+    end
+    assertTrue(why[1] == "CRUMBLED!", "it never crumbled away: " .. tostring(why[1]))
+end)
+
+test("ice ball: slides far, melts smaller next to fire (dripping), melts away in lava - doesn't burn", function()
+    local function roll(body)
+        local a = Arena.new(120, 30)
+        a:fill(1, 26, 118, 28, T.STONE)
+        local ball = newBall(a, 10, 24, { body = body, props = {} })
+        a:run(20)
+        ball.body:setLinearVelocity(400, 0); ball.isLaunched = true
+        a:run(240)
+        return ball.body:getX() / CS
+    end
+    assertTrue(roll("ice_block") > roll("standard") + 10, "ice doesn't slide further than the basic ball")
+    -- fire: smaller, water under it
+    local a = Arena.new(40, 30)
+    a:fill(1, 26, 38, 28, T.STONE)
+    local ball = newBall(a, 20, 24, { body = "ice_block", props = {} })
+    for _ = 1, 60 do
+        for x = 21, 22 do a.level:setCellType(x, 24, T.FIRE) end
+        a:step()
+    end
+    assertTrue((ball.matScale or 1) < 0.95, "fire didn't melt it: " .. tostring(ball.matScale))
+    -- lava: gone, as melted
+    local why = lossCounter()
+    local b = Arena.new(30, 40)
+    b:fill(1, 20, 28, 37, T.LAVA); b:fill(1, 38, 28, 38, T.STONE)
+    local ib = newBall(b, 15, 18, { body = "ice_block", props = {} })
+    b:run(150)
+    assertTrue(why[1] == "MELTED!", "in lava it didn't melt away: " .. tostring(why[1]))
+end)
+
+test("glass ball: a hard landing on rock shatters it, sand / snow / water take it softly", function()
+    local function drop(floor)
+        local why = lossCounter()
+        local a = Arena.new(40, 40)
+        a:fill(1, 36, 38, 38, T.STONE)
+        if floor ~= T.STONE then a:fill(1, 30, 38, 35, floor) end
+        local ball = newBall(a, 20, 5, { body = "glass", props = {} })
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(0, 700)
+        a:run(90)
+        return why[1]
+    end
+    assertTrue(drop(T.STONE) == "SHATTERED!", "glass didn't shatter on rock")
+    for _, soft in ipairs({ T.SAND, T.SNOW, T.WATER }) do
+        assertTrue(drop(soft) == nil, "glass shattered landing in " .. soft)
+    end
+    -- a gentle landing on rock is fine
+    local why = lossCounter()
+    local a = Arena.new(40, 40)
+    a:fill(1, 36, 38, 38, T.STONE)
+    newBall(a, 20, 33, { body = "glass", props = {} })
+    a:run(60)
+    assertTrue(why[1] == nil, "a gentle landing shattered it")
 end)
 
 return tests

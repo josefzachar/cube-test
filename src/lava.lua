@@ -159,6 +159,8 @@ function Lava.ballBurns(level, ball)
     -- (heat-proof: its material - metal - or its coating - red hot, its own
     -- lava trail; src/balls/materials.lua)
     if require("src.balls.materials").heatProof(ball) then return false end
+    -- (a ball that melts - ice - melts in it instead: src/balls/status.lua)
+    if require("src.balls.materials").of(ball).melts then return false end
     if require("src.balls.props").has(ball, "ice") then
         if Lava.coolAround(level, ball, 2) > 0 then
             Events.emit("lava_cooled")

@@ -61,6 +61,8 @@ function StandardBall:draw(debug)
     if self.scale and self.scale < 1.0 and self.scale > 0 then
         love.graphics.scale(self.scale, self.scale)
     end
+    -- smaller as it melts / crumbles (src/balls/status.lua)
+    if self.matScale and self.matScale ~= 1 then love.graphics.scale(self.matScale, self.matScale) end
 
     -- Draw the ball using the image instead of a rectangle
     local imgWidth, imgHeight = ballImage:getDimensions()

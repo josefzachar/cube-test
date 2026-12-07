@@ -28,6 +28,11 @@ Status.FUSE_TIME = 1.5        -- s from lit to bang
 Status.BOB_DAMPING = 4       -- per s: how fast the liquid calms a floating ball's bobbing
 Status.LAVA_DRAG = 0.05       -- (water: the body's getWaterDragCoefficient)
 Status.LAVA_SHOT = 0.55       -- a shot out of lava has this much of its power
+Status.MIN_SCALE = 0.45       -- melted / crumbled smaller than this: it's gone
+Status.MELT_RATE = { 0.18, 0.7 } -- size lost per s at heat 1 (fire) and 2 (lava)
+Status.CRUMBLE = 0.12         -- size a hard hit knocks off pumice
+-- what takes a brittle ball's landing softly
+Status.SOFT = { sand = true, snow = true, water = true, mud = true, win_hole = true }
 
 -- How much of the ball is in water and in lava (0..1): 9 points over its square
 local OFFS = { -0.35, 0, 0.35 }
@@ -57,7 +62,9 @@ function Status.liquidForces(ball, level)
     ball.waterFraction, ball.inLava = fw, fl > 0
     if fw == 0 and fl == 0 then return end
     local body = ball.body
-    if not Materials.coating(ball, "swims") then -- (the water coating swims up by itself)
+    -- (the water coating swims up out of water by itself - not out of lava)
+    if Materials.coating(ball, "swims") then fw = 0 end
+    if fw > 0 or fl > 0 then
         local _, gy = body:getWorld():getGravity()
         local weight = body:getMass() * gy * body:getGravityScale()
         local d = Materials.of(ball).density
@@ -124,10 +131,51 @@ function Status.blastHeat(ball, x, y, r)
     ball.blastWarm = 0.3 -- (s: the heat isn't cooled off before the next update reads it)
 end
 
+-- The ball at `s` times its size (melting, crumbling): a new square fixture
+function Status.setScale(ball, s)
+    if not ball.body or ball.body:isDestroyed() then return end
+    if math.abs((ball.matScale or 1) - s) < 0.001 then return end
+    ball.matScale = s
+    for _, f in ipairs(ball.body:getFixtures()) do
+        if f:getUserData() == "ball" then f:destroy() end
+    end
+    ball.size = 20 * s
+    ball.shape = love.physics.newRectangleShape(ball.size, ball.size)
+    ball.fixture = love.physics.newFixture(ball.body, ball.shape, 1)
+    ball.fixture:setUserData("ball")
+    Materials.apply(ball)
+end
+
+-- Collision.beginContact: how hard the ball hit what (outside the physics
+-- step it may shatter / crumble: Status.update)
+function Status.noteHit(ball, impact, otherData)
+    local m = Materials.of(ball)
+    if not (m.brittle or m.crumbles) then return end
+    if type(otherData) == "string" and Status.SOFT[otherData] then return end
+    if (ball.waterFraction or 0) > 0 or ball.inWater then return end -- (the water cushions the hit)
+    ball.hardHit = math.max(ball.hardHit or 0, impact)
+end
+
+-- Shards / crumbs flying off the ball (visual, in the empty cells round it)
+local function chips(level, ball, t, n)
+    local x, y = ball.body:getPosition()
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local list = require("src.collision").sandToConvert
+    for _ = 1, n do
+        local cx, cy = gx + math.random(-1, 1), gy + math.random(-1, 1)
+        if level:getCellType(cx, cy) == T.EMPTY then
+            list[#list + 1] = { x = cx, y = cy, originalType = t, shouldConvert = true,
+                                vx = math.random(-160, 160), vy = -math.random(60, 220) }
+        end
+    end
+end
+
 -- Whole again (a new level, a lost ball)
 function Status.restore(ball)
     ball.heat, ball.fuse, ball.burning, ball.coatingLit = 0, nil, false, false
     ball.fuel = Materials.of(ball).flammable
+    ball.hardHit = nil
+    Status.setScale(ball, 1)
 end
 
 -- Every frame (Ball:updateStatus)
@@ -159,6 +207,39 @@ function Status.update(ball, dt, level)
     if touching(level, ball, COLD) then heat = math.max(0, heat - dt * 3) end
     if source > heat then heat = source else heat = math.max(source, heat - Status.COOL_RATE * dt) end
     ball.heat = heat
+
+    -- a hard hit: a brittle ball shatters, pumice crumbles a bit
+    if ball.hardHit then
+        local hit = ball.hardHit
+        ball.hardHit = nil
+        if mat.brittle and hit > mat.brittle then
+            chips(level, ball, T.GLASS, 8)
+            Status.lose(ball, "SHATTERED!")
+            return
+        end
+        if mat.crumbles and hit > mat.crumbles then
+            chips(level, ball, T.STONE, 4)
+            local s = (ball.matScale or 1) - Status.CRUMBLE
+            if s < Status.MIN_SCALE then Status.lose(ball, "CRUMBLED!"); return end
+            Status.setScale(ball, s)
+        end
+    end
+
+    -- a ball that melts (ice) shrinks while it is hot, dripping water - in
+    -- lava fast: it melts there instead of burning (src/lava.lua)
+    if mat.melts and heat >= 1 then
+        local rate = Status.MELT_RATE[heat >= 1.5 and 2 or 1]
+        local s = (ball.matScale or 1) - rate * dt
+        ball.dripAcc = (ball.dripAcc or 0) + dt
+        if ball.dripAcc > 0.15 then
+            ball.dripAcc = 0
+            local gx, gy = math.floor(ball.body:getX() / CS), math.floor((ball.body:getY() + ball.size / 2) / CS) + 1
+            if level:getCellType(gx, gy) == T.EMPTY then level:setCellType(gx, gy, T.WATER)
+            elseif level:getCellType(gx, gy) == T.LAVA then require("src.fire").createSteam(level, gx, gy - 1) end
+        end
+        if s < Status.MIN_SCALE then Status.lose(ball, "MELTED!"); return end
+        Status.setScale(ball, s)
+    end
 
     -- a flammable ball that is hot burns until its fuel is gone
     if mat.flammable and heat >= 1 and (ball.wet or 0) <= 0 then ball.burning = true end

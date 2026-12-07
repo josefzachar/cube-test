@@ -71,6 +71,14 @@ function Collision.beginContact(a, b, coll, level, ball)
 
         -- ghost: through a thin wall, no sound, no crater
         if Props.ghostPasses(ballObject, otherData) then return end
+        -- how hard it hit: a brittle ball may shatter, pumice crumble
+        -- (src/balls/status.lua; boring through cells is no hit)
+        if type(ballObject) == "table" and ballObject.bodyType
+           and not (Collision.BORED[otherData] and require("src.balls.bullet_ball").boring(ballObject)) then
+            local nx, ny = coll:getNormal()
+            local impact = (nx ~= 0 or ny ~= 0) and math.abs(vx * nx + vy * ny) or speed
+            require("src.balls.status").noteHit(ballObject, impact, otherData)
+        end
         if Props.ownTrail(ballObject, otherData, otherFixture) then return end
         -- mud: the ball plugs (src/mud.lua)
         if otherData == "mud" and ballObject then require("src.mud").touch(ballObject, otherFixture:getBody()) end

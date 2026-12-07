@@ -17,6 +17,9 @@ Ball.TYPES = {
     WATER_BALL = 8,
     GROWING_BALL = 9,
     WOOD = 10,
+    PUMICE = 11,
+    ICE_BLOCK = 12,
+    GLASS = 13,
 }
 
 -- Colors
@@ -403,6 +406,8 @@ function Ball:draw(debug)
     if self.scale and self.scale < 1.0 and self.scale > 0 then
         love.graphics.scale(self.scale, self.scale)
     end
+    -- smaller as it melts / crumbles (src/balls/status.lua)
+    if self.matScale and self.matScale ~= 1 then love.graphics.scale(self.matScale, self.matScale) end
 
     -- Draw the ball
     local Looks = require("src.balls.looks")
