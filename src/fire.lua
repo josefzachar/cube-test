@@ -131,7 +131,7 @@ end
 Fire.MAX_FIRE_LIFETIME = 5.0
 Fire.MELT_CHANCE = 0.04 -- per step (1/60 s) and ice neighbour: it melts to water
 Fire.FUSE_CHANCE = 0.01 -- per step and sand neighbour: it fuses to glass
-Fire.GRASS_CHANCE = 0.1  -- per step and grassy neighbour (grass, fairway): it catches
+Fire.GRASS_CHANCE = 0.2  -- per step and grassy neighbour (grass, fairway): it catches -- (0.1: a run of fire stopped after ~17 cells on average, by chance)
 Fire.GRASS_HOLD = 0.45   -- s a grass fire keeps to the ground before it rises
 
 -- The grass on the earth at (x, y) burns (a fairway burns down to bare
