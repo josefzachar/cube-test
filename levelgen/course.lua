@@ -116,6 +116,33 @@ function Course.placeCreatures(grid, keep, rng, p, result)
     end
 end
 
+-- The theme's snow drifts and sand piles come after the objects were placed:
+-- a barrel stood buried in a drift, Box2D shot it out of the snow and it
+-- went off before the ball came (the rock wall's barrel: the wall stayed
+-- shut). The drift keeps a hole where an object stands.
+function Course.clearObjects(grid, result)
+    local function clear(x0, y0, x1, y1)
+        for y = y0, y1 do
+            for x = x0, x1 do
+                local t = grid:get(x, y)
+                if t == T.SNOW or t == T.SAND then grid:set(x, y, T.EMPTY) end
+            end
+        end
+    end
+    for _, b in ipairs(result.barrels or {}) do -- (20 x 27 px, its bottom at y + 14)
+        local gx, foot = math.floor(b.x / 10), math.floor((b.y + 14) / 10)
+        clear(gx - 1, foot - 3, gx + 1, foot - 1)
+    end
+    for _, c in ipairs(result.chests or {}) do
+        local gx, foot = math.floor(c.x / 10), math.floor((c.y + 9) / 10)
+        clear(gx - 1, foot - 2, gx + 1, foot - 1)
+    end
+    for _, b in ipairs(result.boulders or {}) do -- (a 60 px circle round its centre)
+        local gx, gy = math.floor(b.x / 10), math.floor(b.y / 10)
+        clear(gx - 3, gy - 3, gx + 3, gy + 2)
+    end
+end
+
 -- Coins: `groups` groups hanging in the air, each one of
 -- * an arc of up to 5 coins in open air (fly through it)
 -- * 3 coins a few cells above a lava pool
@@ -418,6 +445,7 @@ function Course.generate(p)
     -- the hole's theme: sandy, icy or burnt floors (levelgen/themes.lua)
     result.theme = p.theme or "classic"
     result.themeStats = require("levelgen.themes").apply(result.theme, grid, keep, rng, result)
+    Course.clearObjects(grid, result)
 
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
     Course.placeCreatures(grid, keep, rng, p, result)

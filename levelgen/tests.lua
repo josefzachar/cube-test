@@ -233,7 +233,7 @@ test("rooms: every room is a closed chamber joined only through its openings", f
             local b = room.hole and { x = room.hole.x, y = room.hole.y - 3 } or inside(room.exit)
             local open = room.gate and room.gate.cells or {}
             assertTrue(connected(g, a, b, open), where .. ": no way through")
-            if room.gate then
+            if room.gate and not room.gate.soft then
                 assertTrue(not connected(g, a, b), where .. ": the gate doesn't block the room")
             end
         end
@@ -628,6 +628,81 @@ test("rooms: the glass wall - a hard shot of the standard ball breaks through", 
         assertTrue(maxX > x0 + 4, "seed " .. seed .. ": the ball didn't get through (x " .. math.floor(maxX) .. ", wall " .. x0 .. ")")
     end
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+-- Is there a way for the ball (2 cells) through the pillar: two rows in a
+-- row with nothing solid (nor sand) across it?
+local function pillarOpen(a, room)
+    local pl = room.pillar
+    local x0, x1 = math.huge, -math.huge
+    for _, e in pairs(pl.edges) do x0, x1 = math.min(x0, e[1]), math.max(x1, e[2]) end
+    local function clearRow(y)
+        for x = x0, x1 do
+            local t = a.level:getCellType(x, y)
+            if t ~= T.EMPTY and t ~= T.WATER and t ~= T.SMOKE and t ~= T.FIRE then return false end
+        end
+        return true
+    end
+    for y = pl.ceil + 1, pl.floor - 2 do
+        if clearRow(y) and clearRow(y + 1) then return true end
+    end
+    return false
+end
+
+test("rooms: the rock pillar opens - sand / earth joints to hard shots of the standard ball, solid rock to its barrel", function()
+    local Balls = require("src.balls")
+    local CS = require("src.cell_types").SIZE
+    local seen = {}
+    for seed = 1, 16 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        local room = Rooms.rockWall(love.math.newRandomGenerator(seed))
+        local where = "seed " .. seed .. " (" .. room.variant .. ")"
+        seen[room.variant] = true
+        local a = roomArena(room)
+        a:run(30)
+        assertTrue(not pillarOpen(a, room), where .. ": open from the start")
+        if room.variant == "rock" then
+            local Barrel = require("src.barrel")
+            local b = room.barrels[1]
+            local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, "explosive")
+            barrel.armed = true
+            a.level.barrels = { barrel }
+            a:run(30)
+            barrel.pendingExplosion = true
+            barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+            a:run(60)
+        else
+            -- hard shots at the joint, straight across (a few, like a player)
+            local pl = room.pillar
+            local y = pl.jy + math.floor(pl.cone / 2)
+            local left = pl.edges[y] and pl.edges[y][1] or pl.edges[pl.jy - 1][1]
+            for _ = 1, 4 do
+                if pillarOpen(a, room) then break end
+                local ball = a:addBall(left - 8, y, Balls.TYPES.STANDARD)
+                ball.isLaunched = true
+                ball.body:setLinearVelocity(1100, -40)
+                a:run(50)
+                ball.body:destroy()
+            end
+        end
+        assertTrue(pillarOpen(a, room), where .. ": still shut")
+    end
+    assertTrue(seen.sand and seen.earth and seen.rock, "variants: not all seen")
+end)
+
+test("course: no barrel stands buried in the theme's snow or sand (it shot out and went off by itself)", function()
+    local Run = require("levelgen.run")
+    for _, sh in ipairs({ { 3, 7 }, { 5, 8 }, { 14, 7 }, { 21, 7 }, { 20, 7 } }) do
+        local r = Generator.generate(Run.holeParams(sh[1], sh[2], "story"))
+        for _, b in ipairs(r.barrels) do
+            local gx, foot = math.floor(b.x / 10), math.floor((b.y + 14) / 10)
+            for y = foot - 3, foot - 1 do
+                local t = r.grid:get(gx, y)
+                assertTrue(t == T.EMPTY or t == T.WATER, "seed " .. sh[1] .. " hole " .. sh[2] .. ": a barrel in " .. t)
+            end
+        end
+    end
 end)
 
 return tests

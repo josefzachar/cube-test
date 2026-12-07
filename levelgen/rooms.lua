@@ -414,34 +414,129 @@ end
 -- Gate rooms: an obstacle across the whole chamber
 ---------------------------------------------------------------------------
 
--- Flat chamber with a wall across it from floor to ceiling
-local function wallRoom(rng, name, material, thickness)
+-- A natural wall across the chamber: a stalactite from the ceiling and a
+-- stalagmite from the floor grown together (not a mason's wall: tapered,
+-- leaning, bumpy edges). Where they meet - the joint - is what decides how
+-- it opens:
+--   joint = "sand"   a cone of sand on the stalagmite's flat top under the
+--                    stalactite's tip: knock it out and the gap opens
+--   joint = "earth"  a band of earth: dig through it with hard shots
+--   joint = nil      grown together solid (the pillar's own material)
+-- Returns the pillar's cells (indices), the joint's row and the rows of the
+-- pillar's left / right edge at every row: edges[y] = {x0, x1}.
+local function pillar(room, rng, wx, ceil, f, material, joint)
+    local g = room.grid
+    local span = f - ceil - 1
+    local jy = ceil + math.floor(span * (0.42 + rng:random() * 0.2) + 0.5)
+    local cone = joint == "sand" and rng:random(3, 4) or 0
+    local jointHalf = joint == "sand" and 0 or rng:random(1, 2) * 0.5 + 0.5
+    local topHalf, baseHalf = rng:random(3, 5), rng:random(3, 4)
+    if joint == "sand" then baseHalf = cone + 1 + rng:random(1, 2) end
+    -- (solid rock opens to the barrel at its foot: a slim foot, the blast
+    -- takes it out even if the barrel has rolled a cell or two)
+    if not joint and material == T.STONE then baseHalf = rng:random(2, 3) end
+    local lean = (rng:random() - 0.5) * 3
+    local bl, br = bumps(rng, 2), bumps(rng, 2)
+    local edges, cells = {}, {}
+    local function set(x, y, t)
+        g:set(x, y, t)
+        local i = y * room.w + x + 1
+        room.keep[i] = true
+        cells[#cells + 1] = i
+    end
+    local mtop = jy + cone -- (the stalagmite's top row)
+    for y = ceil + 1, f - 1 do
+        local hw
+        if y < jy then -- the stalactite
+            local t = (y - ceil) / math.max(1, jy - ceil)
+            hw = jointHalf + (topHalf - jointHalf) * (1 - t) ^ 0.8
+        elseif y < mtop then -- the sand cone (drawn below)
+            hw = nil
+        else -- the stalagmite
+            local t = (f - y) / math.max(1, f - mtop)
+            local top = joint == "sand" and cone + 1 or jointHalf
+            hw = top + (baseHalf - top) * (1 - t) ^ 0.8
+        end
+        local cx = wx + lean * (y - ceil) / span
+        if hw then
+            local x0 = math.floor(cx - hw + 0.5 + bl(y) * 0.6)
+            local x1 = math.floor(cx + hw + 0.5 + br(y) * 0.6)
+            local earth = joint == "earth" and y >= jy - 1 and y <= jy + 2
+            if earth then x0 = math.floor(cx); x1 = x0 + 1 end -- (a thin band: hard shots dig it out)
+            if x1 - x0 < 1 then x1 = x0 + 1 end
+            -- (rows overlap the row above: the pillar holds together)
+            local above = edges[y - 1]
+            if above then
+                if x0 > above[2] - 1 then x0 = above[2] - 1 end
+                if x1 < above[1] + 1 then x1 = above[1] + 1 end
+            end
+            edges[y] = { x0, x1 }
+            local t = material
+            if earth then t = T.DIRT end
+            for x = x0, x1 do set(x, y, t) end
+        end
+    end
+    if joint == "sand" then
+        -- a cone on the stalagmite's top: one cell at the tip of the stalactite,
+        -- a cell wider on each side every row down (it stays where it is)
+        local base = edges[mtop]
+        local mid = math.floor((base[1] + base[2]) / 2)
+        local tip = edges[jy - 1]
+        mid = math.max(tip[1], math.min(tip[2], mid))
+        for k = 0, cone - 1 do
+            local y = jy + k
+            edges[y] = { mid - k, mid + k }
+            for x = mid - k, mid + k do set(x, y, T.SAND) end
+        end
+    end
+    room.pillar = { jy = jy, cone = cone, edges = edges, ceil = ceil, floor = f }
+    return cells, jy, edges
+end
+
+-- The chamber for a pillar wall
+local function pillarRoom(rng, name)
     local room = newRoom(name, rng:random(30, 38))
     local f = rng:random(r(22), r(30))
     room.entry, room.exit = { y = f }, { y = f }
     local ceil = openCeil(f - rng:random(r(13), r(16)))
     carveProfile(room, function() return f end, function() return ceil end)
     local wx = math.floor(room.w / 2) + rng:random(-2, 2)
-    fillRect(room, wx, ceil + 1, wx + thickness - 1, f - 1, material, true)
     return room, wx, f, ceil
 end
 
--- Stone wall with a barrel in front: shoot the barrel to blow a hole in the
--- wall (the blast reaches ~8 cells, enough for a passage at the bottom)
+-- A rock pillar across the chamber. Grown together where its tips meet
+-- (sand or earth: the ball opens it) or solid rock with a barrel at its foot
+-- (blow it up: the blast takes the foot out)
 function Rooms.rockWall(rng)
-    local room, wx, f, ceil = wallRoom(rng, "rock wall", T.STONE, 3)
-    room.barrels[1] = { x = wx - 3, y = f - 1, kind = "explosive" }
-    room.gate = { cells = rectCells(room, wx, ceil + 1, wx + 2, f - 1),
-                  solvers = { "standard", "exploding", "bullet" }, required = false }
+    local room, wx, f, ceil = pillarRoom(rng, "rock wall")
+    local roll = rng:random()
+    local joint = roll < 0.35 and "sand" or (roll < 0.6 and "earth" or nil)
+    local cells, _, edges = pillar(room, rng, wx, ceil, f, T.STONE, joint)
+    room.variant = joint or "rock"
+    local solvers = { "standard", "exploding", "bullet" }
+    if not joint then
+        room.barrels[1] = { x = edges[f - 1][1] - 2, y = f - 1, kind = "explosive" }
+    end
+    -- (soft: sand holds it shut - the way-through tests count sand as passable)
+    room.gate = { cells = cells, solvers = solvers, required = false, soft = joint == "sand" }
     return room
 end
 
--- A thick dirt plug: needs a ball that drills or blasts
+-- A thick pillar of earth: needs a ball that drills or blasts
 function Rooms.dirtPlug(rng)
-    local thick = rng:random(6, 9)
-    local room, wx, f, ceil = wallRoom(rng, "dirt plug", T.DIRT, thick)
-    room.gate = { cells = rectCells(room, wx, ceil + 1, wx + thick - 1, f - 1),
-                  solvers = { "exploding", "bullet" }, required = true }
+    local room, wx, f, ceil = pillarRoom(rng, "dirt plug")
+    local cells = pillar(room, rng, wx, ceil, f, T.DIRT, nil)
+    -- (earth pillars are fat: widen every row by a cell on each side)
+    local g, extra = room.grid, {}
+    for _, i in ipairs(cells) do
+        local x, y = (i - 1) % room.w, math.floor((i - 1) / room.w)
+        for _, dx in ipairs({ -2, -1, 1, 2 }) do
+            local j = y * room.w + x + dx + 1
+            if g:get(x + dx, y) == T.EMPTY then g:set(x + dx, y, T.DIRT); room.keep[j] = true; extra[#extra + 1] = j end
+        end
+    end
+    for _, j in ipairs(extra) do cells[#cells + 1] = j end
+    room.gate = { cells = cells, solvers = { "exploding", "bullet" }, required = true }
     return room
 end
 
@@ -836,28 +931,27 @@ function Rooms.iceBridge(rng)
     return room
 end
 
--- A wall of glass across the chamber: a hard shot breaks through it (the
+-- A pillar of glass across the chamber: a hard shot breaks through it (the
 -- crack runs on and a hole falls out), the heavy ball easily
 function Rooms.glassWall(rng)
-    local thick = rng:random(2, 3)
-    local room, wx, f, ceil = wallRoom(rng, "glass wall", T.GLASS, thick)
-    room.gate = { cells = rectCells(room, wx, ceil + 1, wx + thick - 1, f - 1),
-                  solvers = { "standard", "heavy", "exploding", "bullet" }, required = false }
+    local room, wx, f, ceil = pillarRoom(rng, "glass wall")
+    local cells = pillar(room, rng, wx, ceil, f, T.GLASS, nil)
+    room.gate = { cells = cells, solvers = { "standard", "heavy", "exploding", "bullet" }, required = false }
     return room
 end
 
--- A stone wall and a line of barrels leading up to it: set off the first
+-- A rock pillar and a line of barrels leading up to it: set off the first
 -- one, they go off one after another (a blast sets off barrels ~20 cells
--- away) and the last one opens the wall
+-- away) and the last one takes the pillar's foot out
 function Rooms.barrelChain(rng)
-    local room, wx, f, ceil = wallRoom(rng, "barrel chain", T.STONE, 4)
-    local x = wx - 3
+    local room, wx, f, ceil = pillarRoom(rng, "barrel chain")
+    local cells, _, edges = pillar(room, rng, wx, ceil, f, T.STONE, nil)
+    local x = edges[f - 1][1] - 2
     while x >= 5 or #room.barrels < 2 do
         room.barrels[#room.barrels + 1] = { x = math.max(4, x), y = f - 1, kind = "explosive" }
         x = x - rng:random(8, 11)
     end
-    room.gate = { cells = rectCells(room, wx, ceil + 1, wx + 3, f - 1),
-                  solvers = { "standard", "exploding", "bullet" }, required = false }
+    room.gate = { cells = cells, solvers = { "standard", "exploding", "bullet" }, required = false }
     return room
 end
 
