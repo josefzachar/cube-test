@@ -58,6 +58,7 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.GAS]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.SALT]      = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
     spriteBatches[CellTypes.TYPES.SNOW]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
+    spriteBatches[CellTypes.TYPES.POWDER]    = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -380,7 +381,8 @@ function Renderer.drawLevel(level, debug, noCull)
     local PIPE        = CellTypes.TYPES.PIPE
     local GAS         = CellTypes.TYPES.GAS
     local SALT        = CellTypes.TYPES.SALT
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE} -- (turf, mud, pipes, salt: on the static canvas)
+    local POWDER      = CellTypes.TYPES.POWDER
+    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE, POWDER} -- (turf, mud, pipes, salt: on the static canvas)
     local steamCells = require("src.fire").steamCells or {}
     local smokeCells = require("src.fire").smokeCells or {}
     local fireProps = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE]
@@ -458,6 +460,9 @@ function Renderer.drawLevel(level, debug, noCull)
                         elseif cellType == SALT then -- crystal faces, a glint now and then
                             local g = math.sin(now * 1.3 + x * 3.1 + y * 2.7)
                             v = v * (((x * 3 + y * 5) % 4 == 0) and 1.08 or 0.96) + (g > 0.97 and 0.3 or 0)
+                        elseif cellType == POWDER then -- coarse grains: dark and grey speckles
+                            local h = (x * 7 + y * 13) % 5
+                            v = h == 0 and 1.9 or (h == 1 and 1.4 or (h == 2 and 0.7 or 1))
                         elseif cellType == GAS then -- a slow shimmer
                             v = 0.85 + 0.3 * math.sin(now * 2 + x * 0.7 + y * 1.1)
                         elseif cellType == PIPE then -- rivets every few cells, a rust patch here and there

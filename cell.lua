@@ -229,6 +229,7 @@ local PIPE = CellTypes.TYPES.PIPE
 local GAS = CellTypes.TYPES.GAS
 local SALT = CellTypes.TYPES.SALT
 local SNOW = CellTypes.TYPES.SNOW
+local POWDER = CellTypes.TYPES.POWDER
 
 function Cell:update(dt, level)
     local cellType = self.type
@@ -252,6 +253,9 @@ function Cell:update(dt, level)
     end
     if cellType == NUGGET then
         return Gold.updateNugget(self, dt, level)
+    end
+    if cellType == POWDER then
+        return require("src.powder").update(self, dt, level)
     end
 
     -- Handle water (SPRAY_WATER flows identically to WATER)

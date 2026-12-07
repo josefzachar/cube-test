@@ -849,4 +849,46 @@ test("water runs, it doesn't pour like sand: a tank with a hole in its bottom si
     assertTrue(hi - lo <= 4, "the water piled up: depths " .. table.concat(h, " "))
 end)
 
+test("gunpowder: a fuse - fire runs along it fast and sets off the barrel at its end; wet it won't burn; a loose heap flares up", function()
+    local Powder = require("src.powder")
+    local Barrel = require("src.barrel")
+    math.randomseed(5)
+    local a = Arena.new(80, 30)
+    a:fill(1, 25, 78, 28, T.STONE)
+    a:fill(5, 24, 62, 24, T.POWDER) -- a fuse up to the barrel
+    local barrel = Barrel.new(a.world, 64.5 * CS, 25 * CS - 17, "explosive")
+    a.level.barrels = { barrel }
+    a:run(40) -- (the barrel arms, settles)
+    local n0 = a:count(T.POWDER)
+    assertTrue(n0 >= 50, "the fuse fell apart: " .. n0)
+    assertTrue(Powder.ignite(a.level, 5, 24), "didn't catch")
+    a:run(30) -- half a second
+    local left = a:count(T.POWDER)
+    assertTrue(left < n0 and left > 0, "not running along it (or all at once): " .. left .. " of " .. n0)
+    a:run(120)
+    assertTrue(a:count(T.POWDER) == 0, "the fuse stopped: " .. a:count(T.POWDER) .. " left")
+    assertTrue(barrel.exploded, "the barrel at its end didn't go off")
+    -- wet: a puddle on the middle of a fuse stops it there
+    local b = Arena.new(80, 30)
+    b:fill(1, 25, 78, 28, T.STONE)
+    b:fill(30, 23, 34, 24, T.STONE) -- (a little pit for the water)
+    b:fill(31, 24, 33, 24, T.EMPTY)
+    b:fill(5, 24, 29, 24, T.POWDER); b:fill(35, 24, 60, 24, T.POWDER)
+    b:fill(31, 24, 33, 24, T.WATER)
+    b:fill(29, 24, 29, 24, T.POWDER); b:fill(30, 24, 30, 24, T.POWDER); b:fill(34, 24, 34, 24, T.POWDER)
+    b:run(20)
+    Powder.ignite(b.level, 5, 24)
+    b:run(200)
+    local beyond = 0
+    for x = 36, 60 do if b.level:getCellType(x, 24) == T.POWDER then beyond = beyond + 1 end end
+    assertTrue(beyond >= 20, "the fire got past the wet powder: " .. beyond .. " left beyond")
+    -- a heap lit by lava: it all flares up
+    local c = Arena.new(40, 40)
+    c:fill(1, 35, 38, 38, T.STONE)
+    c:fill(15, 30, 22, 34, T.POWDER)
+    c:fill(14, 34, 14, 34, T.LAVA)
+    c:run(240)
+    assertTrue(c:count(T.POWDER) == 0, "the heap didn't burn: " .. c:count(T.POWDER))
+end)
+
 return tests

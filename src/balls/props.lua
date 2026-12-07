@@ -178,6 +178,7 @@ function Props.smallBlast(level, wx, wy)
         end
     end
     if glassHit then require("src.glass").shatter(level, gx, gy, R, 0, 0, 12) end
+    require("src.powder").igniteAround(level, gx, gy, R + 1)
     Fire.createExplosion(level, gx, gy, 2)
     if level.queueBlast then level:queueBlast(wx, wy, R * CS) end
     for _, barrel in ipairs(level.barrels or {}) do
@@ -452,6 +453,8 @@ function Props.heat(ball, level, max)
                     Fire.createSteam(level, gx, gy); n = n + 1
                 elseif t == T.GAS then
                     require("src.gas").ignite(level, gx, gy); n = n + 1
+                elseif t == T.POWDER then
+                    if require("src.powder").ignite(level, gx, gy) then n = n + 1 end
                 end
             end
         end

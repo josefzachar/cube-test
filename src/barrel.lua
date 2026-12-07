@@ -342,6 +342,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
     Sound.playExplosion(radius * 1.5)
 
     -- ── Fire wave ──────────────────────────────────────────────────────────
+    require("src.powder").igniteAround(level, gridX, gridY, radius + 2) -- (gunpowder catches, a fuse runs on)
     Fire.createExplosion(level, gridX, gridY, radius)
 
     -- ── Rigid bodies: cut into and push boulders / barrels ────────────────

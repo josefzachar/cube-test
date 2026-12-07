@@ -54,6 +54,7 @@ function ExplodingBall:explode(level, sandToConvert)
     
     -- Explosion radius
     local explosionRadius = 12 -- Much larger radius for more dramatic effect
+    require("src.powder").igniteAround(level, gridX, gridY, explosionRadius + 2) -- (gunpowder catches)
     
     -- Play explosion sound and trigger camera shake
     -- The intensity of the shake is proportional to the explosion radius

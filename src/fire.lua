@@ -158,6 +158,7 @@ function Fire.update(dt, level)
     -- Update fire cells
     local firesToRemove = {}
     local grassToBurn = {}
+    local powderToLight = {}
     for key, fireCell in pairs(Fire.fireCells) do
         -- Reduce lifetime
         fireCell.lifetime = fireCell.lifetime - dt
@@ -228,8 +229,11 @@ function Fire.update(dt, level)
                         if newX >= 0 and newX < level.width and newY >= 0 and newY < level.height then
                             local cellType = level:getCellType(newX, newY)
                             
-                            -- fire melts ice and fuses sand to glass
-                            if cellType == CellTypes.TYPES.SNOW and math.random() < Fire.MELT_CHANCE * 4 then
+                            -- fire melts ice and fuses sand to glass; it runs
+                            -- along gunpowder (after the loop: new keys)
+                            if cellType == CellTypes.TYPES.POWDER then
+                                if math.random() < require("src.powder").SPREAD_CHANCE then powderToLight[#powderToLight + 1] = { newX, newY } end
+                            elseif cellType == CellTypes.TYPES.SNOW and math.random() < Fire.MELT_CHANCE * 4 then
                                 require("src.snow").melt(level, newX, newY)
                             elseif cellType == CellTypes.TYPES.ICE and math.random() < Fire.MELT_CHANCE then
                                 level:setCellType(newX, newY, CellTypes.TYPES.WATER)
@@ -268,6 +272,7 @@ function Fire.update(dt, level)
     for _, key in ipairs(firesToRemove) do
         Fire.fireCells[key] = nil
     end
+    for _, g in ipairs(powderToLight) do require("src.powder").ignite(level, g[1], g[2]) end
     for _, g in ipairs(grassToBurn) do
         if level.cells[g[2]][g[1]].hasGrass or level:getCellType(g[1], g[2]) == CellTypes.TYPES.TURF then
             Fire.burnGrass(level, g[1], g[2])
