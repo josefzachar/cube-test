@@ -698,4 +698,61 @@ test("the ball isn't put back into a solid: lava sends it to its lie, glass has 
     assertTrue(not Spot.embedded(a.level, x, y), "still stuck in the glass")
 end)
 
+test("the bullet bores through a fallen piece of ice / glass like through its cells; a weak shot doesn't", function()
+    local Balls = require("src.balls")
+    local function shoot(mat, power)
+        local a = Arena.new(120, 60)
+        a:fill(1, 50, 118, 57, T.STONE)
+        a:fill(60, 31, 75, 48, mat)            -- a block hanging just over the floor ...
+        a:fill(66, 30, 68, 30, T.STONE)        -- ... on a stone neck
+        a:run(2)
+        for x = 66, 68 do a.level:setCellType(x, 30, T.EMPTY) end
+        a:run(60)                              -- (it drops a cell and lies there)
+        assertTrue(#a.level.boulders == 1, "no fallen piece")
+        local before = a.level.boulders[1].mask.count
+        local ball = a:addBall(54, 46, Balls.TYPES.BULLET)
+        a:run(5)
+        ball:shoot({ x = 1, y = 0 }, power)
+        local maxX = 0
+        for _ = 1, 90 do a:step(); maxX = math.max(maxX, ball.body:getX()) end
+        local after = 0
+        for _, b in ipairs(a.level.boulders) do after = after + b.mask.count end
+        return before - after, maxX / CS
+    end
+    for _, mat in ipairs({ T.ICE, T.GLASS }) do
+        local cut, reach = shoot(mat, 1500)
+        assertTrue(cut >= 16 and reach > 76, "a hard shot: cut " .. cut .. " cells, reached x " .. math.floor(reach))
+        cut, reach = shoot(mat, 250)
+        assertTrue(reach < 76 and reach > 56, "a weak shot: reached x " .. math.floor(reach) .. " (the piece is 60-75)")
+    end
+end)
+
+test("a fallen piece split in two: the pieces keep its pixels where they were, its material and colours", function()
+    local a = Arena.new(80, 60)
+    a:fill(1, 50, 78, 57, T.STONE)
+    a:fill(20, 31, 49, 36, T.ICE)            -- a long slab hanging over the floor ...
+    a:fill(34, 30, 35, 30, T.STONE)          -- ... on a neck
+    a:run(2)
+    a.level:setCellType(34, 30, T.EMPTY); a.level:setCellType(35, 30, T.EMPTY)
+    a:run(1)
+    local b = a.level.boulders[1]
+    assertTrue(b, "no piece")
+    b.body:setType("static") -- (holds still: the pixels are compared in place)
+    local before = {}
+    for i in pairs(b.mask.cells) do
+        local x, y = b:pixelWorldCenter(i)
+        before[math.floor(x + 0.5) .. "," .. math.floor(y + 0.5)] = true
+    end
+    local cx, cy = b.body:getWorldPoint(b.body:getLocalCenter())
+    local pieces = b:applyBlast(a.level, cx, cy, 40, 40) -- (a cut through the middle)
+    assertTrue(#pieces >= 1, "not split")
+    for _, p in ipairs({ b, pieces[1] }) do
+        assertTrue(p.pixel == CS and p.material == T.ICE and p.palette == b.palette, "pixel / material / colours")
+        for i in pairs(p.mask.cells) do
+            local x, y = p:pixelWorldCenter(i)
+            assertTrue(before[math.floor(x + 0.5) .. "," .. math.floor(y + 0.5)], "a pixel moved to " .. x .. "," .. y)
+        end
+    end
+end)
+
 return tests

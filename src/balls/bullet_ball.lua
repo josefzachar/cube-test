@@ -28,6 +28,49 @@ BulletBall.HARDNESS = {
     [CellTypes.TYPES.SNOW]  = 5,    -- Snow
 }
 
+-- A fallen piece of the level (src/collapse.lua: a body of glass, ice, salt,
+-- gold ore) is bored through like its cells: the bullet cuts a tunnel of
+-- this radius (px) through the piece's pixels and pays its hardness per cell
+BulletBall.BORE_RADIUS = 15
+
+-- Can the bullet bore through this fixture's body? (src/collision.lua)
+function BulletBall.bores(ball, data)
+    return ball and ball.ballType == BaseBall.TYPES.BULLET and ball.isLaunched
+        and (ball.penetrationEnergy or 0) > 0
+        and type(data) == "table" and data.material and BulletBall.HARDNESS[data.material] ~= nil
+        and data.material ~= CellTypes.TYPES.STONE
+end
+
+-- Cut the pieces in the way: returns the speed it cost
+local function borePieces(self, level, x, y)
+    local boulders = level.boulders
+    if not boulders or #boulders == 0 then return 0 end
+    local drain, kept, changed = 0, {}, false
+    for _, b in ipairs(boulders) do
+        local hardness = b.body and BulletBall.bores(self, b) and BulletBall.HARDNESS[b.material]
+        local pieces, gone = {}, false
+        if hardness then
+            b.lastRemoved = 0
+            -- (what it bores out is gone, like the cells it bores: chips that fade)
+            local brittle = b.brittle
+            b.brittle = true
+            pieces, gone = b:applyBlast(level, x, y, BulletBall.BORE_RADIUS, BulletBall.BORE_RADIUS)
+            b.brittle = brittle
+            for _, piece in ipairs(pieces) do piece.brittle = brittle end
+            local cells = (b.lastRemoved or 0) * (b.pixel / CellTypes.SIZE) ^ 2
+            if cells > 0 then
+                drain = drain + hardness * cells
+                changed = true
+                if b.material == CellTypes.TYPES.ICE then Events.emit("ice_shattered") end
+            end
+        end
+        if not gone then kept[#kept + 1] = b end
+        for _, piece in ipairs(pieces) do kept[#kept + 1] = piece end
+    end
+    if changed then level.boulders = kept end
+    return drain
+end
+
 -- Constructor
 function BulletBall.new(world, x, y)
     local self = BaseBall.new(world, x, y, BaseBall.TYPES.BULLET)
@@ -156,6 +199,15 @@ function BulletBall:update(dt)
                             end
                         end
                     end
+                end
+
+                -- fallen pieces in the way (bodies, not cells)
+                -- (along the way it came this frame: fast, it moves more than a tunnel's width)
+                local back = speed * dt
+                local steps = math.max(1, math.ceil(back / SIZE))
+                for k = 0, steps - 1 do
+                    local d = SIZE * 0.5 - back * k / steps
+                    totalDrain = totalDrain + borePieces(self, level, bx + nx * d, by + ny * d)
                 end
 
                 if totalDrain > 0 then

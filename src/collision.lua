@@ -633,6 +633,13 @@ function Collision.preSolve(a, b, coll)
             return
         end
         
+        -- The bullet bores through a fallen piece of the level like through
+        -- its cells (src/balls/bullet_ball.lua cuts the tunnel)
+        if require("src.balls.bullet_ball").bores(ballObject, otherData) then
+            coll:setEnabled(false)
+            return
+        end
+
         -- If it's a bullet ball that has been launched, disable collisions with
         -- sand, dirt and water so it physically passes through them.
         -- When NOT launched (ball resting on terrain) collisions are kept enabled.

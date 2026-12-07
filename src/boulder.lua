@@ -141,11 +141,18 @@ end
 function Boulder.newPiece(parent, mask)
     local self = setmetatable({}, Boulder)
     initCommon(self, parent.world, parent.size)
+    -- (the parent's own pixel grid: a piece of the level has one pixel per
+    -- cell and its own size - with the stone boulder's grid its pieces were
+    -- drawn and placed wrong - and its material)
+    self.pixel, self.ox, self.oy = parent.pixel, parent.ox, parent.oy
+    self.palette, self.material, self.brittle, self.settleType =
+        parent.palette, parent.material, parent.brittle, parent.settleType
     self.mask = mask
     self.intact = false
     self.pixelDensity = parent.pixelDensity
     local x, y = parent.body:getPosition()
     self.body = love.physics.newBody(parent.world, x, y, "dynamic")
+    self.body:setGravityScale(parent.body:getGravityScale())
     self.body:setAngle(parent.body:getAngle())
     self:rebuildFixtures()
     local wx, wy = self.body:getWorldCenter()
@@ -331,8 +338,8 @@ end
 -- Cut the pixels within the explosion's carve radius out of this boulder.
 -- Returns: list of new pieces (boulders), and true if this boulder is gone.
 -- Must be called while the physics world is not locked.
-function Boulder:applyBlast(level, bx, by, radius)
-    local carveR = radius * Boulder.CARVE_FRACTION
+function Boulder:applyBlast(level, bx, by, radius, carveR)
+    carveR = carveR or radius * Boulder.CARVE_FRACTION
     -- quick reject with the bounding circle
     local cx, cy = self:getPosition()
     local reach = carveR + (self.intact and self.size * 0.75 or self.collisionRadius)
@@ -351,6 +358,7 @@ function Boulder:applyBlast(level, bx, by, radius)
             end
         end
     end
+    self.lastRemoved = removed -- (pixels cut out: the bullet pays for them)
     if removed == 0 then return {}, false end
 
     self.intact = false
