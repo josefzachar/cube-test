@@ -22,9 +22,20 @@ Stav platí k 2026-12-01 (větev `major/terrain-surface-colliders`).
   běží v celém levelu.
 - **Výkon na mobilu ohrožují špičky aktivity** (řetězové exploze, velké sypání),
   ne velikost světa. Desktop: v klidu ~1 ms simulace, při sypání p95 ~16 ms.
-- **Velikost světa omezuje paměť a canvas:** jedna tabulka Lua na buňku a jeden
-  statický canvas `šířka×10 × výška×10` px (nejdelší levely ~3 900 px, část
-  mobilních GPU má limit textury 4 096 px).
+- **Velikost světa omezuje paměť:** jedna tabulka Lua na buňku (~470 B). Statický
+  canvas má 1 px na buňku, limit textury 4 096 px tedy znamená 4 096 buněk na šířku.
+- **Měření 2026-12-07** (Mac, prázdný klidný level, kámen + rybníky + písek):
+
+  | level | buněk | Lua heap | krok v klidu | plný GC |
+  |---|---|---|---|---|
+  | 320×85 | 27 k | +18 MB | 0,05 ms | 6 ms |
+  | 640×170 (lab) | 109 k | +51 MB | 0,10 ms | 29 ms |
+  | 1280×340 | 435 k | +201 MB | 0,22 ms | 120 ms |
+  | 2560×340 | 870 k | +269 MB | 0,42 ms | 241 ms |
+
+  Dirty-recty fungují: simulace v klidu skoro nic nestojí, ani u 8× většího levelu.
+  Roste paměť a s ní práce pro GC. Proto je předpoklad pro větší světy plochá
+  mřížka (kandidát 4), ne streamování.
 - Otevřené otázky: nejslabší cílový telefon, cílové fps (30/60), jak velké světy
   chceme do budoucna.
 
