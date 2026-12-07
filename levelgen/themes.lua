@@ -128,7 +128,29 @@ function PASS.ice(grid, keep, rng, result)
             icy = icy + 1
         end
     end)
-    return { frozen = frozen, icy = icy }
+    -- snow drifts on most floors (1-4 cells deep, deeper where the noise
+    -- says so), not on the frozen ponds
+    local drifts = {}
+    eachFloor(grid, keep, result, function(x, y, i)
+        local n = noise(x, seed + 7)
+        if n > 0.22 and grid.cells[i] ~= T.ICE then
+            drifts[#drifts + 1] = { i = i, depth = n > 0.6 and 4 or (n > 0.46 and 3 or (n > 0.34 and 2 or 1)) }
+        end
+    end)
+    local snow = 0
+    for _, d in ipairs(drifts) do
+        for k = 1, d.depth do
+            local j = d.i - k * w
+            if j < 1 or keep[j] or grid.cells[j] ~= T.EMPTY then break end
+            -- (leave head room: no drift fills a low passage)
+            local free = 0
+            for m = 1, 5 do if grid.cells[j - m * w] == T.EMPTY then free = free + 1 end end
+            if free < 5 then break end
+            grid.cells[j] = T.SNOW
+            snow = snow + 1
+        end
+    end
+    return { frozen = frozen, icy = icy, snow = snow }
 end
 
 -- burnt floors (dirt on top turns to stone: no grass), lava puddles in the floor

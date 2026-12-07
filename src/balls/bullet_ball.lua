@@ -25,6 +25,7 @@ BulletBall.HARDNESS = {
     [CellTypes.TYPES.MUD]   = 30,   -- Mud
     [CellTypes.TYPES.PIPE]  = 400,  -- An old pipe
     [CellTypes.TYPES.SALT]  = 60,   -- Rock salt
+    [CellTypes.TYPES.SNOW]  = 5,    -- Snow
 }
 
 -- Constructor

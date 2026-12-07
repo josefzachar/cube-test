@@ -290,7 +290,9 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         assertTrue(r.theme == theme and r.themeStats, theme .. ": not applied")
         assertTrue(reachable(r.grid, r.start, { x = r.hole.x, y = r.hole.y - 3 }), theme .. ": no way to the hole")
         if theme == "desert" then assertTrue(r.themeStats.sand > 20, "desert sand " .. r.themeStats.sand) end
-        if theme == "ice" then assertTrue(r.themeStats.icy > 10, "ice " .. r.themeStats.icy) end
+        if theme == "ice" then
+            assertTrue(r.themeStats.icy > 10 and r.themeStats.snow > 20, "ice " .. r.themeStats.icy .. " snow " .. r.themeStats.snow)
+        end
         if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
         if theme == "glass" then assertTrue(count(r.grid, T.GLASS) > 10, "glass " .. count(r.grid, T.GLASS)) end
         if theme == "salt" then assertTrue(r.themeStats.salt > 50, "salt " .. r.themeStats.salt) end

@@ -68,6 +68,7 @@ function Arena:step()
     local level, ball = self.level, self.ball
     Effects.processSandConversion(Collision.sandToConvert, level)
     Collision.sandToConvert = {}
+    require("src.snow").flush()
     for _, c in ipairs(Collision.iceToMelt) do level:setCellType(c.x, c.y, T.WATER) end
     Collision.iceToMelt = {}
     level:updatePhysicsBodies(ball)

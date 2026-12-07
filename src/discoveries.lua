@@ -35,6 +35,8 @@ Discoveries.LIST = {
     { id = "grass_burned",      title = "WILDFIRE",         text = "fire runs along the grass" },
     { id = "pond_froze",        title = "FREEZING",         text = "in the ice caves still water freezes over" },
     { id = "ice_melted",        title = "THAW",             text = "fire melts ice: the cave floods" },
+    { id = "snow_ploughed",     title = "SNOWBANK",         text = "a fast ball ploughs into snow and is caught" },
+    { id = "snow_melted",       title = "SLUSH",            text = "heat melts snow to water" },
     { id = "sand_fused",        title = "FIRED",            text = "fire fuses sand into glass" },
     { id = "beetle_squashed",   title = "SQUASHED",         text = "hit a spark beetle before it reaches a barrel: +1 coin" },
     { id = "beetle_lit_barrel", title = "FUSE BUG",         text = "a spark beetle got to the barrel" },

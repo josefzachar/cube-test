@@ -154,6 +154,7 @@ function Props.smallBlast(level, wx, wy)
     local gx, gy = math.floor(wx / CS), math.floor(wy / CS)
     local Collision = require("src.collision")
     local Fire = require("src.fire")
+    local glassHit = false
     for dy = -R, R do
         for dx = -R, R do
             local d = math.sqrt(dx * dx + dy * dy)
@@ -161,7 +162,9 @@ function Props.smallBlast(level, wx, wy)
             local t = level:getCellType(cx, cy)
             if d <= R and t == T.GOLD then
                 require("src.gold").breakOre(level, cx, cy)
-            elseif d <= R and (t == T.SAND or t == T.DIRT or t == T.ICE) then
+            elseif d <= R and t == T.GLASS then
+                glassHit = true
+            elseif d <= R and (t == T.SAND or t == T.DIRT or t == T.ICE or t == T.SNOW) then
                 level:setCellType(cx, cy, T.EMPTY)
                 if t ~= T.ICE then
                     local len = math.max(d, 0.5)
@@ -173,6 +176,7 @@ function Props.smallBlast(level, wx, wy)
             end
         end
     end
+    if glassHit then require("src.glass").shatter(level, gx, gy, R, 0, 0, 12) end
     Fire.createExplosion(level, gx, gy, 2)
     if level.queueBlast then level:queueBlast(wx, wy, R * CS) end
     for _, barrel in ipairs(level.barrels or {}) do
@@ -275,12 +279,12 @@ end
 Props.DRILL_SPEED = 140     -- slower than this it bumps like any ball
 Props.DRILL_PER_FRAME = 8
 Props.DRILL_DRAG = 0.012    -- speed lost per cell drilled
-local DRILLED = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true, [T.SALT] = true }
+local DRILLED = { [T.SAND] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true, [T.SALT] = true, [T.SNOW] = true }
 
 -- Does the digger go through this contact (src/collision.lua preSolve)?
 function Props.drills(ball, otherData)
     if not (ball and ball.props and ball.props.digger and ball.isLaunched) then return false end
-    if otherData ~= "sand" and otherData ~= "dirt" and otherData ~= "turf" and otherData ~= "mud" and otherData ~= "salt" then return false end
+    if otherData ~= "sand" and otherData ~= "dirt" and otherData ~= "turf" and otherData ~= "mud" and otherData ~= "salt" and otherData ~= "snow" then return false end
     local vx, vy = ball.body:getLinearVelocity()
     return vx * vx + vy * vy > Props.DRILL_SPEED ^ 2
 end
@@ -325,7 +329,7 @@ end
 ---------------------------------------------------------------------------
 
 Props.GHOST_THICK = 5   -- the thickest wall it goes through, in cells
-local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true }
+local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true, [T.SNOW] = true }
 local GHOST_DATA = { stone = true, dirt = true, ice = true, gold = true }
 
 local function solidAround(level, x, y, half)
@@ -438,7 +442,7 @@ function Props.heat(ball, level)
         for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
             if n < Props.HEAT_PER_FRAME then
                 local t = level:getCellType(gx, gy)
-                if t == T.ICE then
+                if t == T.ICE or t == T.SNOW then
                     level:setCellType(gx, gy, T.WATER); n = n + 1
                 elseif t == T.SAND and math.random() < 0.15 then
                     level:setCellType(gx, gy, T.GLASS); n = n + 1 -- (red hot: the sand it lies in fuses)

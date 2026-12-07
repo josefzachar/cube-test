@@ -85,7 +85,19 @@ function Fire.createExplosion(level, x, y, radius)
                 local cellType = level:getCellType(checkX, checkY)
                 
                 -- Handle different cell types
-                if cellType == CellTypes.TYPES.ICE then
+                if cellType == CellTypes.TYPES.SNOW then
+                    -- snow: melts near the blast, blown away further out
+                    if distance <= radius * 0.5 then
+                        level:setCellType(checkX, checkY, CellTypes.TYPES.WATER)
+                    else
+                        level:setCellType(checkX, checkY, CellTypes.TYPES.EMPTY)
+                        local len = math.max(distance, 0.5)
+                        table.insert(require("src.collision").sandToConvert, {
+                            x = checkX, y = checkY, originalType = CellTypes.TYPES.SNOW, shouldConvert = true,
+                            vx = dx / len * 350 + math.random(-60, 60), vy = dy / len * 350 - 150 + math.random(-60, 60),
+                        })
+                    end
+                elseif cellType == CellTypes.TYPES.ICE then
                     -- the blast's heat melts ice (an ice cave floods)
                     if math.random() < 0.7 then level:setCellType(checkX, checkY, CellTypes.TYPES.WATER) end
                 elseif cellType == CellTypes.TYPES.SAND and distance > radius * 0.5 and math.random() < 0.5 then
@@ -213,7 +225,9 @@ function Fire.update(dt, level)
                             local cellType = level:getCellType(newX, newY)
                             
                             -- fire melts ice and fuses sand to glass
-                            if cellType == CellTypes.TYPES.ICE and math.random() < Fire.MELT_CHANCE then
+                            if cellType == CellTypes.TYPES.SNOW and math.random() < Fire.MELT_CHANCE * 4 then
+                                require("src.snow").melt(level, newX, newY)
+                            elseif cellType == CellTypes.TYPES.ICE and math.random() < Fire.MELT_CHANCE then
                                 level:setCellType(newX, newY, CellTypes.TYPES.WATER)
                                 require("src.events").emit("ice_melted")
                             elseif cellType == CellTypes.TYPES.SAND and math.random() < Fire.FUSE_CHANCE then

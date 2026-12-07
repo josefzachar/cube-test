@@ -408,4 +408,40 @@ test("frost: in the ice caves a still pond freezes over from its banks (not roun
     assertTrue(a:count(T.WATER) == water - ice, "more than the surface froze")
 end)
 
+test("snow: a fast ball ploughs into a drift and is caught, a slow one lies on it; heat melts it", function()
+    local function shot(speed)
+        local a = Arena.new(80, 40)
+        a:fill(1, 30, 78, 35, T.STONE)
+        a:fill(30, 22, 60, 29, T.SNOW)       -- a drift
+        local ball = a:addBall(15, 27)
+        a:run(5)
+        ball.body:setLinearVelocity(speed, 0)
+        ball.isLaunched = true
+        a:run(240)
+        return a, ball
+    end
+    local fast, b1 = shot(900)
+    local x1 = b1.body:getX() / CS
+    assertTrue(fast:count(T.SNOW) < 31 * 8, "the fast ball ploughed no snow")
+    assertTrue(x1 > 30 and x1 < 61, "the drift didn't catch the ball: x " .. x1)
+    local slow, b2 = shot(120)
+    assertTrue(slow:count(T.SNOW) == 31 * 8, "a slow ball ploughed snow")
+    -- heat
+    local Fire = require("src.fire")
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+    local c = Arena.new(60, 40)
+    c:fill(1, 30, 58, 35, T.STONE)
+    c:fill(10, 26, 49, 29, T.SNOW)
+    Fire.createExplosion(c.level, 30, 27, 6)
+    assertTrue(c:count(T.WATER) > 5, "the blast melted no snow")
+    local d = Arena.new(60, 40)
+    d:fill(1, 30, 58, 35, T.STONE)
+    d:fill(10, 26, 49, 29, T.SNOW)
+    d:fill(25, 20, 35, 24, T.LAVA)
+    local snow = d:count(T.SNOW)
+    d:run(200)
+    assertTrue(d:count(T.SNOW) < snow, "lava melted no snow")
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+end)
+
 return tests

@@ -68,7 +68,7 @@ function Lava.update(cell, dt, level)
                 -- lava bakes mud dry: earth
                 level:setCellType(nx, ny, T.DIRT)
                 return true
-            elseif t == T.ICE then
+            elseif t == T.ICE or t == T.SNOW then
                 level:setCellType(nx, ny, T.WATER)
                 return true
             elseif EDIBLE[t] and (d[2] >= 0 or t == T.SAND) then

@@ -55,6 +55,7 @@ function Renderer.initSpriteBatches()
     spriteBatches[CellTypes.TYPES.PIPE]      = love.graphics.newSpriteBatch(cellTexture, 2000, "dynamic")
     spriteBatches[CellTypes.TYPES.GAS]       = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     spriteBatches[CellTypes.TYPES.SALT]      = love.graphics.newSpriteBatch(cellTexture, 10000, "dynamic")
+    spriteBatches[CellTypes.TYPES.SNOW]      = love.graphics.newSpriteBatch(cellTexture, 5000, "dynamic")
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
@@ -63,7 +64,7 @@ end
 -- Static solids drawn on the background canvas besides stone, dirt and ice
 -- (they never move, so they are not rebuilt every frame): their colour,
 -- patterned the same way every time
-local EXTRA_STATIC = { CellTypes.TYPES.TURF, CellTypes.TYPES.MUD, CellTypes.TYPES.PIPE, CellTypes.TYPES.SALT }
+local EXTRA_STATIC = { CellTypes.TYPES.TURF, CellTypes.TYPES.MUD, CellTypes.TYPES.PIPE, CellTypes.TYPES.SALT, CellTypes.TYPES.SNOW }
 local function staticExtraColor(cell)
     local T = CellTypes.TYPES
     local t, x, y = cell.type, cell.x, cell.y
@@ -77,6 +78,8 @@ local function staticExtraColor(cell)
         v = v * (((x * 3 + y * 5) % 4 == 0) and 1.1 or 0.95) -- crystal faces
     elseif t == T.MUD then
         v = v * (((x * 5 + y * 3) % 7 == 0) and 1.15 or 0.95) -- wet spots
+    elseif t == T.SNOW then
+        v = ((x * 7 + y * 13) % 17 == 0) and 1.06 or (0.97 + (cell.colorVariation.r - 1) * 0.3) -- sparkles
     end
     return c[1] * v, c[2] * v, c[3] * v, c[4]
 end
@@ -219,7 +222,8 @@ function Renderer.patchStaticCanvas(level)
         elseif t == DIRT then
             c = cell.hasGrass and grassColor or COLORS[DIRT]
         end
-        if t == CellTypes.TYPES.TURF or t == CellTypes.TYPES.MUD or t == CellTypes.TYPES.PIPE or t == CellTypes.TYPES.SALT then
+        if t == CellTypes.TYPES.TURF or t == CellTypes.TYPES.MUD or t == CellTypes.TYPES.PIPE or t == CellTypes.TYPES.SALT
+           or t == CellTypes.TYPES.SNOW then
             love.graphics.setColor(staticExtraColor(cell))
         elseif c then
             local v = cell.colorVariation

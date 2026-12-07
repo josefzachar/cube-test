@@ -24,7 +24,8 @@ CellTypes.TYPES = {
     MUD = 17,         -- Water + sand: the ball plugs in it (no bounce, no roll) and comes out weak (src/mud.lua)
     PIPE = 18,        -- An old irrigation pipe in the rock: hard, but a blast bursts it - water gushes out (src/golfcourse.lua)
     GAS = 19,         -- Bog gas: rises, gathers under ceilings, burns in a flash with small blasts (src/gas.lua)
-    SALT = 20         -- Rock salt: hard, but water dissolves it - water digs its way through (src/salt.lua)
+    SALT = 20,        -- Rock salt: hard, but water dissolves it - water digs its way through (src/salt.lua)
+    SNOW = 21         -- Snow (the ice caves): soft, a fast ball ploughs in and is caught; heat melts it (src/snow.lua)
 }
 
 -- Colors
@@ -49,11 +50,14 @@ CellTypes.COLORS = {
     [CellTypes.TYPES.MUD] = {0.34, 0.24, 0.14, 1.0},    -- Wet dark brown (the renderer adds wet glints)
     [CellTypes.TYPES.PIPE] = {0.42, 0.47, 0.5, 1.0},    -- Old galvanised steel (the renderer adds rivets and rust)
     [CellTypes.TYPES.GAS] = {0.72, 0.92, 0.38, 0.45},   -- A sickly yellow-green haze
-    [CellTypes.TYPES.SALT] = {0.86, 0.76, 0.76, 1.0}    -- Pinkish rock salt (the renderer adds crystal glints)
+    [CellTypes.TYPES.SALT] = {0.86, 0.76, 0.76, 1.0},   -- Pinkish rock salt (the renderer adds crystal glints)
+    [CellTypes.TYPES.SNOW] = {0.92, 0.95, 1.0, 1.0}     -- Snow, a little blue in the shade
 }
 
 -- Material properties for physics and displacement
 CellTypes.PROPERTIES = {
+    -- Snow: only its puffs use this (src/snow.lua)
+    [CellTypes.TYPES.SNOW] = { velocityMultiplier = 0.6 },
     -- Sand properties
     [CellTypes.TYPES.SAND] = {
         -- Displacement properties

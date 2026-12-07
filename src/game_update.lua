@@ -61,6 +61,7 @@ function GameUpdate.update(Game, dt)
     -- Process sand cells that need to be converted to visual sand
     Effects.processSandConversion(Collision.sandToConvert, Game.level)
     Collision.sandToConvert = {} -- Clear the queue
+    require("src.snow").flush()
 
     -- Process ICE cells that shattered to WATER (deferred to avoid Box2D world-lock)
     for _, cell in ipairs(Collision.iceToMelt) do

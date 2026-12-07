@@ -31,6 +31,9 @@ function Effects.processSandConversion(sandToConvert, level)
             elseif cellType == CellTypes.TYPES.DIRT then
                 cellTypeName = "dirt"
                 visualType = CellTypes.TYPES.VISUAL_DIRT
+            elseif cellType == CellTypes.TYPES.SNOW then
+                cellTypeName = "snow"
+
             elseif cellType == CellTypes.TYPES.EMPTY then
                 -- For cells that are already empty, check if we have an originalType
                 -- Otherwise, skip this cell as we don't know what type it was
@@ -74,6 +77,12 @@ function Effects.processSandConversion(sandToConvert, level)
                     
                     -- ~40 % of grains settle back as real cells; the rest just fly away and fade
                     visualParticle.willSettle = math.random() < 0.40
+                    if cellType == CellTypes.TYPES.SNOW then -- (a white puff that settles as snow)
+                        local c = require("src.snow").COLOR
+                        visualParticle.color = { c[1], c[2], c[3] }
+                        visualParticle.settleType = CellTypes.TYPES.SNOW
+                        visualParticle.willSettle = math.random() < 0.5
+                    end
 
                     -- Add the visual particle to the level's cells array
                     table.insert(level.visualSandCells, visualParticle)

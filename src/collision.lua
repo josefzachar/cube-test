@@ -69,8 +69,8 @@ function Collision.beginContact(a, b, coll, level, ball)
             Sound.playCollisionSound(CellTypes.TYPES.WATER, splashSpeed)
         elseif not inWater then
             -- Play other sounds only if not in water
-            if otherData == "sand" then
-                Sound.playCollisionSound(CellTypes.TYPES.SAND, speed)
+            if otherData == "sand" or otherData == "snow" then
+                Sound.playCollisionSound(CellTypes.TYPES.SAND, otherData == "snow" and speed * 0.5 or speed)
             elseif otherData == "dirt" or otherData == "turf" then
                 Sound.playCollisionSound(CellTypes.TYPES.DIRT, speed)
             elseif otherData == "stone" or otherData == "gold" or otherData == "glass" or otherData == "salt" or otherData == "pipe" then
@@ -609,10 +609,17 @@ function Collision.preSolve(a, b, coll)
         -- When NOT launched (ball resting on terrain) collisions are kept enabled.
         if ballObject and ballObject.ballType == Balls.TYPES.BULLET
                 and ballObject.isLaunched and (ballObject.penetrationEnergy or 0) > 0 then
-            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" or otherData == "glass" or otherData == "turf" or otherData == "mud" or otherData == "salt" then
+            if otherData == "sand" or otherData == "dirt" or otherData == "water" or otherData == "ice" or otherData == "gold" or otherData == "glass" or otherData == "turf" or otherData == "mud" or otherData == "salt" or otherData == "snow" then
                 coll:setEnabled(false)
                 return
             end
+        end
+
+        -- Snow: a fast ball ploughs in (src/snow.lua)
+        if otherData == "snow" and ballObject and ballObject.ballType ~= Balls.TYPES.STICKY
+           and require("src.snow").plough(ballObject, ballBody, otherFixture:getBody()) then
+            coll:setEnabled(false)
+            return
         end
 
         -- Sand is loose: a ball fast enough to blast it ploughs through instead
