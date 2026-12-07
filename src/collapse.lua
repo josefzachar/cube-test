@@ -8,15 +8,16 @@
 --   (a boulder made of its cells, src/boulder.lua); a glass one that lands
 --   hard shatters into shards
 -- * smaller bits and all its snow fall as loose grains (snow settles as snow)
--- A piece bigger than MAX_PIECE cells is taken to hold (and the check stays
--- cheap): a whole glass wall does not drop because of one hole.
+-- A piece bigger than MAX_PIECE cells is taken to hold (the check stays
+-- cheap - it also stops at the first firm cell it finds, so a wall that
+-- touches the rock is found to hold within a few cells).
 
 local CellTypes = require("src.cell_types")
 local T = CellTypes.TYPES
 
 local Collapse = {}
 
-Collapse.MAX_PIECE = 400
+Collapse.MAX_PIECE = 4000 -- (was 400: the lab's glass pillar, 14 x 45 cells cut at the foot, stayed hanging)
 Collapse.MIN_BODY = 4
 
 local LOOSE = { [T.GLASS] = true, [T.ICE] = true, [T.SNOW] = true, [T.SALT] = true, [T.GOLD] = true }

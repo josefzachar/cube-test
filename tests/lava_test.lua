@@ -583,4 +583,15 @@ test("the explosive ball goes off on a hard hit, not when it splashes into water
     assertTrue(drop(nil), "a hard hit on rock didn't set it off")
 end)
 
+test("collapse: a big glass pillar cut at its foot falls (not taken to hold because it is big)", function()
+    local a = Arena.new(60, 90)
+    a:fill(1, 86, 58, 88, T.STONE)
+    a:fill(20, 20, 33, 85, T.GLASS)        -- 14 x 66 cells standing on the floor
+    a:run(2)
+    for y = 80, 82 do for x = 20, 33 do a.level:setCellType(x, y, T.EMPTY) end end
+    a:run(1)
+    assertTrue(#a.level.boulders == 1, "the pillar's top didn't come loose: " .. #a.level.boulders)
+    assertTrue(a.level:getCellType(25, 30) == T.EMPTY, "glass still hanging")
+end)
+
 return tests
