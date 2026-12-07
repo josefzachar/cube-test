@@ -310,4 +310,60 @@ test("salt: water dissolves it and is used up doing it", function()
     assertTrue(b:count(T.STONE) == stone, "stone dissolved")
 end)
 
+test("glass: a hard hit cracks on through the wall (sand), harder and heavier = further", function()
+    local Glass = require("src.glass")
+    local std, heavy = { bodyType = Balls.TYPES.STANDARD }, { bodyType = Balls.TYPES.HEAVY }
+    assertTrue(Glass.crackBudget(std, 300) == 0, "a slow hit cracks")
+    assertTrue(Glass.crackBudget(std, 900) > Glass.crackBudget(std, 600), "harder doesn't crack further")
+    assertTrue(Glass.crackBudget(heavy, 600) > Glass.crackBudget(std, 600), "heavy doesn't crack further")
+    local function wall(crack)
+        math.randomseed(3)
+        local c = Arena.new(60, 40)
+        c:fill(1, 30, 58, 32, T.STONE)
+        c:fill(20, 10, 40, 29, T.GLASS)
+        local n = Glass.shatter(c.level, 30, 20, 2, 0, 0, crack)
+        return n, c
+    end
+    local plain = wall(0)
+    local n, c = wall(60)
+    assertTrue(n >= plain + 40, "the crack broke only " .. (n - plain))
+    assertTrue(c:count(T.SAND) > 30, "the cracked glass is not sand: " .. c:count(T.SAND))
+end)
+
+test("fire melts ice and fuses sand to glass; a blast floods ice and glazes sand", function()
+    local Fire = require("src.fire")
+    math.randomseed(5)
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 32, T.STONE)
+    a:fill(10, 29, 49, 29, T.SAND)  -- sand under the flames
+    a:fill(10, 27, 49, 27, T.ICE)   -- ice over them
+    for x = 10, 49 do Fire.createFire(a.level, x, 28) end
+    a:run(120)
+    assertTrue(a:count(T.GLASS) > 0, "no sand fused")
+    assertTrue(a:count(T.ICE) < 40, "no ice melted")
+    local b = Arena.new(60, 40)
+    b:fill(1, 20, 58, 32, T.ICE)
+    b:fill(1, 33, 58, 36, T.SAND)
+    Fire.createExplosion(b.level, 30, 20, 6)
+    assertTrue(b:count(T.WATER) > 10, "the blast melted no ice")
+    local c = Arena.new(60, 40)
+    c:fill(1, 20, 58, 32, T.SAND)
+    Fire.createExplosion(c.level, 30, 20, 6)
+    assertTrue(c:count(T.GLASS) > 5, "the blast glazed no sand")
+    Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+end)
+
+test("cells step at a fixed rate: Level:update(dt, ball, steps) runs that many steps", function()
+    local function fall(steps)
+        local a = Arena.new(20, 40)
+        a:fill(1, 38, 18, 38, T.STONE)
+        a.level:setCellType(10, 5, T.SAND)
+        a.level:update(1 / 120, nil, steps)
+        for y = 0, 39 do if a.level:getCellType(10, y) == T.SAND then return y end end
+    end
+    assertTrue(fall(0) == 5, "no step moved the sand")
+    assertTrue(fall(1) == 6, "one step: " .. tostring(fall(1)))
+    assertTrue(fall(3) == 8, "three steps: " .. tostring(fall(3)))
+end)
+
 return tests

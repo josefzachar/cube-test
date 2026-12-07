@@ -57,7 +57,8 @@ function Collision.beginContact(a, b, coll, level, ball)
         if otherData == "glass" and ballObject and not ballObject.pendingShatter
            and speed >= require("src.glass").breakSpeed(ballObject) then
             local gx, gy = level:getGridCoordinates(otherFixture:getBody():getPosition())
-            ballObject.pendingShatter = { x = gx, y = gy, vx = vx, vy = vy }
+            ballObject.pendingShatter = { x = gx, y = gy, vx = vx, vy = vy,
+                crack = require("src.glass").crackBudget(ballObject, speed) }
         end
         
         -- Play sound based on the cell type, but only if not in water

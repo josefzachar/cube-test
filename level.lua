@@ -228,9 +228,13 @@ function Level:activateFallingMaterialClusters()
     self:wakeAll()
 end
 
-function Level:update(dt, ball)
-    -- Increment frame counter
-    self.frameCount = self.frameCount + 1
+-- steps: how many cellular-automaton steps to run this frame (default 1).
+-- The game runs the cells at a fixed Level.SIM_HZ (src/game_update.lua): one
+-- step per drawn frame made sand and smoke twice as fast on a 120 Hz screen.
+Level.SIM_HZ = 60
+
+function Level:update(dt, ball, steps)
+    steps = steps or 1
     
     -- Store ball reference for proximity checks
     self.ball = ball
@@ -248,7 +252,12 @@ function Level:update(dt, ball)
     
     -- Update cells in dirty chunk rects
     startTime = love.timer.getTime()
-    local simulated, activeChunks = Updater.updateCells(self, dt)
+    local simulated, activeChunks = 0, 0
+    for _ = 1, steps do
+        self.frameCount = self.frameCount + 1
+        local n, a = Updater.updateCells(self, 1 / Level.SIM_HZ)
+        simulated, activeChunks = simulated + n, a
+    end
     self.perfStats.sandWaterUpdate = love.timer.getTime() - startTime
     self.perfStats.sandWaterCellsCount = simulated
     self.perfStats.activeClustersCount = activeChunks

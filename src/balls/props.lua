@@ -63,7 +63,7 @@ Props.LIST = {
       mutation = true },
     { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 },
       module = "src.balls.props.grip", mutation = true },
-    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, boils water, lights barrels; lava can't burn it", color = { 1.0, 0.22, 0.3 },
+    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, fuses sand to glass, lights barrels", color = { 1.0, 0.22, 0.3 },
       mutation = true },
     { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 },
       mutation = true },
@@ -435,6 +435,8 @@ function Props.heat(ball, level)
                 local t = level:getCellType(gx, gy)
                 if t == T.ICE then
                     level:setCellType(gx, gy, T.WATER); n = n + 1
+                elseif t == T.SAND and math.random() < 0.15 then
+                    level:setCellType(gx, gy, T.GLASS); n = n + 1 -- (red hot: the sand it lies in fuses)
                 elseif t == T.WATER or t == T.SPRAY_WATER then
                     Fire.createSteam(level, gx, gy); n = n + 1
                 elseif t == T.GAS then

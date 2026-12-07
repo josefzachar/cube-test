@@ -96,7 +96,7 @@ function GameUpdate.update(Game, dt)
         if Game.ball.pendingShatter and Game.level then
             local s = Game.ball.pendingShatter
             Game.ball.pendingShatter = nil
-            if require("src.glass").shatter(Game.level, s.x, s.y, nil, s.vx, s.vy) > 0 and Game.ball.body then
+            if require("src.glass").shatter(Game.level, s.x, s.y, nil, s.vx, s.vy, s.crack) > 0 and Game.ball.body then
                 local vx, vy = Game.ball.body:getLinearVelocity()
                 Game.ball.body:setLinearVelocity(vx * 0.75, vy * 0.75)
             end
@@ -238,9 +238,17 @@ function GameUpdate.update(Game, dt)
         end
     end
 
+    -- The cells (sand, water, smoke...) step at a fixed rate, whatever the
+    -- screen's refresh rate (60 or 120 Hz); at most 4 steps after a long frame
+    local Level = require("level")
+    Game.simAccum = (Game.simAccum or 0) + dt * Level.SIM_HZ
+    local simSteps = math.floor(Game.simAccum)
+    Game.simAccum = Game.simAccum - simSteps
+    if simSteps > 4 then simSteps = 4 end
+
     -- Update the level (always update all clusters)
     if Game.level then
-        Game.level:update(dt, Game.ball)
+        Game.level:update(dt, Game.ball, simSteps)
 
         -- Update boulders if they exist
         if Game.level.boulders then
@@ -252,7 +260,7 @@ function GameUpdate.update(Game, dt)
 
 
     -- Update fire and smoke
-    Fire.update(dt, Game.level)
+    for _ = 1, simSteps do Fire.update(1 / Level.SIM_HZ, Game.level) end
     Gold.update(dt)
     Coins.update(dt)
     require("src.chaos").update(dt, Game)

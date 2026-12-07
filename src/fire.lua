@@ -85,7 +85,16 @@ function Fire.createExplosion(level, x, y, radius)
                 local cellType = level:getCellType(checkX, checkY)
                 
                 -- Handle different cell types
-                if cellType == CellTypes.TYPES.WATER then
+                if cellType == CellTypes.TYPES.ICE then
+                    -- the blast's heat melts ice (an ice cave floods)
+                    if math.random() < 0.7 then level:setCellType(checkX, checkY, CellTypes.TYPES.WATER) end
+                elseif cellType == CellTypes.TYPES.SAND and distance > radius * 0.5 and math.random() < 0.5 then
+                    -- sand round the blast fuses to glass
+                    level:setCellType(checkX, checkY, CellTypes.TYPES.GLASS)
+                elseif cellType == CellTypes.TYPES.GLASS and distance > radius * 0.7 then
+                    -- glass round the blast cracks on (src/glass.lua)
+                    require("src.glass").crack(level, { { checkX, checkY } }, 6)
+                elseif cellType == CellTypes.TYPES.WATER then
                     -- Water has a chance to be boiled away by fire
                     if math.random() < CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].waterBoilRate then
                         level:setCellType(checkX, checkY, CellTypes.TYPES.EMPTY)
@@ -108,6 +117,8 @@ end
 
 -- Maximum lifetime for fire and smoke cells (in seconds)
 Fire.MAX_FIRE_LIFETIME = 5.0
+Fire.MELT_CHANCE = 0.04 -- per step (1/60 s) and ice neighbour: it melts to water
+Fire.FUSE_CHANCE = 0.01 -- per step and sand neighbour: it fuses to glass
 Fire.MAX_SMOKE_LIFETIME = 2.0
 
 -- Update fire and smoke behavior
@@ -177,8 +188,12 @@ function Fire.update(dt, level)
                         if newX >= 0 and newX < level.width and newY >= 0 and newY < level.height then
                             local cellType = level:getCellType(newX, newY)
                             
-                            -- Only interact with water
-                            if cellType == CellTypes.TYPES.WATER then
+                            -- fire melts ice and fuses sand to glass
+                            if cellType == CellTypes.TYPES.ICE and math.random() < Fire.MELT_CHANCE then
+                                level:setCellType(newX, newY, CellTypes.TYPES.WATER)
+                            elseif cellType == CellTypes.TYPES.SAND and math.random() < Fire.FUSE_CHANCE then
+                                level:setCellType(newX, newY, CellTypes.TYPES.GLASS)
+                            elseif cellType == CellTypes.TYPES.WATER then
                                 -- Water has a chance to be boiled away by fire
                                 if math.random() < 0.3 then
                                     level:setCellType(newX, newY, CellTypes.TYPES.EMPTY)
@@ -343,7 +358,7 @@ function Fire.update(dt, level)
             end
         else
             -- Smoke rises upward
-            local riseChance = 0.4 -- 40% chance per update (faster rising)
+            local riseChance = 0.25 -- (per 1/60 s step: about 15 cells a second)
             if math.random() < riseChance then
                 local newY = smokeCell.y - 1 -- Move up
                 

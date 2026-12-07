@@ -20,10 +20,52 @@ function Glass.breakSpeed(ball)
     return Glass.BREAK_SPEED
 end
 
+-- How far a crack runs through the glass behind the hole a hit breaks: the
+-- harder the hit (and the heavier the ball), the more of a glass wall falls
+-- in. Cells of cracked glass crumble into sand.
+Glass.CRACK_PER_SPEED = 1 / 10 -- cells per px/s over the break speed
+Glass.CRACK_MAX = 160
+function Glass.crackBudget(ball, speed)
+    local Balls = require("src.balls")
+    local over = speed - Glass.breakSpeed(ball)
+    if over <= 0 then return 0 end
+    local n = 8 + over * Glass.CRACK_PER_SPEED
+    if ball and ball.bodyType == Balls.TYPES.HEAVY then n = n * 2 end
+    return math.min(Glass.CRACK_MAX, math.floor(n))
+end
+
+-- A crack from the cells in `from` through the glass they touch: up to
+-- `budget` cells crumble to sand (the crack wanders: a cell it reaches
+-- crumbles 3 times in 4, so it leaves jagged edges). Returns how many.
+function Glass.crack(level, from, budget)
+    local queue, head, seen, n = {}, 1, {}, 0
+    for _, c in ipairs(from) do queue[#queue + 1] = c end
+    while head <= #queue and n < budget do
+        local c = queue[head]; head = head + 1
+        local order = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+        for i = 4, 2, -1 do local j = math.random(i); order[i], order[j] = order[j], order[i] end
+        for _, d in ipairs(order) do
+            local x, y = c[1] + d[1], c[2] + d[2]
+            local k = y * 65536 + x
+            if not seen[k] and n < budget then
+                seen[k] = true
+                if level:getCellType(x, y) == T.GLASS and math.random() < 0.75 then
+                    level:setCellType(x, y, T.SAND)
+                    n = n + 1
+                    queue[#queue + 1] = { x, y }
+                end
+            end
+        end
+    end
+    return n
+end
+
 -- Break the glass around cell (gx, gy): the cells go empty and fly off as
--- sand grains (vx, vy: the push, px/s). Returns how many broke.
-function Glass.shatter(level, gx, gy, radius, vx, vy)
+-- sand grains (vx, vy: the push, px/s); then a crack of `crack` cells runs
+-- on through the glass (Glass.crack). Returns how many broke.
+function Glass.shatter(level, gx, gy, radius, vx, vy, crack)
     radius = radius or Glass.RADIUS
+    local broken = {}
     local Collision = require("src.collision")
     local n = 0
     for dy = -radius, radius do
@@ -32,6 +74,7 @@ function Glass.shatter(level, gx, gy, radius, vx, vy)
                 local x, y = gx + dx, gy + dy
                 if level:getCellType(x, y) == T.GLASS then
                     level:setCellType(x, y, T.EMPTY)
+                    broken[#broken + 1] = { x, y }
                     table.insert(Collision.sandToConvert, {
                         x = x, y = y,
                         vx = (vx or 0) * 0.15 + dx * 50 + math.random(-60, 60),
@@ -43,6 +86,7 @@ function Glass.shatter(level, gx, gy, radius, vx, vy)
             end
         end
     end
+    if n > 0 and (crack or 0) > 0 then n = n + Glass.crack(level, broken, crack) end
     if n > 0 then
         local Sound = require("src.sound")
         if Sound.play then pcall(Sound.play, "stone", 0.7, 2.2) end
