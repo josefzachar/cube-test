@@ -701,7 +701,11 @@ function Generator.generate(p)
     local gateBall
     if gate and gate.required then
         local special = {}
-        for _, b in ipairs(gate.solvers) do if b ~= "standard" then special[#special + 1] = b end end
+        local lab = { bullet = true, growing = true } -- (lab-only balls: only when nothing else opens it)
+        for _, b in ipairs(gate.solvers) do if b ~= "standard" and not lab[b] then special[#special + 1] = b end end
+        if #special == 0 then
+            for _, b in ipairs(gate.solvers) do if b ~= "standard" then special[#special + 1] = b end end
+        end
         gateBall = special[rng:random(1, #special)]
     end
     local chestHasGateBall = false

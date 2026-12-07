@@ -53,7 +53,7 @@ end
 -- Update water cell behavior
 -- Works for both WATER and SPRAY_WATER: the moved copy keeps the source type.
 Water.DISPERSION = 6 -- cells water runs sideways in one step (toward a drop)
-Water.LOOK = 16      -- how far along it sees a drop (lower water, an edge)
+Water.LOOK = 32      -- how far along it sees a drop (lower water, an edge)
 Water.WAKE = 4       -- cells along a move wakes (the water there may see a drop now)
 
 -- Pressure: water running out of the bottom of a body of water (a hole in a

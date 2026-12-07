@@ -146,10 +146,23 @@ function Chest.grantUpgrade(chest)
         if not (Game.ball and Game.ball.props and Game.ball.props[p.id]) then list[#list + 1] = p end
     end
     local p = list[math.random(1, #list)]
-    if p and Game.ball then
-        Props.apply(Game.ball, p.id)
-        Chest.popup = { text = "UPGRADE FOR THIS LEVEL: " .. string.upper(p.name), color = p.color, time = 0 }
+    if p then Chest.levelUpgrade(p.id) end
+end
+
+-- An upgrade on the ball for this level: on the ball in play now and on
+-- whichever ball comes into play after it (Game.session.levelProps:
+-- src/loadout.lua)
+function Chest.levelUpgrade(id)
+    local Game = require("src.game")
+    local Props = require("src.balls.props")
+    local def = Props.byId[Props.resolve(id) or ""]
+    if not def then return end
+    if Game.session then
+        Game.session.levelProps = Game.session.levelProps or {}
+        table.insert(Game.session.levelProps, def.id)
     end
+    if Game.ball then Props.apply(Game.ball, def.id) end
+    Chest.popup = { text = "UPGRADE FOR THIS LEVEL: " .. string.upper(def.name), color = def.color, time = 0 }
 end
 
 -- Default onChestOpened handler used by the game
@@ -161,8 +174,20 @@ function Chest.grant(chest)
     local Game = require("src.game")
     local name, isNew
     if Game.session and Game.session.slots then
-        -- a run's hole: the chest's ball is yours for this hole (an extra slot)
+        -- a run's level: a ball is a material with upgrades (the slots), so a
+        -- chest holds an upgrade - a random one: the treasure choice; the
+        -- one a gate needs (chest.ball "exploding"...): its upgrade on the
+        -- ball for this level. Only a gate's material (metal...) comes as
+        -- a ball for this level (an extra slot).
         local Loadout = require("src.loadout")
+        if not chest.ball then return Chest.grantUpgrade(chest) end
+        local spec = Loadout.fromName(chest.ball)
+        if spec and spec.body == "standard" and #spec.props > 0 then
+            chest.content = chest.ball
+            for _, id in ipairs(spec.props) do Chest.levelUpgrade(id) end
+            require("src.sound").playNice()
+            return
+        end
         name = chest.ball
         if not name then
             local missing = {}

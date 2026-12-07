@@ -472,7 +472,7 @@ test("run: start anywhere (lab), skip a hole, typical loadout", function()
     assertTrue(pv.par > 0 and #pv.rooms >= 3 and pv.result.grid, "preview")
 end)
 
-test("run: a hole loads with the run's slots; 1/2 switch balls; a chest gives a ball for the hole", function()
+test("run: a hole loads with the run's slots; 1/2 switch balls; a gate's chest of a material gives a ball for the hole", function()
     local run = Run.new(3, { slots = { { body = "standard", props = {} }, { body = "heavy", props = { "sand_trail" } } } })
     run:startHole()
     local Game = require("src.game")
@@ -484,13 +484,13 @@ test("run: a hole loads with the run's slots; 1/2 switch balls; a chest gives a 
     assertTrue(Game.par and Game.par > 0, "par")
     -- a chest
     local Chest = require("src.chest")
-    Chest.grant({ ball = "ice" })
-    assertTrue(Game.session.chestBall and Loadout.name(Game.session.chestBall) == "ICE", "chest ball")
-    assertTrue(run:key("3") and Game.ball.ballType == Balls.TYPES.ICE_BALL, "key 3: the chest's ball")
+    Chest.grant({ ball = "sticky" })
+    assertTrue(Game.session.chestBall and Game.session.chestBall.body == "sticky", "chest ball")
+    assertTrue(run:key("3") and Game.ball.bodyType == Balls.TYPES.STICKY, "key 3: the chest's ball")
     run:draw()
     -- the chest's ball stays in the hole
     run:holeWon(4, require("src.scoring").result(4, 4))
-    assertTrue(#run.slots == 2 and not Loadout.hasProp(run.slots[1], "ice"), "chest ball kept")
+    assertTrue(#run.slots == 2, "chest ball kept")
     Mutations.set({})
 end)
 
@@ -840,6 +840,23 @@ test("par: a climb shaft costs about a shot a shelf (one every 11 rows)", functi
     local base = Run.estimatePar({ rooms = { { name = "start" }, { name = "corridor" }, { name = "green" } } })
     local up = Run.estimatePar({ rooms = { { name = "start" }, { name = "corridor" }, { name = "climb shaft", h = 50 }, { name = "green" } } })
     assertTrue(up - base == 5, "a 50-row climb shaft adds " .. (up - base))
+end)
+
+test("a run's chests hold upgrades, not balls: a random one - the treasure choice; a gate's (exploding) - its upgrade on every ball for the level", function()
+    local Chest = require("src.chest")
+    local Game = require("src.game")
+    Run.start(5, { mode = "dev" })
+    local r = Game.run
+    Game.session.slot = 1
+    Chest.grant(Chest.new(10, 10))
+    assertTrue(r.state == "treasure", "a random chest isn't the treasure choice: " .. tostring(r.state))
+    r:takeTreasure(1)
+    Chest.grant(Chest.new(10, 10, "exploding"))
+    assertTrue(not Game.session.chestBall, "the gate's chest gave a ball")
+    assertTrue(Game.ball.props.explosive, "no explosive upgrade on the ball")
+    Game.session.slots[2] = Game.session.slots[2] or { body = "heavy", props = {} }
+    Loadout.selectSlot(Game, 2, true)
+    assertTrue(Game.ball.props.explosive, "the next ball hasn't got the level's upgrade")
 end)
 
 return tests

@@ -223,6 +223,8 @@ function Loadout.selectSlot(Game, i, force)
     Game.ball = newBall
     Game.ball.body:setUserData(Game.ball)
     Game.currentBallType = newBall.ballType
+    -- (upgrades from a chest for this level go on every ball)
+    for _, id in ipairs(s.levelProps or {}) do require("src.balls.props").apply(newBall, id) end
     s.slot = i
     return true
 end
