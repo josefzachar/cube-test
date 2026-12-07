@@ -38,8 +38,8 @@ Ball.COLORS = {
 }
 
 -- At rest: within REST_BOX px of one spot for REST_TIME s (Ball:update)
-Ball.REST_BOX = 4
-Ball.REST_TIME = 0.4
+Ball.REST_BOX = 10       -- px (half the ball)
+Ball.REST_TIME = 0.2      -- s - only while it touches something (the top of a lob isn't rest)
 Ball.AFLOAT_SPEED = 40    -- px/s: in water slower than this it's ready
 Ball.READY_FLASH = 0.35   -- s: the ring that shows it's ready again
 
@@ -71,6 +71,18 @@ function Ball:updateStatus(dt, level)
         end
         if doused then require("src.events").emit("fire_doused") end
     end
+end
+
+-- Is it touching anything (ground, a wall, a body)? Sensors don't count.
+function Ball:touchingAnything()
+    for _, c in ipairs(self.body:getContacts()) do
+        if c:isTouching() and c:isEnabled() then
+            local a, b = c:getFixtures()
+            local other = a:getBody() == self.body and b or a
+            if not other:isSensor() then return true end
+        end
+    end
+    return false
 end
 
 -- When can I shoot? A white ring flashes out once, the moment the ball is
@@ -311,7 +323,8 @@ function Ball:update(dt)
     -- played like from the rough, nobody waits for the water to calm)
     local afloat = (self.waterFraction or 0) > 0 and math.abs(vx) < Ball.AFLOAT_SPEED and math.abs(vy) < Ball.AFLOAT_SPEED
 
-    if speed < stoppedThreshold or self.restWin.t >= Ball.REST_TIME or afloat then
+    local settled = self.restWin.t >= Ball.REST_TIME and self:touchingAnything()
+    if speed < stoppedThreshold or settled or afloat then
         -- (it shows it's ready: once a shot - bobbing on the water flips
         -- ready / not ready, that doesn't flash again)
         if self.isLaunched and not self.readyShown then
