@@ -972,7 +972,8 @@ end
 local function drawStatus(self)
     love.graphics.setFont(font(16))
     local f = love.graphics.getFont()
-    local text = string.format("RUN  level %d/%d   par %d", self.hole, self.holes, self.par or 0)
+    local text = self.holes == math.huge and string.format("RUN  level %d   par %d", self.hole, self.par or 0)
+        or string.format("RUN  level %d/%d   par %d", self.hole, self.holes, self.par or 0)
     local coins = self.coins - Coins.inFlight()
     local cx = 6 + f:getWidth(text) + 26
     local tail = "   S: skip"

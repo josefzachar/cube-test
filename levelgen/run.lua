@@ -28,15 +28,29 @@ local Props = require("src.balls.props")
 local Run = {}
 Run.__index = Run
 
-Run.HOLES = 6               -- default number of holes of a dev run (a run can set its own)
-Run.STORY_HOLES = 8         -- holes of a normal run
+-- A run is endless for now: it goes on until the player leaves it (MENU).
+-- Run.HOLES / STORY_HOLES are the pace things are spread over (the views
+-- going down, bigger balls on the cards); past it the difficulty stays at
+-- its top. A run given `holes` (the lab, tests) ends after them.
+Run.HOLES = 6               -- the pace of a dev run
+Run.STORY_HOLES = 8         -- the pace of a normal run
+Run.ENDLESS = math.huge
 Run.REROLL_COST = 4
 -- Holes go in stretches of this many in one biome: the same theme (sand,
 -- ice, fire caves) and the same view behind; then deeper and a new one
 Run.HOLES_PER_BIOME = 2
 
+-- (an endless run: the views go down over 5 stretches and start again at
+-- the surface)
+local function paced(i, n)
+    if n ~= Run.ENDLESS then return i, n end
+    local cycle = 5 * Run.HOLES_PER_BIOME
+    return (i - 1) % cycle + 1, cycle
+end
+
 -- How deep hole i of n is, 0..1, a step per stretch
 function Run.depth(i, n)
+    i, n = paced(i, n)
     local per = Run.HOLES_PER_BIOME
     local acts = math.ceil(n / per)
     return math.floor((i - 1) / per) / math.max(1, acts - 1)
@@ -53,6 +67,7 @@ local VIEWS = {
     [5] = { "surface", "dusk", "cave", "deep", "magma" },
 }
 function Run.view(i, n)
+    i, n = paced(i, n)
     local per = Run.HOLES_PER_BIOME
     local acts = math.ceil(n / per)
     local act = math.floor((i - 1) / per) + 1
@@ -85,7 +100,8 @@ function Run.new(seed, opts)
     -- they get bigger and harder; "dev" (Dev run, the tools): everything from
     -- the first hole
     self.mode = opts.mode or "dev"
-    self.holes = opts.holes or (self.mode == "story" and Run.STORY_HOLES or Run.HOLES)
+    self.pace = opts.holes or (self.mode == "story" and Run.STORY_HOLES or Run.HOLES)
+    self.holes = opts.holes or Run.ENDLESS
     self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
     self.coins = opts.coins or 0
     self.slots = {}
@@ -154,8 +170,8 @@ local function storyParams(p, seed, i)
     p.height = math.min(160, 120 + k * 10)
     p.openness = 0.85
     p.roomWidth = math.min(1.7, 1.3 + k * 0.08)
-    p.barrels = 1 + math.floor(k / 2)
-    p.coins = 4 + k
+    p.barrels = 1 + math.floor(math.min(k, 8) / 2) -- (an endless run: the top from level 12 on)
+    p.coins = 4 + math.min(k, 8)
     p.bonusChests = ((seed + i) % 3 ~= 0) and 1 or 0 -- two holes in three
     p.modifiers = 0.35
     Run.pickLayout(p, seed, i)
@@ -225,7 +241,7 @@ function Run.holeParams(seed, i, mode)
     p.height = 140
     p.openness = 0.85
     p.bonusChests = (i >= 2 and (seed + i) % 2 == 0) and 1 or 0
-    p.barrels = 2 + math.floor(i / 2)
+    p.barrels = 2 + math.floor(math.min(i, 8) / 2)
     p.decor = 0.8                -- stalactites, rocks, sand piles, ledges
     p.barrelKinds = "mixed"
     p.chestContent = "gate ball"
@@ -233,7 +249,7 @@ function Run.holeParams(seed, i, mode)
     -- something to play with (pond, bunker, boulder, a wall to blow up)
     p.featureFirst = i == 1
     -- coins hanging around the hole (src/coins.lua)
-    p.coins = 2 + i
+    p.coins = 2 + math.min(i, 8)
     if mode == "story" then
         p.featureFirst = false
         p.theme = require("levelgen.themes").pick(seed, i, #LESSONS + 1, Run.HOLES_PER_BIOME)
@@ -278,7 +294,7 @@ function Run:buildHole()
     local slots = {}
     for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
-        name = string.format("%s %d - hole %d/%d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole, self.holes),
+        name = string.format("%s %d - level %d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole),
         par = Run.estimatePar(r), session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
         temperature = require("levelgen.themes").temperature(r.theme),
         depth = Run.depth(self.hole, self.holes), scene = Run.view(self.hole, self.holes), -- (what shows behind: src/backdrop.lua)
@@ -467,7 +483,7 @@ Run.SHOP_FAVOURS = {
 
 -- Upgrade slots of a ball in the offers: bigger later in the run (3, 4)
 function Run:bodyCap()
-    local p = self.hole / math.max(1, self.holes)
+    local p = math.min(1, self.hole / math.max(1, self.pace or self.holes))
     local roll = self.rng:random()
     if roll < p * 0.25 then return 4 end
     if roll < p * 0.6 then return 3 end

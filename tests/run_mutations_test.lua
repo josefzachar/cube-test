@@ -416,8 +416,14 @@ test("run: no shot limit; coins (the same however many shots), offers, reroll, c
     run.state, run.par = "playing", 4
     run:holeWon(15, Scoring.result(15, 4))
     assertTrue(run.state == "reward" and run.coins == Scoring.LEVEL_COINS, "way over par " .. run.coins)
-    -- last hole -> complete
-    local done = Run.new(1)
+    -- a run is endless (until MENU): level 30 goes on to the stand; one
+    -- given a number of holes ends after the last
+    local long = Run.new(1, { mode = "story" })
+    long.hole, long.state = 30, "playing"
+    long:holeWon(4, Scoring.result(4, 4))
+    assertTrue(long.state == "reward" and Run.holeParams(1, 30, "story").roomCount <= 9, "an endless run ended: " .. long.state)
+    assertTrue(Run.view(11, long.holes) == Run.view(1, long.holes), "the views don't start again")
+    local done = Run.new(1, { holes = 5 })
     done.hole = done.holes
     done:holeWon(2, Scoring.result(2, 4))
     assertTrue(done.state == "complete", "state " .. done.state)
