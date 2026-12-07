@@ -32,7 +32,7 @@ local CEIL = 15   -- the first row of air
 -- The balls: one per reaction (src/loadout.lua specs)
 Showcase.SLOTS = {
     "standard", "heavy", "standard:fiery", "standard:explosive",
-    "standard:ice", "standard:water", "bullet", "heavy:fiery",
+    "standard:ice", "standard:water", "bullet", "wood",
 }
 
 function Showcase.build()

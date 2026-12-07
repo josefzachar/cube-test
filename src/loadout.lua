@@ -14,7 +14,7 @@ Loadout.SLOTS = 2
 Loadout.MAX_PROPS = 4
 Loadout.FUSE_COST = 15
 
-Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing" }
+Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing", "wood" }
 local IS_BODY = {}
 for _, b in ipairs(Loadout.BODIES) do IS_BODY[b] = true end
 
@@ -29,7 +29,7 @@ Loadout.NAMES = { "standard", "heavy", "exploding", "sticky", "spraying", "bulle
 
 Loadout.BODY_COLORS = {
     standard = { 1, 1, 1 }, heavy = { 0.6, 0.6, 0.8 }, sticky = { 0.3, 0.8, 0.3 },
-    bullet = { 0.55, 0.55, 0.6 }, growing = { 0.5, 1.0, 0.1 },
+    bullet = { 0.55, 0.55, 0.6 }, growing = { 0.5, 1.0, 0.1 }, wood = { 0.72, 0.5, 0.28 },
 }
 
 function Loadout.copy(spec)

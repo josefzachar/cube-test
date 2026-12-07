@@ -13,6 +13,7 @@ local HeavyBall    = require("src.balls.heavy_ball")
 local StickyBall   = require("src.balls.sticky_ball")
 local BulletBall   = require("src.balls.bullet_ball")
 local GrowingBall  = require("src.balls.growing_ball")
+local WoodBall     = require("src.balls.wood_ball")
 local Props        = require("src.balls.props")
 local Mutations    = require("src.mutations")
 
@@ -25,6 +26,7 @@ local BODIES = {
     [TYPES.STICKY] = StickyBall,
     [TYPES.BULLET] = BulletBall,
     [TYPES.GROWING_BALL] = GrowingBall,
+    [TYPES.WOOD] = WoodBall,
 }
 
 -- Ball type -> body + properties
@@ -34,6 +36,7 @@ local PRESETS = {
     [TYPES.STICKY]       = { body = TYPES.STICKY },
     [TYPES.BULLET]       = { body = TYPES.BULLET },
     [TYPES.GROWING_BALL] = { body = TYPES.GROWING_BALL },
+    [TYPES.WOOD]         = { body = TYPES.WOOD },
     [TYPES.ICE_BALL]     = { body = TYPES.STANDARD, props = { "ice" } },
     [TYPES.WATER_BALL]   = { body = TYPES.STANDARD, props = { "water" } },
     [TYPES.EXPLODING]    = { body = TYPES.STANDARD, props = { "explosive" } },
@@ -49,6 +52,7 @@ local Balls = {
     StickyBall = StickyBall,
     BulletBall = BulletBall,
     GrowingBall = GrowingBall,
+    WoodBall = WoodBall,
 }
 
 -- A new ball of the given type (preset), with the active mutations
@@ -98,7 +102,7 @@ function Balls.has(ball, id) return Props.has(ball, id) end
 -- Body names (src/loadout.lua specs) -> types
 Balls.BODY_TYPES = {
     standard = TYPES.STANDARD, heavy = TYPES.HEAVY, sticky = TYPES.STICKY,
-    bullet = TYPES.BULLET, growing = TYPES.GROWING_BALL,
+    bullet = TYPES.BULLET, growing = TYPES.GROWING_BALL, wood = TYPES.WOOD,
 }
 
 -- The preset that is exactly this spec, if any

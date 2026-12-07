@@ -247,4 +247,69 @@ test("materials: a lost ball is lost for the level - its slot greys, the next ba
     assertTrue(ok, err)
 end)
 
+test("wood: floats and comes to rest on the water (it can be shot from there); burns in fire, then it is lost", function()
+    local a = Arena.new(40, 50)
+    a:fill(1, 46, 38, 48, T.STONE)
+    a:fill(1, 25, 38, 45, T.WATER)
+    local ball = newBall(a, 20, 10, { body = "wood", props = {} })
+    ball.isLaunched = true
+    local rest = 0
+    for _ = 1, 360 do
+        a:step()
+        if not ball:isMoving() then rest = rest + 1 end
+    end
+    local y = ball.body:getY() / CS
+    assertTrue(y > 23 and y < 27, "wood doesn't float at the surface: row " .. y)
+    assertTrue(rest > 30, "it bobs for ever (can't be shot)")
+    -- fire: it catches, burns its 6 s, is lost
+    local lost = 0
+    local off = Events.on("ball_lost", function() lost = lost + 1 end)
+    local b = Arena.new(60, 30)
+    b:fill(1, 26, 58, 28, T.STONE)
+    local w = newBall(b, 20, 24, { body = "wood", props = {} })
+    local caught
+    for _ = 1, 30 do
+        for x = 21, 22 do b.level:setCellType(x, 24, T.FIRE) end -- (kept burning beside it)
+        b:step()
+        caught = caught or w.burning
+    end
+    b:run(60 * 7)
+    if off then off() end
+    assertTrue(caught, "wood next to fire didn't catch")
+    assertTrue(lost >= 1, "it burnt for ever")
+end)
+
+test("wood + explosive: a floating mine - the splash doesn't set it off; wet on the water, fire can't light it; dry, fire lights its fuse", function()
+    local a = Arena.new(40, 50)
+    a:fill(1, 46, 38, 48, T.STONE)
+    a:fill(1, 25, 38, 45, T.WATER)
+    local ball = newBall(a, 20, 10, { body = "wood", props = { "explosive" } })
+    ball:shoot({ x = 0, y = 1 }, 300)
+    a:run(240)
+    assertTrue(not ball.exploded, "the splash set it off")
+    assertTrue(ball.body:getY() / CS < 27, "it doesn't float")
+    -- fire beside it on the water: it is wet, nothing
+    ball.isLaunched = true
+    local gx, gy = math.floor(ball.body:getX() / CS), math.floor(ball.body:getY() / CS)
+    for _ = 1, 30 do
+        for dx = 1, 2 do a.level:setCellType(gx + dx, gy - 1, T.FIRE) end
+        a:step()
+    end
+    assertTrue(not ball.fuse and not ball.exploded, "a wet mine was lit")
+    -- dry, on the ground, shot past fire: the fuse, then the bang
+    local b = Arena.new(60, 30)
+    b:fill(1, 26, 58, 28, T.STONE)
+    local m = newBall(b, 20, 24, { body = "wood", props = { "explosive" } })
+    m:shoot({ x = 0, y = -1 }, 1)
+    local lit
+    for _ = 1, 30 do
+        for x = 21, 22 do b.level:setCellType(x, 24, T.FIRE) end
+        b:step()
+        lit = lit or m.fuse
+    end
+    assertTrue(lit or m.exploded, "fire didn't light its fuse")
+    b:run(120)
+    assertTrue(m.exploded, "the fuse didn't set it off")
+end)
+
 return tests

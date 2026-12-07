@@ -15,7 +15,8 @@ Ball.TYPES = {
     BULLET = 6,
     ICE_BALL = 7,
     WATER_BALL = 8,
-    GROWING_BALL = 9
+    GROWING_BALL = 9,
+    WOOD = 10,
 }
 
 -- Colors

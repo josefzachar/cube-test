@@ -31,6 +31,7 @@ Materials.BY_BODY = {
     sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  flammable = 3 },
     bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  heatProof = true, magnetic = true },
     growing  = { id = "growing", name = "Growing", density = 1.15, bounce = 0.3 },
+    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  flammable = 6 },
 }
 
 -- Coatings, in the same words. Only what they change in the ball itself;

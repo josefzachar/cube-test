@@ -67,6 +67,7 @@ local function safe()
     return x / s, y / s, w / s, h / s
 end
 
+local labKey -- (the lab's keys: below)
 local function top() return math.max(10, vh() / 2 - 300) end
 local function inside(r, x, y) return r and x and y and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
 local function center(r) return r.x + r.w / 2, r.y + r.h / 2 end
@@ -885,6 +886,47 @@ local function drawHoverName()
     love.graphics.print(name, x + 8, midY(y, h))
 end
 
+-- The materials lab on a keyboard: any material with any upgrade on the ball
+-- in play ([ ] the material, , . the upgrade) - to try every combination
+-- in one level (docs/BALL_MATERIALS.md §7c)
+labKey = function(self, key)
+    local step = (key == "]" or key == ".") and 1 or ((key == "[" or key == ",") and -1 or nil)
+    if not step then return false end
+    local Game = require("src.game")
+    local s = Game.session
+    if not (s and s.slots and type(s.slot) == "number") then return false end
+    local spec = Loadout.copy(s.slots[s.slot])
+    if key == "[" or key == "]" then
+        local list = Loadout.BODIES
+        local k = 1
+        for i, b in ipairs(list) do if b == spec.body then k = i end end
+        spec.body = list[(k - 1 + step) % #list + 1]
+    else
+        local ids = { false }
+        for _, p in ipairs(require("src.balls.props").LIST) do ids[#ids + 1] = p.id end
+        local k = 1
+        for i, id in ipairs(ids) do if id == (spec.props[1] or false) then k = i end end
+        local id = ids[(k - 1 + step) % #ids + 1]
+        spec.props = id and { id } or {}
+    end
+    s.slots[s.slot] = spec
+    if self.slots[s.slot] then self.slots[s.slot] = Loadout.copy(spec) end
+    if s.lost then s.lost[s.slot] = nil end
+    Loadout.selectSlot(Game, s.slot, true)
+    return true
+end
+
+local function drawLabHint(self)
+    if self.mode ~= "lab" or require("src.menu").isMobileDevice() then return end
+    love.graphics.setFont(font(14))
+    local text = "LAB   [ ] material    , . upgrade"
+    local f = love.graphics.getFont()
+    love.graphics.setColor(0, 0, 0, 0.55)
+    love.graphics.rectangle("fill", 0, 112, f:getWidth(text) + 16, 22)
+    love.graphics.setColor(0.8, 0.9, 1, 1)
+    love.graphics.print(text, 8, 115)
+end
+
 -- What a lost ball's slot shows: why it was lost (a coal, shards, a drop)
 local LOST_ICONS = {
     burnt = { rows = { ".kk.", "kokk", "kkok", ".kk." }, pal = { k = { 0.15, 0.13, 0.12 }, o = { 1, 0.45, 0.1 } } },
@@ -1077,7 +1119,7 @@ function Run:draw()
     love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
-    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawPot(self, u); drawHoverName() end
+    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawPot(self, u); drawHoverName(); drawLabHint(self) end
 
     if overlay then
         local y0 = top()
@@ -1395,6 +1437,7 @@ function Run:key(key)
         self:undo()
         return true
     end
+    if self.state == "playing" and self.mode == "lab" and labKey(self, key) then return true end
     if self.state == "playing" then
         local i = tonumber(key)
         local Game = require("src.game")
