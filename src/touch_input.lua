@@ -23,12 +23,6 @@ function TouchInput.new()
     self.maxPower = 2000          -- Maximum power (same as mouse input)
     self.minPower = 100           -- Minimum power (same as mouse input)
     
-    -- Double tap detection
-    self.lastTapTime = 0          -- Time of last tap
-    self.lastTapX = 0             -- X position of last tap
-    self.lastTapY = 0             -- Y position of last tap
-    self.doubleTapThreshold = 0.3 -- Time threshold for double tap (in seconds)
-    self.doubleTapDistance = 50   -- Distance threshold for double tap
     
     -- Shooting mode only
     self.mode = 1 -- Always in shooting mode
@@ -88,34 +82,9 @@ function TouchInput:handleTouchPressed(id, x, y, ball, level)
     -- Convert screen coordinates to game coordinates
     local gameX, gameY = self:screenToGameCoords(x, y)
     
-    -- Check for double tap
-    local currentTime = love.timer.getTime()
-    local dx = gameX - self.lastTapX
-    local dy = gameY - self.lastTapY
-    local distance = math.sqrt(dx * dx + dy * dy)
-    
-    if currentTime - self.lastTapTime < self.doubleTapThreshold and distance < self.doubleTapDistance then
-        -- Double tap detected - reset ball
-        if ball.hasWon then
-            -- Increase difficulty level for the next level
-            if currentDifficulty < 5 then
-                currentDifficulty = currentDifficulty + 1
-                print("Difficulty increased to:", currentDifficulty)
-            else
-                print("Already at maximum difficulty!")
-            end
-        end
-        
-        -- Completely restart the game by calling love.load()
-        love.load()
-        return true
-    end
-    
-    -- Store this tap for future double tap detection
-    self.lastTapTime = currentTime
-    self.lastTapX = gameX
-    self.lastTapY = gameY
-    
+    -- (a double tap used to restart the whole game - love.load(), back to
+    -- the menu: on a phone it happened all the time by mistake. Gone.)
+
     -- If we already have an active touch, ignore this one
     if self.touchId then
         return false

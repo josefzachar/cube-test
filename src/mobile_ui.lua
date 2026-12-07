@@ -33,9 +33,6 @@ function MobileUI.init()
     MobileUI.isLongPressing = false
     
     -- Triple tap detection for reset
-    MobileUI.tapCount = 0
-    MobileUI.lastTapTime = 0
-    MobileUI.tapTimeThreshold = 0.5 -- seconds
     
     print("Mobile UI initialized")
 end
@@ -410,37 +407,8 @@ function MobileUI.handleTouchPressed(id, x, y, game)
         end
     end
     
-    -- Check for triple tap (for reset)
-    local currentTime = love.timer.getTime()
-    if currentTime - MobileUI.lastTapTime < MobileUI.tapTimeThreshold then
-        MobileUI.tapCount = MobileUI.tapCount + 1
-        if MobileUI.tapCount >= 3 then
-            -- Triple tap detected - reset
-            if game.ball then
-                -- Instead of calling love.load() which goes back to the menu,
-                -- reinitialize the current game mode to reset the level
-                local currentMode = game.currentMode
-                local Menu = require("src.menu")
-                
-                if currentMode == game.MODES.PLAY then
-                    -- In PLAY mode, reinitialize with the current level
-                    game.init(currentMode, Menu.currentLevel)
-                else
-                    -- In SANDBOX or TEST_PLAY mode, just reinitialize the current mode
-                    game.init(currentMode)
-                end
-                
-                game.gameWon = false
-                game.winMessageTimer = 0
-                MobileUI.tapCount = 0
-                return true -- Reset was performed
-            end
-        end
-    else
-        -- Too much time has passed, reset tap count
-        MobileUI.tapCount = 1
-    end
-    MobileUI.lastTapTime = currentTime
+    -- (a triple tap used to restart the level: on a phone it happened by
+    -- mistake. Gone - the level restarts from the menu.)
     
     return false
 end
