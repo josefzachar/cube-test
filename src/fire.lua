@@ -172,6 +172,10 @@ function Fire.update(dt, level)
                 Fire.createSmoke(level, fireCell.x, fireCell.y)
             end
         else
+            -- (the gas round it - 2 cells: src/gas.lua - checks the flame:
+            -- sleeping gas a flame jumped to past the 3x3 a new cell wakes
+            -- never caught, and a cloud burned only now and then)
+            level:wakeRect(fireCell.x - 2, fireCell.y - 2, fireCell.x + 2, fireCell.y + 2)
             -- Fire rises upward (a grass fire keeps to the ground a moment)
             if fireCell.hold and fireCell.hold > 0 then
                 fireCell.hold = fireCell.hold - dt
