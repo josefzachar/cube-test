@@ -250,6 +250,31 @@ test("upgrades say when they act; 'when it stops': freezer freezes the water rou
     assertTrue(ab.body:getType() == "dynamic" and math.abs(ab.body:getX() - x0) > 2, "the shot didn't let it go")
 end)
 
+test("the sponge: floats dry, drinks the water it touches (the cells go), gets heavy and sinks; a hard hit squirts some out; level 10 of a run unlocks it", function()
+    local a = Arena.new(40, 50)
+    a:fill(1, 45, 38, 48, T.STONE)
+    a:fill(1, 20, 38, 44, T.WATER)
+    local water0 = a:count(T.WATER)
+    local sp = newBall(a, 20, 15, { body = "sponge", props = {} })
+    assertTrue(Materials.density(sp) < Materials.WATER_DENSITY, "a dry sponge doesn't float")
+    a:run(300)
+    assertTrue((sp.soaked or 0) == Materials.forBody("sponge").absorbs, "it drank " .. tostring(sp.soaked))
+    assertTrue(water0 - a:count(T.WATER) >= 20, "the cells didn't go: " .. water0 - a:count(T.WATER))
+    assertTrue(Materials.density(sp) > Materials.WATER_DENSITY, "full, it isn't heavier than water")
+    local _, y = sp.body:getPosition()
+    assertTrue(y > 38 * CS, "full, it didn't sink: y " .. y)
+    -- a hard hit squirts some out
+    local full = sp.soaked
+    sp.squirtHit = 600
+    require("src.balls.status").soak(sp, a.level, Materials.forBody("sponge"), 0)
+    assertTrue(sp.soaked < full, "no squirt")
+    -- the unlock
+    local Unlocks = require("src.unlocks")
+    local found
+    for _, t in ipairs(Unlocks.TASKS) do if t.body == "sponge" then found = t end end
+    assertTrue(found and found.event == "run_level_10", "no task for the sponge")
+end)
+
 ---------------------------------------------------------------------------
 -- The matrix: every combination in the same scenes, the oracle decides
 ---------------------------------------------------------------------------

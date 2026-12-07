@@ -39,4 +39,13 @@ MaterialBall.Ice = MaterialBall.make(BaseBall.TYPES.ICE_BLOCK, "Ice", { 0.72, 0.
 MaterialBall.Glass = MaterialBall.make(BaseBall.TYPES.GLASS, "Glass", { 0.55, 0.85, 0.82, 0.7 },
     { "w....", ".w...", "..w..", ".....", "....." }, { w = { 1, 1, 1, 0.9 } })
 
+-- sponge: yellow with holes; darker and bluer the more water it holds
+MaterialBall.Sponge = MaterialBall.make(BaseBall.TYPES.SPONGE, "Sponge", { 0.95, 0.85, 0.35, 1 },
+    { ".h...", "...h.", ".h..h", "..h..", "h..h." }, { h = { 0.72, 0.6, 0.2, 1 } })
+function MaterialBall.Sponge:getColor()
+    local m = require("src.balls.materials").of(self)
+    local k = m.absorbs and math.min(1, (self.soaked or 0) / m.absorbs) or 0
+    return { 0.95 - 0.45 * k, 0.85 - 0.3 * k, 0.35 + 0.3 * k, 1 }
+end
+
 return MaterialBall

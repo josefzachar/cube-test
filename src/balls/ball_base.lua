@@ -20,6 +20,7 @@ Ball.TYPES = {
     PUMICE = 11,
     ICE_BLOCK = 12,
     GLASS = 13,
+    SPONGE = 14,
 }
 
 -- Colors

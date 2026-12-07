@@ -23,7 +23,8 @@ local function classes()
         local Balls = require("src.balls")
         CLASSES = { standard = Balls.StandardBall, heavy = Balls.HeavyBall, sticky = Balls.StickyBall,
                     bullet = Balls.BulletBall, growing = Balls.GrowingBall, wood = Balls.WoodBall,
-                    pumice = Balls.MaterialBall.Pumice, ice_block = Balls.MaterialBall.Ice, glass = Balls.MaterialBall.Glass }
+                    pumice = Balls.MaterialBall.Pumice, ice_block = Balls.MaterialBall.Ice, glass = Balls.MaterialBall.Glass,
+                    sponge = Balls.MaterialBall.Sponge }
     end
     return CLASSES
 end

@@ -20,6 +20,7 @@ Unlocks.TASKS = {
     { body = "sticky",    event = "burning_ball_lit",  text = "set something alight with a burning ball" },
     { body = "ice_block", event = "won_below_zero",    text = "reach a portal in the ice caves" },
     { body = "glass",     event = "heavy_broke_glass", text = "break glass with the metal ball" },
+    { body = "sponge",    event = "run_level_10",      text = "reach level 10 of a run" },
 }
 -- (the bullet and the growing ball are lab-only now - Materials.BY_BODY's
 -- `lab`: no tasks; who unlocked them keeps them, they just aren't offered)

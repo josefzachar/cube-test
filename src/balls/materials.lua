@@ -26,6 +26,7 @@ Materials.LAVA_DENSITY = 3
 --   flammable   catches fire when hot: seconds of fuel, then it is burnt up
 --   magnetic    (pulled by magnets - later)
 --   rarity      how often it is among the run's cards (1 = like an upgrade)
+--   absorbs, soakedDensity  water cells it drinks, its density full (the sponge)
 --   collects    sand and snow it touches stick to it (a deposit, src/balls/deposit.lua)
 --   bores, grows  what its body does (the bullet, the growing ball): for its card
 --   lab         only in the materials lab, never among a run's cards (the
@@ -51,6 +52,10 @@ Materials.BY_BODY = {
     ice_block = { id = "ice",   name = "Ice",    density = 0.9,  bounce = 0.15, friction = 0.02, melts = true, rarity = 0.5 },
     -- glass: bounces, heavy; a hard landing on rock shatters it - sand, snow,
     -- water, mud take it softly
+    -- sponge: light and dry, it drinks the water it touches (absorbs: cells)
+    -- and gets heavy - full, it sinks (soakedDensity); a hard hit squirts
+    -- some out, heat boils it off
+    sponge   = { id = "sponge", name = "Sponge", density = 0.4,  bounce = 0.05, friction = 0.9, absorbs = 25, soakedDensity = 1.4, rarity = 1 },
     glass    = { id = "glass",  name = "Glass",  density = 2.5,  bounce = 0.35, friction = 0.2, brittle = 450, rarity = 0.5 },
 }
 
@@ -135,6 +140,7 @@ function Materials.traits(body)
     if m.brittle then add("shatters on rock", true) end
     if m.crumbles then add("crumbles", true) end
     if m.friction <= 0.1 then add("slides") elseif m.friction >= 5 then add("sticks") elseif m.friction >= 0.8 and m.bounce <= 0.2 then add("rough") end
+    if m.absorbs then add("drinks water") end
     if m.bores then add("bores") end
     if m.grows then add("grows") end
     return t
@@ -153,8 +159,17 @@ Materials.MASS_SCALE = 2 / 1.13
 -- How heavy the ball is against the basic ball (its material: coatings
 -- don't change it). What weight does - digging in, breaking glass,
 -- carrying through sand - is read from this, never from the ball's name.
+-- Its density now: a sponge's grows with the water it holds
+function Materials.density(ball)
+    local m = Materials.of(ball)
+    if m.absorbs and ball and ball.soaked then
+        return m.density + (m.soakedDensity - m.density) * math.min(1, ball.soaked / m.absorbs)
+    end
+    return m.density
+end
+
 function Materials.weight(ball)
-    return Materials.of(ball).density / Materials.BY_BODY.standard.density
+    return Materials.density(ball) / Materials.BY_BODY.standard.density
         * (1 + require("src.balls.deposit").extra(ball, "mass")) -- (a deposit weighs too)
 end
 
@@ -169,7 +184,7 @@ function Materials.apply(ball)
     -- (a deposit - mud, sand: src/balls/deposit.lua - adds mass, takes bounce)
     local Deposit = require("src.balls.deposit")
     local b, fr = math.max(0, Materials.bounce(ball) + Deposit.extra(ball, "bounce")), Materials.friction(ball)
-    local d = Materials.of(ball).density * Materials.MASS_SCALE * (1 + Deposit.extra(ball, "mass"))
+    local d = Materials.density(ball) * Materials.MASS_SCALE * (1 + Deposit.extra(ball, "mass"))
     for _, f in ipairs(ball.body:getFixtures()) do
         if f:getUserData() == "ball" then
             f:setRestitution(b)

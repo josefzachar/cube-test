@@ -72,13 +72,14 @@ function Status.liquidForces(ball, level)
     -- rising steam lifts a light ball (lighter than STEAM_LIFT_BELOW: wood),
     -- as much as there is steam round it (a steam chimney)
     local mat = Materials.of(ball)
-    if fs > 0 and mat.density < Status.STEAM_LIFT_BELOW then
+    local density = Materials.density(ball)
+    if fs > 0 and density < Status.STEAM_LIFT_BELOW then
         local body = ball.body
         local _, gy = body:getWorld():getGravity()
         local weight = body:getMass() * gy * body:getGravityScale()
-        body:applyForce(0, -weight * fs * Status.STEAM_DENSITY / mat.density)
+        body:applyForce(0, -weight * fs * Status.STEAM_DENSITY / density)
     end
-    if fw > 0 and Materials.of(ball).density < Materials.WATER_DENSITY then ball.floatedThisLevel = true end
+    if fw > 0 and density < Materials.WATER_DENSITY then ball.floatedThisLevel = true end
     if fw == 0 and fl == 0 then return end
     local body = ball.body
     -- (the water coating swims up out of water by itself - not out of lava)
@@ -86,7 +87,7 @@ function Status.liquidForces(ball, level)
     if fw > 0 or fl > 0 then
         local _, gy = body:getWorld():getGravity()
         local weight = body:getMass() * gy * body:getGravityScale()
-        local d = Materials.of(ball).density
+        local d = density
         local lift = weight * (fw * Materials.WATER_DENSITY + fl * Materials.LAVA_DENSITY) / d
         -- (and the water damps its bobbing: a floating ball settles)
         local _, vy = body:getLinearVelocity()
@@ -177,6 +178,7 @@ end
 -- step it may shatter / crumble: Status.update)
 function Status.noteHit(ball, impact, otherData)
     local m = Materials.of(ball)
+    if m.absorbs and (ball.soaked or 0) > 0 then ball.squirtHit = math.max(ball.squirtHit or 0, impact) end
     if not (m.brittle or m.crumbles) then return end
     if type(otherData) == "string" and Status.SOFT[otherData] then return end
     if (ball.waterFraction or 0) > 0 or ball.inWater then return end -- (the water cushions the hit)
@@ -201,11 +203,62 @@ local function chips(level, ball, t, n)
     end
 end
 
+-- The sponge (a material that absorbs): soaked = water cells it holds
+Status.SOAK_PER_FRAME = 2     -- cells it drinks a frame
+Status.SQUIRT_AT = 300        -- px/s: a hit harder than this squirts water out
+Status.SQUIRT_PART = 0.4      -- ... this part of what it holds
+local WATERY = { [T.WATER] = true, [T.SPRAY_WATER] = true }
+function Status.soak(ball, level, mat, heat)
+    local soaked = ball.soaked or 0
+    local before = soaked
+    local x, y = ball.body:getPosition()
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local r = math.ceil((ball.size or 20) / 2 / CS)
+    -- drink (not the drops it has just squirted out)
+    if ball.squirtWait then
+        ball.squirtWait = ball.squirtWait - 1
+        if ball.squirtWait <= 0 then ball.squirtWait = nil end
+    elseif soaked < mat.absorbs then
+        local n = 0
+        for dy = -r, r do
+            for dx = -r, r do
+                if n < Status.SOAK_PER_FRAME and soaked < mat.absorbs and WATERY[level:getCellType(gx + dx, gy + dy)] then
+                    level:setCellType(gx + dx, gy + dy, T.EMPTY)
+                    soaked, n = soaked + 1, n + 1
+                end
+            end
+        end
+        if soaked >= mat.absorbs and before < mat.absorbs then require("src.events").emit("sponge_full") end
+    end
+    -- squirt: a hard hit wrings some out (sprayed round it)
+    local hit = ball.squirtHit
+    ball.squirtHit = nil
+    if hit and hit > Status.SQUIRT_AT and soaked > 0 then
+        local out = math.max(1, math.floor(soaked * Status.SQUIRT_PART))
+        for _ = 1, out do
+            local cx, cy = gx + math.random(-r - 1, r + 1), gy + math.random(-r - 1, 0)
+            if level:getCellType(cx, cy) == T.EMPTY then level:setCellType(cx, cy, T.SPRAY_WATER) end
+        end
+        soaked = soaked - out
+        ball.squirtWait = 30 -- frames (it doesn't drink back the drops it just squirted)
+    end
+    -- boiled off
+    if heat >= 1 and soaked > 0 then
+        soaked = soaked - 1
+        require("src.fire").createSteam(level, gx, gy - r - 1 >= 0 and gy - r - 1 or gy)
+    end
+    if soaked ~= (ball.soaked or 0) then
+        ball.soaked = soaked
+        Materials.apply(ball) -- (heavier / lighter)
+    end
+end
+
 -- Whole again (a new level, a lost ball)
 function Status.restore(ball)
     ball.heat, ball.fuse, ball.burning, ball.coatingLit = 0, nil, false, false
     ball.chill, ball.cracks, ball.deposit, ball.depositDirty = nil, nil, nil, true
     ball.fuel = Materials.of(ball).flammable
+    ball.soaked = nil
     ball.hardHit = nil
     Status.setScale(ball, 1)
 end
@@ -259,6 +312,10 @@ function Status.update(ball, dt, level)
         ball.chill = ball.chill - dt
         if ball.chill <= 0 or heat > 0 then ball.chill = nil end
     end
+
+    -- a sponge drinks the water round it, a hard hit squirts some out, heat
+    -- boils it off
+    if mat.absorbs then Status.soak(ball, level, mat, heat) end
 
     -- a deposit (mud, sand: src/balls/deposit.lua): water washes it off,
     -- fire burns it off, a hard hit shakes it off

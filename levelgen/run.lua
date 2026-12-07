@@ -467,7 +467,7 @@ end
 -- Materials a biome brings to the cards more often (x3)
 Run.MATERIAL_FAVOURS = {
     volcanic = { pumice = true, heavy = true }, ice = { ice_block = true }, glass = { glass = true },
-    bog = { wood = true }, desert = { glass = true },
+    bog = { wood = true, sponge = true }, desert = { glass = true }, classic = { sponge = true },
 }
 
 Run.SHOP_FAVOURS = {
@@ -819,8 +819,10 @@ end
 local function active() return current ~= nil and current.inGame end
 Run.isActive = active
 
+Run.SPONGE_LEVEL = 10 -- reaching it in a run unlocks the sponge (src/unlocks.lua)
 function Run:startHole()
     local Game = require("src.game")
+    if self.mode ~= "lab" and self.hole >= Run.SPONGE_LEVEL then require("src.events").emit("run_level_10") end
     local Menu = require("src.menu")
     local data = self:buildHole()
     self.data = data
