@@ -168,6 +168,7 @@ function GameInit.init(Game, mode, levelNumber)
 
             print("Using level file dimensions: " .. levelWidth .. "x" .. levelHeight)
             Game.level = Level.new(Game.world, levelWidth, levelHeight)
+            require("src.beam").reset()
 
             -- Set level properties
             local cellCount = 0
@@ -327,6 +328,7 @@ function GameInit.init(Game, mode, levelNumber)
             -- Fallback: procedural level if level file not found
             local procW, procH = LevelGenerator.getProceduralDimensions(currentDifficulty)
             Game.level = Level.new(Game.world, procW, procH)
+            require("src.beam").reset()
             local margin = math.max(8, math.min(22, math.floor(math.min(procW, procH) * 0.15)))
             local cornerCandidates = {
                 {x = margin,         y = margin},
@@ -365,6 +367,7 @@ function GameInit.init(Game, mode, levelNumber)
             local procW, procH = LevelGenerator.getProceduralDimensions(currentDifficulty)
             print("Using procedural level size " .. procW .. "x" .. procH)
             Game.level = Level.new(Game.world, procW, procH)
+            require("src.beam").reset()
 
             -- Pick a random ball start from the 4 corner regions.
             -- Margin is adaptive so narrow levels still have well-separated corners.

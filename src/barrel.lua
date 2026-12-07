@@ -383,6 +383,7 @@ function Barrel:explode(level, sandToConvert, allBarrels, ball)
                    cellType ~= CellTypes.TYPES.FIRE     and
                    cellType ~= CellTypes.TYPES.SMOKE    and
                    cellType ~= CellTypes.TYPES.WIN_HOLE and
+                   cellType ~= CellTypes.TYPES.BEAM and -- (timber catches fire: src/beam.lua)
                    cellType ~= CellTypes.TYPES.GAS then -- (gas burns: src/gas.lua)
 
                     local dirX, dirY = dx, dy

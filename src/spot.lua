@@ -19,7 +19,7 @@ Spot.SEARCH = 30         -- cells searched around
 -- what the ball can't be in
 local BLOCK = {
     [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true,
-    [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true, [T.SNOW] = true,
+    [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true, [T.SNOW] = true, [T.BEAM] = true,
     [T.SAND] = true, [T.NUGGET] = true, [T.LAVA] = true,
 }
 Spot.BLOCK = BLOCK

@@ -26,6 +26,7 @@ CellTypes.TYPES = {
     GAS = 19,         -- Bog gas: rises, gathers under ceilings, burns in a flash with small blasts (src/gas.lua)
     SALT = 20,        -- Rock salt: hard, but water dissolves it - water digs its way through (src/salt.lua)
     SNOW = 21,        -- Snow (the ice caves): soft, a fast ball ploughs in and is caught; heat melts it (src/snow.lua)
+    BEAM = 23,        -- A wooden beam (props, supports): solid, but it burns away - what stood on it falls (src/beam.lua)
     POWDER = 22       -- Gunpowder: dark loose grains, a fuse - fire runs along it fast; wet it won't burn (src/powder.lua)
 }
 
@@ -53,7 +54,8 @@ CellTypes.COLORS = {
     [CellTypes.TYPES.GAS] = {0.72, 0.92, 0.38, 0.45},   -- A sickly yellow-green haze
     [CellTypes.TYPES.SALT] = {0.86, 0.76, 0.76, 1.0},   -- Pinkish rock salt (the renderer adds crystal glints)
     [CellTypes.TYPES.SNOW] = {0.92, 0.95, 1.0, 1.0},    -- Snow, a little blue in the shade
-    [CellTypes.TYPES.POWDER] = {0.2, 0.19, 0.2, 1.0}     -- Gunpowder: near black grains (the renderer speckles them)
+    [CellTypes.TYPES.POWDER] = {0.2, 0.19, 0.2, 1.0},    -- Gunpowder: near black grains (the renderer speckles them)
+    [CellTypes.TYPES.BEAM] = {0.56, 0.37, 0.19, 1.0}     -- Timber: planks and joints (the renderer draws the grain)
 }
 
 -- Material properties for physics and displacement

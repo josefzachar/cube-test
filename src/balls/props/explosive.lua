@@ -114,6 +114,7 @@ function ExplodingBall:explode(level, sandToConvert)
                    cellType ~= CellTypes.TYPES.NUGGET and
                    cellType ~= CellTypes.TYPES.FIRE and
                    cellType ~= CellTypes.TYPES.SMOKE and
+                   cellType ~= CellTypes.TYPES.BEAM and -- (timber catches fire: src/beam.lua)
                    cellType ~= CellTypes.TYPES.WIN_HOLE then
                     
                     -- Direction away from explosion center

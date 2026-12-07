@@ -44,6 +44,7 @@ function Arena.new(w, h, noWalls)
     )
     Collision.sandToConvert, Collision.iceToMelt = {}, {}
     Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
+    require("src.beam").reset()
     require("src.game").level = level -- some balls read the level through Game
     return self
 end

@@ -73,6 +73,8 @@ function Lava.update(cell, dt, level)
                 return true
             elseif t == T.POWDER then
                 if require("src.powder").ignite(level, nx, ny) then return true end
+            elseif t == T.BEAM then
+                require("src.beam").ignite(level, nx, ny)
             elseif EDIBLE[t] and (d[2] >= 0 or t == T.SAND) then
                 -- (sand that falls on lava burns too; dirt above stays a roof)
                 food = food or { nx, ny }

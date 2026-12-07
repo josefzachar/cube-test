@@ -60,7 +60,8 @@ function Cell.new(world, x, y, type)
     -- Sand and water bodies are created dynamically based on surface detection
     if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
        or self.type == Cell.TYPES.GOLD or self.type == Cell.TYPES.GLASS or self.type == Cell.TYPES.TURF
-       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE or self.type == Cell.TYPES.SALT or self.type == Cell.TYPES.SNOW then
+       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE or self.type == Cell.TYPES.SALT or self.type == Cell.TYPES.SNOW
+       or self.type == Cell.TYPES.BEAM then
         self:createPhysics(world)
     elseif self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         -- Skip body creation initially - will be created dynamically
@@ -77,7 +78,8 @@ function Cell:createPhysics(world, skipBody)
     local t = self.type
     if skipBody and (t == Cell.TYPES.STONE or t == Cell.TYPES.DIRT or t == Cell.TYPES.ICE or t == Cell.TYPES.GOLD
                      or t == Cell.TYPES.GLASS or t == Cell.TYPES.TURF or t == Cell.TYPES.MUD
-                     or t == Cell.TYPES.PIPE or t == Cell.TYPES.SALT or t == Cell.TYPES.SNOW) then
+                     or t == Cell.TYPES.PIPE or t == Cell.TYPES.SALT or t == Cell.TYPES.SNOW
+                     or t == Cell.TYPES.BEAM) then
         self.body, self.shape, self.fixture = nil, nil, nil
         self.hasPhysicsBody = false
         return
@@ -98,6 +100,11 @@ function Cell:createPhysics(world, skipBody)
         self.fixture:setUserData("snow")
         self.fixture:setFriction(0.9)
         self.fixture:setRestitution(0)
+    elseif self.type == Cell.TYPES.BEAM then
+        Stone.createPhysics(self, world) -- timber: solid, it burns (src/beam.lua)
+        self.fixture:setUserData("beam")
+        self.fixture:setFriction(0.6)
+        self.fixture:setRestitution(0.2)
     elseif self.type == Cell.TYPES.PIPE then
         Stone.createPhysics(self, world) -- an old pipe: hard like stone
         self.fixture:setUserData("stone")
@@ -229,6 +236,7 @@ local PIPE = CellTypes.TYPES.PIPE
 local GAS = CellTypes.TYPES.GAS
 local SALT = CellTypes.TYPES.SALT
 local SNOW = CellTypes.TYPES.SNOW
+local BEAM = CellTypes.TYPES.BEAM
 local POWDER = CellTypes.TYPES.POWDER
 
 function Cell:update(dt, level)
@@ -236,7 +244,7 @@ function Cell:update(dt, level)
     
     -- Fast return for static cells (dirt is static but can displace water)
     if cellType == EMPTY or cellType == STONE or cellType == GLASS or cellType == TURF or cellType == MUD or cellType == PIPE
-       or cellType == SALT or cellType == SNOW then
+       or cellType == SALT or cellType == SNOW or cellType == BEAM then
         return false -- No update needed for empty, stone or glass cells
     end
     
@@ -315,7 +323,7 @@ function Cell:setType(world, newType, skipBody)
     -- Create physics if needed
     if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
        or self.type == Cell.TYPES.GOLD or self.type == Cell.TYPES.GLASS or self.type == Cell.TYPES.TURF
-       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE or self.type == Cell.TYPES.SALT or self.type == Cell.TYPES.SNOW
+       or self.type == Cell.TYPES.MUD or self.type == Cell.TYPES.PIPE or self.type == Cell.TYPES.SALT or self.type == Cell.TYPES.SNOW or self.type == Cell.TYPES.BEAM
        or self.type == Cell.TYPES.SAND or self.type == Cell.TYPES.WATER or self.type == Cell.TYPES.SPRAY_WATER then
         self:createPhysics(world, skipBody)
     end

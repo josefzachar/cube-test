@@ -82,6 +82,7 @@ end
 
 -- Light any powder within r cells of (gx, gy) (a blast)
 function Powder.igniteAround(level, gx, gy, r)
+    require("src.beam").igniteAround(level, gx, gy, r) -- (timber catches too: src/beam.lua)
     local bucket = level.cellsByType and level.cellsByType[POWDER]
     if not bucket or next(bucket) == nil then return end
     for dy = -r, r do

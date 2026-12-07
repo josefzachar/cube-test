@@ -376,7 +376,7 @@ end
 ---------------------------------------------------------------------------
 
 Props.GHOST_THICK = 5   -- the thickest wall it goes through, in cells
-local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true, [T.SNOW] = true }
+local GHOST_SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true, [T.SNOW] = true, [T.BEAM] = true }
 local GHOST_DATA = { stone = true, dirt = true, ice = true, gold = true }
 
 local function solidAround(level, x, y, half)
@@ -500,6 +500,8 @@ function Props.heat(ball, level, max)
                     require("src.gas").ignite(level, gx, gy); n = n + 1
                 elseif t == T.POWDER then
                     if require("src.powder").ignite(level, gx, gy) then n = n + 1 end
+                elseif t == T.BEAM and math.random() < 0.05 then
+                    if require("src.beam").ignite(level, gx, gy) then n = n + 1 end
                 end
             end
         end

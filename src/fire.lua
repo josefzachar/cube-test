@@ -233,6 +233,8 @@ function Fire.update(dt, level)
                             -- along gunpowder (after the loop: new keys)
                             if cellType == CellTypes.TYPES.POWDER then
                                 if math.random() < require("src.powder").SPREAD_CHANCE then powderToLight[#powderToLight + 1] = { newX, newY } end
+                            elseif cellType == CellTypes.TYPES.BEAM then
+                                if math.random() < require("src.beam").CATCH_CHANCE then powderToLight[#powderToLight + 1] = { newX, newY, beam = true } end
                             elseif cellType == CellTypes.TYPES.SNOW and math.random() < Fire.MELT_CHANCE * 4 then
                                 require("src.snow").melt(level, newX, newY)
                             elseif cellType == CellTypes.TYPES.ICE and math.random() < Fire.MELT_CHANCE then
@@ -272,7 +274,10 @@ function Fire.update(dt, level)
     for _, key in ipairs(firesToRemove) do
         Fire.fireCells[key] = nil
     end
-    for _, g in ipairs(powderToLight) do require("src.powder").ignite(level, g[1], g[2]) end
+    for _, g in ipairs(powderToLight) do
+        if g.beam then require("src.beam").ignite(level, g[1], g[2]) else require("src.powder").ignite(level, g[1], g[2]) end
+    end
+    require("src.beam").update(dt, level)
     for _, g in ipairs(grassToBurn) do
         if level.cells[g[2]][g[1]].hasGrass or level:getCellType(g[1], g[2]) == CellTypes.TYPES.TURF then
             Fire.burnGrass(level, g[1], g[2])

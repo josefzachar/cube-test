@@ -20,7 +20,9 @@ local Collapse = {}
 Collapse.MAX_PIECE = 4000 -- (was 400: the lab's glass pillar, 14 x 45 cells cut at the foot, stayed hanging)
 Collapse.MIN_BODY = 4
 
-local LOOSE = { [T.GLASS] = true, [T.ICE] = true, [T.SNOW] = true, [T.SALT] = true, [T.GOLD] = true }
+-- (timber too: a frame of beams and what it carries are held by the ground
+-- the beams stand on - burn a beam away and what it held falls)
+local LOOSE = { [T.GLASS] = true, [T.ICE] = true, [T.SNOW] = true, [T.SALT] = true, [T.GOLD] = true, [T.BEAM] = true }
 -- what holds them up (anything else - air, water, lava, fire... - does not)
 local FIRM = {
     [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true,

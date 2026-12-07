@@ -891,4 +891,32 @@ test("gunpowder: a fuse - fire runs along it fast and sets off the barrel at its
     assertTrue(c:count(T.POWDER) == 0, "the heap didn't burn: " .. c:count(T.POWDER))
 end)
 
+test("beams: timber burns (fire next to it, a fuse of powder), burnt away it's gone - and the load on it falls; wet it won't catch", function()
+    local Beam = require("src.beam")
+    math.randomseed(3)
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 33, T.STONE)
+    a:fill(12, 20, 13, 29, T.BEAM); a:fill(26, 20, 27, 29, T.BEAM) -- two posts
+    a:fill(12, 18, 27, 19, T.BEAM)                                 -- a lintel
+    a:fill(15, 13, 24, 17, T.SALT)                                 -- the load
+    a:run(10)
+    local load0 = 0
+    for y = 13, 17 do for x = 15, 24 do if a.level:getCellType(x, y) == T.SALT then load0 = load0 + 1 end end end
+    assertTrue(load0 == 50, "the load fell by itself: " .. load0)
+    -- a fuse of powder to the foot of each post
+    a:fill(5, 29, 11, 29, T.POWDER); a:fill(28, 29, 34, 29, T.POWDER)
+    require("src.powder").ignite(a.level, 5, 29); require("src.powder").ignite(a.level, 34, 29)
+    a:run(900)
+    local left = 0
+    for y = 13, 17 do for x = 15, 24 do if a.level:getCellType(x, y) == T.SALT then left = left + 1 end end end
+    assertTrue(a:count(T.BEAM) < 40, "the beams didn't burn: " .. a:count(T.BEAM) .. " left")
+    assertTrue(left == 0, "the load didn't fall: " .. left .. " cells still up")
+    -- wet: water against it, it won't catch
+    local b = Arena.new(20, 20)
+    b:fill(1, 15, 18, 18, T.STONE)
+    b:fill(8, 10, 8, 14, T.BEAM)
+    b:fill(9, 10, 9, 14, T.WATER)
+    assertTrue(not Beam.ignite(b.level, 8, 12), "a wet beam caught")
+end)
+
 return tests
