@@ -422,8 +422,16 @@ function Course.generate(p)
     Course.placeGold(grid, keep, depth, rng, p.goldVeins or 0, result.barrels)
     Course.placeCreatures(grid, keep, rng, p, result)
     result.coins = Course.placeCoins(grid, rng, p.coins or 0, result.start)
-    for _, c in ipairs(secret) do result.coins[#result.coins + 1] = c end
-    for _, c in ipairs(roomCoins) do result.coins[#result.coins + 1] = c end
+    -- (coins placed before the theme: its snow / sand may have covered one -
+    -- the coin keeps its cell free; one in anything else is left out)
+    for _, list in ipairs({ secret, roomCoins }) do
+        for _, c in ipairs(list) do
+            local gx, gy = math.floor(c.x / 10), math.floor(c.y / 10)
+            local t = grid:get(gx, gy)
+            if t == T.SNOW or t == T.SAND then grid:set(gx, gy, T.EMPTY); t = T.EMPTY end
+            if t == T.EMPTY then result.coins[#result.coins + 1] = c end
+        end
+    end
 
     -- Balls: standard, plus gate balls not hidden in chests
     local balls = {}

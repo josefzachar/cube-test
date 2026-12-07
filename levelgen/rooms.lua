@@ -751,7 +751,11 @@ end
 -- A pit across the floor and, hanging from the ceiling over its near edge, a
 -- stone tank of `fill` with a thin bottom. An explosive barrel stands under
 -- the tank: blow it and the bottom breaks, the tank empties into the pit.
-local function tankOverPit(rng, name, pitFill, pitDepth, fill)
+-- opts.bottom: the tank's bottom is this material (glass: hit it hard from
+-- below; ice: melt it, bore it, break it with the heavy ball) and there is
+-- no barrel - the ball itself springs it
+local function tankOverPit(rng, name, pitFill, pitDepth, fill, opts)
+    opts = opts or {}
     local room = newRoom(name, rng:random(36, 44))
     local f = rng:random(r(24), r(29))
     room.entry, room.exit = { y = f }, { y = f }
@@ -767,8 +771,15 @@ local function tankOverPit(rng, name, pitFill, pitDepth, fill)
     local tx0, tx1 = x0 - 5, x0 + rng:random(6, 9)
     local bottom = f - 9
     fillRect(room, tx0, ceil + 1, tx1, bottom, T.STONE, true)
-    fillRect(room, tx0 + 1, math.max(ceil + 1, bottom - 7), tx1 - 1, bottom - 2, fill, true)
-    room.barrels[1] = { x = x0 - 3, y = f - 1, kind = "explosive" }
+    -- (the glass hopper: its tank holds enough sand to fill its chasm)
+    fillRect(room, tx0 + 1, math.max(ceil + 1, bottom - (opts.tall and 11 or 7)), tx1 - 1, bottom - 2, fill, true)
+    if opts.bottom then
+        fillRect(room, tx0 + 1, bottom - 1, tx1 - 1, bottom, opts.bottom, true)
+        room.trap = { kind = "tank", bottom = rectCells(room, tx0 + 1, bottom - 1, tx1 - 1, bottom),
+                      pit = { x0 = x0, x1 = x1, top = f, depth = pitDepth } }
+    else
+        room.barrels[1] = { x = x0 - 3, y = f - 1, kind = "explosive" }
+    end
     return room
 end
 
@@ -778,6 +789,62 @@ function Rooms.dam(rng) return tankOverPit(rng, "dam", T.LAVA, rng:random(3, 5),
 
 -- A deep chasm under a sand hopper: blow the barrel and the sand fills it
 function Rooms.sandHopper(rng) return tankOverPit(rng, "sand hopper", nil, rng:random(8, 11), T.SAND) end
+
+-- A deep chasm under a sand hopper with a glass bottom: no barrel - lob the
+-- ball hard into the glass from below, it breaks and the sand pours down
+function Rooms.glassHopper(rng)
+    return tankOverPit(rng, "glass hopper", nil, rng:random(5, 7), T.SAND, { bottom = T.GLASS, tall = true })
+end
+
+-- A lava pit under a water tank with a bottom of ice: melt it (the fiery
+-- ball), bore it (the bullet), break it (the heavy ball, a blast) and the
+-- water crusts the lava over. Or jump the lava.
+function Rooms.frozenDam(rng)
+    return tankOverPit(rng, "frozen dam", T.LAVA, rng:random(3, 5), T.WATER, { bottom = T.ICE })
+end
+
+-- A pit across the floor and over it a slab of ice hanging from a rock
+-- overhang on a thin neck of glass (or ice). Break the neck: the slab drops
+-- into the pit and lies there as a bridge (src/collapse.lua: what loses its
+-- hold falls as one body). Or lob over the pit, under the slab.
+function Rooms.iceBridge(rng)
+    local room = newRoom("ice bridge", rng:random(34, 42))
+    local f = rng:random(r(24), r(28))
+    room.entry, room.exit = { y = f }, { y = f }
+    local thick, gap = 3, rng:random(6, 7)             -- the slab; air under it
+    local neckLen = rng:random(2, 3)
+    local ceil = math.min(openCeil(f - rng:random(r(14), r(17))), f - gap - thick - neckLen - 4)
+    carveProfile(room, function() return f end, function() return ceil end)
+    local pw = rng:random(11, 14)
+    local x0 = math.floor((room.w - pw) / 2) + rng:random(-2, 2)
+    local x1 = x0 + pw - 1
+    -- the pit: as deep as the slab and a row, lined with stone
+    fillRect(room, x0 - 1, f, x1 + 1, f + thick + 1, T.STONE, true)
+    fillRect(room, x0, f, x1, f + thick, T.EMPTY, true)
+    -- the slab (a cell narrower than the pit on each side: it drops in clean)
+    local sb = f - gap
+    local st = sb - thick + 1
+    fillRect(room, x0 + 1, st, x1 - 1, sb, T.ICE, true)
+    -- the neck, and the rock it hangs from
+    local mid = math.floor((x0 + x1) / 2)
+    local neckMat = rng:random() < 0.6 and T.GLASS or T.ICE
+    local nt = st - neckLen
+    fillRect(room, mid, nt, mid + 1, st - 1, neckMat, true)
+    fillRect(room, mid - 3, ceil + 1, mid + 4, nt - 1, T.STONE, true)
+    room.trap = { kind = "slab", neck = rectCells(room, mid, nt, mid + 1, st - 1),
+                  pit = { x0 = x0, x1 = x1, top = f, depth = thick + 1 } }
+    return room
+end
+
+-- A wall of glass across the chamber: a hard shot breaks through it (the
+-- crack runs on and a hole falls out), the heavy ball easily
+function Rooms.glassWall(rng)
+    local thick = rng:random(2, 3)
+    local room, wx, f, ceil = wallRoom(rng, "glass wall", T.GLASS, thick)
+    room.gate = { cells = rectCells(room, wx, ceil + 1, wx + thick - 1, f - 1),
+                  solvers = { "standard", "heavy", "exploding", "bullet" }, required = false }
+    return room
+end
 
 -- A stone wall and a line of barrels leading up to it: set off the first
 -- one, they go off one after another (a blast sets off barrels ~20 cells
@@ -988,6 +1055,17 @@ function Rooms.mirror(room)
         for k, i in ipairs(room.gate.cells) do cells[k] = flip(i) end
         room.gate.cells = cells
     end
+    if room.trap then -- (the cells that spring it, the pit it fills)
+        for _, key in ipairs({ "neck", "bottom" }) do
+            if room.trap[key] then
+                local cells = {}
+                for k, i in ipairs(room.trap[key]) do cells[k] = flip(i) end
+                room.trap[key] = cells
+            end
+        end
+        local pit = room.trap.pit
+        if pit then pit.x0, pit.x1 = w - 1 - pit.x1, w - 1 - pit.x0 end
+    end
     for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins }) do
         for _, o in ipairs(list) do o.x = w - 1 - o.x end
     end
@@ -1032,6 +1110,9 @@ Rooms.PLAIN = {
     { name = "siphon", build = Rooms.siphon, weight = 1.5 },
     { name = "chasm", build = Rooms.chasm, weight = 2 },
     { name = "fork", build = Rooms.fork, weight = 2 },
+    { name = "ice bridge", build = Rooms.iceBridge, weight = 1.5 },
+    { name = "glass hopper", build = Rooms.glassHopper, weight = 1 },
+    { name = "frozen dam", build = Rooms.frozenDam, weight = 1 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
@@ -1046,11 +1127,14 @@ Rooms.FEATURES = {
     { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
     { name = "cavern", build = Rooms.cavern, weight = 2 },
     { name = "lake", build = Rooms.lake, weight = 2 },
+    { name = "ice bridge", build = Rooms.iceBridge, weight = 1.5 },
+    { name = "glass hopper", build = Rooms.glassHopper, weight = 1 },
 }
 Rooms.GATES = {
     { name = "rock wall", build = Rooms.rockWall, weight = 2 },
     { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
     { name = "dirt plug", build = Rooms.dirtPlug, weight = 2 },
+    { name = "glass wall", build = Rooms.glassWall, weight = 1 },
 }
 
 -- bias: optional {room name = weight multiplier} (a theme's)

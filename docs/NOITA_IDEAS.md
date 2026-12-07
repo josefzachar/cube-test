@@ -106,6 +106,11 @@ Stav platí k 2026-12-01 (větev `major/terrain-surface-colliders`).
 - Dál: barely jako pixelová tělesa? převisy terénu jako tělesa (níže).
 - Později stejný modul pro terén: převis kamene bez opory se odtrhne a spadne
   jako těleso (Noita to dělá).
+- **Hotovo pro sklo, led, sníh, sůl a rudu (`src/collapse.lua`).** Místnosti, které
+  na tom stojí (`levelgen/rooms.lua`, 2026-12-07): *ice bridge* (ledová deska na
+  krčku nad jámou → po přeražení krčku spadne do jámy jako most), *glass hopper*
+  (písek na skleněném dně nad propastí), *frozen dam* (voda na ledovém dně nad
+  lávou), brána *glass wall*.
 
 **8. Vícevláknová simulace (šachovnice 4 průchodů)** [11:00–12:30]
 - V LÖVE `love.thread` nesdílí Lua tabulky → nevyplatí se. Spíš ne.

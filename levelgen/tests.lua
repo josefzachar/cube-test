@@ -527,4 +527,107 @@ test("decor: stalactites, ledges and sealed sand/water pockets; the way stays op
         string.format("decor: %d stalactites, %d ledges, %d pockets", total.stalactites, total.ledges, total.pockets))
 end)
 
+-- The room's cells as a level with physics (tests/arena.lua)
+local function roomArena(room)
+    local Arena = require("tests.arena")
+    local a = Arena.new(room.w, room.h, true)
+    local g = room.grid
+    for y = 0, room.h - 1 do
+        for x = 0, room.w - 1 do
+            local t = g:get(x, y)
+            if t ~= T.EMPTY then a.level:setCellType(x, y, t) end
+        end
+    end
+    a.level:wakeAll()
+    a:run(2)
+    return a
+end
+local function cellXY(room, i) return (i - 1) % room.w, math.floor((i - 1) / room.w) end
+
+test("rooms: the ice bridge - break the neck, the slab drops into the pit and lies there as a bridge", function()
+    local CS = require("src.cell_types").SIZE
+    for seed = 1, 8 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        local room = Rooms.iceBridge(love.math.newRandomGenerator(seed))
+        if seed > 4 then Rooms.mirror(room) end
+        local where = "seed " .. seed
+        local pit = room.trap.pit
+        local a = roomArena(room)
+        assertTrue(#a.level.boulders == 0, where .. ": something fell by itself")
+        for _, i in ipairs(room.trap.neck) do
+            local x, y = cellXY(room, i)
+            a.level:setCellType(x, y, T.EMPTY)
+        end
+        a:run(150)
+        assertTrue(#a.level.boulders == 1, where .. ": pieces " .. #a.level.boulders)
+        local b = a.level.boulders[1]
+        local x, y = b.body:getPosition()
+        local gx, gy = x / CS, y / CS
+        assertTrue(gx > pit.x0 and gx < pit.x1 + 1, where .. ": the slab missed the pit (x " .. gx .. ")")
+        assertTrue(gy > pit.top and gy < pit.top + pit.depth, where .. ": the slab isn't in the pit (y " .. gy .. ")")
+        assertTrue(math.abs(b.body:getAngle()) < 0.1, where .. ": the slab lies crooked")
+    end
+end)
+
+test("rooms: the glass hopper and the frozen dam - their bottoms break, the chasm fills with sand, the lava crusts over", function()
+    for seed = 1, 4 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        for _, name in ipairs({ "glass hopper", "frozen dam" }) do
+            local room = Rooms.ALL[name](love.math.newRandomGenerator(seed))
+            local where = name .. " seed " .. seed
+            local pit = room.trap.pit
+            local a = roomArena(room)
+            local function count(t)
+                local n = 0
+                for y = pit.top, pit.top + pit.depth do
+                    for x = pit.x0, pit.x1 do if a.level:getCellType(x, y) == t then n = n + 1 end end
+                end
+                return n
+            end
+            local lava = count(T.LAVA)
+            a:run(60)
+            assertTrue(count(T.SAND) == 0 and count(T.LAVA) == lava, where .. ": it spilled by itself")
+            for _, i in ipairs(room.trap.bottom) do
+                local x, y = cellXY(room, i)
+                a.level:setCellType(x, y, name == "frozen dam" and T.WATER or T.EMPTY) -- (broken / melted)
+            end
+            a:run(400)
+            if name == "glass hopper" then
+                local cells = (pit.x1 - pit.x0 + 1) * pit.depth
+                assertTrue(count(T.SAND) > cells * 0.5, where .. ": sand in the chasm " .. count(T.SAND) .. "/" .. cells)
+            else
+                local crust = 0
+                for x = pit.x0, pit.x1 do
+                    for y = pit.top, pit.top + 2 do
+                        if a.level:getCellType(x, y) == T.STONE then crust = crust + 1; break end
+                    end
+                end
+                assertTrue(crust > (pit.x1 - pit.x0 + 1) * 0.6, where .. ": crust over " .. crust .. " of " .. (pit.x1 - pit.x0 + 1) .. " columns")
+            end
+        end
+    end
+end)
+
+test("rooms: the glass wall - a hard shot of the standard ball breaks through", function()
+    local Balls = require("src.balls")
+    local CS = require("src.cell_types").SIZE
+    for seed = 1, 4 do
+        Rooms.setHeight(40); Rooms.setOpenness(0.7)
+        local room = Rooms.glassWall(love.math.newRandomGenerator(seed))
+        local a = roomArena(room)
+        local x0 = (room.w - 1) / 2
+        for _, i in ipairs(room.gate.cells) do x0 = math.min(x0, cellXY(room, i)) end
+        local ball = a:addBall(4, room.entry.y - 2, Balls.TYPES.STANDARD)
+        a:run(10)
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(1100, -60)
+        local maxX = 0
+        for _ = 1, 120 do a:step(); maxX = math.max(maxX, ball.body:getX() / CS) end
+        assertTrue(maxX > x0 + 4, "seed " .. seed .. ": the ball didn't get through (x " .. math.floor(maxX) .. ", wall " .. x0 .. ")")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
 return tests
