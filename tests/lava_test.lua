@@ -461,6 +461,7 @@ test("collapse: glass, ice and snow that lose their hold fall (a piece = a body,
     assertTrue(a:count(T.GLASS) == 0, "glass cells left: " .. a:count(T.GLASS))
     local piece = a.level.boulders[#a.level.boulders]
     local y0 = piece.body:getY()
+    piece:draw(false); piece:draw(true) -- (draws without errors)
     a:run(240)
     assertTrue(piece.destroyed or piece.body:getY() > y0 + 200, "the piece didn't fall")
     assertTrue(piece.destroyed, "a glass piece that fell 45 cells didn't shatter")
