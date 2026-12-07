@@ -810,4 +810,35 @@ test("frost: below zero running water runs a while and sets (a frozen waterfall)
     assertTrue(d:count(T.WATER) == 0 and d:count(T.ICE) > 300, "the pond didn't freeze through: water " .. d:count(T.WATER))
 end)
 
+test("water runs, it doesn't pour like sand: a tank with a hole in its bottom sinks level and empties, the stream spreads flat", function()
+    local a = Arena.new(80, 60)
+    a:fill(1, 56, 78, 58, T.STONE)
+    a:fill(25, 5, 25, 25, T.STONE); a:fill(55, 5, 55, 25, T.STONE); a:fill(25, 25, 55, 25, T.STONE)
+    a:fill(26, 8, 54, 24, T.WATER)
+    a:run(200)
+    a.level:setCellType(40, 25, T.EMPTY) -- (a hole in the middle of the bottom)
+    a:run(150)
+    -- the surface sinks level: no funnel over the hole (the top water row
+    -- at the walls and over the hole within a few rows)
+    local function top(x)
+        for y = 5, 25 do if a.level:getCellType(x, y) == T.WATER then return y end end
+        return 25
+    end
+    local spread = math.max(top(27), top(53), top(40)) - math.min(top(27), top(53), top(40))
+    assertTrue(spread <= 4, "a funnel: the surface " .. top(27) .. " / " .. top(40) .. " / " .. top(53))
+    a:run(400)
+    local left = 0
+    for y = 8, 24 do for x = 26, 54 do if a.level:getCellType(x, y) == T.WATER then left = left + 1 end end end
+    assertTrue(left < 30, "the tank didn't empty: " .. left .. " cells left")
+    -- the stream spread flat on the floor: no mound
+    local h = {}
+    for x = 5, 75, 10 do
+        local n = 0
+        for y = 30, 55 do if a.level:getCellType(x, y) == T.WATER then n = n + 1 end end
+        h[#h + 1] = n
+    end
+    local hi, lo = math.max(unpack(h)), math.min(unpack(h))
+    assertTrue(hi - lo <= 3, "the water piled up: depths " .. table.concat(h, " "))
+end)
+
 return tests

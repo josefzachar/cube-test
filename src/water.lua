@@ -52,6 +52,54 @@ end
 
 -- Update water cell behavior
 -- Works for both WATER and SPRAY_WATER: the moved copy keeps the source type.
+Water.DISPERSION = 6 -- cells water runs sideways in one step (toward a drop)
+Water.LOOK = 16      -- how far along it sees a drop (lower water, an edge)
+Water.WAKE = 4       -- cells along a move wakes (the water there may see a drop now)
+
+-- Pressure: water running out of the bottom of a body of water (a hole in a
+-- tank) is pushed out by the whole body - the surface sinks level, it isn't
+-- a well drained down the column over the hole (that made a funnel, the
+-- water poured out like sand). The cell (x, y) it left is filled at once and
+-- the gap goes to the surface: a surface cell of the same body (along the
+-- surface row, within PRESS_REACH) goes instead.
+Water.PRESS_REACH = 40
+function Water.press(level, x, y)
+    if level:getCellType(x, y - 1) ~= WATER then return end -- (not under water)
+    local ty = y - 1
+    while ty > 0 and level:getCellType(x, ty - 1) == WATER do ty = ty - 1 end
+    if ty == y - 1 then return end -- (a single cell: nothing presses)
+    -- a surface cell along the top row, either way, the body all the way
+    local d = math.random() < 0.5 and -1 or 1
+    local pick
+    for pass = 1, 2 do
+        local dd = pass == 1 and d or -d
+        local reach = math.random(1, Water.PRESS_REACH)
+        for k = 1, reach do
+            local cx = x + dd * k
+            if level:getCellType(cx, ty) ~= WATER then break end
+            if level:getCellType(cx, ty - 1) == EMPTY then pick = cx end
+        end
+        if pick then break end
+    end
+    if not pick then
+        if level:getCellType(x, ty - 1) ~= EMPTY then return end
+        pick = x
+    end
+    level:setCellType(pick, ty, EMPTY)
+    level:setCellType(x, y, WATER)
+    level:wakeRect(pick - Water.WAKE, ty - 1, pick + Water.WAKE, ty)
+end
+
+-- Water from (x, y) to (nx, ny), flowing d; the water along its row may
+-- see a way down now
+function Water.move(level, x, y, nx, ny, d, t)
+    level:setCellType(x, y, EMPTY)
+    level:setCellType(nx, ny, t)
+    level.cells[ny][nx].flowDir = d
+    level:wakeRect(x - Water.WAKE, y - 1, x + Water.WAKE, y)
+    return true
+end
+
 function Water.update(cell, dt, level)
     -- Cache level properties
     local levelHeight = level.height
@@ -85,70 +133,77 @@ function Water.update(cell, dt, level)
         -- Fall straight down
         level:setCellType(x, y, EMPTY)
         level:setCellType(x, y + 1, myType)
-
-        return true -- Cell changed
-    end
-
-    -- Check if we're at the edges
-    local canCheckLeft = x > 0
-    local canCheckRight = x < levelWidth - 1
-
-    -- Get diagonal cell types
-    local leftEmpty = canCheckLeft and level:getCellType(x - 1, y + 1) == EMPTY
-    local rightEmpty = canCheckRight and level:getCellType(x + 1, y + 1) == EMPTY
-
-    -- Water flows diagonally like sand
-    if leftEmpty and rightEmpty then
-        -- Both diagonal spaces are empty, choose randomly
-        if math.random() < 0.5 then
-            level:setCellType(x, y, EMPTY)
-            level:setCellType(x - 1, y + 1, myType)
-        else
-            level:setCellType(x, y, EMPTY)
-            level:setCellType(x + 1, y + 1, myType)
+        Water.press(level, x, y)
+        -- (the water along its row - as far as water looks for a drop -
+        -- may see the way down open now: a 3x3 wake left it asleep beside
+        -- a hole)
+        -- (only where it leaves a body of water: a falling stream doesn't
+        -- wake a wide strip every step)
+        local row = level.cells[y]
+        local l, r = row[x - 1], row[x + 1]
+        if (l and (l.type == WATER or l.type == SPRAY_WATER)) or (r and (r.type == WATER or r.type == SPRAY_WATER)) then
+            level:wakeRect(x - Water.LOOK, y - 1, x + Water.LOOK, y)
         end
-
-        return true -- Cell changed
-    elseif leftEmpty then
-        level:setCellType(x, y, EMPTY)
-        level:setCellType(x - 1, y + 1, myType)
-
-        return true -- Cell changed
-    elseif rightEmpty then
-        level:setCellType(x, y, EMPTY)
-        level:setCellType(x + 1, y + 1, myType)
-
         return true -- Cell changed
     end
 
-    -- Water spreads horizontally more than sand
-    -- Check left and right cells
-    local leftType = canCheckLeft and level:getCellType(x - 1, y)
-    local rightType = canCheckRight and level:getCellType(x + 1, y)
-
-    -- Spread horizontally if possible
-    if leftType == EMPTY and rightType == EMPTY then
-        -- Both sides empty, choose randomly
-        if math.random() < 0.5 then
-            level:setCellType(x, y, EMPTY)
-            level:setCellType(x - 1, y, myType)
-        else
-            level:setCellType(x, y, EMPTY)
-            level:setCellType(x + 1, y, myType)
+    -- Water runs, it doesn't pour like sand: it keeps the way it flows
+    -- (cell.flowDir) and runs up to DISPERSION cells that way in a step -
+    -- so a stream landing spreads flat instead of piling up in two mounds,
+    -- and a tank emptying through a hole sinks level instead of draining
+    -- as a funnel. Blocked, it turns round.
+    local dir = cell.flowDir or (math.random() < 0.5 and -1 or 1)
+    local cells = level.cells
+    local below = cells[y + 1]
+    -- down a slope: diagonally, the way it flows first
+    for pass = 1, 2 do
+        local d = pass == 1 and dir or -dir
+        local nx = x + d
+        if nx >= 0 and nx < levelWidth and below[nx].type == EMPTY then
+            return Water.move(level, x, y, nx, y + 1, d, myType)
         end
-
-        return true -- Cell changed
-    elseif leftType == EMPTY then
-        level:setCellType(x, y, EMPTY)
-        level:setCellType(x - 1, y, myType)
-
-        return true -- Cell changed
-    elseif rightType == EMPTY then
-        level:setCellType(x, y, EMPTY)
-        level:setCellType(x + 1, y, myType)
-
-        return true -- Cell changed
     end
+    -- along, toward somewhere lower: a drop (air under the run) within
+    -- LOOK cells - it runs up to DISPERSION cells toward it in a step. No
+    -- drop in reach: it stays (a level surface rests - a gap of a cell in
+    -- the top row doesn't shimmer for ever; a mound has drops beside it: it
+    -- flattens)
+    local row = cells[y]
+    -- under water (water above it): pressed into an empty cell beside it -
+    -- a hole in the deep (salt dissolved, a wall broken) fills
+    local above = cells[y - 1] and cells[y - 1][x]
+    if above and (above.type == WATER or above.type == SPRAY_WATER) then
+        for pass = 1, 2 do
+            local d = pass == 1 and dir or -dir
+            local side = row[x + d]
+            if side and side.type == EMPTY then return Water.move(level, x, y, x + d, y, d, myType) end
+        end
+    end
+    local waiting = false
+    for pass = 1, 2 do
+        local d = pass == 1 and dir or -dir
+        for k = 1, Water.LOOK do
+            local nx = x + d * k
+            if nx < 0 or nx >= levelWidth then break end
+            local t = row[nx].type
+            if t ~= EMPTY then
+                -- (water in the way that is about to fall: the way opens
+                -- next step - stay awake to see it)
+                if (t == WATER or t == SPRAY_WATER) and below[nx].type == EMPTY then waiting = true
+                elseif k > 1 and below[nx].type == EMPTY then
+                    -- a hollow under what blocks the way: up to it, it
+                    -- falls in diagonally
+                    return Water.move(level, x, y, x + d * (k - 1 < Water.DISPERSION and k - 1 or Water.DISPERSION), y, d, myType)
+                end
+                break
+            end
+            if below[nx].type == EMPTY then
+                return Water.move(level, x, y, x + d * (k < Water.DISPERSION and k or Water.DISPERSION), y, d, myType)
+            end
+        end
+    end
+    if waiting then level:wakeRect(x, y, x, y) end
+    cell.flowDir = nil -- (still: a new way when it moves again)
 
     -- SPRAY_WATER that can't move anymore has settled → promote to real WATER
     -- so the ball can float on it just like level-placed water.
