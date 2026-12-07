@@ -46,9 +46,6 @@ function IceBall:getWaterDragCoefficient()
     return 0.006
 end
 
-function IceBall:getBuoyancyForce()
-    return 90
-end
 
 function IceBall:getSandDragCoefficient()
     return 0.012 -- Slides over sand somewhat better

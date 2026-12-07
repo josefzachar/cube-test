@@ -68,6 +68,7 @@ function Balls.createBall(world, x, y, ballType)
     ball.props = {}
     for _, id in ipairs(preset.props or {}) do Props.apply(ball, id) end
     Mutations.applyToBall(ball)
+    require("src.balls.materials").apply(ball) -- (its material's bounce)
     return ball
 end
 
@@ -123,6 +124,7 @@ function Balls.createSpec(world, x, y, spec)
     local bodyType = Balls.BODY_TYPES[spec.body] or TYPES.STANDARD
     local ball = Balls.createBall(world, x, y, bodyType)
     for _, id in ipairs(spec.props or {}) do Props.apply(ball, id) end
+    require("src.balls.materials").apply(ball)
     return ball
 end
 

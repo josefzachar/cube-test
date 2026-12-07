@@ -78,13 +78,28 @@ function StickyBall:update(dt)
     local vx, vy = self.body:getLinearVelocity()
     local speed = math.sqrt(vx*vx + vy*vy)
     
-    if speed < 20 and not self.stuck and #self.attachedSandCells == 0 then
+    -- (only touching something: slow at the top of a lob, or spawned in the
+    -- air, it used to stick to nothing and hang there)
+    if speed < 20 and not self.stuck and #self.attachedSandCells == 0 and self:touchesSolid() then
         self.stuck = true
     end
     
     -- We'll handle dropping sand cells in the enterWater method
     
     return stopped
+end
+
+-- Is it touching anything solid (not water)?
+function StickyBall:touchesSolid()
+    for _, c in ipairs(self.body:getContacts()) do
+        if c:isTouching() and c:isEnabled() then
+            local a, b = c:getFixtures()
+            local other = a:getBody() == self.body and b or a
+            local d = other:getUserData()
+            if not other:isSensor() and d ~= "water" and d ~= "win_hole" then return true end
+        end
+    end
+    return false
 end
 
 -- New method to attach a sand cell to the sticky ball

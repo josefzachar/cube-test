@@ -168,6 +168,7 @@ function GrowingBall:applySize()
     self.fixture:setRestitution(0.3)
     self.fixture:setFriction(0.5)
     self.fixture:setUserData("ball")
+    if self.bodyType then require("src.balls.materials").apply(self) end
 end
 
 -- ── Shoot / Reset ─────────────────────────────────────────────────────────────

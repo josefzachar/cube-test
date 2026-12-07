@@ -12,6 +12,7 @@ local SUITES = {
     "tests.lava_test",
     "tests.gold_test",
     "tests.perf_test",
+    "tests.materials_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted
@@ -64,6 +65,9 @@ function Runner.run()
     love.filesystem.remove(Progress.FILE)
     Progress.FILE = realProgressFile
     print(string.format("\n%d passed, %d failed", passed, failed))
+    -- (no game frame between here and the quit: the game's state is whatever
+    -- the last test left)
+    love.update, love.draw = function() end, function() end
     love.event.quit(failed > 0 and 1 or 0)
 end
 

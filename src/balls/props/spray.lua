@@ -159,9 +159,6 @@ function SprayingBall:getWaterDragCoefficient()
     return 0.015 -- Slightly more water drag than standard
 end
 
-function SprayingBall:getBuoyancyForce()
-    return 120 -- Slightly more buoyancy than standard
-end
 
 function SprayingBall:getSandDragCoefficient()
     -- Much less sand drag to prevent the ball from being slowed down by sand

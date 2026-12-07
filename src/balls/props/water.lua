@@ -48,10 +48,6 @@ end
 
 function WaterBall:getPowerMultiplier()          return 1.2  end
 function WaterBall:getAngularMultiplier()        return 70   end
--- gravity force on ball ≈ mass(2) × gravity(9.81×64≈628) ≈ 1256
--- Return 0 here so ball_base doesn't add its own (wrongly-signed) buoyancy.
--- WaterBall handles all buoyancy itself in update().
-function WaterBall:getBuoyancyForce()            return 0    end
 function WaterBall:getWaterDragCoefficient()     return 0.0  end  -- also handled manually
 function WaterBall:getSandDragCoefficient()      return 0.005 end
 function WaterBall:getStoppedThreshold()         return 5    end

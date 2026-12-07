@@ -46,6 +46,9 @@ function Ball:updateStatus(dt, level)
     else
         self.wet = math.max(0, (self.wet or 0) - dt)
     end
+    -- heat, burning, a fuse (src/balls/status.lua)
+    require("src.balls.status").update(self, dt, level)
+    if not self.body then return end
     if self.wet > 0 and level and self.body then
         local Fire = require("src.fire")
         local bx, by = self.body:getPosition()
@@ -64,6 +67,7 @@ end
 function Ball:drawStatus()
     if not self.body or (self.scale and self.scale <= 0) then return end
     require("src.balls.looks").drawAura(self)
+    require("src.balls.status").draw(self)
     if self.drawJump then self:drawJump() end
     local wet = self.wet or 0
     if wet <= 0 then return end
@@ -236,19 +240,15 @@ function Ball:update(dt)
         self.body:applyTorque(vx * 0.1)
     end
     
+    -- Water and lava hold it up as much as its material is lighter than
+    -- them (src/balls/status.lua; the old fixed "buoyancy" pushed it down)
+    require("src.balls.status").liquidForces(self, require("src.game").level)
+
     -- Apply water resistance if the ball is in water
     if self.inWater and speed > 10 then
         -- Calculate drag force (proportional to velocity squared)
         local dragCoefficient = self:getWaterDragCoefficient()
-        
-        local dragForceX = -vx * speed * dragCoefficient
-        local dragForceY = -vy * speed * dragCoefficient
-        
-        -- Apply buoyancy (upward force)
-        local buoyancyForce = self:getBuoyancyForce()
-        
-        -- Apply the forces
-        self.body:applyForce(dragForceX, dragForceY + buoyancyForce)
+        self.body:applyForce(-vx * speed * dragCoefficient, -vy * speed * dragCoefficient)
     end
     
     -- Apply sand resistance if the ball is in sand
@@ -440,6 +440,9 @@ function Ball:shoot(direction, power)
         self.mudShotTime = love.timer.getTime()
         self.mudLie = false
     end
+    self.coatingLit = true -- (the shot lights a fiery coating: src/balls/status.lua)
+    -- out of lava (a heat-proof ball sank in it): a weak shot
+    if self.inLava then powerMultiplier = powerMultiplier * require("src.balls.status").LAVA_SHOT end
     -- out of sand: a weaker shot that blasts the sand out with it (src/bunker.lua)
     powerMultiplier = powerMultiplier * require("src.bunker").shot(self, direction.x, direction.y)
     
@@ -561,9 +564,6 @@ function Ball:getWaterDragCoefficient()
     return 0.01 -- Default water drag coefficient
 end
 
-function Ball:getBuoyancyForce()
-    return 100 -- Default buoyancy force
-end
 
 function Ball:getSandDragCoefficient()
     return 0.03 -- Default sand drag coefficient

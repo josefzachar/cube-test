@@ -120,9 +120,6 @@ function BulletBall:getWaterDragCoefficient()
     return 0.004 -- Cuts through water
 end
 
-function BulletBall:getBuoyancyForce()
-    return 30
-end
 
 function BulletBall:getSandDragCoefficient()
     return 0.0   -- Sand drag handled by the penetration energy system

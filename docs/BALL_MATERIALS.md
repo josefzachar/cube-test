@@ -1,11 +1,11 @@
 # Materiály a povlaky míčků: návrh a pravidla
 
-Stav: **návrh k implementaci** (2026-12-07). Navazuje na `src/balls/` (těla = `Loadout.BODIES`,
+Stav: **krok 1 hotový** (2026-12-07): `src/balls/materials.lua`, `src/balls/status.lua`,
+`tests/materials_test.lua`. Ostatní jsou návrh. Navazuje na `src/balls/` (těla = `Loadout.BODIES`,
 vlastnosti = `Props.LIST`), `src/loadout.lua` a obrazovky runu v `levelgen/run_ui.lua`.
 
-Cíl: aby se míček choval jako kus Noity, tedy aby svět dělal, co se od něj čeká. Každá
-kombinace materiálu a povlaku se musí chovat podle pravidel, i když je
-nesmyslná nebo k ničemu. **Žádná kombinace se nezakazuje a žádná nemá vlastní kód.**
+Cíl: svět, který dělá, co se od něj čeká. Každá kombinace materiálu a povlaku se musí
+chovat podle pravidel, i když je nesmyslná nebo k ničemu. **Žádná kombinace se nezakazuje a žádná nemá vlastní kód.**
 
 ---
 
@@ -34,13 +34,13 @@ Jedna tabulka (např. `src/balls/materials.lua`). Hodnoty jsou výchozí odhad, 
 | vlastnost | význam | guma | kov | dřevo | pemza | led | sklo | houba | smůla |
 |---|---|---|---|---|---|---|---|---|---|
 | `density` | hustota proti vodě = 1, láva = 3 | 1.3 | 7 | 0.6 | 0.8* | 0.9 | 2.5 | 0.4 → nasátá až 1.4 | 1.1 |
-| `restitution` | odraz | 0.3 | 0.1 | 0.2 | 0.15 | 0.15 | 0.6 | 0.05 | 0.0 |
+| `restitution` | odraz (guma skáče nejvíc) | **0.4** | 0.15 | 0.2 | 0.15 | 0.15 | 0.35 | 0.05 | 0.0 |
 | `friction` | tření | 0.5 | 0.4 | 0.6 | 0.8 | 0.02 | 0.2 | 0.9 | 1.0 (lepí) |
 | `flammable` | chytne od tepla, palivo v s | – | – | 6 s | – | – | – | – | 3 s |
 | `meltsAt` | při jakém teple taje, na co | – | láva: změkne, neroztaje | – | – | teplo ≥ 1 → voda | láva → změkne | – | oheň → hoří |
 | `heatProof` | láva ho nespálí | ne | **ano** (uvízne) | ne | **ano** | ne (roztaje) | ne | mokrá ano | ne |
 | `brittle` | rychlost tvrdého dopadu, při které se rozbije | – | – | – | 600 (drolí se) | 700 | **450** | – | – |
-| `softLanding` | na čem křehký dopad přežije | | | | | sníh, voda | písek, sníh, voda, bláto | | |
+| `softLanding` | na čem křehký dopad přežije | | | | | sníh, voda | písek, sníh, voda, bláto (`T.MUD`, už existuje) | | |
 | `absorbs` | kolik buněk vody nasaje | – | – | 2 | 3 | – | – | **25** | – |
 | `sticky` | přilepí se, nabírá písek a sníh | – | – | – | – | – | – | – | **ano** |
 | `magnetic` | táhne ho magnet / táhne nugety | – | **ano** | – | – | – | – | – | – |
@@ -71,11 +71,23 @@ Na míčku (`ball_base.lua`, rozšíření dnešního `wet`):
 | `mass` | odvozená | density × size² (+ nasátá voda, nabraný písek a sníh) |
 | `charge` | výbušná náplň | povlak výbušný; spustí ji náraz **nebo** teplo ≥ 1 přes doutnák |
 
+**Jak dlouho co vydrží:** teplo samo chladne (0,5 za s), mokro schne (5 s). Palivo a
+později velikost (tání, drolení), nasátá voda a nabraný sníh patří míčku **na celý level**:
+obnoví se na začátku levelu a při ztrátě míčku (`Status.restore`), ne mezi ranami.
+Ohnivý povlak se rozžhaví **odpalem** a žhne, dokud se míček neobnoví: neodpálený
+ohnivý míček na odpališti nic nepálí (pryskyřice s ohnivým povlakem jinak hořela
+pořád dokola).
+
 Odvozené stavy pro hráče: **hoří** (`heat ≥ 1` a hořlavý), **taje** (`heat ≥ 1` a `meltsAt`),
 **mokrý** (`wet > 0`), **nasátý** (`water > 0`).
 
 **Zánik** (uhel, střepy, roztátí, rozdrolení) = míček se vrátí na poslední místo (`Spot.place`),
-obnoví se celý, objeví se hláška („ZUHELNATĚL“, „ROZBIL SE“, „ROZTÁL“). Jestli to stojí ránu, viz §8.
+obnoví se celý, objeví se hláška („BURNT UP!“, …). Zatím **+1 rána jako v lávě**
+(`Status.LOSS_SHOT`, jeden řádek), než to uživatel rozhodne (§8).
+
+**Kov v lávě** (odolný vůči lávě): klesá ke dnu podle hustoty a v lávě ho brzdí velký odpor.
+Leží tam jako v bahně: dá se odpálit, ale jen s 55 % síly (`Status.LAVA_SHOT`). Nic
+nezůstane viset bez konce.
 
 ---
 
@@ -91,7 +103,7 @@ platí stejná pravidla jako pro svět.
 | ledový (`ice`) | chlad (mrazí vodu, chladí lávu) | drží `heat = 0`; když je míček mokrý, namrzne a klouže |
 | výbušný (`explosive`) | výbuch při spuštění | `charge`: náraz > práh, nebo `heat ≥ 1` → doutnák 1,5 s |
 | vodní (`water`) | stříká vodu | `wet` drží plný; hasí |
-| lávová stopa | lávu za sebou | nic (není `heatProof`!), viz §5: guma s lávovou stopou se sama nespálí jen díky výjimce, kterou má povlak dnes |
+| lávová stopa | lávu za sebou | `heatProof`: láva ho nespálí. Hořlavý materiál ale od jejího tepla chytne a shoří (dřevo nebo pryskyřice s lávovou stopou): potřebuje výraznou hlášku, jinak to vypadá jako bug |
 | písková stopa / sprej | hmotu za sebou | nic |
 | skákací (`bouncy`) | – | restitution × 2 (sklo se tím ještě snáz rozbije, protože dopadá prudčeji) |
 | lehký (`floaty`) | – | gravitace × 0.5 (hustota se nemění: neplave líp, jen letí) |
@@ -173,7 +185,9 @@ pravidel a hráč se něco naučí.
 
 ## 7. Jak zajistit, že se to chová podle očekávání (testy)
 
-**a) Matice materiál × povlak × scéna (automaticky, `love . --test`).**
+**a) Matice materiál × povlak × scéna.** `love . --test` pouští vzorek (každý materiál bez
+povlaku a každý povlak na gumě), plnou matici `love . --test --test-materials`
+(`tests/materials_test.lua`).
 Každý materiál (8) × každý povlak (~18 + žádný) × standardní scény v aréně (`tests/arena.lua`):
 
 1. pád do hluboké vody (plave / klesá a v jaké hloubce se ustálí)
@@ -195,6 +209,10 @@ Test tedy hlídá, že se *kód* drží *pravidel*. Když se změní tabulka, te
 - buňky vody, které houba nasaje a vystříkne, se nevytvoří z ničeho (bilance ± odpar)
 - výkon: žádná kombinace nepřidá víc než ~0,3 ms na snímek (`love . --perf`)
 
+**b2) Pocitové testy psané ručně** pro hlavní kombinace (kov klesá, pryskyřice v ohni shoří,
+výbušný s ohnivým je časovaná bomba, guma skáče nejvíc). Věštec hlídá jen soulad
+s pravidly, ne že je výsledek rozumný.
+
 **c) Ruční zkouška (pocit).** Materials lab (`love . --materials`) dostane výběr materiálu
 a povlaku (na desktopu klávesy, ne sloty). Na každou kombinaci jde vyzkoušet vodu, lávu,
 oheň, led, sklo a sůl v jednom levelu.
@@ -210,7 +228,8 @@ Zánik vždy s hláškou *proč*. Bez toho to bude působit jako náhoda, ne jak
 1. **Zánik míčku** (uhel, střepy, roztátí): návrat na poslední místo **bez trestné rány**,
    nebo **+1 rána** jako v lávě?
 2. **Bullet**: povlak „hrot“ (jde na každý materiál), nebo zvláštní tělo?
-3. **Počet povlaků na materiál**: všude 2, nebo podle materiálu (dřevo, sklo, led 1; guma, kov 2)?
+3. **Počet povlaků na materiál**: dnes run povoluje až 4 vlastnosti na míček
+   (`Loadout`). Nechat 4, nebo podle materiálu?
 4. **Výběr materiálu na začátku runu** (1 ze 3), nebo začínat gumou a materiály jen jako vzácné karty?
 5. **Pojmenování**: „povlak“ / *coating* jako pracovní název, nebo talisman, nálepka?
 6. **Pořadí prací** (návrh):
@@ -225,3 +244,24 @@ Zánik vždy s hláškou *proč*. Bez toho to bude působit jako náhoda, ne jak
 
 Další drobnost: texty schopností ještě říkají „hole“ (např. *seeker: curves towards the hole*).
 Cíl je **portál**, opravit spolu s přejmenováním.
+
+---
+
+## 9. Krok 1: co je hotové (2026-12-07)
+
+- `src/balls/materials.lua`: tabulka pro stávající těla. Guma (standard), kov (heavy),
+  pryskyřice (sticky), bullet a growing zatím se svými jmény. Povlaky jsou popsané stejnými
+  slovy (heatSource, coldSource, heatProof, bounce, swims, charge).
+- Odraz z materiálu, povlaky ho mění: bouncy dá víc, water nic.
+- Vztlak z hustoty (`Status.liquidForces`). Dosavadní pevný „vztlak“ tlačil míček **dolů**
+  a v klidu se vůbec neuplatnil. Láva je kapalina s hustotou 3 a velkým odporem.
+- Stav tepla: oheň, láva a odpálený ohnivý povlak ohřívají, voda zchladí (pára),
+  led a sníh chladí, teplo samo vychladne. Horký míček (≥ 1,5) taví a zapaluje jako
+  ohnivý povlak. Kov z lávy tak chvíli taví sníh.
+- Hořlavost: pryskyřice v ohni chytne, za 3 s shoří, „BURNT UP!“, +1 rána. Mokrá nechytne.
+- Doutnák: výbušná nálož je živá od odpalu. Teplo ji zapálí a za 1,5 s bouchne.
+  Výbušný + ohnivý = časovaná bomba.
+- Lávu nespálí to, co je `heatProof` (kov, bullet, ohnivý povlak, lávová stopa). Z lávy se
+  střílí slabě.
+- Opraveno při tom: lepivý míček se přilepil i ve vzduchu (na vrcholu lobu), teď jen
+  když se něčeho dotýká.

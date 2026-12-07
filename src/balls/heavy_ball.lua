@@ -43,9 +43,6 @@ function HeavyBall:getWaterDragCoefficient()
     return 0.005 -- Less water drag
 end
 
-function HeavyBall:getBuoyancyForce()
-    return 50 -- Less buoyancy
-end
 
 function HeavyBall:getSandDragCoefficient()
     return 0.015 -- Less sand drag

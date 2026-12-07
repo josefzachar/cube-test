@@ -118,10 +118,9 @@ function Props.apply(ball, id)
         ball.body:setGravityScale(0.35)
         ball.body:setLinearDamping(math.max(ball.body:getLinearDamping(), 0.35))
     end
-    -- (after any fixture a property made)
-    if ball.props.bouncy then
-        for _, f in ipairs(ball.body:getFixtures()) do f:setRestitution(0.85) end
-    end
+    -- (after any fixture a property made: the material's bounce, as the
+    -- coatings change it - src/balls/materials.lua)
+    if ball.bodyType then require("src.balls.materials").apply(ball) end
 end
 
 ---------------------------------------------------------------------------
@@ -234,7 +233,7 @@ function Props.update(ball, dt, level)
     ball.cellAcc = (ball.cellAcc or 0) + dt * 60
     local ticks = math.min(2, math.floor(ball.cellAcc))
     ball.cellAcc = math.min(1, ball.cellAcc - ticks)
-    if ball.props.fiery then for _ = 1, ticks do Props.heat(ball, level) end end
+    -- (the fiery coating's heat: src/balls/status.lua - the ball is hot)
 
     if ball.pendingBlast then
         local b = ball.pendingBlast

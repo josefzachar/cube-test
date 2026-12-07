@@ -139,9 +139,6 @@ function StandardBall:getWaterDragCoefficient()
     return 0.01 -- Default water drag
 end
 
-function StandardBall:getBuoyancyForce()
-    return 100 -- Default buoyancy
-end
 
 function StandardBall:getSandDragCoefficient()
     return 0.015 -- Moderate sand drag: harder than grass/stone but not impossible

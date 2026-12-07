@@ -66,10 +66,15 @@ function Loadout.withProp(spec, id)
 end
 
 -- "HEAVY + ICE", "ICE" (a standard ball with ice), "STANDARD"
+function Loadout.bodyName(body)
+    return string.upper(require("src.balls.materials").forBody(body).name)
+end
+
 function Loadout.name(spec)
     if not spec then return "-" end
     local parts = {}
-    if spec.body ~= "standard" or #(spec.props or {}) == 0 then parts[1] = string.upper(spec.body) end
+    -- (the body by its material: rubber, metal, resin - src/balls/materials.lua)
+    if spec.body ~= "standard" or #(spec.props or {}) == 0 then parts[1] = Loadout.bodyName(spec.body) end
     for _, p in ipairs(spec.props or {}) do parts[#parts + 1] = string.upper(Props.byId[p].name) end
     return table.concat(parts, " + ")
 end

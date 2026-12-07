@@ -1,0 +1,223 @@
+-- tests/materials_test.lua - Balls behave as their properties say
+-- (docs/BALL_MATERIALS.md §7): every material with every coating in the
+-- same scenes, the expected result worked out from the property table (the
+-- oracle), not written down per combination. `love . --test` runs a sample
+-- (each material bare, each coating on rubber); `love . --test
+-- --test-materials` runs every material x every coating.
+
+local Arena = require("tests.arena")
+local CellTypes = require("src.cell_types")
+local Balls = require("src.balls")
+local Props = require("src.balls.props")
+local Materials = require("src.balls.materials")
+local Status = require("src.balls.status")
+local Lava = require("src.lava")
+local Events = require("src.events")
+local Loadout = require("src.loadout")
+
+local T = CellTypes.TYPES
+local CS = CellTypes.SIZE
+
+local tests = {}
+local function test(name, fn) table.insert(tests, { name = name, fn = fn }) end
+local function assertTrue(cond, msg)
+    if not cond then error(msg or "assertion failed", 2) end
+end
+
+local FULL = false
+for _, a in ipairs(arg or {}) do if a == "--test-materials" then FULL = true end end
+
+-- The combinations: { body = "heavy", props = { "fiery" } }
+local function combos()
+    local list = {}
+    for _, body in ipairs(Loadout.BODIES) do
+        list[#list + 1] = { body = body, props = {} }
+        for _, p in ipairs(Props.LIST) do
+            if FULL or body == "standard" then list[#list + 1] = { body = body, props = { p.id } } end
+        end
+    end
+    return list
+end
+local function label(spec) return Loadout.name(spec) end
+
+local function newBall(a, gx, gy, spec)
+    local ball = Balls.createSpec(a.world, (gx + 0.5) * CS, (gy + 0.5) * CS, spec)
+    ball.body:setUserData(ball)
+    a.ball = ball
+    return ball
+end
+
+-- the oracle: what the properties say
+local function heatProof(spec)
+    if Materials.forBody(spec.body).heatProof then return true end
+    for _, p in ipairs(spec.props) do
+        if Materials.COATINGS[p] and Materials.COATINGS[p].heatProof then return true end
+    end
+    return false
+end
+local function has(spec, id) for _, p in ipairs(spec.props) do if p == id then return true end end return false end
+
+---------------------------------------------------------------------------
+-- The rules, one by one, on made-up materials (the rule, not today's table)
+---------------------------------------------------------------------------
+
+test("materials: lighter than water floats, heavier sinks - the closer to water, the slower", function()
+    local saved = Materials.BY_BODY.standard.density
+    local function drop(density)
+        Materials.BY_BODY.standard.density = density
+        local a = Arena.new(30, 70)
+        a:fill(1, 10, 28, 66, T.WATER)
+        local ball = newBall(a, 15, 6, { body = "standard", props = {} })
+        a:run(240)
+        return ball.body:getY() / CS
+    end
+    local ok, err = pcall(function()
+        local cork, rubber, metal = drop(0.6), drop(1.15), drop(7.8)
+        assertTrue(cork < 13, "0.6 doesn't float: row " .. cork)
+        assertTrue(rubber > 14 and metal > 14, "1.15 / 7.8 don't sink")
+        assertTrue(metal > rubber + 5, "metal doesn't sink faster: rubber row " .. rubber .. ", metal " .. metal)
+    end)
+    Materials.BY_BODY.standard.density = saved
+    assertTrue(ok, err)
+end)
+
+test("materials: a flammable ball that flies through fire burns, then is lost (+1 shot); wet, it doesn't catch", function()
+    local lost = 0
+    local off = Events.on("ball_lost", function() lost = lost + 1 end)
+    local function through(wet)
+        local a = Arena.new(80, 40)
+        a:fill(1, 36, 78, 38, T.STONE)
+        local ball = newBall(a, 10, 20, { body = "sticky", props = {} })
+        ball.wet = wet and 5 or 0
+        ball.body:setGravityScale(0)
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(200, 0)
+        for _ = 1, 60 do
+            for y = 17, 23 do a.level:setCellType(30, y, T.FIRE) end -- (a wall of fire, kept burning)
+            a:step()
+        end
+        local burning = ball.burning
+        ball.body:setLinearVelocity(0, 0)
+        a:run(240)
+        return burning
+    end
+    local ok, err = pcall(function()
+        assertTrue(through(false), "resin didn't catch fire")
+        assertTrue(lost == 1, "it wasn't lost when its fuel was gone: " .. lost)
+        assertTrue(not through(true), "a wet ball caught fire")
+        assertTrue(lost == 1, "lost again")
+    end)
+    if off then off() end
+    assertTrue(ok, err)
+end)
+
+test("materials: the explosive charge - heat lights a fuse (the fiery coating at every shot: a time bomb)", function()
+    local function fly(props)
+        local a = Arena.new(60, 60)
+        local ball = newBall(a, 30, 30, { body = "standard", props = props })
+        ball.body:setGravityScale(0)
+        ball:shoot({ x = 0, y = -1 }, 10)
+        ball.body:setLinearVelocity(0, -20)
+        a:run(120)
+        return ball.exploded
+    end
+    assertTrue(fly({ "explosive", "fiery" }), "the fiery explosive ball didn't go off by its fuse")
+    assertTrue(not fly({ "explosive" }), "a cold explosive ball went off in the air")
+    -- at rest (not shot), nothing goes off
+    local a = Arena.new(40, 30)
+    a:fill(1, 26, 38, 28, T.STONE)
+    local ball = newBall(a, 20, 24, { body = "standard", props = { "explosive", "fiery" } })
+    a:run(180)
+    assertTrue(not ball.exploded, "a resting fiery explosive ball went off")
+end)
+
+---------------------------------------------------------------------------
+-- The matrix: every combination in the same scenes, the oracle decides
+---------------------------------------------------------------------------
+
+test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. (FULL and " (full)" or " (sample)"), function()
+    for _, spec in ipairs(combos()) do
+        local a = Arena.new(30, 40)
+        a:fill(1, 20, 28, 37, T.LAVA)
+        a:fill(1, 38, 28, 38, T.STONE)
+        local ball = newBall(a, 15, 22, spec)
+        a:run(2)
+        local burns = Lava.ballBurns(a.level, ball)
+        local expect = not heatProof(spec) and not has(spec, "ice") -- (ice cools the lava round it)
+        assertTrue(burns == expect, label(spec) .. ": burns " .. tostring(burns) .. ", expected " .. tostring(expect))
+    end
+end)
+
+test("materials matrix: a heat-proof ball in lava sinks or floats by its density (a flammable one burns up)" .. (FULL and " (full)" or " (sample)"), function()
+    local lost = 0
+    local off = Events.on("ball_lost", function() lost = lost + 1 end)
+    local function lostCount() local n = lost; lost = 0; return n end
+    for _, spec in ipairs(combos()) do
+        lost = 0
+        if heatProof(spec) and not has(spec, "ice") then
+            local a = Arena.new(30, 50)
+            a:fill(1, 15, 28, 46, T.LAVA)
+            a:fill(1, 47, 28, 48, T.STONE)
+            local ball = newBall(a, 15, 10, spec)
+            a:run(300)
+            local y = ball.body:getY() / CS
+            local d = Materials.forBody(spec.body).density
+            local floats = d < Materials.LAVA_DENSITY or has(spec, "floaty") and false
+            if floats then
+                assertTrue(y < 20, label(spec) .. ": density " .. d .. " should float on lava, row " .. y)
+            else
+                assertTrue(y > 30, label(spec) .. ": density " .. d .. " should sink in lava, row " .. y)
+            end
+            if Materials.forBody(spec.body).flammable then
+                -- (lava doesn't burn it, but its heat sets it on fire: it burns up)
+                assertTrue(lostCount() > 0, label(spec) .. ": flammable, in lava, didn't burn up")
+            else
+                assertTrue(ball.inLava, label(spec) .. ": not in lava")
+            end
+        end
+    end
+    if off then off() end
+end)
+
+test("materials matrix: at rest nothing happens by itself (no heat, no fuse, no loss)" .. (FULL and " (full)" or " (sample)"), function()
+    local lost = 0
+    local off = Events.on("ball_lost", function() lost = lost + 1 end)
+    local ok, err = pcall(function()
+        for _, spec in ipairs(combos()) do
+            local a = Arena.new(40, 30)
+            a:fill(1, 26, 38, 28, T.STONE)
+            local ball = newBall(a, 20, 24, spec)
+            a:run(60)
+            local x0, y0 = ball.body:getPosition()
+            a:run(300)
+            local x, y = ball.body:getPosition()
+            local where = label(spec)
+            assertTrue(not ball.exploded and not ball.fuse, where .. ": went off")
+            assertTrue(lost == 0, where .. ": lost")
+            assertTrue((ball.heat or 0) < 0.01, where .. ": heat " .. tostring(ball.heat))
+            assertTrue(math.abs(x - x0) < 15 and math.abs(y - y0) < 15, where .. ": moved by itself")
+            local vx, vy = ball.body:getLinearVelocity()
+            assertTrue(vx == vx and vy == vy, where .. ": NaN speed")
+        end
+    end)
+    if off then off() end
+    assertTrue(ok, err)
+end)
+
+test("materials matrix: the bounce - rubber the most, the bouncy coating more, the water coating none", function()
+    local function bounce(spec)
+        local a = Arena.new(10, 10)
+        local ball = newBall(a, 5, 5, spec)
+        return ball.body:getFixtures()[1]:getRestitution()
+    end
+    local rubber = bounce({ body = "standard", props = {} })
+    for _, body in ipairs(Loadout.BODIES) do
+        local b = bounce({ body = body, props = {} })
+        assertTrue(b <= rubber, body .. " bounces more than rubber")
+        assertTrue(math.abs(b - Materials.forBody(body).bounce) < 0.001, body .. ": bounce " .. b)
+        assertTrue(bounce({ body = body, props = { "bouncy" } }) > b, body .. ": bouncy doesn't bounce more")
+        assertTrue(bounce({ body = body, props = { "water" } }) == 0, body .. ": the water coating bounces")
+    end
+end)
+
+return tests
