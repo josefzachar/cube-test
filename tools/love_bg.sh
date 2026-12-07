@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run LÖVE without its window taking the focus (macOS): the tests, the perf
+# suite, the level generator's bot / sheet, any `love .` command line.
+#   tools/love_bg.sh --test
+#   tools/love_bg.sh --test --test-materials
+#   tools/love_bg.sh --perf lab
+# The window still opens (the tests draw: canvases, the renderer) but in the
+# background (`open -g`). Its output is printed when it is done; the exit
+# code is 1 if a test failed or LÖVE hit an error.
+cd "$(dirname "$0")/.." || exit 1
+OUT=$(mktemp -t love_bg)
+open -g -n -W -a love --stdout "$OUT" --stderr "$OUT" --args "$PWD" "$@"
+cat "$OUT"
+STATUS=0
+if grep -qE '^Error|[1-9][0-9]* failed' "$OUT"; then STATUS=1; fi
+rm -f "$OUT"
+exit $STATUS

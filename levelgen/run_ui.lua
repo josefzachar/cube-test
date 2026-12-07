@@ -885,6 +885,18 @@ local function drawHoverName()
     love.graphics.print(name, x + 8, midY(y, h))
 end
 
+-- What a lost ball's slot shows: why it was lost (a coal, shards, a drop)
+local LOST_ICONS = {
+    burnt = { rows = { ".kk.", "kokk", "kkok", ".kk." }, pal = { k = { 0.15, 0.13, 0.12 }, o = { 1, 0.45, 0.1 } } },
+    shattered = { rows = { "g..g", ".g.g", "g.g.", ".g.g" }, pal = { g = { 0.6, 0.9, 0.95 } } },
+    melted = { rows = { ".b..", ".bb.", "bbbb", ".bb." }, pal = { b = { 0.35, 0.65, 1 } } },
+}
+local function drawLostIcon(why, x, y)
+    local key = why:find("BURNT") and "burnt" or why:find("SHATTER") and "shattered" or why:find("MELT") and "melted" or "burnt"
+    local icon = LOST_ICONS[key]
+    require("src.pixelart").draw(icon.rows, x - 10, y - 10, icon.pal, 5)
+end
+
 local function drawSlotBar()
     local Game = require("src.game")
     local list = Loadout.gameBalls(Game)
@@ -895,11 +907,17 @@ local function drawSlotBar()
     for i, r in ipairs(slotBarRects(#list)) do
         local item = list[i]
         local sel = Game.session.slot == item.index
-        drawButton(r, nil, Loadout.color(item.spec), sel or inside(r, mx, my), true)
+        drawButton(r, nil, item.lost and { 0.4, 0.4, 0.42 } or Loadout.color(item.spec), (sel or inside(r, mx, my)) and not item.lost, not item.lost)
         BallIcon.draw(item.spec, r.x + 36, r.y + r.h / 2, 1.6)
-        love.graphics.setColor(1, 1, 1, 1)
+        if item.lost then -- (lost for this level: greyed, why on it - src/balls/status.lua)
+            love.graphics.setColor(0.08, 0.08, 0.1, 0.65)
+            love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+            drawLostIcon(item.lost, r.x + 36, r.y + r.h / 2)
+        end
+        love.graphics.setColor(1, 1, 1, item.lost and 0.45 or 1)
         love.graphics.print(tostring(i), r.x + 12, r.y + 4)
-        local label = Loadout.name(item.spec) .. (item.index == "chest" and "  (this hole)" or "")
+        local label = Loadout.name(item.spec) .. (item.index == "chest" and "  (this level)" or "")
+            .. (item.lost and "  - lost" or "")
         local f = love.graphics.getFont()
         local _, lines = f:getWrap(label, r.w - 74)
         love.graphics.printf(label, r.x + 66, r.y + (r.h - #lines * f:getHeight()) / 2, r.w - 74, "left")

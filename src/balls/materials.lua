@@ -19,12 +19,14 @@ Materials.LAVA_DENSITY = 3
 
 --   name        shown in the game
 --   density     against water = 1, lava = 3: lighter floats
---   bounce      restitution (rubber bounces most)
+--   bounce      restitution (the basic golf ball bounces most)
 --   heatProof   lava doesn't burn it (it sinks in it, or floats)
 --   flammable   catches fire when hot: seconds of fuel, then it is burnt up
 --   magnetic    (pulled by magnets - later)
 Materials.BY_BODY = {
-    standard = { id = "rubber", name = "Rubber", density = 1.15, bounce = 0.4 },
+    -- basic: the golf ball, the reference the others are told against
+    -- (a real one is 1.13 and sinks)
+    standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4 },
     heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, heatProof = true, magnetic = true },
     sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  flammable = 3 },
     bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  heatProof = true, magnetic = true },

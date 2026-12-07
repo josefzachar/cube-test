@@ -2,7 +2,7 @@
 -- (docs/BALL_MATERIALS.md §7): every material with every coating in the
 -- same scenes, the expected result worked out from the property table (the
 -- oracle), not written down per combination. `love . --test` runs a sample
--- (each material bare, each coating on rubber); `love . --test
+-- (each material bare, each upgrade on the basic ball); `love . --test
 -- --test-materials` runs every material x every coating.
 
 local Arena = require("tests.arena")
@@ -72,16 +72,16 @@ test("materials: lighter than water floats, heavier sinks - the closer to water,
         return ball.body:getY() / CS
     end
     local ok, err = pcall(function()
-        local cork, rubber, metal = drop(0.6), drop(1.15), drop(7.8)
+        local cork, basic, metal = drop(0.6), drop(1.13), drop(7.8)
         assertTrue(cork < 13, "0.6 doesn't float: row " .. cork)
-        assertTrue(rubber > 14 and metal > 14, "1.15 / 7.8 don't sink")
-        assertTrue(metal > rubber + 5, "metal doesn't sink faster: rubber row " .. rubber .. ", metal " .. metal)
+        assertTrue(basic > 14 and metal > 14, "1.13 / 7.8 don't sink")
+        assertTrue(metal > basic + 5, "metal doesn't sink faster: basic row " .. basic .. ", metal " .. metal)
     end)
     Materials.BY_BODY.standard.density = saved
     assertTrue(ok, err)
 end)
 
-test("materials: a flammable ball that flies through fire burns, then is lost (+1 shot); wet, it doesn't catch", function()
+test("materials: a flammable ball that flies through fire burns, then is lost; wet, it doesn't catch", function()
     local lost = 0
     local off = Events.on("ball_lost", function() lost = lost + 1 end)
     local function through(wet)
@@ -204,20 +204,47 @@ test("materials matrix: at rest nothing happens by itself (no heat, no fuse, no 
     assertTrue(ok, err)
 end)
 
-test("materials matrix: the bounce - rubber the most, the bouncy coating more, the water coating none", function()
+test("materials matrix: the bounce - the basic ball the most, the bouncy coating more, the water coating none", function()
     local function bounce(spec)
         local a = Arena.new(10, 10)
         local ball = newBall(a, 5, 5, spec)
         return ball.body:getFixtures()[1]:getRestitution()
     end
-    local rubber = bounce({ body = "standard", props = {} })
+    local basic = bounce({ body = "standard", props = {} })
     for _, body in ipairs(Loadout.BODIES) do
         local b = bounce({ body = body, props = {} })
-        assertTrue(b <= rubber, body .. " bounces more than rubber")
+        assertTrue(b <= basic, body .. " bounces more than the basic ball")
         assertTrue(math.abs(b - Materials.forBody(body).bounce) < 0.001, body .. ": bounce " .. b)
         assertTrue(bounce({ body = body, props = { "bouncy" } }) > b, body .. ": bouncy doesn't bounce more")
         assertTrue(bounce({ body = body, props = { "water" } }) == 0, body .. ": the water coating bounces")
     end
+end)
+
+test("materials: a lost ball is lost for the level - its slot greys, the next ball plays from the last spot, no extra shot; the basic ball when all are lost", function()
+    local Game = require("src.game")
+    local saved = { Game.ball, Game.world, Game.level, Game.session, Game.lie, Game.attempts }
+    local ok, err = pcall(function()
+        local a = Arena.new(60, 40)
+        a:fill(1, 36, 58, 38, T.STONE)
+        local ball = newBall(a, 10, 34, { body = "sticky", props = {} })
+        Game.ball, Game.world, Game.level = ball, a.world, a.level
+        Game.session = { slots = { { body = "sticky", props = {} }, { body = "sticky", props = { "fiery" } } }, slot = 1 }
+        Game.lie, Game.attempts = { x = 105, y = 345 }, 3
+        Status.lose(ball, "BURNT UP!")
+        assertTrue(Game.session.lost[1] == "BURNT UP!" and Game.session.slot == 2, "slot 1 not lost / not switched")
+        assertTrue(Game.attempts == 3, "an extra shot: " .. Game.attempts)
+        local x, y = Game.ball.body:getPosition()
+        assertTrue(math.abs(x - 105) < 15 and math.abs(y - 345) < 25, "not at the last spot")
+        assertTrue(not Loadout.selectSlot(Game, 1), "a lost slot can be picked")
+        local items = Loadout.gameBalls(Game)
+        assertTrue(items[1].lost and not items[2].lost, "the slot bar doesn't show it lost")
+        Status.lose(Game.ball, "BURNT UP!")
+        assertTrue(Game.session.slot == "basic" and Game.ball.bodyType == Balls.TYPES.STANDARD, "no basic ball when all were lost")
+        Status.lose(Game.ball, "BURNT UP!") -- (the basic ball itself: never without a ball)
+        assertTrue(Game.ball and Game.ball.body and Game.session.slot == "basic", "left without a ball")
+    end)
+    Game.ball, Game.world, Game.level, Game.session, Game.lie, Game.attempts = unpack(saved)
+    assertTrue(ok, err)
 end)
 
 return tests

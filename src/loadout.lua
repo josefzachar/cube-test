@@ -152,14 +152,36 @@ end
 -- Game.session.chestBall (a ball from a chest, for this hole only)
 ---------------------------------------------------------------------------
 
--- The balls to pick from in this hole: the slots, then the chest's ball
+-- The balls to pick from in this level: the slots, then the chest's ball,
+-- then - once every one of them is lost - the basic ball (item.lost: why it
+-- was lost, src/balls/status.lua)
 function Loadout.gameBalls(Game)
     local s = Game.session
     if not (s and s.slots) then return nil end
     local list = {}
-    for i = 1, math.max(Loadout.SLOTS, #s.slots) do if s.slots[i] then list[#list + 1] = { spec = s.slots[i], index = i } end end
-    if s.chestBall then list[#list + 1] = { spec = s.chestBall, index = "chest" } end
+    local lost = s.lost or {}
+    for i = 1, math.max(Loadout.SLOTS, #s.slots) do
+        if s.slots[i] then list[#list + 1] = { spec = s.slots[i], index = i, lost = lost[i] } end
+    end
+    if s.chestBall then list[#list + 1] = { spec = s.chestBall, index = "chest", lost = lost.chest } end
+    if s.fallback then list[#list + 1] = { spec = s.fallback, index = "basic" } end
     return list
+end
+
+-- The ball in play is lost (burnt up, shattered, melted) for the rest of the
+-- level: its slot greys out, the next ball that isn't lost comes into play
+-- (the basic ball if none is left: the player is never without a ball).
+-- Returns true if it switched.
+function Loadout.loseSlot(Game, why)
+    local s = Game.session
+    if not (s and s.slots) then return false end
+    s.lost = s.lost or {}
+    if s.slot ~= "basic" then s.lost[s.slot] = why end
+    for _, item in ipairs(Loadout.gameBalls(Game)) do
+        if not item.lost and item.index ~= s.slot then return Loadout.selectSlot(Game, item.index, true) end
+    end
+    s.fallback = { body = "standard", props = {} }
+    return Loadout.selectSlot(Game, "basic", true)
 end
 
 -- Switch the ball to slot i (a number, or "chest"), any time - also in
@@ -169,8 +191,9 @@ end
 function Loadout.selectSlot(Game, i, force)
     local s = Game.session
     if not (s and s.slots and Game.ball and Game.ball.body) then return false end
-    local spec = i == "chest" and s.chestBall or s.slots[i]
+    local spec = (i == "chest" and s.chestBall) or (i == "basic" and s.fallback) or s.slots[i]
     if not spec then return false end
+    if s.lost and s.lost[i] then return false end -- (lost for this level)
     if not force and (Game.ball.hasWon or Game.ball.voided) then return false end
     if i == s.slot and not force then return false end
     -- a sticky ball lets go of the sand it carries

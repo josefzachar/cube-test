@@ -31,10 +31,10 @@ pokud mají materiál (`Boulder.fromCells` už materiál má).
 
 Jedna tabulka (např. `src/balls/materials.lua`). Hodnoty jsou výchozí odhad, ladí se testy (§7).
 
-| vlastnost | význam | guma | kov | dřevo | pemza | led | sklo | houba | smůla |
+| vlastnost | význam | basic | kov | dřevo | pemza | led | sklo | houba | smůla |
 |---|---|---|---|---|---|---|---|---|---|
-| `density` | hustota proti vodě = 1, láva = 3 | 1.3 | 7 | 0.6 | 0.8* | 0.9 | 2.5 | 0.4 → nasátá až 1.4 | 1.1 |
-| `restitution` | odraz (guma skáče nejvíc) | **0.4** | 0.15 | 0.2 | 0.15 | 0.15 | 0.35 | 0.05 | 0.0 |
+| `density` | hustota proti vodě = 1, láva = 3 | 1.13 | 7 | 0.6 | 0.8* | 0.9 | 2.5 | 0.4 → nasátá až 1.4 | 1.1 |
+| `restitution` | odraz (basic skáče nejvíc) | **0.4** | 0.15 | 0.2 | 0.15 | 0.15 | 0.35 | 0.05 | 0.0 |
 | `friction` | tření | 0.5 | 0.4 | 0.6 | 0.8 | 0.02 | 0.2 | 0.9 | 1.0 (lepí) |
 | `flammable` | chytne od tepla, palivo v s | – | – | 6 s | – | – | – | – | 3 s |
 | `meltsAt` | při jakém teple taje, na co | – | láva: změkne, neroztaje | – | – | teplo ≥ 1 → voda | láva → změkne | – | oheň → hoří |
@@ -45,12 +45,12 @@ Jedna tabulka (např. `src/balls/materials.lua`). Hodnoty jsou výchozí odhad, 
 | `sticky` | přilepí se, nabírá písek a sníh | – | – | – | – | – | – | – | **ano** |
 | `magnetic` | táhne ho magnet / táhne nugety | – | **ano** | – | – | – | – | – | – |
 | `remains` | co z něj zbyde, když zanikne | – | – | uhel | drť | voda | střepy | – | popel |
-| `look` | vzhled | bílá guma | lesk | léta dřeva | póry | průsvitný | odlesk | díry | lesklá černá |
+| `look` | vzhled | golfový míček | lesk | léta dřeva | póry | průsvitný | odlesk | díry | lesklá černá |
 
 \* Pemza plave na vodě (0.8 < 1) i na lávě (0.8 < 3). Kov (7) klesá ve vodě i v lávě,
 ale `heatProof` znamená, že v lávě nehoří, jen uvízne a pomalu klesá.
 
-Stávající těla jen přejmenujeme a dáme jim vzhled: **standard = guma**, **heavy = kov**,
+Stávající těla jen přejmenujeme a dáme jim vzhled: **standard = basic** (golfový míček), **heavy = kov**,
 **sticky = smůla**, **growing = houba** (růst = nasávání vody). Bullet není materiál, ale
 **tvar** (střela). Řešit buď jako povlak „hrot“, nebo jako zvláštní tělo mimo tabulku,
 rozhodnutí v §8.
@@ -82,8 +82,7 @@ Odvozené stavy pro hráče: **hoří** (`heat ≥ 1` a hořlavý), **taje** (`h
 **mokrý** (`wet > 0`), **nasátý** (`water > 0`).
 
 **Zánik** (uhel, střepy, roztátí, rozdrolení) = míček se vrátí na poslední místo (`Spot.place`),
-obnoví se celý, objeví se hláška („BURNT UP!“, …). Zatím **+1 rána jako v lávě**
-(`Status.LOSS_SHOT`, jeden řádek), než to uživatel rozhodne (§8).
+objeví se hláška („BURNT UP!“, …). V runu je míček **ztracený do konce levelu** (§8.1).
 
 **Kov v lávě** (odolný vůči lávě): klesá ke dnu podle hustoty a v lávě ho brzdí velký odpor.
 Leží tam jako v bahně: dá se odpálit, ale jen s 55 % síly (`Status.LAVA_SHOT`). Nic
@@ -176,7 +175,7 @@ kovové věci (nugety, spadlé kusy rudy).
 | smůla + ledový | sněhová koule | `sticky` ve sněhu |
 | kov + ohnivý | rozžhavený kov, nehoří, láva ho nespálí | `heatProof` |
 | led + lávová stopa | **nesmysl**: láva pod ním ho taví, po chvíli zanikne | `meltsAt` |
-| guma + cokoli | čistý účinek povlaku | žádné zvláštní vlastnosti |
+| basic + cokoli | čistý účinek povlaku | žádné zvláštní vlastnosti |
 
 Nesmyslné kombinace (led + lávová stopa, houba + vodní) jsou v pořádku: chovají se podle
 pravidel a hráč se něco naučí.
@@ -186,7 +185,7 @@ pravidel a hráč se něco naučí.
 ## 7. Jak zajistit, že se to chová podle očekávání (testy)
 
 **a) Matice materiál × povlak × scéna.** `love . --test` pouští vzorek (každý materiál bez
-povlaku a každý povlak na gumě), plnou matici `love . --test --test-materials`
+povlaku a každý upgrade na basic míčku), plnou matici `love . --test --test-materials`
 (`tests/materials_test.lua`).
 Každý materiál (8) × každý povlak (~18 + žádný) × standardní scény v aréně (`tests/arena.lua`):
 
@@ -210,7 +209,7 @@ Test tedy hlídá, že se *kód* drží *pravidel*. Když se změní tabulka, te
 - výkon: žádná kombinace nepřidá víc než ~0,3 ms na snímek (`love . --perf`)
 
 **b2) Pocitové testy psané ručně** pro hlavní kombinace (kov klesá, pryskyřice v ohni shoří,
-výbušný s ohnivým je časovaná bomba, guma skáče nejvíc). Věštec hlídá jen soulad
+výbušný s ohnivým je časovaná bomba, basic skáče nejvíc). Věštec hlídá jen soulad
 s pravidly, ne že je výsledek rozumný.
 
 **c) Ruční zkouška (pocit).** Materials lab (`love . --materials`) dostane výběr materiálu
@@ -223,33 +222,49 @@ Zánik vždy s hláškou *proč*. Bez toho to bude působit jako náhoda, ne jak
 
 ---
 
-## 8. Otevřená rozhodnutí (pro uživatele)
+## 8. Rozhodnutí (uživatel, 2026-12-07)
 
-1. **Zánik míčku** (uhel, střepy, roztátí): návrat na poslední místo **bez trestné rány**,
-   nebo **+1 rána** jako v lávě?
-2. **Bullet**: povlak „hrot“ (jde na každý materiál), nebo zvláštní tělo?
-3. **Počet povlaků na materiál**: dnes run povoluje až 4 vlastnosti na míček
-   (`Loadout`). Nechat 4, nebo podle materiálu?
-4. **Výběr materiálu na začátku runu** (1 ze 3), nebo začínat gumou a materiály jen jako vzácné karty?
-5. **Pojmenování**: „povlak“ / *coating* jako pracovní název, nebo talisman, nálepka?
-6. **Pořadí prací** (návrh):
-   1. tabulka materiálů a stav míčku a přejmenování stávajících těl;
-   2. teplo a hoření, dřevo, pemza, doutnák výbušného;
-   3. tání a křehkost, led, sklo;
-   4. houba (nasávání z mřížky);
-   5. výběr materiálu v runu a sloty;
-   6. zdroje ohně do ohnivých jeskyní.
+1. **Zánik míčku** (uhel, střepy, roztátí): míček je **ztracený do konce levelu**, žádná
+   trestná rána. Rána, při které zanikl, se počítá normálně. Jeho slot zešedne s ikonkou
+   příčiny (uhlík, střepy, kapka) a hraje se dál dalším míčkem. V dalším levelu je zase
+   celý. Když zaniknou všechny, hráč dostane na zbytek levelu basic míček, takže nikdy
+   nezůstane bez míčku. Hláška zůstává. **Hotovo** (`Loadout.loseSlot`, `Status.lose`).
+2. **Bullet**: udělat všechny tři varianty (zvláštní tělo jako dnes, upgrade „hrot“ na
+   jakýkoli materiál, řádek tabulky „ocelový hrot“), porovnat v laboratoři materiálů a
+   nechat, co funguje. Kritérium: nejzajímavější kombinace a žádné výjimky v pravidlech.
+   U hrotu se vrtání nepočítá jako tvrdý dopad.
+3. **Sloty na upgrady rostou během runu:** start se 2 sloty. Později se v nabídkách objevují
+   míčky se 3–4 sloty, fúze dá větší počet slotů z obou míčků a obchod nabízí drahé
+   „+1 slot“. Nesmí to brzdit experimentování.
+4. **Základní míček = „basic“** (golfový míček, hustota 1,13, ve vodě klesá), ne guma.
+   Je to referenční řádek tabulky. Run začíná s basic. Materiály se objevují jako karty v
+   nabídkách a obchodě a zároveň se odemykají mezi runy (odemčený se pak může objevit
+   v nabídce). Meta-progrese rozmanitosti, ne síly.
+5. **Název: zatím „upgrade“** (místo povlak / coating). Možná se později přejmenuje (charm,
+   sauce), proto držet název v UI textech na jednom místě.
 
-   Testy matice (§7a) vznikají od kroku 1 a rostou s každým materiálem.
+**Pořadí prací:** nejdřív malý hratelný kus jen s basic, kovem a dřevem (kroky 1 a 2), pak
+zahrát a rozhodnout. Sklo a led až potom, houbu (nasávání z mřížky) nakonec.
 
-Další drobnost: texty schopností ještě říkají „hole“ (např. *seeker: curves towards the hole*).
-Cíl je **portál**, opravit spolu s přejmenováním.
+### Ledový biom (schváleno): pomalé mrznutí
+
+- Okolní teplota pod nulou je **vlastnost biomu** (žádné `if biome == ice`).
+- Voda, která se 1–3 s dotýká ledu nebo sněhu, nebo stojí na místě, zamrzne. Tekoucí voda
+  chvíli teče a pak ztuhne. Kapky z vodního míčku nebo spreje padají jako sníh.
+- Důsledky: rozbitá přehrada udělá zamrzlý vodopád (rampa, zeď) a vodní míček staví
+  ledové útvary.
+- Ledový upgrade tu ztrácí výhodu, ale mrazí okamžitě a do hloubky (celé jezírko).
+- Obchod v ledovém biomu nabízí víc ohnivý upgrade.
+- Výkon: kontrolovat jen aktivní vodu v probuzených chuncích.
+
+Drobnost: texty upgradů ještě říkají „hole“ (např. *seeker: curves towards the hole*).
+Cíl je **portál**.
 
 ---
 
 ## 9. Krok 1: co je hotové (2026-12-07)
 
-- `src/balls/materials.lua`: tabulka pro stávající těla. Guma (standard), kov (heavy),
+- `src/balls/materials.lua`: tabulka pro stávající těla. Basic (standard, 1,13), kov (heavy),
   pryskyřice (sticky), bullet a growing zatím se svými jmény. Povlaky jsou popsané stejnými
   slovy (heatSource, coldSource, heatProof, bounce, swims, charge).
 - Odraz z materiálu, povlaky ho mění: bouncy dá víc, water nic.
@@ -258,7 +273,8 @@ Cíl je **portál**, opravit spolu s přejmenováním.
 - Stav tepla: oheň, láva a odpálený ohnivý povlak ohřívají, voda zchladí (pára),
   led a sníh chladí, teplo samo vychladne. Horký míček (≥ 1,5) taví a zapaluje jako
   ohnivý povlak. Kov z lávy tak chvíli taví sníh.
-- Hořlavost: pryskyřice v ohni chytne, za 3 s shoří, „BURNT UP!“, +1 rána. Mokrá nechytne.
+- Hořlavost: pryskyřice v ohni chytne, za 3 s shoří, „BURNT UP!“ a je ztracená do konce
+  levelu (§8.1). Mokrá nechytne.
 - Doutnák: výbušná nálož je živá od odpalu. Teplo ji zapálí a za 1,5 s bouchne.
   Výbušný + ohnivý = časovaná bomba.
 - Lávu nespálí to, co je `heatProof` (kov, bullet, ohnivý povlak, lávová stopa). Z lávy se

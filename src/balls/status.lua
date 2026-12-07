@@ -27,7 +27,6 @@ Status.LAVA_HEAT = 2
 Status.FUSE_TIME = 1.5        -- s from lit to bang
 Status.LAVA_DRAG = 0.05       -- (water: the body's getWaterDragCoefficient)
 Status.LAVA_SHOT = 0.55       -- a shot out of lava has this much of its power
-Status.LOSS_SHOT = 1          -- a lost ball (burnt up): back to its last spot, +1 shot (like lava)
 
 -- How much of the ball is in water and in lava (0..1): 9 points over its square
 local OFFS = { -0.35, 0, 0.35 }
@@ -88,15 +87,21 @@ end
 local FIRE = { [T.FIRE] = true }
 local COLD = { [T.ICE] = true, [T.SNOW] = true }
 
--- A lost ball (burnt up): its last spot, whole again, +1 shot, a word why
+-- A lost ball (burnt up; later shattered, melted): lost for the rest of
+-- the level - its slot greys out and the next ball comes into play at the
+-- last spot. The shot it was lost on counts, nothing more. Outside a run
+-- (no slots) it just comes back whole at the last spot.
 function Status.lose(ball, why)
     local Game = require("src.game")
-    local spot = Game.lie or Game.tee
-    if spot and Game.ball == ball then require("src.spot").place(Game, ball, spot.x, spot.y) end
     Status.restore(ball)
-    if Game.ball == ball then Game.attempts = (Game.attempts or 0) + Status.LOSS_SHOT end
     require("src.events").emit("ball_lost", why)
-    require("src.discoveries").toast(why .. "  back to the last spot, +" .. Status.LOSS_SHOT .. " shot")
+    if Game.ball ~= ball then return end
+    local spot = Game.lie or Game.tee
+    local Loadout = require("src.loadout")
+    local inRun = Game.session and Game.session.slots
+    if inRun then Loadout.loseSlot(Game, why) end
+    if spot and Game.ball then require("src.spot").place(Game, Game.ball, spot.x, spot.y) end
+    require("src.discoveries").toast(why .. (inRun and "  lost for this level" or "  back to the last spot"))
 end
 
 -- Whole again (a new level, a lost ball)
