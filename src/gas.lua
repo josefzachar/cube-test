@@ -62,20 +62,43 @@ function Gas.update(cell, dt, level)
     return false
 end
 
--- Vents: { {x, y} } cells in the bog floor that bubble gas
+-- Vents: { {x, y[, kind]} } cells in a floor.
+--   gas (the bog): bubbles gas now and then, until it has given VENT_TOTAL
+--   steam (a hot crack, the steam chimney): blows a column of steam in
+--     bursts - STEAM_ON seconds on, STEAM_OFF off, for ever (rising steam
+--     lifts a light ball: src/balls/status.lua)
+Gas.STEAM_ON = 2.5
+Gas.STEAM_OFF = 2.0
+Gas.STEAM_WIDTH = 4 -- cells across the column (wider than the ball)
 function Gas.loadVents(list)
     local out = {}
     for i, v in ipairs(list or {}) do
-        if v.x and v.y then out[#out + 1] = { x = v.x, y = v.y, t = i * 0.37, left = Gas.VENT_TOTAL } end
+        if v.x and v.y then
+            out[#out + 1] = { x = v.x, y = v.y, kind = v.kind == "steam" and "steam" or "gas",
+                              t = i * 0.37, left = Gas.VENT_TOTAL }
+        end
     end
     return out
 end
+
+-- Is a steam vent blowing now?
+function Gas.blowing(v) return v.kind == "steam" and v.t % (Gas.STEAM_ON + Gas.STEAM_OFF) < Gas.STEAM_ON end
 
 function Gas.updateVents(level, dt)
     if not (level and level.vents) then return end
     for _, v in ipairs(level.vents) do
         v.t = v.t + dt
-        if v.t >= Gas.VENT_EVERY and v.left > 0 then
+        if v.kind == "steam" then
+            if Gas.blowing(v) then
+                local Fire = require("src.fire")
+                local half = math.floor(Gas.STEAM_WIDTH / 2)
+                for dx = -half + 1, half do
+                    for dy = 1, 2 do -- (two rows a frame: a dense column; only into empty cells)
+                        if empty(level, v.x + dx, v.y - dy) then Fire.createSteam(level, v.x + dx, v.y - dy) end
+                    end
+                end
+            end
+        elseif v.t >= Gas.VENT_EVERY and v.left > 0 then
             v.t = v.t - Gas.VENT_EVERY
             if empty(level, v.x, v.y - 1) then
                 level:setCellType(v.x, v.y - 1, T.GAS)
@@ -91,13 +114,28 @@ function Gas.drawVents(level)
     local t = love.timer.getTime()
     for i, v in ipairs(level.vents) do
         local x, y = v.x * CS, v.y * CS
-        -- a dark ring in the mud, a bubble rising now and then
-        love.graphics.setColor(0.18, 0.13, 0.07, 1)
-        love.graphics.rectangle("fill", x - 2, y - 2, CS + 4, 4)
-        if v.left > 0 then
-            local p = (t * 1.1 + i * 0.3) % 1
-            love.graphics.setColor(0.6, 0.75, 0.35, 0.8 * (1 - p))
-            love.graphics.rectangle("fill", x + 3, y - 4 - p * 14, 4, 4)
+        if v.kind == "steam" then
+            -- a hot crack in the rock: bright while it blows, a dull red
+            -- glow while it gathers (the player times the shot by it)
+            local half = math.floor(Gas.STEAM_WIDTH / 2)
+            local x0, x1 = (v.x - half + 1) * CS, (v.x + half + 1) * CS
+            love.graphics.setColor(0.12, 0.08, 0.07, 1)
+            love.graphics.rectangle("fill", x0 - 2, y - 3, x1 - x0 + 4, 6)
+            if Gas.blowing(v) then
+                love.graphics.setColor(1.0, 0.75, 0.3, 1)
+            else
+                love.graphics.setColor(0.7, 0.2, 0.08, 0.6 + 0.3 * math.sin(t * 6))
+            end
+            love.graphics.rectangle("fill", x0, y - 1, x1 - x0, 2)
+        else
+            -- a dark ring in the mud, a bubble rising now and then
+            love.graphics.setColor(0.18, 0.13, 0.07, 1)
+            love.graphics.rectangle("fill", x - 2, y - 2, CS + 4, 4)
+            if v.left > 0 then
+                local p = (t * 1.1 + i * 0.3) % 1
+                love.graphics.setColor(0.6, 0.75, 0.35, 0.8 * (1 - p))
+                love.graphics.rectangle("fill", x + 3, y - 4 - p * 14, 4, 4)
+            end
         end
     end
 end

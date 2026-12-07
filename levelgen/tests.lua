@@ -752,15 +752,14 @@ test("rooms: the lava river - a pumice ball floats on it and picks up the coin s
     end
 end)
 
-test("rooms: the gas dome - the gas stays up; the barrel lights it and the blasts break the crust", function()
+test("rooms: the gas dome - the gas stays up; the barrel lights it, a pop sets off the stashed barrel and the crust is gone", function()
     local CS = require("src.cell_types").SIZE
     local Barrel = require("src.barrel")
-    for seed = 1, 6 do
-        math.randomseed(seed)
+    for seed = 1, 12 do
         Rooms.setHeight(seed % 2 == 0 and 40 or 55)
         Rooms.setOpenness((seed % 3) / 2)
         local room = Rooms.gasDome(love.math.newRandomGenerator(seed))
-        if seed > 3 then Rooms.mirror(room) end
+        if seed > 6 then Rooms.mirror(room) end
         local where = "seed " .. seed
         local a = roomArena(room)
         local function crust()
@@ -771,19 +770,21 @@ test("rooms: the gas dome - the gas stays up; the barrel lights it and the blast
             end
             return n
         end
-        local gas0 = a:count(T.GAS)
+        a.level.barrels = {}
+        for _, b in ipairs(room.barrels) do
+            local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, b.kind)
+            barrel.armed = true
+            a.level.barrels[#a.level.barrels + 1] = barrel
+        end
+        local gas0, crust0 = a:count(T.GAS), crust()
         a:run(120)
-        assertTrue(a:count(T.GAS) > gas0 * 0.9 and crust() == #room.dome.crust, where .. ": it changed by itself")
-        local b = room.barrels[1]
-        local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, "explosive")
-        barrel.armed = true
-        a.level.barrels = { barrel }
-        a:run(30)
-        barrel.pendingExplosion = true
-        barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+        assertTrue(a:count(T.GAS) > gas0 * 0.9 and crust() == crust0, where .. ": it changed by itself")
+        local spark = a.level.barrels[1]
+        spark:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
         a:run(300)
         assertTrue(a:count(T.GAS) < gas0 * 0.2, where .. ": the gas didn't burn (" .. a:count(T.GAS) .. " of " .. gas0 .. ")")
-        assertTrue(crust() < #room.dome.crust, where .. ": the crust held")
+        assertTrue(a.level.barrels[2].exploded, where .. ": the stashed barrel didn't go off")
+        assertTrue(crust() == 0, where .. ": " .. crust() .. " cells of the crust left")
     end
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
@@ -866,6 +867,55 @@ test("rooms: biome-only rooms (snow slope, salt plug) come up only in their biom
     assertTrue(salt["salt plug"] and not ice["salt plug"] and not volcanic["salt plug"], "salt plug")
     assertTrue(not ice.dam, "a dam in the ice caves (its outflow freezes)")
     assertTrue(volcanic["lava river"], "no lava river in the fire caves")
+end)
+
+test("rooms: the steam chimney - its vent blows in bursts; a wooden ball rides the steam up, the basic one climbs the shelves", function()
+    local Balls = require("src.balls")
+    local Gas = require("src.gas")
+    local CS = require("src.cell_types").SIZE
+    for seed = 1, 4 do
+        math.randomseed(seed)
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness(0.7)
+        local room = Rooms.steamChimney(love.math.newRandomGenerator(seed))
+        if seed > 2 then Rooms.mirror(room) end
+        local where = "seed " .. seed
+        local ch = room.chimney
+        -- shelves: no step up is more than 8 rows (the last onto the exit ledge 9)
+        local tops = { ch.floor }
+        for y = ch.floor - 1, room.exit.y + 1, -1 do
+            local row = false
+            for cx = 3, room.w - 4 do
+                if room.grid:get(cx, y) == T.STONE and room.grid:get(cx, y - 1) == T.EMPTY
+                   and (cx - ch.ledge) * (room.exit.side == "left" and -1 or 1) < 0 then row = true end
+            end
+            if row then tops[#tops + 1] = y end
+        end
+        tops[#tops + 1] = room.exit.y
+        for k = 2, #tops do assertTrue(tops[k - 1] - tops[k] <= 9, where .. ": a step of " .. (tops[k - 1] - tops[k]) .. " rows") end
+        local function ride(ballType)
+            local a = roomArena(room)
+            a.level.vents = Gas.loadVents(room.vents)
+            local ball = a:addBall(math.floor((ch.flue.x0 + ch.flue.x1) / 2), ch.floor - 2, ballType)
+            local top = ball.body:getY() / CS
+            for _ = 1, 240 do
+                a:step()
+                Gas.updateVents(a.level, 1 / 60)
+                top = math.min(top, ball.body:getY() / CS)
+                if DEBUG_STEAM and _ % 20 == 0 then
+                    local _, _, fs = require("src.balls.status").liquids(ball, a.level)
+                    local n = 0
+                    for _ in pairs(require("src.fire").steamCells) do n = n + 1 end
+                    print("DBG", ballType, _, fs, n, ball.body:getY() / CS, a.level.vents[1].t, Gas.blowing(a.level.vents[1]))
+                end
+            end
+            return ch.floor - top
+        end
+        local wood, basic = ride(Balls.TYPES.WOOD), ride(Balls.TYPES.STANDARD)
+        assertTrue(wood > (ch.floor - ch.ceil) * 0.6, where .. ": the wooden ball rose " .. math.floor(wood) .. " of " .. (ch.floor - ch.ceil) .. " rows")
+        assertTrue(basic < 4, where .. ": the basic ball rose " .. math.floor(basic) .. " rows")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
 return tests

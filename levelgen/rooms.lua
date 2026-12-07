@@ -1030,8 +1030,10 @@ end
 
 -- A dome in the ceiling over the way through, full of bog gas (it rises
 -- and stays up there), and over the dome, behind a thin crust of earth, a
--- pocket of coins. Light the gas - the barrel under it, a fiery ball, a
--- blast - and it burns in a flash with small blasts that break the crust:
+-- pocket with coins and a barrel stashed in it (the gas seeps up into it
+-- through cracks). Light the gas - the barrel under it, a fiery ball, a
+-- blast - and it burns in a flash with small blasts all through the dome
+-- and the pocket; they set off the stashed barrel and the crust is gone:
 -- lob up into the pocket for the coins. Or just go through under it (a wet
 -- ball doesn't catch, a dry wooden one does).
 function Rooms.gasDome(rng)
@@ -1061,13 +1063,21 @@ function Rooms.gasDome(rng)
             room.keep[y * w + x + 1] = true
         end
     end
-    -- the crust (2 rows of earth) and the pocket over it, coins inside
+    -- the crust (2 rows of earth) and the pocket over it: coins and a
+    -- barrel stashed in it. The burning gas pops all through the dome, a
+    -- pop near the barrel sets it off and it takes the crust out
     fillRect(room, p0 - 1, top - 6, p1 + 1, top - 1, T.STONE, true)
     fillRect(room, p0, top - 2, p1, top - 1, T.DIRT, true)
-    fillRect(room, p0, top - 5, p1, top - 3, T.EMPTY, true)
-    for k = 0, 2 do room.coins[#room.coins + 1] = { x = p0 + 1 + math.floor(k * (pw - 3) / 2), y = top - 4 } end
+    -- (cracked: the gas seeps up into the pocket through two thin cracks -
+    -- too thin for a ball - so it burns right round the barrel too)
+    fillRect(room, p0, top - 5, p1, top - 3, T.GAS, true)
+    local mid = math.floor((p0 + p1) / 2)
+    for _, cx in ipairs({ p0 + 1, p1 - 1 }) do fillRect(room, cx, top - 2, cx, top - 1, T.GAS, true) end
+    room.coins[#room.coins + 1] = { x = p0, y = top - 4 }
+    room.coins[#room.coins + 1] = { x = p1, y = top - 4 }
+    room.barrels[#room.barrels + 1] = { x = mid, y = top - 3, kind = "explosive" }
     -- the spark: a barrel right under the dome
-    room.barrels[1] = { x = math.floor((d0 + d1) / 2) + rng:random(-2, 2), y = f - 1, kind = "explosive" }
+    table.insert(room.barrels, 1, { x = math.floor((d0 + d1) / 2) + rng:random(-2, 2), y = f - 1, kind = "explosive" })
     room.dome = { x0 = d0, x1 = d1, top = top, ceil = ceil, crust = rectCells(room, p0, top - 2, p1, top - 1),
                   pocket = { x0 = p0, x1 = p1, y0 = top - 5, y1 = top - 3 } }
     return room
@@ -1151,6 +1161,47 @@ function Rooms.snowSlope(rng)
             end
         end
     end
+    return room
+end
+
+-- A tall chimney: in low, out high on the far side. Two ways up side by
+-- side: a narrow flue along the exit ledge, with a hot crack at its foot
+-- that blows steam in bursts (src/gas.lua, steam vent) - a light ball
+-- (wood) rolled in while it blows rides the steam up and out by the exit;
+-- and a stairwell with shelves on its walls that any ball climbs, shot by
+-- shot. (The flue's walls keep the steam together: in the open it spreads
+-- and thins out.)
+function Rooms.steamChimney(rng)
+    local h = math.floor(Rooms.H * 1.3) -- (steam rises ~60 rows before it is gone)
+    local room = tallRoom("steam chimney", rng:random(24, 30), h)
+    local w = room.w
+    local e = h - rng:random(6, 9)                 -- entry floor, low
+    local x = rng:random(OPEN + 8, OPEN + 12)      -- exit floor, high
+    room.entry, room.exit = { y = e }, { y = x }
+    local ledge = w - rng:random(9, 12)            -- the exit ledge (solid down to the floor)
+    local ceil = math.max(3, x - OPEN - rng:random(2, 4)) -- (the chimney's top: by the exit)
+    carveProfile(room, function(cx) return cx >= ledge and x or e end, function() return ceil end)
+    -- the flue: 4 cells wide along the ledge, its wall from 3 rows over the
+    -- floor (the way in) up to 4 rows under the top (the way out)
+    local f0, f1 = ledge - 4, ledge - 1
+    fillRect(room, f0 - 1, ceil + 5, f0 - 1, e - 4, T.STONE, true)
+    for cx = f0, f1 do
+        for y = ceil + 1, e - 1 do room.keep[y * w + cx + 1] = true end
+    end
+    local vx = f0 + 1
+    room.vents = { { x = vx, y = e, kind = "steam" } }
+    -- shelves up the stairwell, evenly, at most 8 rows apart (the top of the
+    -- flue wall is the last step to the exit ledge), on its walls in turn
+    local steps = math.ceil((e - (ceil + 5)) / 8)
+    local left = rng:random() < 0.5
+    for k = 1, steps - 1 do
+        local y = math.floor(e - k * (e - (ceil + 5)) / steps + 0.5)
+        local sw = rng:random(4, 5)
+        local x0 = left and 3 or (f0 - 1 - sw)
+        fillRect(room, x0, y, x0 + sw - 1, y + 1, T.STONE, true)
+        left = not left
+    end
+    room.chimney = { vent = vx, floor = e, ceil = ceil, ledge = ledge, flue = { x0 = f0, x1 = f1 } }
     return room
 end
 
@@ -1362,7 +1413,12 @@ function Rooms.mirror(room)
         rv.x0, rv.x1 = w - 1 - rv.x1, w - 1 - rv.x0
         rv.islet.x0, rv.islet.x1 = w - 1 - rv.islet.x1, w - 1 - rv.islet.x0
     end
-    for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins }) do
+    if room.chimney then
+        local ch = room.chimney
+        ch.vent, ch.ledge = w - 1 - ch.vent, w - 1 - ch.ledge
+        ch.flue.x0, ch.flue.x1 = w - 1 - ch.flue.x1, w - 1 - ch.flue.x0
+    end
+    for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins, room.vents or {} }) do
         for _, o in ipairs(list) do o.x = w - 1 - o.x end
     end
     if room.tee then room.tee.x = w - 1 - room.tee.x end
@@ -1415,6 +1471,7 @@ Rooms.PLAIN = {
     -- (only = the biomes a room belongs to: snow outside the ice caves would
     -- be out of place; levels without a biome take every room)
     { name = "snow slope", build = Rooms.snowSlope, weight = 1.5, only = { ice = true } },
+    { name = "steam chimney", build = Rooms.steamChimney, weight = 1.2, only = { volcanic = true, glass = true, bog = true } },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)

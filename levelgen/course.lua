@@ -432,6 +432,10 @@ function Course.generate(p)
         for _, c in ipairs(room.chests) do
             result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball }
         end
+        for _, v in ipairs(room.vents or {}) do -- (a steam chimney's vent, src/gas.lua)
+            result.vents = result.vents or {}
+            result.vents[#result.vents + 1] = { x = v.x + ox, y = v.y + oy, kind = v.kind }
+        end
         for _, c in ipairs(room.coins or {}) do
             roomCoins[#roomCoins + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 0.5) * 10, secret = true }
         end

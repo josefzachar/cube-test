@@ -23,7 +23,8 @@ váhy podle biomu: `Themes.ROOMS`.
 | místnost | biom (váha) | otázka | basic | zkratka / mince |
 |---|---|---|---|---|
 | **lava river** | ohnivé ×3, sklárna ×2 | široká láva přes celou podlahu, uprostřed skalní ostrůvek | dva loby přes ostrůvek | pemza přepluje (pomalu, rána z lávy je slabá) a sebere 2 mince na hladině; kov leze po dně |
-| **gas dome** | bažina ×4, ohnivé ×1,5 | klenba plná plynu nad cestou, nad ní za hliněnou krustou kapsa s 3 mincemi | projít pod plynem | zapálit (sud pod klenbou, ohnivý upgrade, výbuch): malé výbuchy prorazí krustu, lobem do kapsy. Suché dřevo chytne, mokrý míček ne |
+| **gas dome** | bažina ×4, ohnivé ×1,5 | klenba plná plynu nad cestou, nad ní za hliněnou krustou kapsa se 2 mincemi a schovaným sudem; plyn do kapsy prosakuje dvěma tenkými prasklinami (míček jimi neprojde) | projít pod plynem | zapálit (sud pod klenbou, ohnivý upgrade, výbuch): plyn shoří s malými výbuchy i v kapse, ty odpálí schovaný sud a ten krustu vezme celou; lobem do kapsy. Suché dřevo chytne, mokrý míček ne |
+| **steam chimney** | ohnivé ×2,5, sklárna, bažina (jen tyto) | vysoký komín: dole vstup, nahoře východ. Podél římsy úzký průduch s horkou puklinou, která v cyklech fouká páru (2,5 s ano, 2 s ne; puklina září, když fouká) | šplhá po policích ve „schodišti“ vedle průduchu (max 8 řádků na schod) | dřevo vjede do průduchu, když fouká, a pára ho vynese až k východu |
 | **salt plug** | jen solný důl (brána) | kamenný pilíř na solné noze, u něj vodní sud | rozbít sud, voda nohu rozpustí | vodní nebo mokrý míček, výbuch, bullet |
 | **glass floor** | sklárna ×4, poušť ×1,5 | skleněná podlaha nad jeskyňkou se 3 mincemi | přejet po skle (valení ho nerozbije) | kov dopadne a probije se dovnitř; basic jen tvrdou ranou dolů; skleněný míček se o sklo rozbije. Ven: ranou zpět dírou |
 | **snow slope** | jen ledové jeskyně | svah k vysokému východu pod hlubokým sněhem | lob na římsu (sníh měkce chytí) | ohnivý vytaví žlab, v mrazu z něj je ledová skluzavka; led klouže |
@@ -42,7 +43,10 @@ váhy podle biomu: `Themes.ROOMS`.
 - mince leží tam, kam patří (ve vodě, v suchém řádku nad lávou);
 - lávová řeka: pemza spuštěná nad mincí na lávě plave a minci sebere;
 - plynová klenba: plyn sám nespadne a krusta sama nepraskne; výbuch sudu plyn
-  zapálí a krustu prorazí;
+  zapálí, schovaný sud vybuchne a krusta zmizí celá (dřív krustu rozbíjely
+  jen náhodné malé výbuchy plynu a v ~15 % případů vydržela);
+- parní komín: police nejsou dál než 9 řádků od sebe; dřevo na průduchu
+  vystoupá aspoň 60 % výšky komína, basic ne;
 - solný pilíř: zavřený, dokud se nerozbije vodní sud, pak voda nohu rozpustí;
 - skleněná podlaha: basic valený přes ni ji nerozbije, kov spuštěný z výšky ano;
 - `only`: sníh a solný pilíř jen ve svém biomu, v ledových jeskyních žádná přehrada.
@@ -52,10 +56,20 @@ Konkrétní místnost na kontaktním archu:
 
 ## Další nápady (čekají)
 
-- **Parní komín** (ohnivé jeskyně): voda kape na lávu na dně šachty, pára
-  vynese lehký míček (dřevo) nahoru, ostatní šplhají po římsách. Potřebuje
-  pravidlo „stoupající pára nadnáší míček s hustotou < 0,7“ (§5 v
-  `BALL_MATERIALS.md`), zatím není.
+## Parní komín: jak funguje pára
+
+- Páru vyrábí **parní průduch** (`src/gas.lua`, průduch s `kind = "steam"`):
+  sloupec 4 buňky široký, jen do prázdných buněk, v cyklu
+  `Gas.STEAM_ON`/`STEAM_OFF`. Voda na lávě by nefungovala: láva od vody
+  chladne na kámen a pára by po chvíli došla.
+- Pára v otevřené jeskyni stoupá nepravidelně a rozptýlí se. Míček v ní je
+  v průměru jen z poloviny, proto je průduch úzký (stěny drží sloupec
+  pohromadě) a komín je nižší (1,3 × výška místnosti: pára zmizí asi po 60
+  řádcích).
+- `Status.STEAM_DENSITY` je 1,5 (bylo 0,9): při 0,9 se dřevo v reálném
+  sloupci páry jen vznášelo nad průduchem.
+- Výkon: když průduch fouká, v komíně je až ~400 buněk páry. Na mobilu
+  ověřit.
 - **Zaplavená štola** (bažina, solný důl): dlouhý kanál s nízkým stropem,
   plovoucí míček se odpálí po hladině, těžký jde po dně.
 - **Zavlažovací fairway** (propadlé hřiště): potrubí a postřikovače už dává
