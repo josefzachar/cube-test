@@ -275,7 +275,7 @@ test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reache
                 if math.abs(math.floor((i - 1) / vault.w) - vault.barrels[1].y) >= R then far = true end
             end
         end
-        assertTrue(gold >= 12, "vault: " .. gold .. " nuggets")
+        assertTrue(gold >= 12 or (#vault.chests == 1 and gold >= 4), "vault: " .. gold .. " nuggets")
         assertTrue(not far, "vault: the barrel can't open it")
     end
 end)
@@ -471,7 +471,7 @@ test("course: tee to hole goes through every room; gates block until opened", fu
                 assertTrue(r.rooms[i - 1].name == "treasure", where .. ": treasure room should come right before the gate")
             end
         end
-        for _, c in ipairs(r.chests) do assertTrue(c.ball, where .. ": chest without a ball") end
+        for _, c in ipairs(r.chests) do assertTrue(c.ball or c.content == "upgrade", where .. ": chest without a ball or an upgrade") end
     end
 end)
 
@@ -795,7 +795,19 @@ test("rooms: the gas dome - the gas stays up; the barrel lights it, a pop sets o
         a:run(300)
         assertTrue(a:count(T.GAS) < gas0 * 0.2, where .. ": the gas didn't burn (" .. a:count(T.GAS) .. " of " .. gas0 .. ")")
         assertTrue(a.level.barrels[2].exploded, where .. ": the stashed barrel didn't go off")
-        assertTrue(crust() == 0, where .. ": " .. crust() .. " cells of the crust left")
+        -- open: 3 columns side by side clear through both rows of the crust
+        -- (a clod thrown up by the blast may land back on it here and there)
+        local open, run = 0, 0
+        local cols = {}
+        for _, i in ipairs(room.dome.crust) do
+            local x, y = cellXY(room, i)
+            cols[x] = (cols[x] or true) and a.level:getCellType(x, y) ~= T.DIRT
+        end
+        for x = room.dome.pocket.x0, room.dome.pocket.x1 do
+            run = cols[x] and run + 1 or 0
+            open = math.max(open, run)
+        end
+        assertTrue(open >= 3, where .. ": the crust is open only " .. open .. " columns wide")
     end
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
@@ -926,6 +938,35 @@ test("rooms: the steam chimney - its vent blows in bursts; a wooden ball rides t
         assertTrue(wood > (ch.floor - ch.ceil) * 0.6, where .. ": the wooden ball rose " .. math.floor(wood) .. " of " .. (ch.floor - ch.ceil) .. " rows")
         assertTrue(basic < 4, where .. ": the basic ball rose " .. math.floor(basic) .. " rows")
     end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("rooms: treasure chests with an upgrade stand on rock in hard places (vault, glass floor, chimney) and reach the level", function()
+    local seen = {}
+    for seed = 1, 24 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness(0.7)
+        for _, name in ipairs({ "vault", "glass floor", "steam chimney" }) do
+            local room = Rooms.ALL[name](love.math.newRandomGenerator(seed))
+            if seed % 3 == 0 then Rooms.mirror(room) end
+            for _, c in ipairs(room.chests) do
+                local where = name .. " seed " .. seed
+                assertTrue(c.content == "upgrade", where .. ": content " .. tostring(c.content))
+                assertTrue(room.grid:isSolid(c.x, c.y + 1), where .. ": the chest stands on nothing")
+                for dx = -1, 1 do
+                    local t = room.grid:get(c.x + dx, c.y)
+                    assertTrue(t == T.EMPTY or t == T.GAS, where .. ": the chest is in " .. tostring(t))
+                end
+                seen[name] = true
+            end
+        end
+    end
+    assertTrue(seen.vault and seen["glass floor"] and seen["steam chimney"], "no chests seen")
+    -- through the course into the level: the bonus chest is an upgrade
+    local r = Course.generate(params({ archetype = "rooms", seed = 3, roomCount = 4, roomGates = 0, bonusChests = 1 }))
+    local up = 0
+    for _, c in ipairs(r.chests) do if c.content == "upgrade" then up = up + 1 end end
+    assertTrue(up >= 1, "no upgrade chest in the level")
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 

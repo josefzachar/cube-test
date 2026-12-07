@@ -388,7 +388,7 @@ function Rooms.lavaPit(rng)
 end
 
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
-function Rooms.treasure(rng, ball)
+function Rooms.treasure(rng, ball, content)
     local room = newRoom("treasure", rng:random(32, 40))
     local f = rng:random(r(28), r(32))
     room.entry, room.exit = { y = f }, { y = f }
@@ -397,7 +397,7 @@ function Rooms.treasure(rng, ball)
     local sx1 = sx0 + rng:random(7, 10)
     local sy = f - rng:random(r(12), r(16))
     fillRect(room, sx0, sy, sx1, sy + 2, T.STONE, true)
-    room.chests[1] = { x = math.floor((sx0 + sx1) / 2), y = sy - 1, ball = ball }
+    room.chests[1] = { x = math.floor((sx0 + sx1) / 2), y = sy - 1, ball = ball, content = content }
     return room
 end
 
@@ -991,8 +991,17 @@ function Rooms.vault(rng)
     local top = f + 3 -- 3 rows of floor over it
     fillRect(room, vx0 - 1, f, vx0 + vw, top + 6, T.STONE, true)
     fillRect(room, vx0, top, vx0 + vw - 1, top + 4, T.EMPTY, true)
-    -- a heap of gold on its floor (src/gold.lua: 1 coin a nugget)
-    fillRect(room, vx0, top + 3, vx0 + vw - 1, top + 4, T.NUGGET, true)
+    -- a heap of gold on its floor (src/gold.lua: 1 coin a nugget) - or, one
+    -- vault in three, a treasure chest (an upgrade for the run) in a ring of it
+    if rng:random() < 0.35 then
+        local mid = vx0 + math.floor(vw / 2)
+        for cx = vx0, vx0 + vw - 1 do
+            if math.abs(cx - mid) > 2 then fillRect(room, cx, top + 3, cx, top + 4, T.NUGGET, true) end
+        end
+        room.chests[#room.chests + 1] = { x = mid, y = top + 4, content = "upgrade" }
+    else
+        fillRect(room, vx0, top + 3, vx0 + vw - 1, top + 4, T.NUGGET, true)
+    end
     room.barrels[1] = { x = vx0 + math.floor(vw / 2), y = f - 1, kind = "explosive" }
     return room
 end
@@ -1087,7 +1096,7 @@ function Rooms.gasDome(rng)
     for _, cx in ipairs({ p0 + 1, p1 - 1 }) do fillRect(room, cx, top - 2, cx, top - 1, T.GAS, true) end
     -- a heap of gold either side of the barrel (a blast doesn't touch gold)
     for cx = p0, p1 do
-        if math.abs(cx - mid) > 1 then room.grid:set(cx, top - 3, T.NUGGET); room.grid:set(cx, top - 4, T.NUGGET) end
+        if math.abs(cx - mid) > 1 then room.grid:set(cx, top - 3, T.NUGGET) end -- (one row: the gas over it pops by the barrel)
     end
     room.barrels[#room.barrels + 1] = { x = mid, y = top - 3, kind = "explosive" }
     -- the spark: a barrel right under the dome
@@ -1119,6 +1128,10 @@ function Rooms.saltPlug(rng)
         end
     end
     room.barrels[1] = { x = edges[f - 1][1] - 3, y = f - 1, kind = "water" }
+    -- a low kerb of rock before it: the barrel's water stays in the trough
+    -- against the salt (on open floor it would run off in a thin film)
+    local kx = edges[f - 1][1] - 1 - rng:random(8, 10)
+    fillRect(room, kx, f - 3, kx, f - 1, T.STONE, true)
     room.gate = { cells = cells, solvers = { "standard", "water", "exploding", "bullet" }, required = false }
     room.foot = { y0 = f - footH, y1 = f - 1 }
     return room
@@ -1140,7 +1153,16 @@ function Rooms.glassFloor(rng)
     fillRect(room, c0 - 1, f, c1 + 1, f + 8, T.STONE, true)
     fillRect(room, c0, f + 2, c1, f + 6, T.EMPTY, true)
     fillRect(room, c0, f, c1, f + 1, T.GLASS, true)
-    fillRect(room, c0, f + 5, c1, f + 6, T.NUGGET, true) -- (a heap of gold)
+    -- a heap of gold, or (one in three) a treasure chest in the middle of it
+    if rng:random() < 0.35 then
+        local mid = math.floor((c0 + c1) / 2)
+        for cx = c0, c1 do
+            if math.abs(cx - mid) > 2 then fillRect(room, cx, f + 5, cx, f + 6, T.NUGGET, true) end
+        end
+        room.chests[#room.chests + 1] = { x = mid, y = f + 6, content = "upgrade" }
+    else
+        fillRect(room, c0, f + 5, c1, f + 6, T.NUGGET, true)
+    end
     room.lid = rectCells(room, c0, f, c1, f + 1)
     return room
 end
@@ -1214,6 +1236,12 @@ function Rooms.steamChimney(rng)
         local x0 = left and 3 or (f0 - 1 - sw)
         fillRect(room, x0, y, x0 + sw - 1, y + 1, T.STONE, true)
         left = not left
+    end
+    -- now and then a treasure chest (an upgrade for the run) on a shelf on
+    -- top of the flue wall, up under the roof: ride the steam, or a long climb
+    if rng:random() < 0.5 then
+        fillRect(room, f0 - 4, ceil + 5, f0 - 1, ceil + 5, T.STONE, true)
+        room.chests[#room.chests + 1] = { x = f0 - 3, y = ceil + 4, content = "upgrade" }
     end
     room.chimney = { vent = vx, floor = e, ceil = ceil, ledge = ledge, flue = { x0 = f0, x1 = f1 } }
     return room

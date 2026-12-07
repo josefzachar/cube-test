@@ -309,10 +309,14 @@ function Course.generate(p)
 
     local gateBalls, givenBalls = {}, {}
     local units = buildUnits(rng, p, gateBalls, givenBalls)
-    -- bonus chests: a treasure room with a ball for this hole, somewhere on the way
+    -- bonus chests: a treasure room with an upgrade for the run (src/chest.lua,
+    -- content "upgrade"), somewhere on the way; p.bonusContent = "ball" for
+    -- the old kind (a ball for this level)
     for _ = 1, (p.bonusChests or 0) do
         local ball = ALL_BALLS[rng:random(2, #ALL_BALLS)] -- (not the standard ball)
-        table.insert(units, rng:random(2, math.max(2, #units)), { Rooms.treasure(rng, ball) })
+        local upgrade = p.bonusContent ~= "ball"
+        table.insert(units, rng:random(2, math.max(2, #units)),
+            { Rooms.treasure(rng, (not upgrade) and ball or nil, upgrade and "upgrade" or nil) })
     end
 
     -- Hazard barrels on the floor of ordinary rooms (not tee, green, gates,
@@ -470,7 +474,7 @@ function Course.generate(p)
             result.barrels[#result.barrels + 1] = { x = (b.x + ox + 0.5) * 10, y = (b.y + oy + 1) * 10 - 14, kind = b.kind }
         end
         for _, c in ipairs(room.chests) do
-            result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball }
+            result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball, content = c.content }
         end
         for _, v in ipairs(room.vents or {}) do -- (a steam chimney's vent, src/gas.lua)
             result.vents = result.vents or {}
