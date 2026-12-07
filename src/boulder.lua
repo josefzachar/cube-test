@@ -159,6 +159,10 @@ end
 -- { x, y, type } (4-connected).
 Boulder.CELL_DENSITY = 2.5
 Boulder.SHATTER_SPEED = 260 -- px/s: a glass piece that stops this hard shatters
+-- A piece of the level falls with twice the world's gravity: with the
+-- world's 63 cells/s² a lump of ice drifted down like a balloon (one cell
+-- is a hand's width, the ball's gravity is tuned for long shots)
+Boulder.PIECE_GRAVITY = 2
 function Boulder.fromCells(level, cells)
     local CS = CellTypes.SIZE
     local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
@@ -196,6 +200,7 @@ function Boulder.fromCells(level, cells)
         PixelMask.set(self.mask, c[1] - minX, c[2] - minY, index[c[3]] + shade)
     end
     self.body = love.physics.newBody(level.world, (minX + cols / 2) * CS, (minY + rows / 2) * CS, "dynamic")
+    self.body:setGravityScale(Boulder.PIECE_GRAVITY)
     self:rebuildFixtures()
     return self
 end

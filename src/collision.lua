@@ -576,6 +576,13 @@ end
 function Collision.preSolve(a, b, coll)
     local aData = a:getUserData()
     local bData = b:getUserData()
+
+    -- a fallen piece of the level (src/collapse.lua) lands dead: Box2D takes
+    -- the bouncier of the two, and ice (0.5) threw a falling lump of ice
+    -- back up half as high
+    if (type(aData) == "table" and aData.material) or (type(bData) == "table" and bData.material) then
+        coll:setRestitution(0.05)
+    end
     
     -- Check if the ball is involved in the collision
     local isBallCollision = (aData == "ball" or bData == "ball" or 
