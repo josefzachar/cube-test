@@ -31,7 +31,7 @@ function GameUpdate.burnBall(Game)
         local cx, cy = gx + math.random(-2, 2), gy - math.random(1, 3)
         if level:getCellType(cx, cy) == CellTypes.TYPES.EMPTY then Fire.createSmoke(level, cx, cy) end
     end
-    if ball.dropAttachedSandCells then ball:dropAttachedSandCells(level) end
+    require("src.balls.deposit").drop(ball, level)
 
     local spot = Game.lie or Game.tee
     if spot then

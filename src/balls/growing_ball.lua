@@ -112,6 +112,7 @@ function GrowingBall:draw(debug)
 
     self:drawSpecialIndicator()
     require("src.balls.looks").drawOnBall(self)
+    require("src.balls.status").drawOnBall(self) -- (frost, cracks, a deposit)
 
     if debug then
         love.graphics.setColor(1, 0, 0, 1)

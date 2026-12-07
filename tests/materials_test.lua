@@ -171,6 +171,46 @@ test("materials: a ball lost by a lie in lava comes back at the tee, not into th
     assertTrue(b:count(T.TURF) < turf0, "the acid didn't eat the turf")
 end)
 
+test("deposits: a ball that stops in mud is caked (heavier, less bounce) till water washes it; resin picks up sand, a hard hit shakes it off; one at a time", function()
+    local Deposit = require("src.balls.deposit")
+    local a = Arena.new(80, 40)
+    a:fill(1, 30, 78, 32, T.STONE)
+    a:fill(40, 29, 70, 29, T.MUD)
+    local ball = newBall(a, 50, 20, { body = "standard", props = {} }) -- (dropped onto the mud)
+    local m0, b0 = ball.body:getMass(), Materials.bounce(ball)
+    ball.isLaunched = true
+    a:run(150)
+    assertTrue(ball.deposit and ball.deposit.kind == "mud", "no mud on it: at " .. ball.body:getX() .. " lie " .. tostring(ball.mudLie) .. " in " .. tostring(ball.inMud) .. " launched " .. tostring(ball.isLaunched))
+    a:run(2)
+    assertTrue(ball.body:getMass() > m0 * 1.2, "not heavier: " .. ball.body:getMass() .. " vs " .. m0)
+    local r = ball.fixture:getRestitution()
+    assertTrue(r < b0, "bounces as much: " .. r)
+    a:run(120) -- (no time limit: it stays)
+    assertTrue(ball.deposit, "the mud went by itself")
+    -- through water: washed off
+    local w = Arena.new(40, 40)
+    w:fill(1, 35, 38, 38, T.STONE)
+    w:fill(1, 20, 38, 34, T.WATER)
+    local wb = newBall(w, 20, 10, { body = "standard", props = {} })
+    Deposit.add(wb, "mud", 10)
+    w:run(90)
+    assertTrue(not wb.deposit, "the water didn't wash the mud off")
+    -- resin rolling into sand picks it up; another kind takes its place
+    local s = Arena.new(60, 40)
+    s:fill(1, 30, 58, 32, T.STONE)
+    s:fill(25, 26, 45, 29, T.SAND)
+    local rb = newBall(s, 10, 20, { body = "sticky", props = {} })
+    rb:shoot({ x = 1, y = 0.3 }, 400)
+    s:run(60)
+    assertTrue(Deposit.count(rb) > 0 and rb.deposit.kind == "sand", "resin picked up no sand")
+    Deposit.add(rb, "snow", 2)
+    assertTrue(rb.deposit.kind == "snow" and Deposit.count(rb) == 2, "two deposits at once")
+    -- a hard hit shakes it off
+    rb.depositHit = 1000
+    Deposit.update(rb, s.level, false, false)
+    assertTrue(not rb.deposit, "a hard hit didn't shake it off")
+end)
+
 ---------------------------------------------------------------------------
 -- The matrix: every combination in the same scenes, the oracle decides
 ---------------------------------------------------------------------------

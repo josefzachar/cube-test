@@ -25,6 +25,8 @@ Status.COOL_RATE = 0.5        -- heat lost per second, nothing heating it
 Status.FIRE_HEAT = 1          -- touching fire / burning gas
 Status.LAVA_HEAT = 2
 Status.FUSE_TIME = 1.5        -- s from lit to bang
+Status.CHILL_SHOW = 1.5       -- s the frost stays on show after it's off the cold
+Status.CRACK_AT = 0.45        -- a brittle ball hit harder than this part of what breaks it cracks (shown)
 Status.QUENCH_RATE = 0.5     -- heat a hot ball loses a second in water (fiery 2: it boils ~2 s)
 Status.BOIL_PER_FRAME = 1    -- water cells it boils away a frame meanwhile
 Status.STEAM_LIFT_BELOW = 0.7 -- density: lighter balls ride rising steam
@@ -179,6 +181,10 @@ function Status.noteHit(ball, impact, otherData)
     if type(otherData) == "string" and Status.SOFT[otherData] then return end
     if (ball.waterFraction or 0) > 0 or ball.inWater then return end -- (the water cushions the hit)
     ball.hardHit = math.max(ball.hardHit or 0, impact)
+    -- (a hit that doesn't break it cracks it: shown, one crack more each time)
+    if m.brittle and impact > m.brittle * Status.CRACK_AT and impact <= m.brittle then
+        ball.cracks = math.min(3, (ball.cracks or 0) + 1)
+    end
 end
 
 -- Shards / crumbs flying off the ball (visual, in the empty cells round it)
@@ -198,6 +204,7 @@ end
 -- Whole again (a new level, a lost ball)
 function Status.restore(ball)
     ball.heat, ball.fuse, ball.burning, ball.coatingLit = 0, nil, false, false
+    ball.chill, ball.cracks, ball.deposit, ball.depositDirty = nil, nil, nil, true
     ball.fuel = Materials.of(ball).flammable
     ball.hardHit = nil
     Status.setScale(ball, 1)
@@ -241,9 +248,22 @@ function Status.update(ball, dt, level)
         end
     end
     if cold then source = 0; heat = 0 end
-    if touching(level, ball, COLD) then heat = math.max(0, heat - dt * 3) end
+    local onCold = touching(level, ball, COLD)
+    if onCold then heat = math.max(0, heat - dt * 3) end
     if source > heat then heat = source else heat = math.max(source, heat - Status.COOL_RATE * dt) end
     ball.heat = heat
+    -- cold (only shown: frost on it): on ice or snow, or wet below zero
+    if heat <= 0 and (onCold or cold or ((ball.wet or 0) > 0 and (level.temperature or 15) < 0)) then
+        ball.chill = Status.CHILL_SHOW
+    elseif ball.chill then
+        ball.chill = ball.chill - dt
+        if ball.chill <= 0 or heat > 0 then ball.chill = nil end
+    end
+
+    -- a deposit (mud, sand: src/balls/deposit.lua): water washes it off,
+    -- fire burns it off, a hard hit shakes it off
+    require("src.balls.deposit").update(ball, level, underwater,
+        ball.burning or ball.inLava or heat >= 1.5 or touching(level, ball, FIRE))
 
     -- a hard hit: a brittle ball shatters, pumice crumbles a bit
     if ball.hardHit then
@@ -323,29 +343,109 @@ end
 
 -- Drawn over the ball (Ball:drawStatus): glow when hot, flames when it
 -- burns, a spark on a lit fuse
+-- What the ball shows round it - one thing at a time, the one that matters
+-- most: a lit fuse, flames, heat, frost, wet (nil: nothing)
+function Status.shown(ball)
+    if ball.fuse then return "fuse" end
+    if ball.burning then return "burning" end
+    if (ball.heat or 0) >= 0.3 and not (ball.props and ball.props.fiery) then return "hot" end
+    if ball.chill then return "chill" end
+    if (ball.wet or 0) > 0 or (ball.waterFraction or 0) > 0 then return "wet" end
+end
+
+-- Round the ball, in the world (not turning with it): flames, heat
+-- shimmer, sparks of a fuse and how much of it is left, drips
+local P = 4
+local function px(x, y) love.graphics.rectangle("fill", math.floor(x / P) * P, math.floor(y / P) * P, P, P) end
 function Status.draw(ball)
     if not ball.body then return end
     local x, y = ball.body:getPosition()
     local heat = ball.heat or 0
-    local s = (ball.size or 20) / 2
+    local s = (ball.size or 20) / 2 * (ball.matScale or 1)
     local t = love.timer.getTime()
-    if heat > 0.05 and not (ball.props and ball.props.fiery) then
+    if heat > 0.05 and not (ball.props and ball.props.fiery) then -- (glowing: on the ball itself)
         love.graphics.setColor(1, 0.35, 0.1, math.min(0.55, heat * 0.3))
         love.graphics.rectangle("fill", x - s, y - s, s * 2, s * 2)
     end
-    local P = 4
-    if ball.burning then
+    local what = Status.shown(ball)
+    if what == "fuse" then
+        -- a fuse burning down: a row of pixels above, shorter each moment,
+        -- a spark spitting at its end
+        local left = math.max(1, math.ceil((ball.fuse or 0) / Status.FUSE_TIME * 5))
+        local x0 = x - 2 * P
+        love.graphics.setColor(0.3, 0.22, 0.12, 1)
+        for k = 0, left - 1 do px(x0 + k * P, y - s - 8) end
+        local blink = math.floor(t * 14) % 2 == 0
+        love.graphics.setColor(1, blink and 1 or 0.55, 0.2, 1)
+        px(x0 + left * P, y - s - 8)
         for k = 0, 2 do
-            local ph = (t * 2.2 + k * 0.33) % 1
-            love.graphics.setColor(1, 0.55 + 0.3 * (1 - ph), 0.1, 0.9 * (1 - ph))
-            love.graphics.rectangle("fill", math.floor((x - s + 2 + k * 6) / P) * P, math.floor((y - s - ph * 18) / P) * P, P, P)
+            local ph = (t * 5 + k * 0.37) % 1
+            love.graphics.setColor(1, 0.85, 0.3, 1 - ph)
+            px(x0 + left * P + math.sin(k * 2.1 + t * 9) * 8 * ph, y - s - 8 - ph * 12)
+        end
+    elseif what == "burning" then
+        -- flames licking up its top and sides
+        for k = 0, 5 do
+            local ph = (t * 2.4 + k * 0.17) % 1
+            local fx = x - s + (k % 3) * s + (k >= 3 and P / 2 or 0)
+            love.graphics.setColor(1, 0.9 - 0.5 * ph, 0.2, 1 - 0.6 * ph)
+            px(fx, y - s - ph * 22)
+        end
+        love.graphics.setColor(1, 0.45, 0.1, 0.8)
+        px(x - s - P * (0.5 + 0.5 * math.sin(t * 13)), y - P)
+        px(x + s + P * (0.5 + 0.5 * math.sin(t * 11)) - P, y - P)
+    elseif what == "hot" then
+        -- heat rising off it: faint shimmering pixels
+        for k = 0, 2 do
+            local ph = (t * 1.3 + k * 0.33) % 1
+            love.graphics.setColor(1, 0.6, 0.25, (0.9 - 0.6 * ph) * math.min(1, heat))
+            px(x - s + 2 + k * 7 + math.sin(t * 6 + k) * 2, y - s - 2 - ph * 16)
+        end
+    elseif what == "wet" then
+        -- drips falling off it
+        local a = math.max(0.4, math.min(1, (ball.wet or 0) / 1.5))
+        for k = 0, 2 do
+            local phase = (t * 1.6 + k * 0.33) % 1
+            love.graphics.setColor(0.3, 0.6, 1, 0.85 * a * (1 - phase))
+            px(x - 8 + k * 8, y + s + phase * 14)
+        end
+    elseif what == "chill" then
+        -- a glint of frost now and then (the frost itself is on the ball)
+        local ph = (t * 0.9) % 1
+        if ph < 0.25 then
+            love.graphics.setColor(1, 1, 1, 1 - ph * 4)
+            px(x + s - P, y - s - P)
         end
     end
-    if ball.fuse then
-        local blink = math.floor(t * 12) % 2 == 0
-        love.graphics.setColor(1, blink and 1 or 0.6, 0.3, 1)
-        love.graphics.rectangle("fill", math.floor(x / P) * P, math.floor((y - s - 6) / P) * P, P, P)
+end
+
+-- On the ball, in its own frame (src/balls/looks.lua): frost on its
+-- corners and edges, cracks in a brittle ball that took a hard hit, the
+-- deposit (mud, sand, snow: src/balls/deposit.lua)
+local CRACKS = {
+    { { -6, -6 }, { -2, -2 }, { 2, -2 } },
+    { { 6, -10 }, { 2, -6 }, { 6, 2 } },
+    { { -10, 6 }, { -6, 2 }, { -2, 6 } },
+}
+function Status.drawOnBall(ball)
+    if Status.shown(ball) == "chill" then
+        -- rime on the corners and edges, icy blue (seen on a white ball too)
+        for k, c in ipairs({ { -10, -10 }, { 6, -10 }, { -10, 6 }, { 6, 6 }, { -2, -10 }, { -10, -2 }, { 6, -2 }, { -2, 6 } }) do
+            local v = k % 2 == 0 and 1 or 0.85
+            love.graphics.setColor(0.55 * v, 0.85 * v, 1, 1)
+            love.graphics.rectangle("fill", c[1], c[2], P, P)
+        end
+        love.graphics.setColor(0.85, 0.95, 1, 1)
+        love.graphics.rectangle("fill", -14, -10, P, P)
+        love.graphics.rectangle("fill", 10, 6, P, P)
     end
+    if ball.cracks then
+        love.graphics.setColor(0.1, 0.12, 0.1, 0.85)
+        for i = 1, ball.cracks do
+            for _, p in ipairs(CRACKS[i]) do love.graphics.rectangle("fill", p[1], p[2], P / 2, P / 2) end
+        end
+    end
+    require("src.balls.deposit").draw(ball)
 end
 
 return Status

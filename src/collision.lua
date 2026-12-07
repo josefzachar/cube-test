@@ -78,8 +78,15 @@ function Collision.beginContact(a, b, coll, level, ball)
             local nx, ny = coll:getNormal()
             local impact = (nx ~= 0 or ny ~= 0) and math.abs(vx * nx + vy * ny) or speed
             require("src.balls.status").noteHit(ballObject, impact, otherData)
+            require("src.balls.deposit").noteHit(ballObject, impact)
         end
         if Props.ownTrail(ballObject, otherData, otherFixture) then return end
+        -- a ball that collects (resin) picks up the sand / snow it touches
+        if (otherData == "sand" or otherData == "snow") and type(ballObject) == "table" and ballObject.bodyType
+           and require("src.balls.materials").of(ballObject).collects then
+            local gx, gy = level:getGridCoordinates(otherFixture:getBody():getPosition())
+            require("src.balls.deposit").pick(ballObject, level, gx, gy)
+        end
         -- mud: the ball plugs (src/mud.lua)
         if otherData == "mud" and ballObject then require("src.mud").touch(ballObject, otherFixture:getBody()) end
         -- glass: hit hard enough, it shatters (after the physics step, src/glass.lua)
@@ -237,22 +244,8 @@ function Collision.beginContact(a, b, coll, level, ball)
         if ballObject and ballObject.ballType == Balls.TYPES.STICKY and 
            (otherData == "sand" or otherData == "dirt" or otherData == "stone" or otherData == "gold" or otherData == "turf") then
             
-            -- Special case for sand cells - attach them to the sticky ball
-            if otherData == "sand" then
-                -- Get the sand cell position
-                local sandBody = otherFixture:getBody()
-                local sandX, sandY = sandBody:getPosition()
-                local gridX, gridY = level:getGridCoordinates(sandX, sandY)
-                
-                -- Attach the sand cell to the sticky ball
-                if ballObject.attachSandCell then
-                    -- Pass the level directly to the attachSandCell method
-                    ballObject:attachSandCell(gridX, gridY, level)
-                end
-            end
-            
-            -- Only stick if the ball doesn't have attached sand cells
-            if #ballObject.attachedSandCells == 0 then
+            -- Only stick if no sand / snow coats it (src/balls/deposit.lua)
+            if require("src.balls.deposit").count(ballObject) == 0 then
                 -- Sticky ball sticks on impact with material cells
                 ballObject.stuck = true
                 

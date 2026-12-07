@@ -107,22 +107,7 @@ function Ball:drawStatus()
     require("src.balls.status").draw(self)
     self:drawReady()
     if self.drawJump then self:drawJump() end
-    local wet = self.wet or 0
-    if wet <= 0 then return end
-    local x, y = self.body:getPosition()
-    local a = math.min(1, wet / 1.5)
-    -- droplet icon (4 px pixels) above the ball
-    local P = 4
-    local x0, y0 = math.floor(x / P) * P - P, math.floor((y - 34) / P) * P
-    require("src.pixelart").draw({ ".b.", "bbb", "bwb", ".b." }, x0, y0,
-        { b = { 0.25, 0.6, 1, 0.9 * a }, w = { 0.75, 0.9, 1, 0.9 * a } }, P)
-    -- drips falling off the ball
-    local t = love.timer.getTime()
-    for k = 0, 1 do
-        local phase = (t * 1.6 + k * 0.5) % 1
-        love.graphics.setColor(0.3, 0.6, 1, 0.8 * a * (1 - phase))
-        love.graphics.rectangle("fill", math.floor((x - 6 + k * 10) / P) * P, math.floor((y + 10 + phase * 14) / P) * P, P, P)
-    end
+    -- (wet: drips, src/balls/status.lua - one thing shown at a time)
 end
 
 -- Base constructor for all ball types
@@ -429,6 +414,7 @@ function Ball:draw(debug)
     -- Draw special indicators based on ball type
     self:drawSpecialIndicator()
     require("src.balls.looks").drawOnBall(self)
+    require("src.balls.status").drawOnBall(self) -- (frost, cracks, a deposit)
     
     -- Draw debug info
     if debug then

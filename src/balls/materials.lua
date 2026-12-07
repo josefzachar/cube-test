@@ -26,6 +26,7 @@ Materials.LAVA_DENSITY = 3
 --   flammable   catches fire when hot: seconds of fuel, then it is burnt up
 --   magnetic    (pulled by magnets - later)
 --   rarity      how often it is among the run's cards (1 = like an upgrade)
+--   collects    sand and snow it touches stick to it (a deposit, src/balls/deposit.lua)
 --   bores, grows  what its body does (the bullet, the growing ball): for its card
 --   lab         only in the materials lab, never among a run's cards (the
 --               growing ball: the sponge will take its place; the bullet:
@@ -35,7 +36,7 @@ Materials.BY_BODY = {
     -- (a real one is 1.13 and sinks)
     standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4,  friction = 0.5 },
     heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, friction = 0.5, heatProof = true, magnetic = true, rarity = 1 },
-    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10,  flammable = 3, rarity = 1 },
+    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10,  flammable = 3, rarity = 1, collects = true },
     bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, heatProof = true, magnetic = true, rarity = 0.8, bores = true, lab = true },
     growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5, rarity = 0.8, grows = true, lab = true },
     wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, flammable = 6, rarity = 1 },
@@ -154,6 +155,7 @@ Materials.MASS_SCALE = 2 / 1.13
 -- carrying through sand - is read from this, never from the ball's name.
 function Materials.weight(ball)
     return Materials.of(ball).density / Materials.BY_BODY.standard.density
+        * (1 + require("src.balls.deposit").extra(ball, "mass")) -- (a deposit weighs too)
 end
 
 function Materials.friction(ball)
@@ -164,8 +166,10 @@ end
 -- coatings change them - the same whatever order they came in
 function Materials.apply(ball)
     if not (ball and ball.body) then return end
-    local b, fr = Materials.bounce(ball), Materials.friction(ball)
-    local d = Materials.of(ball).density * Materials.MASS_SCALE
+    -- (a deposit - mud, sand: src/balls/deposit.lua - adds mass, takes bounce)
+    local Deposit = require("src.balls.deposit")
+    local b, fr = math.max(0, Materials.bounce(ball) + Deposit.extra(ball, "bounce")), Materials.friction(ball)
+    local d = Materials.of(ball).density * Materials.MASS_SCALE * (1 + Deposit.extra(ball, "mass"))
     for _, f in ipairs(ball.body:getFixtures()) do
         if f:getUserData() == "ball" then
             f:setRestitution(b)

@@ -216,7 +216,7 @@ function Loadout.selectSlot(Game, i, force)
     if not force and (Game.ball.hasWon or Game.ball.voided) then return false end
     if i == s.slot and not force then return false end
     -- a sticky ball lets go of the sand it carries
-    if Game.ball.dropAttachedSandCells and Game.level then Game.ball:dropAttachedSandCells(Game.level) end
+    if Game.level then require("src.balls.deposit").drop(Game.ball, Game.level) end
     local Balls = require("src.balls")
     local newBall = Balls.changeToSpec(Game.ball, Game.world, spec)
     Game.ball.body:destroy()

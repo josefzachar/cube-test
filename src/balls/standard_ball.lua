@@ -70,6 +70,7 @@ function StandardBall:draw(debug)
     local scaleY = 20 / imgHeight
     require("src.balls.looks").face(self, function() love.graphics.draw(ballImage, -10, -10, 0, scaleX, scaleY) end)
     require("src.balls.looks").drawOnBall(self)
+    require("src.balls.status").drawOnBall(self) -- (frost, cracks, a deposit)
     
     -- Draw debug info
     if debug then

@@ -11,6 +11,7 @@ local Mud = {}
 Mud.SOAK_CHANCE = 0.3    -- per water update: soak into a sand neighbour
 Mud.DAMPING = 9          -- how fast the ball stops in mud (per second)
 Mud.SHOT_POWER = 0.55    -- a shot out of mud has this much of its power
+Mud.CAKE = 10            -- grains of mud a ball that stops in it carries away
 
 local SIDES = { { 0, 1 }, { -1, 0 }, { 1, 0 } }
 
@@ -50,7 +51,12 @@ function Mud.update(ball, dt)
     local vx, vy = ball.body:getLinearVelocity()
     ball.body:setLinearVelocity(vx * k, vy < 0 and vy * k or vy)
     ball.body:setAngularVelocity(ball.body:getAngularVelocity() * k)
-    if not ball:isMoving() then ball.mudLie = true end
+    if not ball:isMoving() and not ball.mudLie then
+        ball.mudLie = true
+        -- stopped in mud: it's caked with it (heavier, less bounce) until it
+        -- goes through water (src/balls/deposit.lua)
+        require("src.balls.deposit").add(ball, "mud", Mud.CAKE)
+    end
 end
 
 -- Contacts (src/collision.lua)
