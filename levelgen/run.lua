@@ -248,12 +248,15 @@ end
 -- Par estimate for a room course (the bot takes too long to run in the game):
 -- about one shot per room, plus tee/green, plus one per gate
 function Run.estimatePar(result)
-    local rooms, gates = 0, 0
+    local rooms, gates, climb = 0, 0, 0
     for _, r in ipairs(result.rooms or {}) do
-        if r.name ~= "shaft" and r.name ~= "start" and r.name ~= "green" then rooms = rooms + 1 end
+        if r.name == "climb shaft" then
+            -- (climbing: about a shot a shelf, one every 11 rows)
+            climb = climb + math.ceil((r.h or 0) / 11)
+        elseif r.name ~= "shaft" and r.name ~= "start" and r.name ~= "green" then rooms = rooms + 1 end
         if r.gate then gates = gates + 1 end
     end
-    return 2 + math.floor(rooms * 0.8 + 0.5) + gates
+    return 2 + math.floor(rooms * 0.8 + 0.5) + gates + climb
 end
 
 -- Level data (game format) for the current hole
@@ -538,6 +541,49 @@ local function nextHole(self)
     self.bought = nil
     self.offers, self.pending = nil, nil
     self.state = "playing"
+end
+
+-- A treasure chest opened in a level (src/chest.lua, content "upgrade"): 3
+-- upgrades the ball in play hasn't got; the one picked goes on it for the
+-- rest of the run (a full ball gets a slot more for it). Returns true if the
+-- choice is shown.
+Run.TREASURE_CARDS = 3
+function Run:openTreasure()
+    if self.state ~= "playing" then return false end
+    local Game = require("src.game")
+    local slot = Game.session and type(Game.session.slot) == "number" and Game.session.slot or 1
+    local spec = self.slots[slot]
+    if not spec then return false end
+    local pool = {}
+    for _, p in ipairs(Props.LIST) do
+        if not Loadout.hasProp(spec, p.id) then pool[#pool + 1] = p.id end
+    end
+    if #pool == 0 or #spec.props >= Loadout.MAX_PROPS then return false end
+    local offers = {}
+    while #offers < Run.TREASURE_CARDS and #pool > 0 do
+        offers[#offers + 1] = { kind = "prop", id = table.remove(pool, self.rng:random(1, #pool)) }
+    end
+    self.treasure = { slot = slot, offers = offers }
+    self.state = "treasure"
+    return true
+end
+
+-- Take treasure card i (on the ball in play, for the rest of the run)
+function Run:takeTreasure(i)
+    local t = self.treasure
+    if self.state ~= "treasure" or not (t and t.offers[i]) then return false end
+    local Game = require("src.game")
+    local spec = Loadout.copy(self.slots[t.slot])
+    if #spec.props >= Loadout.cap(spec) then spec.cap = math.min(Loadout.MAX_PROPS, Loadout.cap(spec) + 1) end
+    spec = Loadout.withProp(spec, t.offers[i].id)
+    self.slots[t.slot] = spec
+    if Game.session and Game.session.slots then
+        Game.session.slots[t.slot] = Loadout.copy(spec)
+        if Game.session.slot == t.slot then Loadout.selectSlot(Game, t.slot, true) end
+    end
+    self.treasure, self.state = nil, "playing"
+    require("src.discoveries").toast("TREASURE: " .. Loadout.name(spec) .. " for the rest of the run")
+    return true
 end
 
 -- Leave the stand: on to the next hole (the caller starts it)

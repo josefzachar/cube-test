@@ -267,7 +267,7 @@ function GameInit.init(Game, mode, levelNumber)
             if type(levelData.chests) == "table" then
                 for _, c in ipairs(levelData.chests) do
                     if c.x and c.y then
-                        table.insert(Game.level.chests, Chest.new(c.x, c.y, c.ball))
+                        table.insert(Game.level.chests, Chest.new(c.x, c.y, c.ball, c.content))
                     end
                 end
             end

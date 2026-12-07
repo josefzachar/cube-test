@@ -803,4 +803,37 @@ test("upgrade slots: a ball starts with 2, the strings keep the count, fusion ke
     assertTrue(l3 > e3 * 2 and l3 > 60, "bigger balls: early " .. e3 .. ", late " .. l3)
 end)
 
+test("a treasure chest (content upgrade): in a run 1 of 3 upgrades for the ball in play, kept for the run; a full ball gets a slot more", function()
+    local Chest = require("src.chest")
+    local Game = require("src.game")
+    local run = Run.new(4)
+    run.slots = { { body = "standard", props = { "ice", "bouncy" } } } -- (full: 2 of 2)
+    Run.start(4, { mode = "dev", slots = run.slots })
+    local r = Game.run
+    r.slots = { { body = "standard", props = { "ice", "bouncy" } } }
+    Game.session.slots = { Loadout.copy(r.slots[1]) }
+    Game.session.slot = 1
+    local chest = Chest.new(10, 10, nil, "upgrade")
+    Chest.grant(chest)
+    assertTrue(r.state == "treasure" and #r.treasure.offers == 3, "no choice of 3")
+    for _, o in ipairs(r.treasure.offers) do assertTrue(o.id ~= "ice" and o.id ~= "bouncy", "offered what it has") end
+    local id = r.treasure.offers[2].id
+    assertTrue(r:takeTreasure(2), "couldn't take it")
+    assertTrue(r.state == "playing" and Loadout.hasProp(r.slots[1], id) and Loadout.cap(r.slots[1]) == 3, "not on the ball / no slot more")
+    assertTrue(Game.ball.props[id], "the ball in play hasn't got it")
+    -- outside a run: a random upgrade on the ball for the level
+    local saved = Game.run
+    Game.run = nil
+    local before = #require("src.balls.props").list(Game.ball)
+    Chest.grant(Chest.new(10, 10, nil, "upgrade"))
+    Game.run = saved
+    assertTrue(#require("src.balls.props").list(Game.ball) == before + 1, "no upgrade outside a run")
+end)
+
+test("par: a climb shaft costs about a shot a shelf (one every 11 rows)", function()
+    local base = Run.estimatePar({ rooms = { { name = "start" }, { name = "corridor" }, { name = "green" } } })
+    local up = Run.estimatePar({ rooms = { { name = "start" }, { name = "corridor" }, { name = "climb shaft", h = 50 }, { name = "green" } } })
+    assertTrue(up - base == 5, "a 50-row climb shaft adds " .. (up - base))
+end)
+
 return tests

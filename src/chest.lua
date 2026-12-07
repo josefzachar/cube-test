@@ -33,9 +33,13 @@ local WOOD = { 0.50, 0.30, 0.14 }
 local WOOD_DARK = { 0.36, 0.20, 0.09 }
 local GOLD = { 0.95, 0.78, 0.25 }
 
-function Chest.new(x, y, ball)
+-- content = "upgrade": a treasure - in a run you pick 1 of 3 upgrades for
+-- the ball in play, kept for the rest of the run (levelgen/run.lua:
+-- Run:openTreasure); elsewhere a random upgrade for this level
+function Chest.new(x, y, ball, content)
     local self = setmetatable({}, Chest)
     self.x, self.y = x, y
+    self.kind = content       -- "upgrade" or nil (a ball)
     self.ball = ball          -- fixed content (ball name) or nil for random
     self.opened = false
     self.content = nil        -- ball name given when opened
@@ -129,8 +133,28 @@ function Chest.pickContent(chest, progress, random)
     return names[random(2, #names)]
 end
 
+-- A treasure chest: in a run the run's screen picks (1 of 3, for the rest of
+-- the run); elsewhere a random upgrade on the ball for this level
+function Chest.grantUpgrade(chest)
+    local Game = require("src.game")
+    chest.content = "upgrade"
+    require("src.sound").playNice()
+    if Game.run and Game.run.openTreasure and Game.run:openTreasure() then return end
+    local Props = require("src.balls.props")
+    local list = {}
+    for _, p in ipairs(Props.LIST) do
+        if not (Game.ball and Game.ball.props and Game.ball.props[p.id]) then list[#list + 1] = p end
+    end
+    local p = list[math.random(1, #list)]
+    if p and Game.ball then
+        Props.apply(Game.ball, p.id)
+        Chest.popup = { text = "UPGRADE FOR THIS LEVEL: " .. string.upper(p.name), color = p.color, time = 0 }
+    end
+end
+
 -- Default onChestOpened handler used by the game
 function Chest.grant(chest)
+    if chest.kind == "upgrade" then return Chest.grantUpgrade(chest) end
     local Progress = require("src.progress")
     local UI = require("src.ui")
     local Balls = require("src.balls")

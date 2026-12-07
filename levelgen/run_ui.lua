@@ -1157,6 +1157,24 @@ function Run:draw()
         love.graphics.rectangle("fill", 0, 0, sw, sh)
         if self.state == "complete" then
             drawScorecard(self, u, sw, sh)
+        elseif self.state == "treasure" then
+            -- a treasure chest: 1 of 3 upgrades for the ball in play
+            local t = self.treasure
+            love.graphics.setFont(font(28))
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.printf("TREASURE!", 0, y0 + 10, sw, "center")
+            love.graphics.setFont(font(16))
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.printf("PICK AN UPGRADE FOR " .. Loadout.name(self.slots[t.slot]) .. " - FOR THE REST OF THE RUN",
+                20, y0 + 54, sw - 40, "center")
+            BallIcon.draw(self.slots[t.slot], sw / 2, y0 + 140, 3)
+            for i, r in ipairs(cardRects()) do
+                local o = t.offers[i]
+                if o then
+                    local cx, cy = center(r)
+                    drawCardAt(i, o, inside(r, u.mx, u.my) and 1 or 0, u.t, cx, cy, 1, 0)
+                end
+            end
         else
             drawHeader(self, u, y0, sw)
             drawCoinBadge(u, u.coinShown)
@@ -1339,6 +1357,12 @@ function Run:pressed(x, y)
     u.mx, u.my = x, y
     if inside(menuRect(), x, y) then self:toMenu(); return true end
     if u.outro then finishOutro(self); return true end -- (a click skips the landing)
+    if self.state == "treasure" then
+        for i, r in ipairs(cardRects()) do
+            if inside(r, x, y) then self:takeTreasure(i); return true end
+        end
+        return true
+    end
     if self.state == "reward" then
         for i, r in ipairs(cardRects()) do
             local p = u.deal - 0.12 * (i - 1)
@@ -1477,6 +1501,11 @@ function Run:key(key)
             return true
         end
         return false
+    end
+    if self.state == "treasure" then
+        local i = tonumber(key)
+        if i then self:takeTreasure(i) end
+        return true
     end
     if self.state == "reward" then
         local i = tonumber(key)
