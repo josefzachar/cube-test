@@ -31,6 +31,7 @@ local SNOW        = CellTypes.TYPES.SNOW
 local CHUNK_SIZE = 32
 
 local Level = {}
+local Collapse = require("src.collapse")
 Level.__index = Level
 
 function Level.new(world, width, height)
@@ -261,6 +262,9 @@ function Level:update(dt, ball, steps)
     end
     self.perfStats.sandWaterUpdate = love.timer.getTime() - startTime
     self.perfStats.sandWaterCellsCount = simulated
+
+    -- Glass, ice and snow that lost their hold fall
+    Collapse.update(self)
     self.perfStats.activeClustersCount = activeChunks
     
     -- Create/remove sand and water physics bodies where cells changed or the ball moved
@@ -341,6 +345,17 @@ end
 function Level:updateBoulders(dt)
     -- Update boulders
     if self.boulders then
+        -- glass pieces that landed hard shatter (src/collapse.lua)
+        local kept, shattered = {}, false
+        for _, boulder in ipairs(self.boulders) do
+            if boulder.pendingShatter and boulder.body then
+                boulder:shatterAll(self)
+                shattered = true
+            elseif boulder.body or not boulder.destroyed then
+                kept[#kept + 1] = boulder
+            end
+        end
+        if shattered then self.boulders = kept end
         for _, boulder in ipairs(self.boulders) do
             boulder:update(dt)
             
@@ -667,6 +682,8 @@ function Level:setCellType(x, y, type)
 
         -- Neighbours may now be able to move
         self:wakeRect(x - 1, y - 1, x + 1, y + 1)
+        -- A solid cell gone: what hung on it may fall (src/collapse.lua)
+        if SOLID[oldType] and not SOLID[type] then Collapse.note(self, x, y) end
         -- Solid neighbours may now be exposed / covered
         if SOLID[oldType] or SOLID[type] then
             self:markSolidRect(x - 1, y - 1, x + 1, y + 1)

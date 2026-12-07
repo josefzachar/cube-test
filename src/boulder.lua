@@ -15,6 +15,8 @@ local PixelMask = require("src.pixel_mask")
 local Boulder = {}
 Boulder.__index = Boulder
 
+local crumble -- (pixels knocked out fly off: below)
+
 -- Boulder colors
 Boulder.COLORS = {
     MAIN = {0.5, 0.5, 0.5, 1}, -- Gray color for boulders
@@ -152,12 +154,82 @@ function Boulder.newPiece(parent, mask)
     return self
 end
 
+-- A piece of the level that lost its hold (src/collapse.lua): a body made
+-- of its cells - one pixel per cell, in the cells' colours. cells: list of
+-- { x, y, type } (4-connected).
+Boulder.CELL_DENSITY = 2.5
+Boulder.SHATTER_SPEED = 260 -- px/s: a glass piece that stops this hard shatters
+function Boulder.fromCells(level, cells)
+    local CS = CellTypes.SIZE
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+    local counts = {}
+    for _, c in ipairs(cells) do
+        minX, minY = math.min(minX, c[1]), math.min(minY, c[2])
+        maxX, maxY = math.max(maxX, c[1]), math.max(maxY, c[2])
+        counts[c[3]] = (counts[c[3]] or 0) + 1
+    end
+    local cols, rows = maxX - minX + 1, maxY - minY + 1
+    local self = setmetatable({}, Boulder)
+    self.size = math.max(cols, rows) * CS
+    self.pixel = CS
+    self.ox, self.oy = -cols * CS / 2, -rows * CS / 2
+    self.inWater, self.waterCells, self.inSand, self.sandCells = false, {}, false, {}
+    self.world = level.world
+    self.intact = false
+    self.pixelDensity = Boulder.CELL_DENSITY
+    -- palette: three shades of each material's colour
+    self.palette, self.material = {}, nil
+    local index = {}
+    for t, n in pairs(counts) do
+        if not self.material or n > counts[self.material] then self.material = t end
+        local c = CellTypes.COLORS[t]
+        index[t] = #self.palette + 1
+        for _, k in ipairs({ 1.0, 0.92, 1.08 }) do
+            self.palette[#self.palette + 1] = { c[1] * k, c[2] * k, c[3] * k, math.max(0.8, c[4] or 1) }
+        end
+    end
+    self.brittle = self.material == CellTypes.TYPES.GLASS
+    self.settleType = self.brittle and CellTypes.TYPES.SAND or self.material
+    self.mask = PixelMask.new(cols, rows)
+    for _, c in ipairs(cells) do
+        local shade = (c[1] * 7 + c[2] * 13) % 3
+        PixelMask.set(self.mask, c[1] - minX, c[2] - minY, index[c[3]] + shade)
+    end
+    self.body = love.physics.newBody(level.world, (minX + cols / 2) * CS, (minY + rows / 2) * CS, "dynamic")
+    self:rebuildFixtures()
+    return self
+end
+
+-- A glass piece that landed hard: all of it shatters (shards that settle as
+-- sand). Outside the physics step.
+function Boulder:shatterAll(level)
+    if not self.body then return end
+    local x, y = self.body:getPosition()
+    for i, colour in pairs(self.mask.cells) do
+        crumble(level, self, i, colour, x, y, self.size, true)
+    end
+    level.crumbArea = 0
+    self.body:destroy()
+    self.body = nil
+    self.destroyed = true
+    local Sound = require("src.sound")
+    if Sound.play then pcall(Sound.play, "stone", 0.7, 2.2) end
+    require("src.events").emit("glass_shattered", self.mask.count)
+end
+
 -- Update method - handles physics updates
 function Boulder:update(dt)
     if not self.body then return true end
     -- Get boulder velocity
     local vx, vy = self.body:getLinearVelocity()
     local speed = math.sqrt(vx*vx + vy*vy)
+    -- a falling glass piece that comes to a hard stop shatters (Level:updateBoulders)
+    if self.brittle then
+        if (self.lastSpeed or 0) > Boulder.SHATTER_SPEED and speed < self.lastSpeed * 0.45 then
+            self.pendingShatter = true
+        end
+        self.lastSpeed = speed
+    end
     
     -- Apply water resistance if the boulder is in water
     if self.inWater and speed > 10 then
@@ -209,7 +281,7 @@ end
 -- Pixels knocked out of a boulder fly off as small grey crumbs. Every
 -- `CELL_AREA` worth of crumbs, one of them settles as a stone cell where it
 -- lands, so the boulder's stone stays in the world.
-local function crumble(level, boulder, i, colour, bx, by, radius)
+crumble = function(level, boulder, i, colour, bx, by, radius, gentle)
     if not level then return end
     local Cell = require("cell")
     local wx, wy = boulder:pixelWorldCenter(i)
@@ -224,15 +296,19 @@ local function crumble(level, boulder, i, colour, bx, by, radius)
     crumb.visualX, crumb.visualY = wx - p / 2, wy - p / 2
     crumb.velocityX = dx / d * 600 * impact + math.random(-80, 80)
     crumb.velocityY = dy / d * 600 * impact - 250 + math.random(-80, 80)
-    local col = PALETTE[colour] or PALETTE[5]
+    local col = (boulder.palette or PALETTE)[colour] or PALETTE[5]
     crumb.color = { col[1], col[2], col[3] }
+    if gentle then -- (a piece that shatters where it lies: the shards drop)
+        crumb.velocityX = math.random(-90, 90)
+        crumb.velocityY = -60 + math.random(-60, 60)
+    end
     crumb.size = p
 
     level.crumbArea = (level.crumbArea or 0) + p * p
     if level.crumbArea >= Cell.SIZE * Cell.SIZE then
         level.crumbArea = level.crumbArea - Cell.SIZE * Cell.SIZE
         crumb.willSettle = true
-        crumb.settleType = CellTypes.TYPES.STONE
+        crumb.settleType = boulder.settleType or CellTypes.TYPES.STONE
         -- the rubble that stays drops near the boulder instead of flying away
         crumb.velocityX = crumb.velocityX * 0.35
         crumb.velocityY = crumb.velocityY * 0.35
@@ -340,8 +416,8 @@ function Boulder:draw(debug)
             if colour then
                 local run = 1
                 while c + run < cols and cells[r * cols + c + run + 1] == colour do run = run + 1 end
-                local col = PALETTE[colour]
-                love.graphics.setColor(col[1] * tr, col[2] * tg, col[3] * tb, 1)
+                local col = (self.palette or PALETTE)[colour]
+                love.graphics.setColor(col[1] * tr, col[2] * tg, col[3] * tb, col[4] or 1)
                 love.graphics.rectangle("fill", self.ox + c * p, self.oy + r * p, run * p, p)
                 c = c + run
             else

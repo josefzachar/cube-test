@@ -145,15 +145,21 @@ s tím, co už ve hře je (pravidlo č. 1 z `NOITA_FEEDBACK.md`). Biomy jdou po
 | Biom (`levelgen/themes.lua`) | Pravidlo | Reakce |
 |---|---|---|
 | course – propadlé hřiště (první) | TURF (fairway), vozíky, zavlažovače, trubky | stříkající voda + písek = MUD; výbuch prorazí PIPE → výtrysk vody; výbuch odhodí vozíky |
-| glass – sklárna | GLASS | láva + písek = sklo; rychlý/těžký míček ho rozbije na písek |
+| glass – sklárna | GLASS | láva/oheň + písek = sklo; rychlý/těžký míček ho rozbije a prasklina běží stěnou dál (písek) |
+| ice – ledové jeskyně | SNOW, mrznutí (`src/snow.lua`, `src/frost.lua`) | rychlý míček se zaryje do závěje a zastaví se; teplo taje sníh i led na vodu; stojatá voda od břehů zamrzá |
 | bog – rašeliniště | GAS, MUD, ventily | plyn stoupá, hromadí se pod stropy; oheň/láva/výbuch/ohnivý míček ho zapálí (řetěz malých výbuchů) |
 | salt – solný důl | SALT | voda rozpouští sůl a spotřebuje se (cca 2 buňky na kapku) |
-| classic / desert / ice / volcanic | barvy, materiál podlah, váhy místností | – |
+| classic / desert / volcanic | barvy, materiál podlah, váhy místností | tráva a fairway hoří (požár běží po zemi) |
+
+Společné reakce (2026-12-07): buňky běží na pevných 60 Hz (`Level.SIM_HZ`);
+výbuch taje led a sníh, kolem kráteru zataví písek; láva taví sůl; sklo, led a
+sníh bez opory spadnou (`src/collapse.lua`: kus ≥ 4 buňky je těleso z buněk,
+`Boulder.fromCells`; sklo se po tvrdém dopadu roztříští na písek).
 
 Další drobnosti: voda na lávě se odpaří (bílá pára, kámen jen z 1/3),
 pára probublává vodou; láva vysuší bláto na hlínu. Tvorové (`src/creatures.lua`):
 netopýři (dekorace), jiskroví brouci (krok k sudu s každou ranou, odpálí ho).
-Statické pevné materiály (TURF, MUD, PIPE, SALT) se kreslí do statického plátna.
+Statické pevné materiály (TURF, MUD, PIPE, SALT, SNOW) se kreslí do statického plátna.
 
 Nápady, které zbývají z brainstormu: lunapark/mechanismy (drahé, odloženo),
 gejzíry jako úprava místnosti, med (vyřazen – totéž co bláto).

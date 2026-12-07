@@ -444,4 +444,44 @@ test("snow: a fast ball ploughs into a drift and is caught, a slow one lies on i
     Fire.fireCells, Fire.smokeCells, Fire.steamCells = {}, {}, {}
 end)
 
+test("collapse: glass, ice and snow that lose their hold fall (a piece = a body, glass shatters landing)", function()
+    local Glass = require("src.glass")
+    -- a glass slab hangs on a stone ceiling by a neck; break the neck
+    local a = Arena.new(60, 60)
+    a:fill(1, 1, 58, 3, T.STONE)       -- ceiling
+    a:fill(1, 56, 58, 58, T.STONE)     -- floor
+    a:fill(29, 4, 30, 5, T.GLASS)      -- the neck
+    a:fill(24, 6, 35, 9, T.GLASS)      -- the slab (12 x 4)
+    a:run(2)
+    local before = #a.level.boulders
+    a.level:setCellType(29, 4, T.EMPTY)
+    a.level:setCellType(30, 4, T.EMPTY)
+    a:run(1)
+    assertTrue(#a.level.boulders == before + 1, "no falling piece: " .. #a.level.boulders)
+    assertTrue(a:count(T.GLASS) == 0, "glass cells left: " .. a:count(T.GLASS))
+    local piece = a.level.boulders[#a.level.boulders]
+    local y0 = piece.body:getY()
+    a:run(240)
+    assertTrue(piece.destroyed or piece.body:getY() > y0 + 200, "the piece didn't fall")
+    assertTrue(piece.destroyed, "a glass piece that fell 45 cells didn't shatter")
+    assertTrue(a:count(T.SAND) > 10, "the shards didn't settle as sand: " .. a:count(T.SAND))
+    -- held pieces stay: a glass wall on the floor with a hole in it
+    local b = Arena.new(60, 40)
+    b:fill(1, 30, 58, 32, T.STONE)
+    b:fill(20, 10, 40, 29, T.GLASS)
+    Glass.shatter(b.level, 30, 20, 2, 0, 0)
+    b:run(2)
+    assertTrue(#b.level.boulders == 0, "a glass wall standing on the floor fell")
+    -- a snow drift on a ledge that is blown away falls as snow
+    local c = Arena.new(60, 40)
+    c:fill(1, 36, 58, 38, T.STONE)
+    c:fill(20, 20, 30, 20, T.STONE)    -- the ledge
+    c:fill(20, 18, 30, 19, T.SNOW)
+    for x = 20, 30 do c.level:setCellType(x, 20, T.EMPTY) end
+    c:run(300)
+    local low = 0
+    for y = 30, 35 do for x = 1, 58 do if c.level:getCellType(x, y) == T.SNOW then low = low + 1 end end end
+    assertTrue(c:count(T.SNOW) < 22 and low > 0, "the snow didn't fall: " .. c:count(T.SNOW) .. " low " .. low)
+end)
+
 return tests
