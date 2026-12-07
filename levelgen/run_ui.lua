@@ -1068,7 +1068,7 @@ drawScorecard = function(self, u, sw, sh)
     local x0 = (sw - w) / 2
     local cols = { x0, x0 + 60, x0 + w - 230, x0 + w - 150, x0 + w - 70 }
     love.graphics.setColor(0.7, 0.7, 0.75, 1)
-    for k, h in ipairs({ "HOLE", "WHERE", "SHOTS", "PAR", "COINS" }) do love.graphics.print(h, cols[k], y) end
+    for k, h in ipairs({ "LEVEL", "WHERE", "SHOTS", "PAR", "COINS" }) do love.graphics.print(h, cols[k], y) end
     y = y + 24
     local shots, par, coins = 0, 0, 0
     for i, c in ipairs(card) do
@@ -1101,7 +1101,16 @@ drawScorecard = function(self, u, sw, sh)
         love.graphics.print(tostring(par), cols[4], y)
         love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 1)
         love.graphics.print(tostring(coins), cols[5], y)
-        y = y + 40
+        y = y + 30
+        -- the next material to unlock between runs (src/unlocks.lua)
+        local nextTask = require("src.unlocks").next()
+        if nextTask then
+            local name = string.upper(require("src.balls.materials").forBody(nextTask.body).name)
+            love.graphics.setColor(0.75, 0.9, 1, 1)
+            love.graphics.printf("NEXT MATERIAL: " .. name .. " - " .. nextTask.text, x0, y, w, "center")
+            y = y + 30
+        end
+        y = y + 10
         u.newRunRect = { x = sw / 2 - 110, y = y, w = 220, h = 44 }
         drawButton(u.newRunRect, "NEW RUN  (N)", GOLD, inside(u.newRunRect, u.mx, u.my), true, u.newRunRect.x + 46)
     end

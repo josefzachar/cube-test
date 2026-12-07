@@ -367,6 +367,7 @@ function Run:holeWon(shots, score)
                                   par = score and score.par, coins = coins + (self.goldThisHole or 0) }
     if self.hole >= self.holes then
         self.state = "complete"
+        require("src.events").emit("run_complete")
     else
         self.state = "reward"
         self:offerBiomes()
@@ -491,8 +492,9 @@ function Run:makeOffers()
     -- new balls: their material's rarity (glass, ice rarer), the biome's
     -- materials three times as often
     local matFav = Run.MATERIAL_FAVOURS[theme or ""] or {}
+    local Unlocks = require("src.unlocks")
     for _, b in ipairs(Loadout.BODIES) do
-        if not haveBody[b] then
+        if not haveBody[b] and Unlocks.isUnlocked(b) then -- (materials unlocked between runs)
             local w = (require("src.balls.materials").forBody(b).rarity or 1) * ((matFav[b] or favours[b]) and 3 or 1)
             pool[#pool + 1] = { kind = "body", id = b, w = w }
             total = total + w

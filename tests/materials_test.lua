@@ -502,6 +502,9 @@ end)
 
 test("materials in the run: new balls among the cards (glass, ice rarer; the biome's own more often), their card says what they do", function()
     local Run = require("levelgen.run")
+    local Unlocks = require("src.unlocks")
+    local Progress = require("src.progress")
+    for _, t in ipairs(Unlocks.TASKS) do Progress.materials()[t.body] = true end -- (all unlocked here)
     local seen, n = {}, 0
     local function count(theme)
         local c = {}
@@ -541,6 +544,40 @@ test("materials in the run: new balls among the cards (glass, ice rarer; the bio
         r.body:destroy(); l.body:destroy()
     end
     assertTrue(Run.new(1).slots[1].body == "standard", "a run doesn't start with the basic ball")
+    Progress.reset()
+end)
+
+test("unlocks: three materials from the start, the others by their tasks; only unlocked ones come on the cards; the next goal is the first task not done", function()
+    local Run = require("levelgen.run")
+    local Unlocks = require("src.unlocks")
+    local Progress = require("src.progress")
+    Progress.reset()
+    assertTrue(Unlocks.isUnlocked("standard") and Unlocks.isUnlocked("heavy") and Unlocks.isUnlocked("wood"), "the start")
+    assertTrue(not Unlocks.isUnlocked("glass") and Unlocks.next().body == "pumice", "next goal")
+    for seed = 1, 200 do
+        local run = Run.new(seed)
+        for _, o in ipairs(run:makeOffers()) do
+            assertTrue(o.kind ~= "body" or Unlocks.isUnlocked(o.id), "a locked material on a card: " .. tostring(o.id))
+        end
+    end
+    -- the tasks: the game's events
+    Events.emit("heavy_broke_glass")
+    assertTrue(Unlocks.isUnlocked("glass") and Unlocks.next().body == "pumice", "breaking glass with metal didn't unlock glass")
+    Events.emit("burning_ball_lit")
+    assertTrue(Unlocks.isUnlocked("sticky"), "resin")
+    -- reaching a portal with the wooden ball after it floated
+    local Game = require("src.game")
+    local saved = { Game.ball, Game.level }
+    local a = Arena.new(30, 40)
+    a:fill(1, 20, 28, 37, T.WATER)
+    local ball = newBall(a, 15, 10, { body = "wood", props = {} })
+    a:run(120)
+    Game.ball, Game.level = ball, a.level
+    Events.emit("hole_won", { shots = 3, par = 3 })
+    Game.ball, Game.level = unpack(saved)
+    assertTrue(Unlocks.isUnlocked("pumice"), "the floated wooden ball didn't unlock pumice")
+    assertTrue(Progress.materials().pumice, "not saved")
+    Progress.reset()
 end)
 
 return tests

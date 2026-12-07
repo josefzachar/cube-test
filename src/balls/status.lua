@@ -60,6 +60,7 @@ end
 function Status.liquidForces(ball, level)
     local fw, fl = Status.liquids(ball, level)
     ball.waterFraction, ball.inLava = fw, fl > 0
+    if fw > 0 and Materials.of(ball).density < Materials.WATER_DENSITY then ball.floatedThisLevel = true end
     if fw == 0 and fl == 0 then return end
     local body = ball.body
     -- (the water coating swims up out of water by itself - not out of lava)
@@ -258,7 +259,10 @@ function Status.update(ball, dt, level)
         ball.heatAcc = (ball.heatAcc or 0) + dt * 60
         local ticks = math.min(2, math.floor(ball.heatAcc))
         ball.heatAcc = ball.heatAcc - ticks
-        for _ = 1, ticks do require("src.balls.props").heat(ball, level) end
+        for _ = 1, ticks do
+            local n = require("src.balls.props").heat(ball, level)
+            if ball.burning and (n or 0) > 0 then require("src.events").emit("burning_ball_lit") end
+        end
     end
 
     -- an explosive charge, live until it goes off (again from the next shot):

@@ -36,6 +36,7 @@ Menu.options = {
     { text = "Run" },     -- a roguelike series of holes, starting with ones that teach (levelgen/run.lua)
     { text = "Dev run" }, -- the same with everything from the first hole (testing the generator)
     { text = "Materials" }, -- one level with every material and a ball for each (levelgen/showcase.lua)
+    { text = "Balls" },     -- the materials unlocked between runs, and what unlocks the next (src/unlocks.lua)
 }
 
 -- Only add Editor option if not on a mobile device
@@ -190,6 +191,58 @@ function Menu.refreshLevelCount()
 end
 
 -- Draw the menu
+-- The BALLS page: every material - unlocked ones with what they do, locked
+-- ones as a shadow with the task that unlocks them (src/unlocks.lua)
+function Menu.drawBalls()
+    local Unlocks = require("src.unlocks")
+    local Materials = require("src.balls.materials")
+    local Loadout = require("src.loadout")
+    local BallIcon = require("src.balls.icon")
+    local w, h = love.graphics.getDimensions()
+    love.graphics.setColor(0, 0, 0, 0.85)
+    love.graphics.rectangle("fill", 0, 0, w, h)
+    local tasks = {}
+    for _, t in ipairs(Unlocks.TASKS) do tasks[t.body] = t end
+    local nextTask = Unlocks.next()
+    Menu.ballsFonts = Menu.ballsFonts or { love.graphics.newFont(14), love.graphics.newFont(11) }
+    local prev = love.graphics.getFont()
+    local cols = math.max(1, math.min(3, math.floor((w - 40) / 260)))
+    local cw = math.min(320, (w - 40) / cols)
+    local rows = math.ceil(#Loadout.BODIES / cols)
+    local ch = math.min(84, (h - 70) / rows)
+    local x0, y0 = (w - cols * cw) / 2, math.max(40, (h - rows * ch) / 2 + 10)
+    love.graphics.setFont(Menu.ballsFonts[1])
+    love.graphics.setColor(1, 0.85, 0.2, 1)
+    love.graphics.printf("BALLS", 0, y0 - 26, w, "center")
+    for i, b in ipairs(Loadout.BODIES) do
+        local cx = x0 + ((i - 1) % cols) * cw
+        local cy = y0 + math.floor((i - 1) / cols) * ch
+        local open = Unlocks.isUnlocked(b)
+        love.graphics.setColor(0.15, 0.15, 0.2, 0.95)
+        love.graphics.rectangle("fill", cx + 3, cy + 3, cw - 6, ch - 6, 6, 6)
+        if b == (nextTask and nextTask.body) then
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.rectangle("line", cx + 3, cy + 3, cw - 6, ch - 6, 6, 6)
+        end
+        if open then
+            BallIcon.draw({ body = b, props = {} }, cx + 34, cy + ch / 2, 2, { still = true })
+        else -- (a shadow: what it is shows once unlocked)
+            love.graphics.setColor(0.3, 0.3, 0.36, 1)
+            love.graphics.rectangle("fill", cx + 14, cy + ch / 2 - 20, 40, 40)
+            love.graphics.setColor(0.55, 0.55, 0.62, 1)
+            love.graphics.printf("?", cx + 14, cy + ch / 2 - 8, 40, "center")
+        end
+        love.graphics.setFont(Menu.ballsFonts[1])
+        love.graphics.setColor(1, 1, 1, open and 1 or 0.65)
+        love.graphics.print(Loadout.bodyName(b), cx + 66, cy + 10)
+        love.graphics.setFont(Menu.ballsFonts[2])
+        love.graphics.setColor(0.75, 0.8, 0.9, open and 1 or 0.8)
+        local text = open and Materials.traitLine(b) or ("to unlock: " .. (tasks[b] and tasks[b].text or "?"))
+        love.graphics.printf(text, cx + 66, cy + 30, cw - 76, "left")
+    end
+    love.graphics.setFont(prev)
+end
+
 function Menu.draw()
     -- Get screen dimensions
     local width, height = love.graphics.getDimensions()
@@ -241,6 +294,7 @@ function Menu.draw()
     
     -- Draw UI elements without scaling
     Menu.drawUI(width, height)
+    if Menu.page == "balls" then Menu.drawBalls() end
 end
 
 -- Draw menu UI elements (without scaling)
@@ -300,6 +354,7 @@ end
 
 -- Handle key press in menu
 function Menu.handleKeyPressed(key)
+    if Menu.page then Menu.page = nil; return true end
     if key == "up" then
         Menu.selectedOption = Menu.selectedOption - 1
         if Menu.selectedOption < 1 then
@@ -342,6 +397,7 @@ end
 -- Handle mouse press in menu
 function Menu.handleMousePressed(x, y, button)
     if button ~= 1 then return false end -- Only handle left mouse button
+    if Menu.page then Menu.page = nil; return true end
     
     -- Convert screen coordinates to game coordinates
     local gameX, gameY = x, y
@@ -390,6 +446,9 @@ function Menu.executeOption(optionIndex)
     elseif selectedOption.text == "Dev run" then
         Menu.active = false
         return { action = "devrun" }
+    elseif selectedOption.text == "Balls" then
+        Menu.page = "balls" -- (drawn over the menu; any key / click closes it)
+        return true
     elseif selectedOption.text == "Materials" then
         Menu.active = false
         return { action = "materials" }

@@ -462,6 +462,7 @@ function Props.heat(ball, level)
             if (bx - x) ^ 2 + (by - y) ^ 2 < (r + 16) ^ 2 then barrel.pendingExplosion = true end
         end
     end
+    return n
 end
 
 -- Acid: the sand and dirt right around the ball dissolve (a few cells a frame,

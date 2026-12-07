@@ -50,6 +50,18 @@ function Progress.unlock(name)
     return true
 end
 
+-- Materials unlocked between runs (src/unlocks.lua): set of body names
+function Progress.materials()
+    ensure()
+    data.materials = data.materials or {}
+    return data.materials
+end
+
+function Progress.unlockMaterial(body)
+    Progress.materials()[body] = true
+    Progress.save()
+end
+
 -- Names of balls the player has not unlocked yet
 function Progress.lockedNames()
     ensure()

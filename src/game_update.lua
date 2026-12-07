@@ -106,6 +106,7 @@ function GameUpdate.update(Game, dt)
             local s = Game.ball.pendingShatter
             Game.ball.pendingShatter = nil
             if require("src.glass").shatter(Game.level, s.x, s.y, nil, s.vx, s.vy, s.crack) > 0 and Game.ball.body then
+                if require("src.balls.materials").weight(Game.ball) >= 3 then Events.emit("heavy_broke_glass") end
                 local vx, vy = Game.ball.body:getLinearVelocity()
                 Game.ball.body:setLinearVelocity(vx * 0.75, vy * 0.75)
             end

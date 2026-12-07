@@ -11,6 +11,7 @@ local InputUtils = require("src.input_utils")
 local MobileUI = require("src.mobile_ui")
 local PinchZoom = require("src.pinch_zoom")
 local Perf = require("src.perf")
+require("src.unlocks") -- (materials unlocked between runs: listens to the game's events)
 
 -- love's loop with every part of the frame timed: spikes are found, logged
 -- and shown with F3 (src/perf.lua)
