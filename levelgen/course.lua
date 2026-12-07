@@ -328,10 +328,14 @@ function Course.generate(p)
     end
     for _ = 1, (p.barrels or 0) do
         if #plain == 0 then break end
-        local room = plain[rng:random(1, #plain)]
-        local spot = Rooms.floorSpot(room, rng:random(math.floor(room.w * 0.3), math.floor(room.w * 0.7)))
-        if spot then
-            room.barrels[#room.barrels + 1] = { x = spot.x, y = spot.y, kind = Generator.barrelKind(rng, p.barrelKinds) }
+        -- (a room with no dry floor there - a lake, a chasm - gives way to another)
+        for _ = 1, 6 do
+            local room = plain[rng:random(1, #plain)]
+            local spot = Rooms.floorSpot(room, rng:random(math.floor(room.w * 0.3), math.floor(room.w * 0.7)))
+            if spot then
+                room.barrels[#room.barrels + 1] = { x = spot.x, y = spot.y, kind = Generator.barrelKind(rng, p.barrelKinds) }
+                break
+            end
         end
     end
     local rows = splitRows(units, math.max(60, p.width or 200))
@@ -340,8 +344,17 @@ function Course.generate(p)
     -- may be negative until shifted at the end)
     local placed = {}
     local bottom = -math.huge -- lowest cell row used so far
+    local top = math.huge     -- highest
     local prev            -- last placed {room, x, y}
-    local dir = 1         -- +1 = this row runs left to right
+    -- which way the level runs: the first row left to right or right to
+    -- left, the rows after it down or (now and then) up. A level that
+    -- climbs climbs all the way: each row goes over everything placed, so
+    -- the shaft up from the top row never runs into a room. (Its own
+    -- generator: the rooms' random numbers stay as they were.)
+    local way = love.math.newRandomGenerator((p.seed or 1) * 7919 + 17)
+    local dir = p.startDir or (way:random() < 0.5 and 1 or -1) -- +1 = this row runs left to right
+    local up = p.climb
+    if up == nil then up = p.layout ~= "descent" and #rows > 1 and way:random() < (p.climbChance or 0.25) end
     local usedTransitions = {}
     for k, row in ipairs(rows) do
         if dir < 0 then for _, room in ipairs(row) do Rooms.mirror(room) end end
@@ -356,6 +369,32 @@ function Course.generate(p)
         local baseY, x
         if k == 1 then
             baseY, x = 0, 0
+        elseif up then
+            -- the row goes over everything placed so far, reached by a climb
+            -- shaft from the previous row's exit
+            local exitY = prev.y + prev.room.exit.y
+            local relBottom = 0
+            for i, room in ipairs(row) do relBottom = math.max(relBottom, rel[i] + room.h) end
+            baseY = top - relBottom
+            local rise = exitY - (baseY + row[1].entry.y)
+            local shaft = Rooms.climbShaft(rng, rise)
+            if rise < shaft.entry.y - shaft.exit.y then
+                baseY = baseY - ((shaft.entry.y - shaft.exit.y) - rise)
+            end
+            for cy = 1, shaft.w * shaft.h do
+                if shaft.grid.cells[cy] == T.EMPTY then shaft.keep[cy] = true end -- (decor keeps out)
+            end
+            local sx
+            if dir < 0 then
+                sx = prev.x + prev.room.w
+            else
+                Rooms.mirror(shaft)
+                sx = prev.x - shaft.w
+            end
+            local s = { room = shaft, x = sx, y = exitY - shaft.entry.y }
+            placed[#placed + 1] = s
+            top = math.min(top, s.y)
+            x = dir < 0 and (sx - row[1].w) or (sx + shaft.w)
         else
             -- the row goes below everything placed so far, reached by a shaft
             -- from the previous row's exit
@@ -386,6 +425,7 @@ function Course.generate(p)
             prev = { room = room, x = x, y = baseY + rel[i] }
             placed[#placed + 1] = prev
             bottom = math.max(bottom, prev.y + room.h)
+            top = math.min(top, prev.y)
         end
         dir = -dir
     end

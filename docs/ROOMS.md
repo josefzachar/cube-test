@@ -31,11 +31,30 @@ váhy podle biomu: `Themes.ROOMS`.
 
 ## Úpravy stávajících
 
+- **Schované odměny jsou hromady zlata, ne 1–3 mince** (nugety, 1 mince za kus):
+  trezor ~15–20, kapsa nad plynovou klenbou ~8–12, jeskyňka pod skleněnou
+  podlahou ~20–26, dno jezírka a jezera ~6–7. Mince nad lávou zůstávají
+  (to jsou mince „za riziko“, ne schované).
+- **Násypky a přehrady**: nádrž je přes celou jámu a níž (6 řádků vzduchu nad
+  podlahou), skleněné / ledové dno je jedna řada přes celou šířku – velký cíl
+  zespodu.
+- **Ledový most**: krček je 6–8 buněk dlouhý (byl 2–3), dá se na něj mířit.
+
 - **pond**: mince na dně (pro míček, který klesá: kov rychle, basic pomalu).
 - **lake**: mince u dna u prvního břehu.
 - **lava pit**: mince těsně nad lávou (pemza).
 - **dam v ledových jeskyních vypnutý** (váha 0): voda z nádrže v mrazu zamrzne
   ve výtoku a k lávě nedoteče. Zamrzlá přehrada (frozen dam) zůstává.
+
+## Směr levelu
+
+- První řada vede náhodně zleva doprava, nebo zprava doleva (dřív vždy zleva).
+- Asi čtvrtina levelů (ne tvar „sestup“) **stoupá**: každá další řada je nad
+  vším, co už stojí, a vede k ní lezecká šachta (`climb shaft`) se střídavými
+  policemi nejvýš 11 řádků od sebe. Stoupající level stoupá celý, takže
+  šachta nahoru nikdy nenarazí do místnosti.
+- Směr losuje vlastní generátor ze seedu, takže místnosti zůstanou stejné.
+  `--set climb=true/false`, `--set startDir=1/-1` pro nástroje.
 
 ## Testy (`love . --test --only levelgen`)
 

@@ -240,7 +240,7 @@ test("rooms: every room is a closed chamber joined only through its openings", f
     end
 end)
 
-test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reaches the wall, the vault has coins", function()
+test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reaches the wall, the vault holds a heap of gold", function()
     local Barrel = require("src.barrel")
     local R = Barrel.EXPLOSION_RADIUS
     for seed = 1, 12 do
@@ -268,11 +268,15 @@ test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reache
             assertTrue(math.abs(chain.barrels[i].x - chain.barrels[i - 1].x) * 10 < Barrel.BLAST_RADIUS * 2, "chain: too far apart")
         end
         local vault = Rooms.ALL.vault(love.math.newRandomGenerator(seed))
-        assertTrue(#vault.coins == 3, "vault coins")
-        for _, c in ipairs(vault.coins) do
-            assertTrue(vault.grid:get(c.x, c.y) == T.EMPTY, "vault: coin in rock")
-            assertTrue(math.abs(c.y - vault.barrels[1].y) < R, "vault: the barrel can't open it")
+        local gold, far = 0, false
+        for i, t in ipairs(vault.grid.cells) do
+            if t == T.NUGGET then
+                gold = gold + 1
+                if math.abs(math.floor((i - 1) / vault.w) - vault.barrels[1].y) >= R then far = true end
+            end
         end
+        assertTrue(gold >= 12, "vault: " .. gold .. " nuggets")
+        assertTrue(not far, "vault: the barrel can't open it")
     end
 end)
 
@@ -707,7 +711,7 @@ end)
 
 -- Rooms built on the materials (docs/ROOMS.md) ------------------------------
 
-test("rooms: coins for a material - on the bottom of the pond and the lake, skimming the lava", function()
+test("rooms: rewards for a material - gold on the bottom of the pond and the lake, coins skimming the lava", function()
     for seed = 1, 12 do
         Rooms.setHeight(seed % 2 == 0 and 40 or 55)
         Rooms.setOpenness((seed % 3) / 2)
@@ -716,6 +720,13 @@ test("rooms: coins for a material - on the bottom of the pond and the lake, skim
             if seed > 6 then Rooms.mirror(room) end
             local where = name .. " seed " .. seed
             local wet = 0
+            if name == "pond" or name == "lake" then -- (gold nuggets under water)
+                for i, t in ipairs(room.grid.cells) do
+                    if t == T.NUGGET and room.grid.cells[i - room.w] == T.WATER then wet = wet + 1 end
+                end
+                assertTrue(wet >= 4, where .. ": " .. wet .. " nuggets under water")
+                wet = 99
+            end
             for _, c in ipairs(room.coins) do
                 local t, below = room.grid:get(c.x, c.y), room.grid:get(c.x, c.y + 1)
                 if name == "pond" or name == "lake" then

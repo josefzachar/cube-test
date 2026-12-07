@@ -357,8 +357,11 @@ function Rooms.pond(rng)
     local depth = rng:random(4, 6)
     -- water one row below the floor so it stays in the pit
     basin(room, rng, 7, room.w - 8, f, depth + 1, T.WATER, { dry = 1 })
-    -- a coin on the bottom: for a ball that sinks (metal: fast; basic: slowly)
-    room.coins[#room.coins + 1] = { x = math.floor(room.w / 2), y = f + depth - 1 }
+    -- gold on the bottom: for a ball that sinks (metal: fast; basic: slowly)
+    local mid = math.floor(room.w / 2)
+    for cx = mid - 3, mid + 3 do
+        if room.grid:get(cx, f + depth - 1) == T.WATER then room.grid:set(cx, f + depth - 1, T.NUGGET) end
+    end
     return room
 end
 
@@ -616,13 +619,15 @@ function Rooms.lake(rng)
         fillRect(room, px, top, px + pw - 1, f + depth - 1, T.STONE, true)
         room.coins[#room.coins + 1] = { x = px + math.floor(pw / 2), y = top - 4 }
     end
-    -- a coin near the bottom, in open water by the first bank (a sinking ball's)
+    -- gold on the bottom by the first bank, in open water (a sinking ball's)
+    local n = 0
     for cx = x0 + 5, x1 do
         if room.grid:get(cx, f) == T.WATER then
             local y = f
             while room.grid:get(cx, y + 1) == T.WATER do y = y + 1 end
-            if y >= f + 2 then room.coins[#room.coins + 1] = { x = cx, y = y }; break end
-        end
+            if y >= f + 2 then room.grid:set(cx, y, T.NUGGET); n = n + 1 end
+            if n >= 6 then break end
+        elseif n > 0 then break end
     end
     return room
 end
@@ -874,17 +879,21 @@ local function tankOverPit(rng, name, pitFill, pitDepth, fill, opts)
     fillRect(room, x0 - 2, f, x1 + 2, f + pitDepth + 1, T.STONE, true)
     fillRect(room, x0, f, x1, f + pitDepth - 1, T.EMPTY)
     if pitFill then fillRect(room, x0, f + 1, x1, f + pitDepth - 1, pitFill) end
-    -- the tank: from the ceiling down to 2 rows of bottom, 8 rows over the floor
-    local tx0, tx1 = x0 - 5, x0 + rng:random(6, 9)
-    local bottom = f - 9
+    -- the tank: over the whole pit and then some (a big target from below),
+    -- from the ceiling down to its bottom, 6 rows of air over the floor
+    local tx0, tx1 = x0 - 5, x1 + 2
+    local bottom = f - 7
     fillRect(room, tx0, ceil + 1, tx1, bottom, T.STONE, true)
     -- (the glass hopper: its tank holds enough sand to fill its chasm)
-    fillRect(room, tx0 + 1, math.max(ceil + 1, bottom - (opts.tall and 11 or 7)), tx1 - 1, bottom - 2, fill, true)
+    local fillTop = math.max(ceil + 1, bottom - (opts.tall and 11 or 7))
     if opts.bottom then
-        fillRect(room, tx0 + 1, bottom - 1, tx1 - 1, bottom, opts.bottom, true)
-        room.trap = { kind = "tank", bottom = rectCells(room, tx0 + 1, bottom - 1, tx1 - 1, bottom),
+        -- one thin row of glass / ice for a bottom: easy to break, all of it
+        fillRect(room, tx0 + 1, fillTop, tx1 - 1, bottom - 1, fill, true)
+        fillRect(room, tx0 + 1, bottom, tx1 - 1, bottom, opts.bottom, true)
+        room.trap = { kind = "tank", bottom = rectCells(room, tx0 + 1, bottom, tx1 - 1, bottom),
                       pit = { x0 = x0, x1 = x1, top = f, depth = pitDepth } }
     else
+        fillRect(room, tx0 + 1, fillTop, tx1 - 1, bottom - 2, fill, true)
         room.barrels[1] = { x = x0 - 3, y = f - 1, kind = "explosive" }
     end
     return room
@@ -911,7 +920,7 @@ function Rooms.frozenDam(rng)
 end
 
 -- A pit across the floor and over it a slab of ice hanging from a rock
--- overhang on a thin neck of glass (or ice). Break the neck: the slab drops
+-- overhang on a thin, long neck of glass (or ice). Break the neck: the slab drops
 -- into the pit and lies there as a bridge (src/collapse.lua: what loses its
 -- hold falls as one body). Or lob over the pit, under the slab.
 function Rooms.iceBridge(rng)
@@ -919,7 +928,9 @@ function Rooms.iceBridge(rng)
     local f = rng:random(r(24), r(28))
     room.entry, room.exit = { y = f }, { y = f }
     local thick, gap = 3, rng:random(6, 7)             -- the slab; air under it
-    local neckLen = rng:random(2, 3)
+    -- the neck: long enough to aim at (6-8 cells, a ball is 2), shorter
+    -- only in a low room (the rock it hangs from needs 2 rows, the ceiling 3)
+    local neckLen = math.max(3, math.min(rng:random(6, 8), f - gap - thick - 9))
     local ceil = math.min(openCeil(f - rng:random(r(14), r(17))), f - gap - thick - neckLen - 4)
     carveProfile(room, function() return f end, function() return ceil end)
     local pw = rng:random(11, 14)
@@ -967,7 +978,7 @@ function Rooms.barrelChain(rng)
     return room
 end
 
--- A sealed vault under the floor with coins in it (seen through the rock),
+-- A sealed vault under the floor with a heap of gold in it (seen through the rock),
 -- a barrel on top: blow it open and drop in for the coins - then get out
 function Rooms.vault(rng)
     local room = newRoom("vault", rng:random(32, 40))
@@ -980,7 +991,8 @@ function Rooms.vault(rng)
     local top = f + 3 -- 3 rows of floor over it
     fillRect(room, vx0 - 1, f, vx0 + vw, top + 6, T.STONE, true)
     fillRect(room, vx0, top, vx0 + vw - 1, top + 4, T.EMPTY, true)
-    for k = 0, 2 do room.coins[#room.coins + 1] = { x = vx0 + 1 + math.floor(k * (vw - 3) / 2), y = top + 3 } end
+    -- a heap of gold on its floor (src/gold.lua: 1 coin a nugget)
+    fillRect(room, vx0, top + 3, vx0 + vw - 1, top + 4, T.NUGGET, true)
     room.barrels[1] = { x = vx0 + math.floor(vw / 2), y = f - 1, kind = "explosive" }
     return room
 end
@@ -1073,8 +1085,10 @@ function Rooms.gasDome(rng)
     fillRect(room, p0, top - 5, p1, top - 3, T.GAS, true)
     local mid = math.floor((p0 + p1) / 2)
     for _, cx in ipairs({ p0 + 1, p1 - 1 }) do fillRect(room, cx, top - 2, cx, top - 1, T.GAS, true) end
-    room.coins[#room.coins + 1] = { x = p0, y = top - 4 }
-    room.coins[#room.coins + 1] = { x = p1, y = top - 4 }
+    -- a heap of gold either side of the barrel (a blast doesn't touch gold)
+    for cx = p0, p1 do
+        if math.abs(cx - mid) > 1 then room.grid:set(cx, top - 3, T.NUGGET); room.grid:set(cx, top - 4, T.NUGGET) end
+    end
     room.barrels[#room.barrels + 1] = { x = mid, y = top - 3, kind = "explosive" }
     -- the spark: a barrel right under the dome
     table.insert(room.barrels, 1, { x = math.floor((d0 + d1) / 2) + rng:random(-2, 2), y = f - 1, kind = "explosive" })
@@ -1126,7 +1140,7 @@ function Rooms.glassFloor(rng)
     fillRect(room, c0 - 1, f, c1 + 1, f + 8, T.STONE, true)
     fillRect(room, c0, f + 2, c1, f + 6, T.EMPTY, true)
     fillRect(room, c0, f, c1, f + 1, T.GLASS, true)
-    for k = 0, 2 do room.coins[#room.coins + 1] = { x = c0 + 2 + math.floor(k * (cw - 5) / 2), y = f + 5 } end
+    fillRect(room, c0, f + 5, c1, f + 6, T.NUGGET, true) -- (a heap of gold)
     room.lid = rectCells(room, c0, f, c1, f + 1)
     return room
 end
@@ -1239,6 +1253,41 @@ function Rooms.shaft(rng, depth)
         local x1 = side == 1 and (w - 4) or (3 + rng:random(2, 4))
         fillRect(room, x0, y, x1, y, T.STONE, true)
         y, side = y + rng:random(7, 10), -side
+    end
+    return room
+end
+
+-- The way UP to the next row (a level that climbs): a shaft with its entry
+-- low on the left and its exit `rise` rows higher, also on the left. Wide
+-- shelves on the walls in turn, at most 11 rows apart: a lob onto each.
+function Rooms.climbShaft(rng, rise)
+    rise = math.max(OPEN + 4, rise)
+    local w = rng:random(16, 20)
+    local top = OPEN + 4
+    local room = newRoom("climb shaft", w, top + rise + 6)
+    room.exit = { y = top, side = "left", open = OPEN }
+    room.entry = { y = top + rise, side = "left", open = OPEN }
+    local g = room.grid
+    for y = 3, room.entry.y - 1 do
+        for x = 3, w - 4 do g:set(x, y, T.EMPTY) end
+    end
+    for _, o in ipairs({ room.entry, room.exit }) do
+        for y = o.y - OPEN, o.y - 1 do
+            for x = 0, 2 do g:set(x, y, T.EMPTY) end
+        end
+    end
+    -- the exit's floor reaches into the shaft: the last shelf
+    for x = 3, 6 do g:set(x, room.exit.y, T.STONE); room.keep[room.exit.y * w + x + 1] = true end
+    -- shelves, evenly from the bottom to the exit's floor, the last one
+    -- across from the exit (the step onto the exit floor is from there)
+    local steps = math.ceil(rise / 11)
+    local side = (steps % 2 == 0) and -1 or 1
+    for k = 1, steps - 1 do
+        local y = math.floor(room.entry.y - k * rise / steps + 0.5)
+        local sw = rng:random(5, 7)
+        local x0 = side == 1 and (w - 3 - sw) or 3
+        fillRect(room, x0, y, x0 + sw - 1, y + 1, T.STONE, true)
+        side = -side
     end
     return room
 end
