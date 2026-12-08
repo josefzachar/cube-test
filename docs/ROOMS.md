@@ -120,3 +120,18 @@ When a level has hidden chests, the treasure room on the way holds a heap of gol
 - **timber barricade** (a gate, not required): timber from floor to ceiling with an explosive barrel against its near side. It burns open.
 - **timberShelf** (a room modifier, any room with room under its ceiling): the same shelf without the barrel, with gold ore or rock salt on it. Fire from anywhere brings it down.
 - Biomes: most in the salt mine and the desert (shored-up mines) and the bog (burning gas).
+
+## Level flavours (levelgen/run.lua Run.FLAVOURS)
+
+From level 3 on, each level of a run has a character. Two levels in a row never share one, and the name shows when the level starts. A flavour weights its rooms and gates, uses its own room twist most of the time, and tunes the level's shape:
+
+| Flavour | Rooms | Shape |
+|---|---|---|
+| **Flooded Halls** | lakes, siphons, the flooded gallery, dams | — |
+| **The Furnace** | lava, gas, timber, barrel chains | +2 barrels |
+| **Loose Ceilings** | hoppers, glass floors, ice bridges, boulder slopes | — |
+| **Great Caverns** | caverns, lakes, chasms | wide, open, tall rooms, one long row |
+| **The Warrens** | corridors, forks, bunkers | tight, low, an extra gate, snake |
+| **The Shafts** | drops, chasms | a descent of short rows |
+| **The Hoard** | vaults, gold under glass and timber | +1 hidden chest, gold veins, more coins |
+| **mixed** | no bias | — |

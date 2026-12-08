@@ -1209,4 +1209,41 @@ test("rooms: a timber shelf now and then - hanging on its timber alone, clear of
     Rooms.setHeight(40)
 end)
 
+test("run: every level from the third has a flavour, never the same twice in a row, and it changes the rooms", function()
+    local Run = require("levelgen.run")
+    local Course = require("levelgen.course")
+    local seen = {}
+    for seed = 1, 5 do
+        local prev
+        for i = 1, 16 do
+            local p = Run.holeParams(seed, i, "dev")
+            if i < 3 then
+                assertTrue(p.flavour == nil, "a flavour on level " .. i)
+            else
+                assertTrue(p.flavour ~= nil, "no flavour on level " .. i)
+                assertTrue(p.flavour ~= prev, "seed " .. seed .. ": " .. p.flavour .. " twice in a row at level " .. i)
+                seen[p.flavour] = true
+            end
+            prev = p.flavour
+        end
+    end
+    local n = 0
+    for _ in pairs(seen) do n = n + 1 end
+    assertTrue(n >= 6, "only " .. n .. " flavours in 70 levels")
+    -- a flooded level has more water rooms than a furnace one
+    local function count(id, names)
+        local f
+        for _, x in ipairs(Run.FLAVOURS) do if x.id == id then f = x end end
+        local k = 0
+        for seed = 1, 6 do
+            local p = Run.holeParams(seed, 6, "dev")
+            p.flavour, p.flavourRooms, p.flavourMod = f.id, f.rooms, f.mod
+            for _, r in ipairs(Course.generate(p).rooms) do if names[r.name] then k = k + 1 end end
+        end
+        return k
+    end
+    local wet = { lake = true, siphon = true, pond = true, dam = true, ["flooded gallery"] = true, ["rising chamber"] = true }
+    assertTrue(count("flooded", wet) > count("inferno", wet) * 2, "the flooded halls aren't wetter")
+end)
+
 return tests

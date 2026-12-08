@@ -241,6 +241,8 @@ function Course.plan(rng, p)
         local bias = {}
         for _, r in ipairs(list) do
             bias[r.name] = (themeBias[r.name] or 1) * (used[r.name] and 0.04 or 1)
+                -- (the level's flavour: levelgen/run.lua Run.FLAVOURS)
+                * ((p.flavourRooms and p.flavourRooms[r.name]) or 1)
                 * ((p.avoidRooms and p.avoidRooms[r.name]) and 0.4 or 1)
                 -- (a room that belongs to some biomes only: not in the others)
                 * ((r.only and p.theme and not r.only[p.theme]) and 0 or 1)
@@ -264,7 +266,9 @@ local function buildUnits(rng, p, gateBalls, givenBalls)
         -- a twist on some plain rooms (flooded, sand in the ceiling, ...)
         if not room.gate and not room.tee and not room.hole and room.name ~= "treasure"
            and rng:random() < (p.modifiers or 0) then
-            Rooms.modify(room, rng, p.theme)
+            -- (a level's flavour has its own twist, most of the time)
+            local name = p.flavourMod and rng:random() < 0.6 and p.flavourMod or nil
+            if not (name and Rooms.modify(room, rng, p.theme, name)) then Rooms.modify(room, rng, p.theme) end
         end
         local unit = {}
         if room.gate and room.gate.required then

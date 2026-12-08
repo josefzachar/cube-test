@@ -188,6 +188,7 @@ local function storyParams(p, seed, i)
     p.hiddenChests = (k >= 4 and (seed + i) % 2 == 0) and 2 or 1
     p.modifiers = 0.35
     Run.pickLayout(p, seed, i)
+    Run.applyFlavour(p, seed, i)
     Run.applySurprise(p, seed, i)
     return p
 end
@@ -242,6 +243,61 @@ function Run.pickLayout(p, seed, i)
     return pick
 end
 
+-- Flavours: every level from the third on has a character of its own, so
+-- the levels of a long run don't run together - its rooms weighted
+-- (rooms: name -> multiplier, gates too), its room twist (mod: a
+-- levelgen/rooms.lua modifier, most of the time), its shape (tune: params).
+-- Two levels in a row never share one. Its name shows when the level starts.
+Run.FLAVOURS = {
+    { id = "flooded", title = "FLOODED HALLS", weight = 1, mod = "flooded",
+      rooms = { lake = 4, siphon = 4, pond = 3, ["flooded gallery"] = 4, dam = 3, ["frozen dam"] = 2, ["rising chamber"] = 3, ["salt plug"] = 2 } },
+    { id = "inferno", title = "THE FURNACE", weight = 1, mod = "timberShelf",
+      rooms = { ["lava river"] = 4, ["lava pit"] = 4, ["gas dome"] = 3, ["timber loft"] = 3, ["timber barricade"] = 4, ["steam chimney"] = 3, ["barrel chain"] = 3 },
+      tune = function(p) p.barrels = (p.barrels or 2) + 2 end },
+    { id = "falling", title = "LOOSE CEILINGS", weight = 1, mod = "sandCeiling",
+      rooms = { ["sand hopper"] = 4, ["glass hopper"] = 4, ["ice bridge"] = 3, ["glass floor"] = 3, ["boulder slope"] = 4, ["timber loft"] = 2, ["glass wall"] = 3 } },
+    { id = "caverns", title = "GREAT CAVERNS", weight = 1, mod = "boulders",
+      rooms = { cavern = 5, lake = 3, chasm = 3, ["lava river"] = 2 },
+      tune = function(p) p.roomWidth = 1.7; p.openness = 1; p.height = 165; p.layout = "long"; p.width = 4000 end },
+    { id = "tunnels", title = "THE WARRENS", weight = 1,
+      rooms = { corridor = 4, bunker = 3, fork = 4, drop = 2, climb = 2, ["dirt plug"] = 3, ["rock wall"] = 2 },
+      tune = function(p) p.openness = 0.55; p.height = 120; p.roomGates = (p.roomGates or 0) + 1; p.layout = "snake" end },
+    { id = "depths", title = "THE SHAFTS", weight = 1,
+      rooms = { drop = 3, climb = 3, chasm = 3, fork = 2 },
+      tune = function(p) p.layout = "descent"; p.width = 130; p.climbChance = 0.6 end },
+    { id = "hoard", title = "THE HOARD", weight = 0.7, mod = "timberShelf",
+      rooms = { vault = 5, ["glass floor"] = 3, ["timber loft"] = 3, ["gas dome"] = 2 },
+      tune = function(p) p.hiddenChests = (p.hiddenChests or 0) + 1; p.goldVeins = 4; p.coins = math.floor((p.coins or 4) * 1.5) end },
+    { id = "mixed", title = nil, weight = 0.8, rooms = {} },
+}
+local flavourMemo = {}
+function Run.pickFlavour(seed, i)
+    if i < 3 then return nil end
+    local key = seed .. ":" .. i
+    if flavourMemo[key] ~= nil then return flavourMemo[key] or nil end
+    local prev = Run.pickFlavour(seed, i - 1)
+    local rng = love.math.newRandomGenerator(seed * 131 + i * 17)
+    local total = 0
+    for _, f in ipairs(Run.FLAVOURS) do if f ~= prev then total = total + f.weight end end
+    local roll, pick = rng:random() * total, nil
+    for _, f in ipairs(Run.FLAVOURS) do
+        if f ~= prev then
+            roll = roll - f.weight
+            if roll <= 0 then pick = f; break end
+        end
+    end
+    pick = pick or Run.FLAVOURS[#Run.FLAVOURS]
+    flavourMemo[key] = pick
+    return pick
+end
+function Run.applyFlavour(p, seed, i)
+    local f = Run.pickFlavour(seed, i)
+    if not f then return end
+    p.flavour = f.id
+    p.flavourRooms, p.flavourMod = f.rooms, f.mod
+    if f.tune then f.tune(p) end
+end
+
 -- Generator parameters for hole i: longer courses and more gates later
 function Run.holeParams(seed, i, mode)
     local p = Params.defaults()
@@ -274,6 +330,7 @@ function Run.holeParams(seed, i, mode)
     p.theme = require("levelgen.themes").pick(seed, i, 2, Run.HOLES_PER_BIOME)
     p.modifiers = 0.4
     Run.pickLayout(p, seed, i)
+    Run.applyFlavour(p, seed, i)
     if i >= 2 then Run.applySurprise(p, seed, i) end
     return p
 end
@@ -312,7 +369,7 @@ function Run:buildHole()
     for i, spec in ipairs(self.slots) do slots[i] = Loadout.toString(spec) end
     return Export.toTable(r.grid, r, {
         name = string.format("%s %d - level %d", self.mode == "story" and "Run" or "Dev run", self.seed, self.hole),
-        session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise,
+        session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise, flavour = p.flavour,
         temperature = require("levelgen.themes").temperature(r.theme),
         depth = Run.depth(self.hole, self.holes), scene = Run.view(self.hole, self.holes), -- (what shows behind: src/backdrop.lua)
     })
@@ -886,7 +943,10 @@ function Run:startHole()
     if data.theme and data.theme ~= "classic" then
         local Themes = require("levelgen.themes")
         local blurb = Themes.BLURB[data.theme]
-        require("src.discoveries").toast(string.format("LEVEL %d: %s%s", self.hole, Themes.TITLE[data.theme],
+        local fl
+        for _, f in ipairs(Run.FLAVOURS) do if f.id == data.flavour then fl = f.title end end
+        require("src.discoveries").toast(string.format("LEVEL %d: %s%s%s", self.hole, Themes.TITLE[data.theme],
+            fl and (" - " .. fl) or "",
             (blurb and self:actOf(self.hole) ~= self:actOf(self.hole - 1)) and (" - " .. blurb) or ""))
     end
     self.surprise = data.surprise
