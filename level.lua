@@ -18,6 +18,7 @@ local WATER       = CellTypes.TYPES.WATER
 local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
 local STONE       = CellTypes.TYPES.STONE
 local DIRT        = CellTypes.TYPES.DIRT
+local BEDROCK_TYPES = { [STONE] = true, [DIRT] = true } -- (the floor of the world: Level:setCellType)
 local ICE         = CellTypes.TYPES.ICE
 local GOLD        = CellTypes.TYPES.GOLD
 local GLASS       = CellTypes.TYPES.GLASS
@@ -680,12 +681,17 @@ function Level:initCellsByType()
     self.staticCanvasDirty = true
 end
 
+Level.BEDROCK = 2
 function Level:setCellType(x, y, type)
     -- Set cell type if within bounds
     if x >= 0 and x < self.width and y >= 0 and y < self.height then
         local cell = self.cells[y][x]
         local oldType = cell.type
         if oldType == type then return end
+        -- bedrock: the stone and earth of the bottom BEDROCK rows stay - no
+        -- drill, crater or blast opens the world's floor into the void
+        -- (Level.building: a level being made, a test's scene)
+        if y >= self.height - Level.BEDROCK and BEDROCK_TYPES[oldType] and not self.building then return end
 
         -- Keep the body for reuse. This makes no Box2D calls, so it is safe inside
         -- collision callbacks while the world is locked.

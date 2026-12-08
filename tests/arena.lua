@@ -50,9 +50,11 @@ function Arena.new(w, h, noWalls)
 end
 
 function Arena:fill(x1, y1, x2, y2, t)
+    self.level.building = true -- (the scene is made: the bedrock too)
     for y = y1, y2 do
         for x = x1, x2 do self.level:setCellType(x, y, t) end
     end
+    self.level.building = nil
     self.level:wakeAll()
 end
 
