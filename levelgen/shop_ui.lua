@@ -34,19 +34,44 @@ local TRIGGER_COLOR = { flight = C.orange, hit = Kit.hex("#ff8a6a"), rest = C.sk
 
 function ShopUI.layout()
     local L = { cards = {}, balls = {} }
-    L.coins = { x = 18, y = 52, w = 210, h = 40 }
-    for i = 1, Loadout.SLOTS do L.balls[i] = { x = 18, y = 122 + (i - 1) * 70, w = 210, h = 62 } end
-    L.fuse = { x = 18, y = 346, w = 210, h = 44 }
-    local x0, w = 244, 874 - 18 - 244
-    local cw = math.floor((w - 20) / 3)
-    for i = 1, 3 do L.cards[i] = { x = x0 + (i - 1) * (cw + 10), y = 40, w = cw, h = 294 } end
-    L.reroll = { x = x0, y = 346, w = 140, h = 44 }
-    L.next = { x = 874 - 18 - 176, y = 346, w = 176, h = 44 }
-    L.nextText = { x = x0 + 150, y = 346, w = L.next.x - x0 - 160, h = 44 }
+    L.panel = { x = 18, y = 30, w = 210, h = 320 }
+    L.coins = { x = 18, y = 72, w = 210, h = 40 }
+    for i = 1, Loadout.SLOTS do L.balls[i] = { x = 18, y = 138 + (i - 1) * 56, w = 210, h = 50 } end
+    L.fuse = { x = 30, y = 296, w = 186, h = 44 }
+    local x0, w = 246, 874 - 18 - 246
+    local cw = math.floor((w - 16) / 3)
+    for i = 1, 3 do L.cards[i] = { x = x0 + (i - 1) * (cw + 8), y = 62, w = cw, h = 196 } end
+    L.reroll = { x = x0, y = 300, w = 120, h = 44 }
+    L.next = { x = 874 - 18 - 196, y = 296, w = 196, h = 52 }
+    L.nextText = { x = x0 + 130, y = 300, w = L.next.x - x0 - 140, h = 44 }
     return L
 end
 
--- Which balls (slot numbers) offer o fits, and how it reads
+-- (shown on the card only when it is a warning)
+local function warning(run, o)
+    if o.kind == "prop" then
+        for i = 1, Loadout.SLOTS do
+            local sp = run.slots[i]
+            if sp and Loadout.canAddProp(sp, o.id) then return nil end
+        end
+        for i = 1, Loadout.SLOTS do
+            local sp = run.slots[i]
+            if sp and not Loadout.hasProp(sp, o.id) and #sp.props > 0 then return "balls full: swaps an upgrade" end
+        end
+        return "no ball can take it"
+    elseif o.kind == "body" then
+        for i = 1, Loadout.SLOTS do if not run.slots[i] then return nil end end
+        return "replaces one of your balls"
+    else
+        for i = 1, Loadout.SLOTS do
+            local sp = run.slots[i]
+            if sp and Loadout.cap(sp) < Loadout.MAX_PROPS then return nil end
+        end
+        return "no ball can grow"
+    end
+end
+ShopUI.warning = warning
+
 local function fits(run, o)
     local names, free = {}, 0
     if o.kind == "prop" then
@@ -95,45 +120,44 @@ local function offerSpec(o)
     return { body = "standard", props = { o.id } }
 end
 
+local CARD_BG = { body = Kit.hex("#1f2e26"), prop = Kit.hex("#2e2418"), slot = Kit.hex("#262040") }
+
 local function card(run, k, r, o, i, sel, hot, env)
     local price = run:priceOf(o)
     local poor = run.coins < price
-    local a = poor and 0.5 or 1
+    local a = poor and 0.38 or 1
     local shake = env.shake and env.shake.i == i and math.sin(env.shake.t * 50) * 6 * (1 - env.shake.t / 0.4) or 0
     local x, y, w, h = r.x + shake, r.y, r.w, r.h
-    k:rect(x, y, w, h, sel and C.panelSel or C.panel, 10, nil, a)
-    if sel then
-        k:rect(x - 3, y - 3, w + 6, h + 6, { 1, 0.82, 0.25, 0.14 }, 12, 4)
-        k:rect(x, y, w, h, C.gold, 10, 2)
-    else
-        k:rect(x, y, w, h, hot and C.muted or C.line, 10, 1, a)
-    end
     local kind = KIND[o.kind] or KIND.prop
-    k:rect(x, y, w, 20, kind[2], 0, nil, a)
-    k:text(kind[1], x + 8, y + 4, 10, C.dark, nil, nil, a)
-    -- the icon and the name
+    -- a block of colour; picked: lifted, a gold edge
+    if sel then y = y - 4 end
+    k:rect(x, y, w, h, hot and not poor and C.panelSel or CARD_BG[o.kind] or C.panel, 6, nil, a)
+    if sel then k:rect(x, y, w, h, C.gold, 6, 2) end
+    -- the icon, the kind, the name
     local BallIcon = require("src.balls.icon")
     if o.kind == "slot" then
-        k:dashed(x + 10, y + 30, 30, 30, C.purple, a)
+        k:dashed(x + 12, y + 14, 28, 28, C.purple, a)
     else
-        BallIcon.draw(offerSpec(o), k:x(x + 25), k:y(y + 45), 1.5 * k.s)
+        BallIcon.draw(offerSpec(o), k:x(x + 26), k:y(y + 28), 1.4 * k.s)
+        if poor then k:rect(x + 8, y + 8, 36, 40, CARD_BG[o.kind] or C.panel, 0, nil, 0.6) end -- (dimmed)
     end
+    k:text(kind[1], x + 50, y + 12, 9, kind[2], nil, nil, a)
     local name = o.kind == "body" and Loadout.bodyName(o.id) or o.kind == "slot" and "+1 SLOT" or string.upper(Props.byId[o.id].name)
     local nameSize = k:width(name, 15) > w - 60 and 12 or 15
-    k:text(k:fit(name, nameSize, w - 58), x + 48, y + 38, nameSize, C.text, nil, nil, a)
+    k:text(k:fit(name, nameSize, w - 58), x + 50, y + 25, nameSize, C.text, nil, nil, a)
     -- what it does
     local does
     if o.kind == "body" then
         does = Materials.traitLine(o.id) .. ". " .. (o.cap or Loadout.START_CAP) .. " upgrade slots."
     elseif o.kind == "slot" then
-        does = "One ball holds one more upgrade (up to " .. Loadout.MAX_PROPS .. ")."
+        does = "One ball holds one more upgrade."
     else
         does = Props.byId[o.id].text
         does = does:sub(1, 1):upper() .. does:sub(2) .. "."
     end
-    k:text(does, x + 10, y + 72, 11, C.text, "left", w - 20, a)
-    local cy = y + 72 + math.min(5, k:lines(does, 11, w - 20)) * 14 + 8
-    -- the chip: when it acts / the biome it's good in / how rare
+    k:text(does, x + 12, y + 56, 11, C.text, "left", w - 24, a)
+    local ty = y + 56 + math.min(5, k:lines(does, 11, w - 24)) * 14 + 6
+    -- when it acts / the biome it's good in, as coloured text
     local chip, chipCol
     if o.kind == "prop" then
         local trig = Props.byId[o.id].trigger or "always"
@@ -143,16 +167,11 @@ local function card(run, k, r, o, i, sel, hot, env)
         local Themes = require("levelgen.themes")
         chip = "good in " .. string.lower(Themes.TITLE[o.goodFor] or o.goodFor)
         chipCol = C.green
-    elseif o.kind == "slot" then
-        chip, chipCol = "rare", C.purple
     end
-    if chip then
-        local cw = math.min(w - 20, k:width(chip, 10) + 12)
-        k:rect(x + 10, cy, cw, 18, chipCol, 3, 1, a)
-        k:text(k:fit(chip, 10, w - 32), x + 16, cy + 4, 10, chipCol, nil, nil, a)
-    end
-    -- which ball it fits
-    k:text(fits(run, o), x + 10, y + h - 30 - 34, 10, C.muted, "left", w - 20, a)
+    if chip then k:text("> " .. chip, x + 12, ty, 10, chipCol, "left", w - 24, a) end
+    -- a warning, if any
+    local warn = warning(run, o)
+    if warn then k:text("! " .. warn, x + 12, y + h - 30 - 18, 9, C.poorText, "left", w - 24, a) end
     -- the price: a coin and the number, centred together
     local Coins = require("src.coins")
     local label, size, col = tostring(price), 16, C.dark
@@ -170,40 +189,34 @@ end
 
 local function ballBox(run, k, r, i, target, hot)
     local spec = run.slots[i]
+    if target then k:rect(r.x + 4, r.y, r.w - 8, r.h, { 1, 0.82, 0.25, 0.16 }, 6) end
     if not spec then
-        k:dashed(r.x, r.y, r.w, r.h, target and C.gold or C.line)
-        k:text("empty: a new ball goes here", r.x + 10, r.y + 24, 10, target and C.gold or C.muted, nil, nil)
+        k:text("empty place", r.x + 14, r.y + 18, 10, target and C.gold or C.muted)
         return
     end
-    k:rect(r.x, r.y, r.w, r.h, C.panel, 8)
-    k:rect(r.x, r.y, r.w, r.h, target and C.gold or (hot and C.muted or C.line), 8, target and 2 or 1)
-    require("src.balls.icon").draw(spec, k:x(r.x + 20), k:y(r.y + 18), 1.1 * k.s)
-    k:text(Loadout.bodyName(spec.body), r.x + 40, r.y + 11, 13, C.text)
-    if target then k:text("tap: put it here", r.x + r.w - 92, r.y + 13, 9, C.gold) end
-    local x = r.x + 10
+    require("src.balls.icon").draw(spec, k:x(r.x + 26), k:y(r.y + 18), 1.1 * k.s)
+    k:text(Loadout.bodyName(spec.body), r.x + 46, r.y + 8, 13, target and C.gold or C.text)
+    -- its slots: small squares, an upgrade's colour or empty
     local cap = Loadout.cap(spec)
-    local chipW = math.floor((r.w - 20 - (cap - 1) * 4) / cap)
     for s = 1, cap do
         local p = spec.props[s]
-        if p then
-            k:rect(x, r.y + 36, chipW, 18, C.line, 3)
-            k:text(k:fit(string.lower(Props.byId[p].name), 9, chipW - 6), x + 4, r.y + 40, 9, C.text)
-        else
-            k:dashed(x, r.y + 36, chipW, 18, C.gold)
-            k:text(k:fit("+ free", 9, chipW - 6), x + 4, r.y + 40, 9, C.gold)
-        end
-        x = x + chipW + 4
+        local sx = r.x + 46 + (s - 1) * 14
+        if p then k:rect(sx, r.y + 28, 10, 10, Props.byId[p].color or C.text)
+        else k:rect(sx, r.y + 28, 10, 10, C.gold, 0, 1) end
     end
+    local names = {}
+    for _, p in ipairs(spec.props) do names[#names + 1] = string.lower(Props.byId[p].name) end
+    if #names > 0 then k:text(k:fit(table.concat(names, ", "), 9, r.w - 58 - cap * 14), r.x + 52 + cap * 14, r.y + 29, 9, C.muted) end
+    if target then k:text("<", r.x + r.w - 20, r.y + 14, 14, C.gold) end
 end
 
 local function button(k, r, label, size, fill, textCol, enabled, hot)
-    local a = enabled and 1 or 0.45
+    local a = enabled and 1 or 0.4
     if fill then
         k:rect(r.x, r.y, r.w, r.h, fill, 6, nil, a)
         if hot and enabled then k:rect(r.x, r.y, r.w, r.h, C.text, 6, 2) end
-    else
-        k:rect(r.x, r.y, r.w, r.h, hot and enabled and C.panelSel or C.bg, 6)
-        k:rect(r.x, r.y, r.w, r.h, C.line, 6, 1)
+    else -- (secondary: a quiet block)
+        k:rect(r.x, r.y + 6, r.w, r.h - 12, hot and enabled and C.line or C.panelSel, 4, nil, a)
     end
     k:text(label, r.x, r.y + r.h / 2 - size * 0.55, size, textCol, "center", r.w, a)
 end
@@ -213,51 +226,50 @@ function ShopUI.draw(run, u, w, h, env)
     local k = Kit.new(w, h)
     local L = ShopUI.layout()
     local mx, my = k:toDesign(env.hotX, env.hotY)
-    -- the screen
     love.graphics.setColor(C.bg)
     love.graphics.rectangle("fill", 0, 0, w, h)
-    -- left: you
+    -- left: one panel - the level, the coins, your balls
+    local P = L.panel
+    k:rect(P.x, P.y, P.w, P.h, C.panel, 6)
     local last = run.last or {}
-    k:text("LEVEL " .. ((env.hole or run.hole)) .. " CLEARED", 18, 14, 18, C.gold)
+    k:text("LEVEL " .. (env.hole or run.hole) .. " CLEARED", P.x + 12, P.y + 10, 14, C.gold)
     local sub = "+" .. (last.coins or 0) .. " portal"
     if (last.found or 0) > 0 then sub = sub .. " · +" .. last.found .. " found" end
-    k:text(sub, 18, 36, 11, C.muted)
+    k:text(sub, P.x + 12, P.y + 28, 9, C.muted)
     local cr = L.coins
-    k:rect(cr.x, cr.y, cr.w, cr.h, C.panel, 8)
-    k:rect(cr.x, cr.y, cr.w, cr.h, C.line, 8, 1)
-    require("src.coins").drawIcon(math.floor(k:x(cr.x + 20)), math.floor(k:y(cr.y + cr.h / 2)), math.max(1, math.floor(3 * k.s)), 0)
+    require("src.coins").drawIcon(math.floor(k:x(cr.x + 22)), math.floor(k:y(cr.y + cr.h / 2)), math.max(1, math.floor(3 * k.s)), 0)
     local shown = math.floor((env.coinShown or run.coins) + 0.5)
-    k:text(tostring(shown), cr.x + 36, cr.y + 9, 24, C.gold)
-    k:text("coins", cr.x + 44 + k:width(tostring(shown), 24), cr.y + 16, 11, C.muted)
-    k:text("YOUR BALLS", 18, 104, 11, C.muted)
+    k:text(tostring(shown), cr.x + 38, cr.y + 8, 24, C.gold)
+    k:text("coins", cr.x + 46 + k:width(tostring(shown), 24), cr.y + 16, 10, C.muted)
+    k:text("YOUR BALLS", P.x + 12, 122, 9, C.muted)
     local selOffer = u.shopSel and run.offers and run.offers[u.shopSel]
     local targets = targetsOf(run, selOffer)
     for i, r in ipairs(L.balls) do ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my)) end
     local okF = run:canFuse()
-    button(k, L.fuse, "FUSE TWO BALLS  " .. Loadout.FUSE_COST, 11, nil, C.text, okF, Kit.inside(L.fuse, mx, my))
-    -- right: the table
-    k:text("SHOP", 244, 16, 13, C.text)
-    local hint = selOffer and "now tap a ball - or the card again for every way" or "tap a card, then a ball"
-    k:text(hint, 244, 18, 10, C.muted, "right", 770 - 244) -- (clear of MENU, top right)
+    button(k, L.fuse, "FUSE  " .. Loadout.FUSE_COST, 10, nil, C.muted, okF, Kit.inside(L.fuse, mx, my))
+    -- right: the cards
+    k:text("SHOP", 246, 34, 13, C.text)
+    local hint = selOffer and "now tap a ball  (the card again: every way)" or "tap a card, then a ball"
+    k:text(hint, 300, 37, 9, C.muted)
     for i, r in ipairs(L.cards) do
         local o = run.offers and run.offers[i]
         if o then
             card(run, k, r, o, i, u.shopSel == i, Kit.inside(r, mx, my), env)
         elseif i == 1 then
-            k:text("sold out", r.x, r.y + r.h / 2, 14, C.muted, "center", 3 * r.w + 20)
+            k:text("sold out", r.x, r.y + r.h / 2, 14, C.muted, "center", 3 * r.w + 16)
         end
     end
-    -- the bottom row
-    button(k, L.reroll, "REROLL  " .. rerollCost(), 12, nil, C.text, run.coins >= rerollCost(), Kit.inside(L.reroll, mx, my))
+    -- under them: reroll (small), where next, NEXT (big)
+    button(k, L.reroll, "REROLL  " .. rerollCost(), 10, nil, C.muted, run.coins >= rerollCost(), Kit.inside(L.reroll, mx, my))
     local Themes = require("levelgen.themes")
     local nextText
     if run.biomeChoice then
-        nextText = "Next: choose the way down"
+        nextText = "next: choose the way down"
     else
         local t = run:nextTheme()
-        nextText = t and ("Next: " .. (Themes.TITLE[t] or t)) or "Next: the last level"
+        nextText = t and ("next: " .. string.lower(Themes.TITLE[t] or t)) or "next: the last level"
     end
-    k:text(k:fit(nextText, 11, L.nextText.w), L.nextText.x, L.nextText.y + 16, 11, C.muted)
+    k:text(k:fit(nextText, 10, L.nextText.w), L.nextText.x, L.nextText.y + 17, 10, C.muted)
     local pulse = 0.5 + 0.5 * math.sin((env.t or 0) * 3)
     button(k, L.next, run.biomeChoice and "THE WAY DOWN >" or "NEXT LEVEL >", 14, C.green, C.dark, true, Kit.inside(L.next, mx, my) or pulse > 0.85)
 end

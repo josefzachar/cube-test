@@ -93,63 +93,84 @@ function MapUI.best()
     return ok and tonumber(v) or 0
 end
 
--- A curve from (x1, y1) down to (x2, y2): the design's cubic
-local function curve(k, x1, y1, x2, y2, dashed, col, width, alpha)
-    local pts = {}
+-- Everything on the map is drawn on a grid of PX design units: the paths
+-- are chunky stepped pixels, the stops square plaques, the icons pixel art
+local PX = 4
+local function snap(v) return math.floor(v / PX + 0.5) * PX end
+
+-- A path from (x1, y1) down to (x2, y2): an S of square pixels; dotted
+-- (every other pixel) when it isn't the way picked
+local function path(k, x1, y1, x2, y2, solid, col, alpha)
+    local seen, n = {}, 0
     local my = (y1 + y2) / 2
-    for i = 0, 16 do
-        local t = i / 16
-        local a, b, c2, d = (1 - t) ^ 3, 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t * t, t ^ 3
-        local x = a * x1 + b * x1 + c2 * x2 + d * x2
-        local y = a * y1 + b * my + c2 * my + d * y2
-        pts[#pts + 1] = k:x(x); pts[#pts + 1] = k:y(y)
-    end
+    local steps = math.ceil((math.abs(x2 - x1) + math.abs(y2 - y1)) / 2)
     Kit.setColor(col, alpha)
-    love.graphics.setLineWidth(math.max(1, width * k.s))
-    if dashed then
-        for i = 1, #pts - 2, 4 do love.graphics.line(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]) end
-    else
-        love.graphics.line(pts)
+    for i = 0, steps do
+        local t = i / steps
+        local a, b, c2, d = (1 - t) ^ 3, 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t * t, t ^ 3
+        local x = snap(a * x1 + b * x1 + c2 * x2 + d * x2)
+        local y = snap(a * y1 + b * my + c2 * my + d * y2)
+        local key = x * 4096 + y
+        if not seen[key] then
+            seen[key] = true
+            n = n + 1
+            if solid or n % 2 == 1 then
+                love.graphics.rectangle("fill", k:x(x - PX / 2), k:y(y - PX / 2), PX * k.s, PX * k.s)
+            end
+        end
     end
-    love.graphics.setLineWidth(1)
 end
 
--- The reward icons (design: shop coin, chest, gold heap, fog)
-local function icon(k, kind, cx, cy, size, alpha)
-    local s = size / 16
-    local function r(x, y, w, h, col) k:rect(cx + x * s, cy + y * s, w * s, h * s, col, 0, nil, alpha) end
-    if kind == "shop" then
-        Kit.setColor(Kit.hex("#ffd23f"), alpha)
-        love.graphics.circle("fill", k:x(cx), k:y(cy), 6 * s * k.s)
-        Kit.setColor(Kit.hex("#a07a10"), alpha)
-        love.graphics.setLineWidth(math.max(1, 1.5 * s * k.s))
-        love.graphics.circle("line", k:x(cx), k:y(cy), 3 * s * k.s)
-        love.graphics.setLineWidth(1)
-    elseif kind == "chest" then
-        r(-7, -4, 14, 10, Kit.hex("#a0673a")); r(-7, -6, 14, 4, Kit.hex("#c08552")); r(-1.5, -3, 3, 4, Kit.hex("#ffd23f"))
-    elseif kind == "gold" then
-        Kit.setColor(Kit.hex("#ffd23f"), alpha)
-        love.graphics.polygon("fill", k:x(cx - 7 * s), k:y(cy + 6 * s), k:x(cx - 2 * s), k:y(cy - 2 * s), k:x(cx + 1 * s), k:y(cy + 1 * s),
-            k:x(cx + 4 * s), k:y(cy - 4 * s), k:x(cx + 7 * s), k:y(cy + 6 * s))
-    elseif kind == "fog" then
-        k:text("?", cx - 8, cy - 8, 13, C.muted, "center", 16, alpha)
-    end
+-- The icons, pixel art (rows; drawn PX/2 per pixel)
+local ICONS = {
+    chest = { rows = { ".llllll.", "lLLLLLLl", "lLLyyLLl", "bbbyybbb", "bbbbbbbb", "bbbbbbbb" },
+              pal = { l = Kit.hex("#c08552"), L = Kit.hex("#d89a62"), b = Kit.hex("#a0673a"), y = Kit.hex("#ffd23f") } },
+    gold  = { rows = { "...y....", "..yYy.y.", ".yYYyyYy", "yYYdYYyy", "yddddddy" },
+              pal = { y = Kit.hex("#ffd23f"), Y = Kit.hex("#ffe680"), d = Kit.hex("#c99a12") } },
+    shop  = { rows = { "..yyyy..", ".yYYYYy.", "yYddddYy", "yYdYYdYy", "yYddddYy", ".yYYYYy.", "..yyyy.." },
+              pal = { y = Kit.hex("#c99a12"), Y = Kit.hex("#ffd23f"), d = Kit.hex("#a07a10") } },
+    fog   = { rows = { ".mmm.", "m...m", "...m.", "..m..", ".....", "..m.." }, pal = { m = Kit.hex("#a99cbf") } },
+}
+local function icon(k, kind, cx, cy, alpha)
+    local ic = ICONS[kind]
+    if not ic then return end
+    local p = PX / 2 * k.s
+    local w, h = #ic.rows[1] * p, #ic.rows * p
+    require("src.pixelart").draw(ic.rows, math.floor(k:x(cx) - w / 2), math.floor(k:y(cy) - h / 2), ic.pal, p, nil, alpha)
+end
+MapUI.icon = icon
+
+-- A stop: a square plaque, its biome's colour, a pixel rim
+local function plaque(k, cx, cy, half, fill, rim, alpha)
+    local x, y, s = snap(cx - half), snap(cy - half), snap(half * 2)
+    k:rect(x - PX / 2, y - PX / 2, s + PX, s + PX, rim, 0, nil, alpha)
+    k:rect(x + PX / 2, y + PX / 2, s - PX, s - PX, fill, 0, nil, alpha)
 end
 
 local function pips(k, n, x, y, alpha)
     local col = DIFF[n][2]
-    for i = 1, 3 do k:rect(x + (i - 1) * 9, y, 7, 7, i <= n and col or C.line, 0, nil, alpha) end
+    for i = 1, 3 do k:rect(x + (i - 1) * 10, y, 8, 8, i <= n and col or C.line, 0, nil, alpha) end
 end
 
 local REWARD_TEXT = {
-    shop = "The shop after the level",
-    chest = "An upgrade chest, hidden off the route",
-    gold = "A golden level: coins count twice",
+    shop = "the shop after the level",
+    chest = "an upgrade chest, hidden off the route",
+    gold = "a golden level: coins count twice",
 }
-local REWARD_SHORT = { shop = "shop next", chest = "hidden chest", gold = "gold x2" }
 
 function MapUI.layout()
-    return { descend = { x = 874 - 18 - 150, y = 344, w = 150, h = 46 }, back = { x = 558, y = 344, w = 100, h = 46 } }
+    return { descend = { x = 874 - 18 - 170, y = 330, w = 170, h = 52 }, back = { x = 562, y = 334, w = 104, h = 44 } }
+end
+
+-- A faint rock texture (pixels a shade lighter, the same every frame)
+local function rock(k, x0, y0, w, h)
+    Kit.setColor(Kit.hex("#1e1434"))
+    for gy = y0, y0 + h - PX, PX * 2 do
+        for gx = x0, x0 + w - PX, PX * 2 do
+            local v = math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453
+            if v - math.floor(v) < 0.07 then love.graphics.rectangle("fill", k:x(gx), k:y(gy), PX * 2 * k.s, PX * k.s) end
+        end
+    end
 end
 
 function MapUI.draw(run, u, w, h, env)
@@ -159,30 +180,23 @@ function MapUI.draw(run, u, w, h, env)
     local mx, my = k:toDesign(env.hotX, env.hotY)
     love.graphics.setColor(C.bg)
     love.graphics.rectangle("fill", 0, 0, w, h)
-    -- the deep: a gradient down the map
-    for i = 0, 19 do
-        local t = i / 19
-        k:rect(0, i * 402 / 20, 540, 402 / 20 + 1, { C.top[1] + (C.deep[1] - C.top[1]) * t, C.top[2] + (C.deep[2] - C.top[2]) * t, C.top[3] + (C.deep[3] - C.top[3]) * t, 1 })
-    end
+    rock(k, 0, 0, 540, 402)
     local rows = MapUI.nodes(run)
     local c = run.biomeChoice
     local chosen = c and c.chosen or 1
-    -- the depth ruler
-    k:rect(44, 20, 1, 370, { 1, 1, 1, 0.12 })
-    k:text("level", 6, 12, 9, C.muted)
-    for _, row in ipairs(rows) do k:text(tostring(row[1].level), 4, row[1].y - 5, 10, C.muted, "right", 32) end
+    -- the levels down the side
+    for _, row in ipairs(rows) do k:text(tostring(row[1].level), 10, row[1].y - 5, 10, C.muted, nil, nil, 0.6) end
     local best = math.max(MapUI.best(), run.hole)
-    for x = 44, 530, 6 do k:rect(x, 388, 2, 1, C.gold, 0, nil, 0.6) end
-    k:text("best run: level " .. best, 52, 374, 10, C.gold, nil, nil, 0.8)
+    for x = 40, 524, PX * 2 do k:rect(x, 384, PX, PX / 2, C.gold, 0, nil, 0.5) end
+    k:text("best run: level " .. best, 44, 370, 9, C.gold, nil, nil, 0.75)
     -- the paths
-    local function link(a, b, alpha)
-        local on = (a.you or a.option == chosen) and b.option == chosen and not b.fog
-        curve(k, a.x, a.y + 18, b.x, b.y - 18, not on, on and C.gold or { 1, 1, 1, 0.28 }, on and 3.5 or 2.5, alpha)
-    end
     for r = 1, #rows - 1 do
         for _, a in ipairs(rows[r]) do
             for _, b in ipairs(rows[r + 1]) do
-                if a.you or b.fog or a.option == b.option then link(a, b, b.fog and 0.5 or 1) end
+                if a.you or b.fog or a.option == b.option then
+                    local on = (a.you or a.option == chosen) and b.option == chosen
+                    path(k, a.x, a.y + 22, b.x, b.y - 22, on, on and C.gold or C.muted, on and 1 or (b.fog and 0.25 or 0.45))
+                end
             end
         end
     end
@@ -191,81 +205,51 @@ function MapUI.draw(run, u, w, h, env)
         for _, n in ipairs(row) do
             local col = biome(n.theme)
             if n.fog then
-                Kit.setColor(Kit.hex("#1a1230"), 0.55)
-                love.graphics.circle("fill", k:x(n.x), k:y(n.y), 14 * k.s)
-                Kit.setColor(C.line, 0.55)
-                love.graphics.circle("line", k:x(n.x), k:y(n.y), 14 * k.s)
-                icon(k, "fog", n.x, n.y, 16, 0.55)
+                plaque(k, n.x, n.y, 14, Kit.hex("#1a1230"), C.line, 0.6)
+                icon(k, "fog", n.x, n.y, 0.6)
             elseif n.you then
-                Kit.setColor(C.bg)
-                love.graphics.circle("fill", k:x(n.x), k:y(n.y), 19 * k.s)
-                Kit.setColor(C.gold)
-                love.graphics.setLineWidth(3 * k.s)
-                love.graphics.circle("line", k:x(n.x), k:y(n.y), 19 * k.s)
-                love.graphics.setLineWidth(1)
+                plaque(k, n.x, n.y, 20, C.bg, C.gold)
                 local spec = run.slots and run.slots[1]
                 if spec then require("src.balls.icon").draw(spec, k:x(n.x), k:y(n.y), 0.8 * k.s) end
-                k:text("you · " .. title(n.theme), n.x + 28, n.y - 6, 11, C.gold)
+                k:text("you", n.x + 30, n.y - 6, 11, C.gold)
             else
                 local sel = n.option == chosen
-                local dim = n.stretch and 0.75 or 1
-                local r = sel and not n.stretch and 21 or (n.stretch and 16 or 18)
-                Kit.setColor(col[1], dim)
-                love.graphics.circle("fill", k:x(n.x), k:y(n.y), r * k.s)
-                Kit.setColor(sel and C.gold or col[2], dim)
-                love.graphics.setLineWidth((sel and not n.stretch and 3 or 2) * k.s)
-                love.graphics.circle("line", k:x(n.x), k:y(n.y), r * k.s)
-                love.graphics.setLineWidth(1)
-                icon(k, n.reward, n.x, n.y, 18, dim)
-                local lx = n.x + r + 8
-                k:text(title(n.theme), lx, n.y - 12, 11, sel and col[3] or C.text, nil, nil, dim)
-                pips(k, MapUI.difficulty(n.level), lx, n.y + 3, dim)
-                k:text(REWARD_SHORT[n.reward] or "", lx + 30, n.y + 1, 9, C.muted, nil, nil, dim)
+                local a = n.stretch and 0.6 or 1
+                local half = (sel and not n.stretch) and 20 or 16
+                plaque(k, n.x, n.y, half, col[1], (sel and not n.stretch) and C.gold or col[2], a)
+                icon(k, n.reward, n.x, n.y, a)
+                if not n.stretch then k:text(title(n.theme), n.x + half + 10, n.y - 6, 11, sel and col[3] or C.text, nil, nil, a) end
             end
         end
     end
-    -- the side panel: the picked stop
+    -- the side panel: the picked stop, light
     k:rect(540, 0, 334, 402, C.side)
-    k:rect(540, 0, 2, 402, C.line)
-    k:text("THE WAY DOWN", 558, 16, 16, C.gold)
-    k:text(tostring(math.floor(run.coins)) .. " coins", 676, 18, 12, C.gold, "right", 94) -- (clear of MENU)
+    k:text("THE WAY DOWN", 562, 34, 14, C.gold)
+    k:text(tostring(math.floor(run.coins)) .. " coins", 562, 54, 10, C.muted)
     if c then
         local t = c.options[chosen]
         local col = biome(t)
         local lvl = run.hole + 1
-        local box = { x = 558, y = 46, w = 298, h = 130 }
-        k:rect(box.x, box.y, box.w, box.h, col[1], 10)
-        k:rect(box.x, box.y, box.w, box.h, col[2], 10, 2)
-        k:text(title(t), box.x + 12, box.y + 10, 15, col[3])
+        plaque(k, 574, 110, 12, col[1], col[2])
+        icon(k, MapUI.reward(run, lvl), 574, 110)
+        k:text(title(t), 596, 96, 16, col[3])
         local per = require("levelgen.run").HOLES_PER_BIOME
-        k:text(per > 1 and ("levels " .. lvl .. "-" .. (lvl + per - 1)) or ("level " .. lvl), box.x, box.y + 12, 10, C.legend, "right", box.w - 12)
+        k:text((per > 1 and ("levels " .. lvl .. "-" .. (lvl + per - 1)) or ("level " .. lvl)), 596, 116, 9, C.muted)
         local blurb = Themes.BLURB[t] or ""
-        k:text(blurb:sub(1, 1):upper() .. blurb:sub(2) .. ".", box.x + 12, box.y + 36, 11, C.text, "left", box.w - 24)
+        k:text(blurb:sub(1, 1):upper() .. blurb:sub(2) .. ".", 562, 146, 11, C.text, "left", 290)
         local d = DIFF[MapUI.difficulty(lvl)]
-        k:text(d[1], box.x + 12, box.y + 70, 12, d[2])
+        pips(k, MapUI.difficulty(lvl), 562, 190, 1)
+        k:text(d[1], 598, 188, 11, d[2])
         local reward = MapUI.reward(run, lvl)
-        k:rect(box.x + 12, box.y + 92, box.w - 24, 1, col[2])
-        icon(k, reward, box.x + 22, box.y + 110, 16)
-        k:text(REWARD_TEXT[reward], box.x + 36, box.y + 104, 10, C.gold, "left", box.w - 48)
+        icon(k, reward, 570, 224)
+        k:text(REWARD_TEXT[reward], 584, 218, 10, C.gold, "left", 270)
     end
-    -- the legend
-    local lg = { { "shop", "shop: spend coins" }, { "chest", "hidden upgrade chest" }, { "gold", "golden level: coins x2" } }
-    for i, e in ipairs(lg) do
-        local x, y = 558 + ((i - 1) % 2) * 150, 192 + math.floor((i - 1) / 2) * 24
-        icon(k, e[1], x + 8, y + 7, 14)
-        k:text(e[2], x + 20, y + 2, 9, C.legend)
-    end
-    pips(k, 2, 708, 220, 1)
-    k:text("how hard", 738, 218, 9, C.legend)
-    -- the way on
-    k:text("Depth " .. run.hole .. " · best " .. best, 558, 322, 10, C.muted)
     local hotB, hotD = Kit.inside(L.back, mx, my), Kit.inside(L.descend, mx, my)
-    k:rect(L.back.x, L.back.y, L.back.w, L.back.h, hotB and C.line or C.side, 8)
-    k:rect(L.back.x, L.back.y, L.back.w, L.back.h, C.line, 8, 1)
-    k:text("< SHOP", L.back.x, L.back.y + 15, 13, C.text, "center", L.back.w)
-    k:rect(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.green, 8)
-    if hotD then k:rect(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.text, 8, 2) end
-    k:text("DESCEND >", L.descend.x, L.descend.y + 15, 15, C.dark, "center", L.descend.w)
+    k:rect(L.back.x, L.back.y + 6, L.back.w, L.back.h - 12, hotB and C.line or Kit.hex("#2a1d44"), 4)
+    k:text("< SHOP", L.back.x, L.back.y + 16, 10, C.muted, "center", L.back.w)
+    k:rect(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.green, 6)
+    if hotD then k:rect(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.text, 6, 2) end
+    k:text("DESCEND >", L.descend.x, L.descend.y + 17, 15, C.dark, "center", L.descend.w)
 end
 
 -- Pick a branch / descend / back to the shop
