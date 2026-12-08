@@ -337,3 +337,37 @@ Každý biom má materiál, na kterém v něm záleží. Opět jen řádky tabul
   Od poloviny nasáklosti bouchá jako běžný míček (`Materials.soft`).
 - **`swells`** (houba, 1,4): velikost roste s nasátou vodou. Když se vymačká nebo vyschne,
   splaskne. Tím nahrazuje zrušený rostoucí míček.
+
+## 13. Upgrady se sčítají (2026-12-08)
+
+Stejný upgrade může být na míčku až třikrát (`Props.MAX_STACK`). Každá kopie zabírá vlastní
+slot a je silnější. `ball.props[id]` je počet kopií. Funkce `Props.has` dál vrací ano/ne,
+`Props.count(ball, id)` vrací počet a `Props.stacked(ball, id, x, per)` sílu (x × per^(n−1)).
+
+Pole `stacks` v `Props.LIST` říká, jestli se upgrade sčítá:
+
+| Upgrade | Další kopie |
+|---|---|
+| explosive, blast_impact, charge | poloměr výbuchu × 1,35 |
+| digger | krátery × 0,7, víc buněk za snímek |
+| ghost | projde stěnou o tloušťce 5, 8, 11 buněk |
+| jump | o skok víc za ránu |
+| bouncy | odraz o další tři čtvrtiny ke stropu (pod 1) |
+| fiery | víc tepla a větší dosah |
+| ice | širší mrznutí |
+| freezer | poloměr + 2 |
+| magnet | dosah + 60 % |
+| grip | drží pevněji |
+| seeker | táhne silněji |
+| acid | víc buněk za snímek |
+| spray, sand_trail, lava_trail | víc materiálu |
+| water, floaty, greedy, anchor, tip | nesčítají se: jsou jen jednou a míčku, který je má, se znovu nenabízejí |
+
+Ve specifikaci míčku je kopie opakované id v `props`. Řetězcový zápis je `explosive*2`
+(`Loadout.toString` / `parse`), takže uložené sloty runu počty zachovají. Jméno míčku zní
+„METAL + EXPLOSIVE x2“.
+
+- **Obchod:** karta upgradu, který míček už má, nabídne „STRENGTHEN x2“. Plný míček ho
+  může vzít místo jiného svého upgradu.
+- **Fúze:** počty se sečtou, nejvýš do 3.
+- **Laboratoř:** dlaždice upgradů počítají 0 → 1 → 2 → 3 → 0.

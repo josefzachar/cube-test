@@ -53,7 +53,7 @@ end
 -- Is the ball drawn round (its corner pixels cut off)? The bouncy ball is:
 -- a rubber ball. (Only the look: the body stays a square.)
 function Looks.isRound(ball)
-    return ball and ball.props and ball.props.bouncy == true
+    return ball and ball.props and require("src.balls.props").has(ball, "bouncy")
 end
 
 -- Draw the body's face (fn) clipped to the ball's shape: a round ball loses

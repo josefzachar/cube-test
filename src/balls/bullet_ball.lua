@@ -38,7 +38,7 @@ BulletBall.BORE_RADIUS = 15
 -- flight with energy left)?
 function BulletBall.boring(ball)
     return ball ~= nil and type(ball) == "table" and ball.isLaunched and (ball.penetrationEnergy or 0) > 0
-        and (ball.ballType == BaseBall.TYPES.BULLET or (ball.props and ball.props.tip) == true)
+        and (ball.ballType == BaseBall.TYPES.BULLET or require("src.balls.props").has(ball, "tip"))
 end
 
 function BulletBall.bores(ball, data)

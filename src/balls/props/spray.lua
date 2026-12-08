@@ -127,7 +127,7 @@ function SprayingBall:spraySand(gridX, gridY, dirX, dirY, speed)
     local materialType = self.currentMaterial
     
     -- Spray multiple material cells
-    for i = 1, self.sprayRate do
+    for i = 1, self.sprayRate * math.max(1, require("src.balls.props").count(self, "spray")) do
         -- Calculate spray position (slightly behind the ball in the opposite direction of movement)
         local offsetX = math.random(-self.sprayRadius, self.sprayRadius)
         local offsetY = math.random(-self.sprayRadius, self.sprayRadius)

@@ -53,7 +53,7 @@ function ExplodingBall:explode(level, sandToConvert)
     local gridX, gridY = level:getGridCoordinates(x, y)
     
     -- Explosion radius
-    local explosionRadius = 12 -- Much larger radius for more dramatic effect
+    local explosionRadius = math.floor(require("src.balls.props").stacked(self, "explosive", 12, 1.35) + 0.5) -- (x1.35 a copy more)
     require("src.powder").igniteAround(level, gridX, gridY, explosionRadius + 2) -- (gunpowder catches)
     
     -- Play explosion sound and trigger camera shake

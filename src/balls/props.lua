@@ -34,49 +34,49 @@ local Props = {}
 -- something), "rest" (when it stops: Props.onRest), "always" - shown on its
 -- card (Props.TRIGGERS)
 Props.LIST = {
-    { id = "ice",          name = "Ice",             text = "slides, freezes water and cools lava it touches", color = { 0.6, 0.9, 1.0 }, trigger = "always",
+    { id = "ice",          name = "Ice",             text = "slides, freezes water and cools lava it touches", color = { 0.6, 0.9, 1.0 }, trigger = "always", stacks = true,
       module = "src.balls.props.ice", mutation = true },
-    { id = "water",        name = "Water",           text = "sprays water in flight, swims up out of water",   color = { 0.3, 0.55, 1.0 }, trigger = "flight",
+    { id = "water",        name = "Water",           text = "sprays water in flight, swims up out of water",   color = { 0.3, 0.55, 1.0 }, trigger = "flight", stacks = false,
       module = "src.balls.props.water", mutation = true },
-    { id = "explosive",    name = "Explosive",       text = "one big explosion on a hard hit",                color = { 1.0, 0.4, 0.2 }, trigger = "hit",
+    { id = "explosive",    name = "Explosive",       text = "one big explosion on a hard hit",                color = { 1.0, 0.4, 0.2 }, trigger = "hit", stacks = true,
       module = "src.balls.props.explosive" },
-    { id = "spray",        name = "Spray",           text = "sprays a material behind it in flight",          color = { 0.9, 0.8, 0.3 }, trigger = "flight",
+    { id = "spray",        name = "Spray",           text = "sprays a material behind it in flight",          color = { 0.9, 0.8, 0.3 }, trigger = "flight", stacks = true,
       module = "src.balls.props.spray" },
-    { id = "bouncy",       name = "Bouncy",          text = "bounces much more",                              color = { 0.95, 0.5, 0.9 }, trigger = "hit",
+    { id = "bouncy",       name = "Bouncy",          text = "bounces much more",                              color = { 0.95, 0.5, 0.9 }, trigger = "hit", stacks = true,
       mutation = true },
-    { id = "sand_trail",   name = "Sand trail",      text = "drops sand behind it in flight",                 color = { 0.95, 0.85, 0.5 }, trigger = "flight",
+    { id = "sand_trail",   name = "Sand trail",      text = "drops sand behind it in flight",                 color = { 0.95, 0.85, 0.5 }, trigger = "flight", stacks = true,
       mutation = true },
-    { id = "blast_impact", name = "Blast on impact", text = "a hard hit makes a small explosion",             color = { 1.0, 0.45, 0.15 }, trigger = "hit",
+    { id = "blast_impact", name = "Blast on impact", text = "a hard hit makes a small explosion",             color = { 1.0, 0.45, 0.15 }, trigger = "hit", stacks = true,
       mutation = true },
-    { id = "digger",       name = "Digger",          text = "drills through sand and dirt while it flies fast", color = { 0.7, 0.5, 0.3 }, trigger = "flight",
+    { id = "digger",       name = "Digger",          text = "drills through sand and dirt while it flies fast", color = { 0.7, 0.5, 0.3 }, trigger = "flight", stacks = true,
       mutation = true },
-    { id = "jump",         name = "Double jump",     text = "tap while it flies: one more kick, away from the tap", color = { 0.6, 1.0, 0.6 }, trigger = "flight",
+    { id = "jump",         name = "Double jump",     text = "tap while it flies: one more kick, away from the tap", color = { 0.6, 1.0, 0.6 }, trigger = "flight", stacks = true,
       module = "src.balls.props.jump", mutation = true },
-    { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 }, trigger = "always",
+    { id = "floaty",       name = "Floaty",          text = "light as a balloon: long slow flights",          color = { 1.0, 0.6, 0.75 }, trigger = "always", stacks = false,
       mutation = true },
-    { id = "acid",         name = "Acid",            text = "eats the sand, dirt and grass it touches",              color = { 0.55, 1.0, 0.2 }, trigger = "always",
+    { id = "acid",         name = "Acid",            text = "eats the sand, dirt and grass it touches",              color = { 0.55, 1.0, 0.2 }, trigger = "always", stacks = true,
       mutation = true },
-    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone); lava can't burn it", color = { 1.0, 0.36, 0.06 }, trigger = "flight",
+    { id = "lava_trail",   name = "Lava trail",      text = "drops lava behind it in flight (ice turns it to stone); lava can't burn it", color = { 1.0, 0.36, 0.06 }, trigger = "flight", stacks = true,
       mutation = true },
-    { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 }, trigger = "always",
+    { id = "magnet",       name = "Magnet",          text = "pulls coins in from far around",                 color = { 0.85, 0.85, 0.95 }, trigger = "always", stacks = true,
       mutation = true },
-    { id = "ghost",        name = "Ghost",           text = "once a shot it flies through a thin wall",       color = { 0.78, 0.72, 1.0 }, trigger = "flight",
+    { id = "ghost",        name = "Ghost",           text = "once a shot it flies through a thin wall",       color = { 0.78, 0.72, 1.0 }, trigger = "flight", stacks = true,
       module = "src.balls.props.ghost", mutation = true },
-    { id = "seeker",       name = "Seeker",          text = "curves towards the hole when it flies near it",  color = { 0.3, 1.0, 0.85 }, trigger = "flight",
+    { id = "seeker",       name = "Seeker",          text = "curves towards the hole when it flies near it",  color = { 0.3, 1.0, 0.85 }, trigger = "flight", stacks = true,
       mutation = true },
-    { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 }, trigger = "hit",
+    { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 }, trigger = "hit", stacks = true,
       module = "src.balls.props.grip", mutation = true },
-    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, fuses sand to glass, lights barrels", color = { 1.0, 0.22, 0.3 }, trigger = "flight",
+    { id = "fiery",        name = "Fiery",           text = "red hot: melts ice, fuses sand to glass, lights barrels", color = { 1.0, 0.22, 0.3 }, trigger = "flight", stacks = true,
       mutation = true },
-    { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 }, trigger = "always",
+    { id = "greedy",       name = "Greedy",          text = "every coin it picks up counts twice",            color = { 1.0, 0.82, 0.15 }, trigger = "always", stacks = false,
       mutation = true },
     { id = "freezer",      name = "Freezer",         text = "when it stops: the water round it freezes",      color = { 0.75, 0.95, 1.0 },
-      trigger = "rest" },
+      trigger = "rest", stacks = true },
     { id = "charge",       name = "Charge",          text = "when it stops: a small explosion under it",       color = { 1.0, 0.55, 0.25 },
-      trigger = "rest" },
+      trigger = "rest", stacks = true },
     { id = "anchor",       name = "Anchor",          text = "when it stops it holds fast - on a slope too - till the next shot", color = { 0.55, 0.6, 0.75 },
-      module = "src.balls.props.anchor", trigger = "rest" },
-    { id = "tip",          name = "Steel tip",       text = "bores through sand, earth, ice, glass while its shot lasts", color = { 0.62, 0.64, 0.7 }, trigger = "flight",
+      module = "src.balls.props.anchor", trigger = "rest", stacks = false },
+    { id = "tip",          name = "Steel tip",       text = "bores through sand, earth, ice, glass while its shot lasts", color = { 0.62, 0.64, 0.7 }, trigger = "flight", stacks = false,
       module = "src.balls.props.tip" },
 }
 -- what the cards say for a trigger (short: a phone's card)
@@ -99,8 +99,24 @@ local WRAPPED = { update = true, shoot = true, reset = true }
 -- The body keeps its own look; properties show through src/balls/looks.lua
 local VISUAL = { draw = true, getColor = true, drawSpecialIndicator = true, drawDebugInfo = true }
 
+-- Upgrades stack: the same one on a ball up to MAX_STACK times, each copy
+-- in a slot of its own and stronger (`stacks` in LIST: false - one is all
+-- there is). ball.props[id] = how many copies.
+Props.MAX_STACK = 3
+
+function Props.count(ball, id)
+    local v = type(ball) == "table" and ball.props and ball.props[id]
+    if v == true then return 1 end
+    return tonumber(v) or 0
+end
+
 function Props.has(ball, id)
-    return ball ~= nil and type(ball) == "table" and ball.props ~= nil and ball.props[id] == true
+    return ball ~= nil and type(ball) == "table" and ball.props ~= nil and Props.count(ball, id) > 0
+end
+
+-- x for 1 copy, times `per` for each copy more (a stacked upgrade's strength)
+function Props.stacked(ball, id, x, per)
+    return x * per ^ math.max(0, Props.count(ball, id) - 1)
 end
 
 -- Ids of the ball's properties in LIST order
@@ -117,9 +133,17 @@ function Props.apply(ball, id)
     id = Props.resolve(id)
     if not (ball and ball.body and id) then return end
     ball.props = ball.props or {}
-    if ball.props[id] then return end
-    ball.props[id] = true
     local def = byId[id]
+    if ball.props[id] then
+        -- another copy: stronger (the effects read Props.count)
+        if def.stacks then
+            ball.props[id] = math.min(Props.MAX_STACK, Props.count(ball, id) + 1)
+            if ball.onStack then ball:onStack(id) end
+            if ball.bodyType then require("src.balls.materials").apply(ball) end
+        end
+        return
+    end
+    ball.props[id] = 1
     if def.module then
         local m = require(def.module)
         for name, fn in pairs(m) do
@@ -147,7 +171,7 @@ end
 
 -- Thresholds for knocking terrain loose are multiplied by this
 function Props.craterFactor(ball)
-    return Props.has(ball, "digger") and 0.45 or 1
+    return Props.has(ball, "digger") and Props.stacked(ball, "digger", 0.45, 0.7) or 1
 end
 
 -- Called from the collision callback (world locked): only remember the hit
@@ -159,15 +183,15 @@ function Props.onImpact(ball, speed, x, y, vx, vy)
     if speed > 320 and (ball.blastCooldown or 0) <= 0 then
         -- centre the blast where the ball hit (a ball half-size ahead)
         if vx and speed > 0 then x, y = x + vx / speed * 10, y + vy / speed * 10 end
-        ball.pendingBlast = { x = x, y = y }
+        ball.pendingBlast = { x = x, y = y, r = Props.stacked(ball, "blast_impact", 4, 1.35) }
         ball.blastCooldown = 0.6
     end
 end
 
 -- A small explosion: knocks out sand, dirt and ice (not stone), pushes and
 -- cuts rigid bodies a little, sets off barrels
-function Props.smallBlast(level, wx, wy)
-    local R = 4
+function Props.smallBlast(level, wx, wy, R)
+    R = math.floor((R or 4) + 0.5)
     local gx, gy = math.floor(wx / CS), math.floor(wy / CS)
     local Collision = require("src.collision")
     local Fire = require("src.fire")
@@ -236,7 +260,7 @@ function Props.onRest(ball, level)
     if not (ball.body and ball.props) or ball.hasWon or ball.voided then return end
     local x, y = ball.body:getPosition()
     if ball.props.freezer then
-        local gx, gy, r = math.floor(x / CS), math.floor(y / CS), Props.FREEZE_RADIUS
+        local gx, gy, r = math.floor(x / CS), math.floor(y / CS), Props.FREEZE_RADIUS + 2 * (Props.count(ball, "freezer") - 1)
         local n = 0
         for dy = -r, r do
             for dx = -r, r do
@@ -248,7 +272,7 @@ function Props.onRest(ball, level)
         end
         if n > 0 then Events.emit("water_frozen") end
     end
-    if ball.props.charge then Props.smallBlast(level, x, y + (ball.size or 20) / 2) end
+    if ball.props.charge then Props.smallBlast(level, x, y + (ball.size or 20) / 2, Props.stacked(ball, "charge", 4, 1.35)) end
     if ball.props.anchor then require("src.balls.props.anchor").hold(ball) end
 end
 
@@ -269,10 +293,12 @@ function Props.update(ball, dt, level)
         ball.gripHit, ball.gripActive = false, true
         ball.gripBase = { ball.body:getLinearDamping(), ball.body:getAngularDamping() }
         local vx, vy = ball.body:getLinearVelocity()
-        ball.body:setLinearVelocity(vx * 0.2, math.max(vy * 0.2, -40))
-        ball.body:setAngularVelocity(ball.body:getAngularVelocity() * 0.2)
-        ball.body:setLinearDamping(5)
-        ball.body:setAngularDamping(8)
+        local n = Props.count(ball, "grip") -- (more copies: it holds harder)
+        local keep = 0.2 / n
+        ball.body:setLinearVelocity(vx * keep, math.max(vy * keep, -40))
+        ball.body:setAngularVelocity(ball.body:getAngularVelocity() * keep)
+        ball.body:setLinearDamping(5 * n)
+        ball.body:setAngularDamping(8 * n)
     end
     if ball.ghosting then Props.ghostUpdate(ball, level, dt) end
     require("src.mud").update(ball, dt)
@@ -286,7 +312,7 @@ function Props.update(ball, dt, level)
     if ball.pendingBlast then
         local b = ball.pendingBlast
         ball.pendingBlast = nil
-        Props.smallBlast(level, b.x, b.y)
+        Props.smallBlast(level, b.x, b.y, b.r)
     end
 
     require("src.balls.looks").update(ball, dt)
@@ -304,7 +330,7 @@ function Props.update(ball, dt, level)
                     ball.trailFlip = not ball.trailFlip
                     trail = ball.trailFlip and T.LAVA or T.SAND
                 end
-                ball.trailTimer = trail == T.LAVA and 0.06 or 0.04
+                ball.trailTimer = (trail == T.LAVA and 0.06 or 0.04) / math.max(1, Props.count(ball, trail == T.LAVA and "lava_trail" or "sand_trail"))
                 -- an icy ball cools its own lava at once: a stone trail
                 if trail == T.LAVA and ball.props.ice then
                     trail = T.STONE
@@ -314,7 +340,7 @@ function Props.update(ball, dt, level)
             end
         end
     end
-    if ball.props.acid then for _ = 1, ticks do Props.dissolve(ball, level) end end
+    if ball.props.acid then for _ = 1, ticks * Props.count(ball, "acid") do Props.dissolve(ball, level) end end
     if ball.props.digger then Props.drill(ball, level) end
     if ball.props.seeker then Props.seek(ball, level) end
 end
@@ -349,7 +375,7 @@ function Props.drill(ball, level)
     for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do
         for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
             local t = level:getCellType(gx, gy)
-            if n < Props.DRILL_PER_FRAME and DRILLED[t] then
+            if n < Props.DRILL_PER_FRAME * math.max(1, Props.count(ball, "digger")) and DRILLED[t] then
                 level:setCellType(gx, gy, T.EMPTY)
                 n = n + 1
                 if n % 2 == 1 then
@@ -403,12 +429,13 @@ function Props.ghostPasses(ball, otherData)
     local half = (ball.size or 20) / 2
     -- walk ahead in half-cell steps: wall, then room for the whole ball
     local step, inWall, wallLen, room = CS / 2, false, 0, 0
-    for k = 1, (Props.GHOST_THICK + 6) * 2 do
+    local thick = Props.GHOST_THICK + 3 * (Props.count(ball, "ghost") - 1) -- (5, 8, 11 cells)
+    for k = 1, (thick + 6) * 2 do
         local px, py = x + dx * k * step, y + dy * k * step
         if solidAround(level, px, py, half) then
             if room > 0 then return false end -- a second wall
             inWall, wallLen = true, wallLen + step
-            if wallLen > (Props.GHOST_THICK + 2) * CS then return false end
+            if wallLen > (thick + 2) * CS then return false end
         elseif inWall then
             room = room + step
             if room >= CS * 2 then
@@ -470,7 +497,7 @@ function Props.seek(ball, level)
     local d = math.sqrt(dx * dx + dy * dy)
     if d < 4 or d > Props.SEEK_RANGE then return end
     local m = ball.body:getMass()
-    local a = Props.SEEK_ACCEL * (0.4 + 0.6 * (1 - d / Props.SEEK_RANGE))
+    local a = Props.stacked(ball, "seeker", Props.SEEK_ACCEL, 1.5) * (0.4 + 0.6 * (1 - d / Props.SEEK_RANGE))
     ball.body:applyForce(dx / d * a * m, dy / d * a * m)
     ball.seeking = true
 end
@@ -481,9 +508,10 @@ end
 
 Props.HEAT_PER_FRAME = 4
 function Props.heat(ball, level, max)
-    max = max or Props.HEAT_PER_FRAME
+    local n = math.max(1, Props.count(ball, "fiery")) -- (stacked fiery: hotter, further)
+    max = max or Props.HEAT_PER_FRAME * n
     local x, y = ball.body:getPosition()
-    local r = (ball.size or 20) / 2 + CS * 0.8
+    local r = (ball.size or 20) / 2 + CS * 0.8 * n
     local n = 0
     local Fire = require("src.fire")
     for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do

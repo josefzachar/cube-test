@@ -13,7 +13,7 @@ function Jump.apply(self)
 end
 
 function Jump:shoot(direction, power)
-    self.jumpsLeft = Jump.PER_SHOT
+    self.jumpsLeft = Jump.PER_SHOT * math.max(1, require("src.balls.props").count(self, "jump")) -- (a jump more a copy)
     self._jump_shoot(self, direction, power)
 end
 

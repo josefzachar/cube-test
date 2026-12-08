@@ -65,7 +65,7 @@ function IceBall:update(dt)
             local bx, by = self.body:getPosition()
             local gx = math.floor(bx / CellTypes.SIZE)
             local gy = math.floor(by / CellTypes.SIZE)
-            local r  = IceBall.FREEZE_RADIUS
+            local r  = IceBall.FREEZE_RADIUS + (require("src.balls.props").count(self, "ice") - 1) -- (wider a copy more)
 
             for dy = -r, r do
                 for dx = -r, r do

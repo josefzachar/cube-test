@@ -169,6 +169,13 @@ local function card(run, k, r, o, i, sel, hot, env)
         chipCol = C.green
     end
     if chip then k:text("> " .. chip, x + 12, ty, 10, chipCol, "left", w - 24, a) end
+    if o.kind == "prop" then -- (a ball has it already: this makes it stronger)
+        local most = 0
+        for j = 1, Loadout.SLOTS do if run.slots[j] then most = math.max(most, Loadout.count(run.slots[j], o.id)) end end
+        if most > 0 and Props.byId[o.id].stacks and most < Props.MAX_STACK then
+            k:text("> stacks: x" .. (most + 1) .. " on your ball", x + 12, ty + 16, 10, C.gold, "left", w - 24, a)
+        end
+    end
     -- a warning, if any
     local warn = warning(run, o)
     if warn then k:text("! " .. warn, x + 12, y + h - 30 - 18, 9, C.poorText, "left", w - 24, a) end
@@ -205,7 +212,7 @@ local function ballBox(run, k, r, i, target, hot)
         else k:rect(sx, r.y + 28, 10, 10, C.gold, 0, 1) end
     end
     local names = {}
-    for _, p in ipairs(spec.props) do names[#names + 1] = string.lower(Props.byId[p].name) end
+    for _, g in ipairs(Loadout.grouped(spec)) do names[#names + 1] = string.lower(Props.byId[g.id].name) .. (g.n > 1 and (" x" .. g.n) or "") end
     if #names > 0 then k:text(k:fit(table.concat(names, ", "), 9, r.w - 58 - cap * 14), r.x + 52 + cap * 14, r.y + 29, 9, C.muted) end
     if target then k:text("<", r.x + r.w - 20, r.y + 14, 14, C.gold) end
 end

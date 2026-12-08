@@ -155,7 +155,10 @@ end
 function Materials.bounce(ball)
     local b = Materials.of(ball).bounce
     if anyCoating(ball, "bounce", "none") then return 0 end -- (no bounce wins over more)
-    if ball.props and ball.props.bouncy then b = b + (1 - b) * 0.75 end
+    if ball.props and ball.props.bouncy then
+        -- (each copy more takes the rest of the way three quarters again)
+        b = b + (1 - b) * (1 - 0.25 ^ require("src.balls.props").count(ball, "bouncy"))
+    end
     return b
 end
 

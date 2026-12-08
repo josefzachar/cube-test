@@ -30,13 +30,14 @@ function Coins.collect(level, ball)
     local value = (ball.props and ball.props.greedy) and 2 or 1 -- greedy: each coin counts twice
     -- the magnet property pulls coins in from up to MAGNET_RANGE away
     local magnet = ball.props and ball.props.magnet
+    local range = Coins.MAGNET_RANGE * (1 + 0.6 * (require("src.balls.props").count(ball, "magnet") - 1)) -- (further a copy more)
     local dt = love.timer.getDelta()
     for _, c in ipairs(level.coins) do
         if magnet and not c.taken then
             local dx, dy = bx - c.x, by - c.y
             local d = math.sqrt(dx * dx + dy * dy)
-            if d < Coins.MAGNET_RANGE and d > 1 then
-                local step = math.min(d, (Coins.MAGNET_RANGE - d + 60) * 4 * dt)
+            if d < range and d > 1 then
+                local step = math.min(d, (range - d + 60) * 4 * dt)
                 c.x, c.y = c.x + dx / d * step, c.y + dy / d * step
             end
         end

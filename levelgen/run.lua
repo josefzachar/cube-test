@@ -534,7 +534,16 @@ function Run:makeOffers()
             total = total + w
         end
     end
-    for _, p in ipairs(Props.LIST) do add("prop", p.id) end
+    for _, p in ipairs(Props.LIST) do
+        -- (not one every ball has and can't take more of: a non-stacking
+        -- upgrade is never offered again for the ball that has it)
+        local takes = false
+        for _, spec in pairs(self.slots) do
+            local n = Loadout.count(spec, p.id)
+            if n == 0 or (p.stacks and n < Props.MAX_STACK) then takes = true end
+        end
+        if takes then add("prop", p.id) end
+    end
     -- "+1 SLOT" while a ball has room to grow
     local grow = false
     for _, spec in pairs(self.slots) do if Loadout.cap(spec) < Loadout.MAX_PROPS then grow = true end end
@@ -658,24 +667,34 @@ function Run:placeOptions(o)
     -- its upgrades (a full ball: its last, or its first); never a ball of
     -- its own (a ball is a material: only a material card makes one)
     if o.kind == "prop" then
+        local def = Props.byId[o.id]
         for i = 1, Loadout.SLOTS do
             local spec = self.slots[i]
+            local n = spec and Loadout.count(spec, o.id) or 0
+            local name = string.upper(def.name)
             if spec and Loadout.canAddProp(spec, o.id) then
+                -- (one it has: another copy - stronger)
                 local s = Loadout.withProp(spec, o.id)
-                list[#list + 1] = { kind = "add", slot = i, spec = s, short = "ADD TO BALL " .. i,
+                list[#list + 1] = { kind = "add", slot = i, spec = s,
+                                    short = n > 0 and ("STRENGTHEN x" .. (n + 1)) or ("ADD TO BALL " .. i),
                                     icons = { { spec = spec }, "->", { spec = s } },
-                                    label = string.format("ADD TO BALL %d:  %s  ->  %s", i, Loadout.name(spec), Loadout.name(s)) }
-            elseif spec and not Loadout.hasProp(spec, o.id) and #spec.props > 0 then
-                local n = #spec.props
-                for _, k in ipairs(n > 1 and { n, 1 } or { 1 }) do
+                                    label = n > 0 and string.format("BALL %d: %s x%d", i, name, n + 1)
+                                        or string.format("ADD TO BALL %d:  %s  ->  %s", i, Loadout.name(spec), Loadout.name(s)) }
+            elseif spec and #spec.props > 0 and (n == 0 or (def.stacks and n < Props.MAX_STACK)) then
+                -- a full ball: in place of one of its other upgrades (its last, or its first)
+                local others = {}
+                for k, p in ipairs(spec.props) do if p ~= o.id then others[#others + 1] = k end end
+                local picks = #others > 1 and { others[#others], others[1] } or others
+                for _, k in ipairs(picks) do
                     local s = Loadout.copy(spec)
                     local old = table.remove(s.props, k)
                     s = Loadout.withProp(s, o.id)
                     s.cap = spec.cap
                     local oldName = string.upper(Props.byId[old].name)
-                    list[#list + 1] = { kind = "swap", slot = i, spec = s, short = "SWAP " .. oldName,
+                    list[#list + 1] = { kind = "swap", slot = i, spec = s,
+                                        short = (n > 0 and ("x" .. (n + 1) .. " FOR ") or "SWAP ") .. oldName,
                                         icons = { { spec = spec }, "->", { spec = s } },
-                                        label = string.format("BALL %d: %s INSTEAD OF %s", i, string.upper(Props.byId[o.id].name), oldName) }
+                                        label = string.format("BALL %d: %s%s INSTEAD OF %s", i, name, n > 0 and (" x" .. (n + 1)) or "", oldName) }
                 end
             end
         end

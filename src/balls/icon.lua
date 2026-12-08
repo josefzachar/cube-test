@@ -34,7 +34,7 @@ end
 local function fake(spec)
     local class = classes()[spec.body] or classes().standard
     local props = {}
-    for _, id in ipairs(spec.props or {}) do props[id] = true end
+    for _, id in ipairs(spec.props or {}) do props[id] = (props[id] or 0) + 1 end
     return setmetatable({ props = props, size = 20, sizeScale = 1, numSides = 4, jumpsLeft = 1, attachedSandCells = {} }, class), class
 end
 

@@ -19,24 +19,32 @@ LabBuild.MAX_SLOTS = 16 -- (the ball bar's two rows)
 -- A builder starting from `spec` (the ball in play)
 function LabBuild.new(spec)
     local b = { body = spec and spec.body or "standard", on = {} }
-    for _, id in ipairs(spec and spec.props or {}) do b.on[id] = true end
+    for _, id in ipairs(spec and spec.props or {}) do b.on[id] = (b.on[id] or 0) + 1 end
     return b
 end
 
-function LabBuild.toggle(b, id) b.on[id] = not b.on[id] or nil end
+-- An upgrade's tile counts up: 0, 1, 2, 3 copies, 0 (one that doesn't stack: 0, 1)
+function LabBuild.toggle(b, id)
+    local top = Props.byId[id].stacks and Props.MAX_STACK or 1
+    local n = (b.on[id] or 0) + 1
+    b.on[id] = n <= top and n or nil
+end
 function LabBuild.setBody(b, body) b.body = body end
 
 -- The spec it builds (upgrades in Props.LIST order; room for all of them)
 function LabBuild.spec(b)
     local props = {}
-    for _, p in ipairs(Props.LIST) do if b.on[p.id] then props[#props + 1] = p.id end end
+    for _, p in ipairs(Props.LIST) do for _ = 1, b.on[p.id] or 0 do props[#props + 1] = p.id end end
     return { body = b.body, props = props, cap = math.max(#props, Loadout.START_CAP) }
 end
 
 -- Its traits in one line: the material's, then what the upgrades do
 function LabBuild.traitLine(b)
     local words = { Materials.traitLine(b.body) }
-    for _, p in ipairs(Props.LIST) do if b.on[p.id] then words[#words + 1] = string.lower(p.name) end end
+    for _, p in ipairs(Props.LIST) do
+        local n = b.on[p.id]
+        if n then words[#words + 1] = string.lower(p.name) .. (n > 1 and (" x" .. n) or "") end
+    end
     return table.concat(words, " · ")
 end
 
@@ -169,7 +177,7 @@ function LabBuild.draw(b, L, env)
     -- upgrades
     g.setFont(env.font(13))
     g.setColor(0.7, 0.8, 0.9, 1)
-    g.print("UPGRADES (any number)", 16, L.upgradesY)
+    g.print("UPGRADES (any number; tap again: x2, x3)", 16, L.upgradesY)
     for i, r in ipairs(L.props) do
         local p = Props.LIST[i]
         local on = b.on[p.id]
@@ -181,7 +189,7 @@ function LabBuild.draw(b, L, env)
         g.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
         g.setFont(env.font(14))
         g.setColor(1, 1, 1, on and 1 or 0.75)
-        g.print((on and "✓ " or "") .. string.upper(p.name), r.x + 8, r.y + 5)
+        g.print(string.upper(p.name) .. (on and (" x" .. on) or ""), r.x + 8, r.y + 5)
         local t = Props.TRIGGERS[p.trigger or "always"]
         if t then
             g.setFont(env.font(10))

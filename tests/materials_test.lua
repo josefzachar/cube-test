@@ -488,6 +488,79 @@ test("a ball lost while wet in a run (clay baked to ceramic, shattering on rock 
     assertTrue(ok, err)
 end)
 
+test("stacking upgrades: each copy is stronger (explosive, bouncy, jump, ghost, digger), at most 3, the counts keep through save and restore, fuse and the shop", function()
+    -- explosive: a bigger blast
+    local function blast(n)
+        local a = Arena.new(80, 60)
+        a:fill(1, 20, 78, 58, T.SAND)
+        local props = {}
+        for _ = 1, n do props[#props + 1] = "explosive" end
+        local b = newBall(a, 40, 38, { body = "standard", props = props, cap = 4 })
+        local n0 = a:count(T.SAND)
+        b:explode(a.level, require("src.collision").sandToConvert)
+        a:run(2)
+        return n0 - a:count(T.SAND)
+    end
+    local e1, e2 = blast(1), blast(2)
+    assertTrue(e2 > e1 * 1.4, "explosive x2 isn't bigger: " .. e1 .. " -> " .. e2)
+    -- bouncy: more bounce, below 1
+    local function bounce(n)
+        local a = Arena.new(10, 10)
+        local props = {}
+        for _ = 1, n do props[#props + 1] = "bouncy" end
+        return Materials.bounce(newBall(a, 5, 5, { body = "standard", props = props, cap = 4 }))
+    end
+    assertTrue(bounce(1) < bounce(2) and bounce(2) < bounce(3) and bounce(3) < 1, "bouncy doesn't stack")
+    -- jump: a jump more a copy
+    local a = Arena.new(20, 20)
+    local j = newBall(a, 10, 10, { body = "standard", props = { "jump", "jump" } })
+    j:shoot({ x = 0.5, y = -0.8 }, 400)
+    assertTrue(j.jumpsLeft == 2, "jump x2: " .. tostring(j.jumpsLeft))
+    -- ghost: a thicker wall
+    local function ghosts(n)
+        local g = Arena.new(60, 20)
+        g:fill(25, 1, 31, 18, T.STONE) -- a wall 7 cells thick
+        local props = {}
+        for _ = 1, n do props[#props + 1] = "ghost" end
+        local b = newBall(g, 15, 10, { body = "standard", props = props, cap = 4 })
+        b:shoot({ x = 1, y = 0 }, 900)
+        g:step()
+        b.ghostLeft = 1
+        b.body:setPosition(22 * CS, 10.5 * CS); b.body:setLinearVelocity(600, 0)
+        b.level = g.level
+        return Props.ghostPasses(b, "stone")
+    end
+    assertTrue(not ghosts(1) and ghosts(2), "ghost x2 doesn't pass a thicker wall")
+    -- digger: digs harder
+    local d1 = Props.craterFactor(newBall(a, 5, 5, { body = "standard", props = { "digger" } }))
+    local d2 = Props.craterFactor(newBall(a, 5, 5, { body = "standard", props = { "digger", "digger" } }))
+    assertTrue(d2 < d1, "digger x2 doesn't dig harder")
+    -- the cap: 3 copies; one that doesn't stack: once
+    local spec = { body = "standard", props = { "fiery", "fiery", "fiery" }, cap = 4 }
+    assertTrue(not Loadout.canAddProp(spec, "fiery"), "a 4th copy")
+    assertTrue(not Loadout.canAddProp({ body = "standard", props = { "anchor" } }, "anchor"), "anchor stacked")
+    local three = newBall(a, 5, 5, { body = "standard", props = { "magnet", "magnet", "magnet" }, cap = 4 })
+    Props.apply(three, "magnet")
+    assertTrue(Props.count(three, "magnet") == 3, "over the cap: " .. Props.count(three, "magnet"))
+    -- save / restore (the run's slots as strings) keep the counts
+    local s2 = { body = "heavy", props = { "explosive", "explosive", "ice" }, cap = 3 }
+    local str = Loadout.toString(s2)
+    local back = Loadout.parse(str)
+    assertTrue(Loadout.count(back, "explosive") == 2 and Loadout.count(back, "ice") == 1, "lost in " .. str)
+    assertTrue(Loadout.name(back):find("EXPLOSIVE x2"), "name: " .. Loadout.name(back))
+    local rb = newBall(a, 5, 5, back)
+    assertTrue(Props.count(rb, "explosive") == 2, "the built ball has " .. Props.count(rb, "explosive"))
+    -- fuse adds up, capped
+    local f = Loadout.fuse({ body = "standard", props = { "fiery", "fiery" }, cap = 4 }, { body = "heavy", props = { "fiery", "fiery" } })
+    assertTrue(Loadout.count(f, "fiery") == 3, "fuse: " .. Loadout.toString(f))
+    -- the shop: STRENGTHEN on a ball that has it
+    local Run = require("levelgen.run")
+    local run = Run.new(3)
+    run.slots = { { body = "standard", props = { "explosive" } } }
+    local opts = run:placeOptions({ kind = "prop", id = "explosive" })
+    assertTrue(opts[1].kind == "add" and opts[1].short == "STRENGTHEN x2" and Loadout.count(opts[1].spec, "explosive") == 2, "no STRENGTHEN")
+end)
+
 test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. (FULL and " (full)" or " (sample)"), function()
     for _, spec in ipairs(combos()) do
         local a = Arena.new(30, 40)

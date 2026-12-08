@@ -16,8 +16,10 @@ Loadout.START_CAP = 2   -- upgrade slots of a ball the run starts with (spec.cap
                         -- bigger balls in the offers, fusion, "+1 SLOT" in the shop)
 
 -- How many upgrades fit on this ball
+-- (a run's balls never go past MAX_PROPS; the materials lab's builder sets
+-- more - no slot limit there)
 function Loadout.cap(spec)
-    return math.min(Loadout.MAX_PROPS, spec and spec.cap or Loadout.START_CAP)
+    return spec and spec.cap or Loadout.START_CAP
 end
 Loadout.FUSE_COST = 15
 
@@ -60,9 +62,22 @@ function Loadout.hasProp(spec, id)
     return false
 end
 
--- Can property `id` be added? Returns ok, reason
+-- Copies of upgrade id on the ball (upgrades stack: src/balls/props.lua
+-- MAX_STACK, each copy in a slot of its own - a repeated id in props)
+function Loadout.count(spec, id)
+    local n = 0
+    for _, p in ipairs(spec and spec.props or {}) do if p == id then n = n + 1 end end
+    return n
+end
+
+-- Can upgrade id go on (another copy of it: stronger, if it stacks)?
+-- Returns ok, reason
 function Loadout.canAddProp(spec, id)
-    if Loadout.hasProp(spec, id) then return false, "already has it" end
+    local n = Loadout.count(spec, id)
+    if n > 0 then
+        if not Props.byId[id].stacks then return false, "already has it" end
+        if n >= Props.MAX_STACK then return false, "already x" .. Props.MAX_STACK end
+    end
     if #(spec.props or {}) >= Loadout.cap(spec) then return false, "full (" .. Loadout.cap(spec) .. " upgrades)" end
     return true
 end
@@ -75,7 +90,17 @@ function Loadout.withProp(spec, id)
     return s
 end
 
--- "METAL + ICE", "BASIC + ICE" (always the material first: an upgrade is
+-- The upgrades once each, with their counts: { { id, n }, ... } (LIST order)
+function Loadout.grouped(spec)
+    local list, at = {}, {}
+    for _, p in ipairs(spec and spec.props or {}) do
+        if at[p] then list[at[p]].n = list[at[p]].n + 1
+        else list[#list + 1] = { id = p, n = 1 }; at[p] = #list end
+    end
+    return list
+end
+
+-- "METAL + ICE", "BASIC + EXPLOSIVE x2" (always the material first: an upgrade is
 -- never a kind of ball), "BASIC"
 function Loadout.bodyName(body)
     return string.upper(require("src.balls.materials").forBody(body).name)
@@ -86,7 +111,9 @@ function Loadout.name(spec)
     local parts = {}
     -- (the body by its material: rubber, metal, resin - src/balls/materials.lua)
     parts[1] = Loadout.bodyName(spec.body)
-    for _, p in ipairs(spec.props or {}) do parts[#parts + 1] = string.upper(Props.byId[p].name) end
+    for _, p in ipairs(Loadout.grouped(spec)) do
+        parts[#parts + 1] = string.upper(Props.byId[p.id].name) .. (p.n > 1 and (" x" .. p.n) or "")
+    end
     return table.concat(parts, " + ")
 end
 
@@ -126,8 +153,12 @@ end
 function Loadout.fuse(keep, other)
     local s = Loadout.copy(keep)
     s.cap = Loadout.MAX_PROPS -- (while merging)
+    -- (the copies add up - a stacking upgrade up to MAX_STACK; one that
+    -- doesn't stack once)
     for _, p in ipairs(other.props or {}) do
-        if not Loadout.hasProp(s, p) then
+        local n = Loadout.count(s, p)
+        local room = Props.byId[p].stacks and Props.MAX_STACK or 1
+        if n < room then
             if #s.props >= Loadout.MAX_PROPS then
                 return nil, "too many upgrades (max " .. Loadout.MAX_PROPS .. ")"
             end
@@ -142,7 +173,11 @@ end
 -- "heavy:ice+bouncy" <-> spec (command line, lab)
 function Loadout.toString(spec)
     local s = spec.body
-    if #(spec.props or {}) > 0 then s = s .. ":" .. table.concat(spec.props, "+") end
+    if #(spec.props or {}) > 0 then
+        local parts = {}
+        for _, p in ipairs(Loadout.grouped(spec)) do parts[#parts + 1] = p.id .. (p.n > 1 and ("*" .. p.n) or "") end
+        s = s .. ":" .. table.concat(parts, "+")
+    end
     if spec.cap then s = s .. "/" .. spec.cap end -- (its upgrade slots)
     return s
 end
@@ -161,9 +196,13 @@ function Loadout.parse(str)
     end
     -- (no slot count given - the command line, the lab: room for what it lists)
     local spec = { body = body, props = {}, cap = cap or Loadout.MAX_PROPS }
-    for id in rest:gmatch("[^+]+") do
-        id = Props.resolve(id)
-        if id and Loadout.canAddProp(spec, id) then spec = Loadout.withProp(spec, id) end
+    for tok in rest:gmatch("[^+]+") do
+        -- ("explosive*2": two copies; a repeated id too)
+        local id, n = tok:match("^([%w_]+)%*(%d+)$")
+        id, n = Props.resolve(id or tok), tonumber(n) or 1
+        for _ = 1, n do
+            if id and Loadout.canAddProp(spec, id) then spec = Loadout.withProp(spec, id) end
+        end
     end
     if not cap then spec.cap = #spec.props > Loadout.START_CAP and #spec.props or nil end
     return spec
