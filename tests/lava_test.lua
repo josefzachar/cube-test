@@ -825,7 +825,19 @@ test("water runs, it doesn't pour like sand: a tank with a hole in its bottom si
     a:fill(26, 8, 54, 24, T.WATER)
     a:run(200)
     a.level:setCellType(40, 25, T.EMPTY) -- (a hole in the middle of the bottom)
-    a:run(150)
+    -- the stream out of a small hole falls as a thin stream: no water
+    -- running off sideways in mid-air
+    local widest = 0
+    for _ = 1, 60 do
+        a:step()
+        for y = 27, 40 do
+            local n = 0
+            for x = 1, 78 do if a.level:getCellType(x, y) == T.WATER then n = n + 1 end end
+            widest = math.max(widest, n)
+        end
+    end
+    assertTrue(widest <= 2, "the stream sprayed out sideways: " .. widest .. " cells across")
+    a:run(90)
     -- the surface sinks level: no funnel over the hole (the top water row
     -- at the walls and over the hole within a few rows)
     local function top(x)

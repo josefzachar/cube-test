@@ -140,6 +140,7 @@ function Water.update(cell, dt, level)
         -- Fall straight down
         level:setCellType(x, y, EMPTY)
         level:setCellType(x, y + 1, myType)
+        level.cells[y + 1][x].fellAt = level.frameCount -- (a falling stream: src/water.lua below)
         Water.press(level, x, y)
         -- (the water along its row - as far as water looks for a drop -
         -- may see the way down open now: a 3x3 wake left it asleep beside
@@ -162,6 +163,16 @@ function Water.update(cell, dt, level)
     local dir = cell.flowDir or (math.random() < 0.5 and -1 or 1)
     local cells = level.cells
     local below = cells[y + 1]
+    -- on top of water that is falling (a stream): it falls with it next
+    -- step - it doesn't run off sideways in mid-air (each cell of a thin
+    -- stream stepped aside and the stream from a small hole sprayed out)
+    local under = below[x]
+    if (under.type == WATER or under.type == SPRAY_WATER) and under.fellAt
+       and level.frameCount - under.fellAt <= 1 then
+        cell.fellAt = level.frameCount -- (part of the stream: the water above waits too)
+        level:wakeRect(x, y, x, y)
+        return false
+    end
     -- down a slope: diagonally, the way it flows first
     for pass = 1, 2 do
         local d = pass == 1 and dir or -dir
@@ -176,14 +187,19 @@ function Water.update(cell, dt, level)
     -- the top row doesn't shimmer for ever; a mound has drops beside it: it
     -- flattens)
     local row = cells[y]
-    -- under water (water above it): pressed into an empty cell beside it -
-    -- a hole in the deep (salt dissolved, a wall broken) fills
+    -- under water (water above it) and held in a body (something - water,
+    -- a wall - on the other side): pressed into an empty cell beside it - a
+    -- hole in the deep (salt dissolved, a wall broken) fills. (Not a falling
+    -- stream: air on both sides - each cell of it stepped aside and the thin
+    -- stream from a small hole sprayed out sideways.)
     local above = cells[y - 1] and cells[y - 1][x]
     if above and (above.type == WATER or above.type == SPRAY_WATER) then
         for pass = 1, 2 do
             local d = pass == 1 and dir or -dir
-            local side = row[x + d]
-            if side and side.type == EMPTY then return Water.move(level, x, y, x + d, y, d, myType) end
+            local side, back = row[x + d], row[x - d]
+            if side and side.type == EMPTY and back and back.type ~= EMPTY then
+                return Water.move(level, x, y, x + d, y, d, myType)
+            end
         end
     end
     local waiting = false
