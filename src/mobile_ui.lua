@@ -54,9 +54,12 @@ function MobileUI.createMobileButtons()
     local bottomMargin = 20
     
     -- Reset button (visible when ball is not moving)
+    -- (inside the safe area: a phone's rounded corners and home bar)
+    local sx, sy, sw, sh = 0, 0, love.graphics.getWidth(), love.graphics.getHeight()
+    if love.window and love.window.getSafeArea then sx, sy, sw, sh = love.window.getSafeArea() end
     MobileUI.resetButton = {
-        x = love.graphics.getWidth() - leftMargin - buttonSize,
-        y = love.graphics.getHeight() - bottomMargin - buttonSize,
+        x = sx + sw - leftMargin - buttonSize,
+        y = sy + sh - bottomMargin - buttonSize,
         width = buttonSize,
         height = buttonSize,
         text = "", -- No text, will draw an icon instead

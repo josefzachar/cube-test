@@ -130,7 +130,9 @@ function Draw.draw(Game)
     love.graphics.push()
     love.graphics.origin() -- Reset all transformations to ensure absolute positioning
     love.graphics.setColor(Game.WHITE)
-    love.graphics.print("FPS: " .. love.timer.getFPS(), 0, 0)
+    local sx, sy = 0, 0 -- (inside a phone's safe area)
+    if love.window and love.window.getSafeArea then sx, sy = love.window.getSafeArea() end
+    love.graphics.print("FPS: " .. love.timer.getFPS(), sx, sy)
     love.graphics.pop()
     
     -- Display zoom level in top center (only when NOT in editor - editor has its own zoom indicator)

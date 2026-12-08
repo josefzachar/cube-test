@@ -36,8 +36,14 @@ function PopupClamp.place(wx, wy, w, h)
     local sw, sh = love.graphics.getDimensions()
     local sx, sy = love.graphics.transformPoint(wx, wy)
     local I, m = PopupClamp.INSET, PopupClamp.MARGIN
-    local x0, x1 = I.left + m + w / 2, sw - I.right - m - w / 2
-    local y0, y1 = I.top + m + h / 2, sh - I.bottom - m - h / 2
+    -- (and inside the safe area: a phone's corners, island, home bar)
+    local l, t, r, b = 0, 0, 0, 0
+    if love.window and love.window.getSafeArea then
+        local sx, sy, sw2, sh2 = love.window.getSafeArea()
+        l, t, r, b = sx, sy, math.max(0, sw - sx - sw2), math.max(0, sh - sy - sh2)
+    end
+    local x0, x1 = I.left + l + m + w / 2, sw - I.right - r - m - w / 2
+    local y0, y1 = I.top + t + m + h / 2, sh - I.bottom - b - m - h / 2
     if sx >= x0 and sx <= x1 and sy >= y0 and sy <= y1 then return wx, wy, nil end
     local cx = math.max(x0, math.min(x1, sx))
     local cy = math.max(y0, math.min(y1, sy))

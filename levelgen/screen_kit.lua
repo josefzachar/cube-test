@@ -30,8 +30,17 @@ function Kit.hex(h, a)
 end
 
 function Kit.new(w, h)
-    local s = math.min(w / Kit.W, h / Kit.H)
-    return setmetatable({ s = s, ox = math.floor((w - Kit.W * s) / 2), oy = math.floor((h - Kit.H * s) / 2), w = w, h = h }, Kit)
+    -- (inside the screen's safe area: a phone's rounded corners, island)
+    local l, t, r, b = 0, 0, 0, 0
+    local gw, gh = love.graphics.getDimensions()
+    if love.window and love.window.getSafeArea and gw > 0 then
+        local sx, sy, sw, sh = love.window.getSafeArea()
+        local f = w / gw
+        l, t, r, b = sx * f, sy * f, math.max(0, (gw - sx - sw) * f), math.max(0, (gh - sy - sh) * f)
+    end
+    local aw, ah = w - l - r, h - t - b
+    local s = math.min(aw / Kit.W, ah / Kit.H)
+    return setmetatable({ s = s, ox = math.floor(l + (aw - Kit.W * s) / 2), oy = math.floor(t + (ah - Kit.H * s) / 2), w = w, h = h }, Kit)
 end
 
 function Kit:x(x) return self.ox + x * self.s end

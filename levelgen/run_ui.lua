@@ -69,6 +69,13 @@ local function safe()
     return x / s, y / s, w / s, h / s
 end
 
+-- How far the screen's safe area is in from each edge (UI units): the
+-- rounded corners, the island, the home bar of a phone
+local function insets()
+    local sx, sy, sw, sh = safe()
+    return sx, sy, math.max(0, vw() - (sx + sw)), math.max(0, vh() - (sy + sh))
+end
+
 local labKey -- (the lab's keys: below)
 local function top() return math.max(10, vh() / 2 - 300) end
 local function inside(r, x, y) return r and x and y and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h end
@@ -165,17 +172,19 @@ local function coinBadge() local m = menuRect(); return { x = m.x - 192, y = m.y
 -- big enough for a thumb in flight. Many balls (the materials lab): two rows.
 local BAR_TILE, BAR_GAP = 76, 10
 local function slotBarRects(n)
-    local sh = vh()
+    local L, _, Rr, B = insets()
+    local sh = vh() - B
     local per = n
     local size = BAR_TILE
-    if 16 + n * (size + BAR_GAP) > vw() - 220 then per = math.ceil(n / 2) end
-    size = math.min(BAR_TILE, math.floor((vw() - 240) / math.max(1, per)) - BAR_GAP)
+    local room = vw() - L - Rr
+    if 16 + n * (size + BAR_GAP) > room - 220 then per = math.ceil(n / 2) end
+    size = math.min(BAR_TILE, math.floor((room - 240) / math.max(1, per)) - BAR_GAP)
     size = math.max(48, size)
     local rows = math.ceil(n / per)
     local rects = {}
     for i = 1, n do
         local row, col = math.floor((i - 1) / per), (i - 1) % per
-        rects[i] = { x = 16 + col * (size + BAR_GAP), y = sh - 16 - (rows - row) * (size + BAR_GAP) + BAR_GAP, w = size, h = size }
+        rects[i] = { x = L + 16 + col * (size + BAR_GAP), y = sh - 16 - (rows - row) * (size + BAR_GAP) + BAR_GAP, w = size, h = size }
     end
     return rects
 end
@@ -852,7 +861,8 @@ local function undoRect()
     local list = Loadout.gameBalls(Game) or {}
     local rs = slotBarRects(math.max(1, #list))
     local last = rs[#rs]
-    return { x = (#list > 0 and last.x + last.w + 16 or 16), y = vh() - 76, w = 170, h = 60 }
+    local L, _, _, B = insets()
+    return { x = (#list > 0 and last.x + last.w + 16 or L + 16), y = vh() - B - 76, w = 170, h = 60 }
 end
 
 local function drawUndo(self, u)
@@ -960,7 +970,7 @@ end
 
 -- The lab's BUILD button (levelgen/lab_build.lua): top left, under the status
 local LabBuild = require("levelgen.lab_build")
-local function buildRect() return { x = 16, y = 140, w = 130, h = 48 } end
+local function buildRect() local L, T = insets(); return { x = L + 16, y = T + 140, w = 130, h = 48 } end
 
 function Run:openBuild()
     local Game = require("src.game")
@@ -1036,9 +1046,10 @@ local function drawLabHint(self)
     local text = "LAB   [ ] material    , . upgrade    BUILD: any ball"
     local f = love.graphics.getFont()
     love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 194, f:getWidth(text) + 16, 22)
+    local L, T = insets()
+    love.graphics.rectangle("fill", L, T + 194, f:getWidth(text) + 16, 22)
     love.graphics.setColor(0.8, 0.9, 1, 1)
-    love.graphics.print(text, 8, 197)
+    love.graphics.print(text, L + 8, T + 197)
 end
 
 -- What a lost ball's slot shows: why it was lost (a coal, shards, a drop)
@@ -1109,6 +1120,10 @@ end
 
 -- The status line while playing, with the coin counter the coins fly into
 local function drawStatus(self)
+    -- (inside the safe area: a phone's corners and island hide the edges)
+    local L, T = insets()
+    love.graphics.push()
+    love.graphics.translate(L, T)
     love.graphics.setFont(font(16))
     local f = love.graphics.getFont()
     local text = self.holes == math.huge and string.format("RUN  level %d", self.hole)
@@ -1128,7 +1143,8 @@ local function drawStatus(self)
     love.graphics.print(tostring(coins), cx + 14, 38)
     love.graphics.setColor(1, 0.85, 0.2, 1)
     love.graphics.print(tail, cx + 14 + f:getWidth(tostring(coins)), 38)
-    return cx, 46
+    love.graphics.pop()
+    return cx + L, 46 + T
 end
 
 -- The end of a run: a golf scorecard - every hole, its biome, shots against
