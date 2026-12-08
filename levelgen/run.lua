@@ -440,9 +440,9 @@ function Run:offerBiomes()
     self.biomeChoice = nil
     local nextHole = self.hole + 1
     local act = self:actOf(nextHole)
-    -- (not before the first biome: the first stretch comes as it is - the
-    -- choice is one thing too many on the first reward screens)
-    if nextHole > self.holes or act < 1 or act == self:actOf(self.hole) then return end
+    -- (the first biome too: when the first levels end, the way down forks
+    -- - no biome just appears)
+    if nextHole > self.holes or act < 0 or act == self:actOf(self.hole) then return end
     local Themes = require("levelgen.themes")
     local current = self:themeFor(self.hole)
     local a = Run.holeParams(self.seed, nextHole, self.mode).theme

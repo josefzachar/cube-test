@@ -731,7 +731,7 @@ test("run: before a new stretch of holes, a choice of two biomes; the shop and t
     local run = Run.new(5) -- dev run: hole 1 is the course, stretches of 2 from hole 2
     run.par = 4
     run:holeWon(4, Scoring.result(4))
-    assertTrue(run.biomeChoice == nil, "a choice before the first biome (it comes later in the run)")
+    assertTrue(run.biomeChoice and run.biomeChoice.act == 0, "no choice before the first biome (it's picked on the map too)")
     run.hole, run.state = 3, "playing"
     run:holeWon(4, Scoring.result(4))
     local c = run.biomeChoice
@@ -1033,6 +1033,27 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
         end
     end
     run.inGame = false
+end)
+
+test("the first biome is chosen on the map too: the level before it opens the way down, the branch picked is the first biome played", function()
+    local Game = require("src.game")
+    for _, mode in ipairs({ "dev", "story" }) do
+        Run.start(21, { mode = mode })
+        local run = Game.run
+        local from = run:themeFrom()
+        run.hole = from - 1
+        run.state = "playing"
+        run:holeWon(1, { coins = 10 })
+        local c = run.biomeChoice
+        assertTrue(c and c.act == 0 and #c.options == 2 and c.options[1] ~= c.options[2], mode .. ": no fork before the first biome")
+        require("levelgen.shop_ui").next(run, {})
+        assertTrue(run.state == "map", mode .. ": NEXT didn't open the way down")
+        run:chooseBiome(2)
+        require("levelgen.map_ui").descend(run)
+        assertTrue(run.hole == from and run:themeFor(from) == c.options[2] and run.data.theme == c.options[2],
+            mode .. ": the first biome isn't the one picked: " .. tostring(run.data and run.data.theme))
+        run.inGame = false
+    end
 end)
 
 return tests
