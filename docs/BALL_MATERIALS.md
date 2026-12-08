@@ -371,3 +371,27 @@ Ve specifikaci míčku je kopie opakované id v `props`. Řetězcový zápis je 
   může vzít místo jiného svého upgradu.
 - **Fúze:** počty se sečtou, nejvýš do 3.
 - **Laboratoř:** dlaždice upgradů počítají 0 → 1 → 2 → 3 → 0.
+
+## 14. Triky, vzácnost, různorodost obchodu (2026-12-08)
+
+Nové upgrady mění to, jak se hraje, nejen o kolik (`src/balls/props/tricks.lua`).
+
+**Ťuknutí za letu.** Jedno ťuknutí spustí všechny tyto upgrady, které míček má, a k tomu dvojskok:
+- **Recall** (vzácný): míček letí zpátky tam, odkud byl odpálen.
+- **Portal hop** (legendární): skok o 9 buněk dál po dráze letu skrz cokoli, jednou za ránu na každou kopii.
+- **Gravity flip** (legendární): na 1 s padá míček nahoru.
+- **Wind** (vzácný): poryv odfoukne volný písek, vodu, sníh, prach, plyn a nugety kolem.
+
+**Náraz.**
+- **Split** (legendární): první náraz rány odhodí 2–3 střepy. Ty 4 s sbírají mince a zlato. Pro portál se počítá jen míček.
+- **Heavy hit** (vzácný): 0,3 s po nárazu váží míček jako kov (`Materials.weight` × 4), takže rozbíjí sklo, led a písek.
+- **Lucky** (běžný): tvrdý náraz má 25% šanci (na každou kopii) vyrazit pár nugetů.
+
+**Stopa.**
+- **Powder trail** (běžný): míček za sebou kreslí zápalnou šňůru ze střelného prachu. Další rána ji zapálí tam, kde začíná. Ohnivý míček ji zapálí hned.
+
+**Vzácnost.** `tier` v `Props.LIST`: common, rare nebo legendary. Váha na kartách je 1 / 0,5 / 0,15. Karta má barvu podle vzácnosti a název vzácnosti u druhu. Za vzácné jsou dál ghost, seeker, steel tip, jump a anchor.
+
+**Obchod.**
+- Biom, kam se jde, zvýhodní svoje upgrady (`Run.SHOP_FAVOURS`), včetně nových.
+- Karty z minulého obchodu nepřijdou hned znovu (`run.lastOffered`).

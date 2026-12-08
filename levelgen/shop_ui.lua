@@ -30,7 +30,7 @@ ShopUI.COLORS = C
 local KIND = {
     body = { "NEW BALL", C.green }, prop = { "UPGRADE", C.orange }, slot = { "SLOT", C.purple },
 }
-local TRIGGER_COLOR = { flight = C.orange, hit = Kit.hex("#ff8a6a"), rest = C.sky, always = C.purple }
+local TRIGGER_COLOR = { flight = C.orange, hit = Kit.hex("#ff8a6a"), rest = C.sky, always = C.purple, tap = Kit.hex("#c0a0ff") }
 
 function ShopUI.layout()
     local L = { cards = {}, balls = {} }
@@ -131,7 +131,10 @@ local function card(run, k, r, o, i, sel, hot, env)
     local kind = KIND[o.kind] or KIND.prop
     -- a block of colour; picked: lifted, a gold edge
     if sel then y = y - 4 end
-    k:rect(x, y, w, h, hot and not poor and C.panelSel or CARD_BG[o.kind] or C.panel, 6, nil, a)
+    local bg = CARD_BG[o.kind] or C.panel
+    if o.kind == "prop" and (Props.byId[o.id].tier == "legendary") then bg = Kit.hex("#3a2c10") end -- (legendary: gold)
+    if o.kind == "prop" and (Props.byId[o.id].tier == "rare") then bg = Kit.hex("#1c2a3e") end
+    k:rect(x, y, w, h, hot and not poor and C.panelSel or bg, 6, nil, a)
     if sel then k:rect(x, y, w, h, C.gold, 6, 2) end
     -- the icon, the kind, the name
     local BallIcon = require("src.balls.icon")
@@ -141,7 +144,11 @@ local function card(run, k, r, o, i, sel, hot, env)
         BallIcon.draw(offerSpec(o), k:x(x + 26), k:y(y + 28), 1.4 * k.s)
         if poor then k:rect(x + 8, y + 8, 36, 40, CARD_BG[o.kind] or C.panel, 0, nil, 0.6) end -- (dimmed)
     end
+    local tier = o.kind == "prop" and Props.tier(o.id)
     k:text(kind[1], x + 50, y + 12, 9, kind[2], nil, nil, a)
+    if tier and tier.label ~= "COMMON" then
+        k:text(tier.label, x + 50 + k:width(kind[1], 9) + 8, y + 12, 9, tier.color, nil, nil, a)
+    end
     local name = o.kind == "body" and Loadout.bodyName(o.id) or o.kind == "slot" and "+1 SLOT" or string.upper(Props.byId[o.id].name)
     local nameSize = k:width(name, 15) > w - 60 and 12 or 15
     k:text(k:fit(name, nameSize, w - 58), x + 50, y + 25, nameSize, C.text, nil, nil, a)

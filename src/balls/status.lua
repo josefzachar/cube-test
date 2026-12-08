@@ -523,6 +523,7 @@ local P = 4
 local function px(x, y) love.graphics.rectangle("fill", math.floor(x / P) * P, math.floor(y / P) * P, P, P) end
 function Status.draw(ball)
     if not ball.body then return end
+    require("src.balls.props.tricks").draw(ball) -- (shards, a hop, a gust)
     local x, y = ball.body:getPosition()
     local heat = ball.heat or 0
     local s = (ball.size or 20) / 2 * (ball.matScale or 1)

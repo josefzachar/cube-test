@@ -561,6 +561,99 @@ test("stacking upgrades: each copy is stronger (explosive, bouncy, jump, ghost, 
     assertTrue(opts[1].kind == "add" and opts[1].short == "STRENGTHEN x2" and Loadout.count(opts[1].spec, "explosive") == 2, "no STRENGTHEN")
 end)
 
+test("trick upgrades: recall, portal hop, gravity flip, wind (taps); split, heavy hit, lucky (hits); powder trail; rare ones seldom, no card twice in a row", function()
+    local Tricks = require("src.balls.props.tricks")
+    local function flier(props, gx, gy, vx, vy, a)
+        a = a or Arena.new(80, 40)
+        local b = newBall(a, gx or 10, gy or 20, { body = "standard", props = props })
+        b.level = a.level
+        b:shoot({ x = 1, y = 0 }, 10)
+        b.body:setLinearVelocity(vx or 500, vy or 0)
+        a:step()
+        return b, a
+    end
+    -- recall: back towards where it was shot from
+    local r, ra = flier({ "recall" })
+    r.body:setGravityScale(0)
+    ra:run(20)
+    assertTrue(Props.airClick(r, 0, 0), "recall didn't take the tap")
+    assertTrue(r.body:getLinearVelocity() < 0, "recall: not flying back")
+    -- portal hop: through a wall ahead
+    local h, ha = flier({ "hop" }, 10, 20, 400, 0)
+    ha:fill(15, 1, 16, 38, T.STONE)
+    h.body:setGravityScale(0)
+    h.body:setPosition(12.5 * CS, 20.5 * CS)
+    assertTrue(Props.airClick(h, 0, 0) and h.body:getX() > 17 * CS, "hop didn't go through: x " .. h.body:getX() / CS)
+    assertTrue(not Props.airClick(h, 0, 0), "hop twice in a shot")
+    -- gravity flip: it rises
+    local g, ga = flier({ "gravity" }, 20, 30, 200, -100)
+    Props.airClick(g, 0, 0)
+    ga:run(30)
+    local _, vy = g.body:getLinearVelocity()
+    assertTrue(vy < -50, "gravity flip: not rising, vy " .. vy)
+    ga:run(60)
+    assertTrue(g.body:getGravityScale() > 0, "it stays flipped")
+    -- wind: the sand round it blows away
+    local w, wa = flier({ "wind" }, 40, 20, 0, 0)
+    wa:fill(36, 16, 44, 18, T.SAND)
+    w.body:setGravityScale(0); w.body:setPosition(40.5 * CS, 20.5 * CS)
+    local function near() local n = 0 for y = 17, 23 do for x = 37, 43 do if wa.level:getCellType(x, y) == T.SAND then n = n + 1 end end end return n end
+    local n0 = near()
+    Props.airClick(w, 0, 0)
+    assertTrue(near() < n0 * 0.6, "wind: sand stayed " .. near() .. " of " .. n0)
+    -- heavy hit: metal's weight for a moment
+    local hh = flier({ "heavy_hit" })
+    local w0 = Materials.weight(hh)
+    Props.onImpact(hh, 400, 100, 100, 400, 0)
+    assertTrue(Materials.weight(hh) >= w0 * 3.9, "heavy hit: weight " .. Materials.weight(hh))
+    -- split: shards that live a while
+    local sp, sa = flier({ "split" }, 20, 10, 0, 600)
+    sa:fill(1, 30, 78, 33, T.STONE)
+    sa:run(40)
+    assertTrue(sa.level.shards and #sa.level.shards >= 2, "no shards")
+    sa:run(60 * (Tricks.SHARD_TIME + 0.5))
+    assertTrue(#sa.level.shards == 0, "the shards stay")
+    -- lucky: a hard hit, gold
+    local saved = Tricks.LUCKY_CHANCE
+    Tricks.LUCKY_CHANCE = 1
+    local l, la = flier({ "lucky" }, 40, 20, 0, 0)
+    Props.onImpact(l, 500, 40.5 * CS, 22 * CS, 0, 500)
+    la:step()
+    Tricks.LUCKY_CHANCE = saved
+    assertTrue(la:count(T.NUGGET) >= 3, "lucky: no gold")
+    -- powder trail: a fuse behind it, lit by the next shot
+    local pt, pa = flier({ "powder_trail" }, 5, 10, 500, 0)
+    pa:fill(1, 30, 78, 33, T.STONE)
+    pt.body:setGravityScale(0)
+    pa:run(25)
+    local fuse = pa:count(T.POWDER)
+    assertTrue(fuse >= 5, "no fuse: " .. fuse)
+    pt.isLaunched = false; pa:step()
+    local burned = 0
+    local off = Events.on("powder_burned", function() burned = burned + 1 end)
+    pt:shoot({ x = -1, y = 0 }, 300)
+    pa:run(10)
+    if off then off() end
+    assertTrue(burned > 0, "the next shot didn't light the fuse")
+    -- the shop: rare ones seldom, no card twice in a row
+    local Run = require("levelgen.run")
+    local seen, legendary, total = {}, 0, 0
+    for seed = 1, 200 do
+        local run = Run.new(seed)
+        local a1 = run:makeOffers()
+        local ids = {}
+        for _, o in ipairs(a1) do if o.kind == "prop" then ids[o.id] = true end end
+        for _, o in ipairs(run:makeOffers()) do
+            assertTrue(not (o.kind == "prop" and ids[o.id]), "the same card twice in a row: " .. o.id)
+            if o.kind == "prop" then
+                total = total + 1
+                if Props.byId[o.id].tier == "legendary" then legendary = legendary + 1 end
+            end
+        end
+    end
+    assertTrue(legendary > 0 and legendary / total < 0.08, "legendary share " .. legendary .. "/" .. total)
+end)
+
 test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. (FULL and " (full)" or " (sample)"), function()
     for _, spec in ipairs(combos()) do
         local a = Arena.new(30, 40)

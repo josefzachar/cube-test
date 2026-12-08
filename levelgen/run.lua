@@ -485,13 +485,13 @@ Run.MATERIAL_FAVOURS = {
 }
 
 Run.SHOP_FAVOURS = {
-    glass = { heavy = true, bullet = true, fiery = true, grip = true },
-    ice = { fiery = true, grip = true, heavy = true },
-    volcanic = { ice = true, water = true, floaty = true, jump = true },
-    desert = { digger = true, bouncy = true, floaty = true, explosive = true },
-    classic = { magnet = true, seeker = true, jump = true },
-    bog = { floaty = true, jump = true, fiery = true, explosive = true },
-    salt = { water = true, spray = true, digger = true, explosive = true },
+    glass = { heavy = true, bullet = true, fiery = true, grip = true, heavy_hit = true, hop = true },
+    ice = { fiery = true, grip = true, heavy = true, heavy_hit = true, wind = true },
+    volcanic = { ice = true, water = true, floaty = true, jump = true, gravity = true, recall = true },
+    desert = { digger = true, bouncy = true, floaty = true, explosive = true, wind = true, lucky = true },
+    classic = { magnet = true, seeker = true, jump = true, split = true, lucky = true },
+    bog = { floaty = true, jump = true, fiery = true, explosive = true, wind = true, powder_trail = true },
+    salt = { water = true, spray = true, digger = true, explosive = true, heavy_hit = true, recall = true },
 }
 
 -- Upgrade slots of a ball in the offers: bigger later in the run (3, 4)
@@ -517,8 +517,11 @@ function Run:makeOffers()
     local haveBody = {}
     for _, spec in pairs(self.slots) do haveBody[spec.body] = true end
     local pool, total = {}, 0
+    -- (not the cards of the last shop again: runs differ more)
+    local last = self.lastOffered or {}
     local function add(kind, id)
-        local w = favours[id] and 4 or 1
+        if last[id] then return end
+        local w = (favours[id] and 4 or 1) * Props.tier(id).weight -- (rare, legendary: seldom)
         pool[#pool + 1] = { kind = kind, id = id, w = w }
         total = total + w
     end
@@ -565,6 +568,8 @@ function Run:makeOffers()
         offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = fav and theme or nil,
                                 cap = o.kind == "body" and self:bodyCap() or nil }
     end
+    self.lastOffered = {}
+    for _, o in ipairs(offers) do if o.kind == "prop" then self.lastOffered[o.id] = true end end
     return offers
 end
 

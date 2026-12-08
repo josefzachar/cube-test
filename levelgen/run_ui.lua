@@ -949,12 +949,25 @@ function Run:openBuild()
     self.state = "build"
 end
 
-local function buildLayout() return LabBuild.layout(vw(), vh(), top()) end
+-- (a small screen: the panel laid out wider and scaled down to fit - every
+-- tile stays on screen; returns the layout and the scale)
+local function buildLayout()
+    local w, h = vw(), vh()
+    local f = 1
+    local L = LabBuild.layout(w, h, top())
+    for _ = 1, 3 do
+        if L.bottom + 10 <= h / f then break end
+        f = f * h / f / (L.bottom + 10)
+        L = LabBuild.layout(w / f, h / f, 10)
+    end
+    return L, f
+end
 
 local function buildPressed(self, x, y)
     local Game = require("src.game")
     local s = Game.session
-    local act = LabBuild.pressed(self.build, buildLayout(), x, y)
+    local L, f = buildLayout()
+    local act = LabBuild.pressed(self.build, L, x / f, y / f)
     if act == "apply" and s and type(s.slot) == "number" then
         LabBuild.apply(self, LabBuild.spec(self.build), s.slot)
         self.state = "playing"
@@ -977,10 +990,14 @@ local function drawBuild(self, u)
     local s = Game.session
     love.graphics.setColor(0, 0, 0, 0.85)
     love.graphics.rectangle("fill", 0, 0, vw(), vh())
-    LabBuild.draw(self.build, buildLayout(), {
-        font = font, drawButton = drawButton, mx = u.mx, my = u.my,
+    local L, f = buildLayout()
+    love.graphics.push()
+    love.graphics.scale(f)
+    LabBuild.draw(self.build, L, {
+        font = font, drawButton = drawButton, mx = (u.mx or 0) / f, my = (u.my or 0) / f,
         slot = s and s.slot, canAdd = s and s.slots and #s.slots < LabBuild.MAX_SLOTS,
     })
+    love.graphics.pop()
 end
 
 local function drawBuildButton(self, u)

@@ -1,0 +1,308 @@
+-- src/balls/props/tricks.lua - Upgrades that change how a shot is played
+-- (src/balls/props.lua LIST, after the steel tip):
+--   recall        tap in flight: back towards where it was shot from
+--   hop           tap in flight: a jump ahead along its flight, through
+--                 anything (once a shot - a copy more: once more)
+--   gravity       tap in flight: it falls upward for a second
+--   wind          tap in flight: a gust blows the loose cells round it away
+--   split         the first hit of a shot throws off shards (they pick up
+--                 coins and gold for a few seconds; only the ball counts for
+--                 the portal)
+--   heavy_hit     for a moment after a hit it weighs as metal (Materials.weight)
+--   powder_trail  lays a gunpowder fuse; the next shot lights where it began
+--   lucky         a hard hit may knock out a few gold nuggets
+-- A tap fires every tap upgrade the ball has (and the double jump).
+
+local CellTypes = require("src.cell_types")
+local Events = require("src.events")
+local T = CellTypes.TYPES
+local CS = CellTypes.SIZE
+
+local Tricks = {}
+
+Tricks.HOP_CELLS = 9
+Tricks.FLIP_TIME = 1.0
+Tricks.RECALL_SPEED = 650
+Tricks.WIND_RADIUS = 8
+Tricks.WIND_PUSH = 4
+Tricks.SHARD_TIME = 4
+Tricks.HEAVY_TIME = 0.3
+Tricks.HEAVY_WEIGHT = 4
+Tricks.LUCKY_CHANCE = 0.25
+
+local function Props() return require("src.balls.props") end
+local function count(ball, id) return Props().count(ball, id) end
+
+local SOLID = { [T.STONE] = true, [T.DIRT] = true, [T.ICE] = true, [T.GOLD] = true, [T.GLASS] = true, [T.TURF] = true,
+                [T.MUD] = true, [T.PIPE] = true, [T.SALT] = true, [T.SNOW] = true, [T.BEAM] = true, [T.SAND] = true }
+local function freeAt(level, x, y, half)
+    for gy = math.floor((y - half) / CS), math.floor((y + half - 0.01) / CS) do
+        for gx = math.floor((x - half) / CS), math.floor((x + half - 0.01) / CS) do
+            if gx < 0 or gy < 0 or gx >= level.width or gy >= level.height or SOLID[level:getCellType(gx, gy)] then return false end
+        end
+    end
+    return true
+end
+
+---------------------------------------------------------------------------
+-- A shot begins: the tricks are ready again
+---------------------------------------------------------------------------
+local function arm(ball, level)
+    ball.trickArmed = true
+    ball.recallLeft, ball.hopLeft = count(ball, "recall"), count(ball, "hop")
+    ball.flipLeft, ball.windLeft = count(ball, "gravity"), count(ball, "wind")
+    ball.splitDone = false
+    ball.shotFrom = { ball.body:getPosition() }
+    -- the fuse laid by the last shot is lit by this one
+    -- (the grains fall: where the fuse began, or below it)
+    if ball.powderStart and level then
+        local p = ball.powderStart
+        local Powder = require("src.powder")
+        local lit = false
+        for dy = 0, 60 do
+            for dx = 0, 2 do
+                local x = p[1] + (dx == 2 and -1 or dx)
+                if not lit and level:getCellType(x, p[2] + dy) == T.POWDER then lit = Powder.ignite(level, x, p[2] + dy) end
+            end
+            if lit then break end
+        end
+    end
+    ball.powderStart, ball.powderTimer = nil, 0
+end
+
+---------------------------------------------------------------------------
+-- A tap in flight
+---------------------------------------------------------------------------
+function Tricks.tap(ball, x, y, level)
+    if not (ball and ball.body and ball.isLaunched) then return false end
+    level = level or ball.level
+    local used = false
+    local vx, vy = ball.body:getLinearVelocity()
+    local sp = math.sqrt(vx * vx + vy * vy)
+    local bx, by = ball.body:getPosition()
+    if (ball.recallLeft or 0) > 0 and ball.shotFrom then
+        local dx, dy = ball.shotFrom[1] - bx, ball.shotFrom[2] - by
+        local d = math.sqrt(dx * dx + dy * dy)
+        if d > CS then
+            ball.recallLeft = ball.recallLeft - 1
+            local v = math.max(sp, Tricks.RECALL_SPEED)
+            ball.body:setLinearVelocity(dx / d * v, dy / d * v - 120) -- (a little lift: it arcs back)
+            Events.emit("ball_recalled")
+            used = true
+        end
+    end
+    if not used and (ball.hopLeft or 0) > 0 and sp > 20 and level then
+        -- forward along its flight to the furthest free spot within HOP_CELLS
+        local dx, dy = vx / sp, vy / sp
+        local half = (ball.size or 20) / 2
+        for k = Tricks.HOP_CELLS, 2, -1 do
+            local tx, ty = bx + dx * k * CS, by + dy * k * CS
+            if freeAt(level, tx, ty, half) then
+                ball.body:setPosition(tx, ty)
+                ball.hopLeft = ball.hopLeft - 1
+                ball.hopFlash = { bx, by, tx, ty, t = 0 }
+                Events.emit("ball_hopped")
+                used = true
+                break
+            end
+        end
+    end
+    if (ball.flipLeft or 0) > 0 and not ball.flipT then
+        ball.flipLeft = ball.flipLeft - 1
+        ball.flipT = Tricks.FLIP_TIME
+        ball.flipBase = ball.body:getGravityScale()
+        ball.body:setGravityScale(-math.abs(ball.flipBase))
+        Events.emit("ball_flipped")
+        used = true
+    end
+    if (ball.windLeft or 0) > 0 and level then
+        ball.windLeft = ball.windLeft - 1
+        Tricks.gust(level, bx, by, Tricks.WIND_RADIUS)
+        ball.gustFlash = { bx, by, t = 0 }
+        used = true
+    end
+    return used
+end
+
+-- A gust from (x, y) px: the loose cells within r cells are blown away from it
+local LOOSE = { [T.SAND] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.POWDER] = true, [T.GAS] = true,
+                [T.NUGGET] = true, [T.SMOKE] = true }
+function Tricks.gust(level, x, y, r)
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local cells = {}
+    for dy = -r, r do
+        for dx = -r, r do
+            local d2 = dx * dx + dy * dy
+            if d2 <= r * r and d2 > 0 and LOOSE[level:getCellType(gx + dx, gy + dy)] then cells[#cells + 1] = { dx, dy, d2 } end
+        end
+    end
+    -- (the far ones first: they make room for the near ones)
+    table.sort(cells, function(a, b) return a[3] > b[3] end)
+    local moved = 0
+    for _, c in ipairs(cells) do
+        local d = math.sqrt(c[3])
+        local ux, uy = c[1] / d, c[2] / d
+        local sx, sy = gx + c[1], gy + c[2]
+        local t = level:getCellType(sx, sy)
+        local tx, ty
+        for k = Tricks.WIND_PUSH, 1, -1 do
+            local nx, ny = math.floor(sx + ux * k + 0.5), math.floor(sy + uy * k + 0.5)
+            if level:getCellType(nx, ny) == T.EMPTY then tx, ty = nx, ny; break end
+        end
+        if tx then
+            level:setCellType(sx, sy, T.EMPTY)
+            level:setCellType(tx, ty, t)
+            moved = moved + 1
+        end
+    end
+    if moved > 0 then Events.emit("wind_blew", moved) end
+    return moved
+end
+
+---------------------------------------------------------------------------
+-- A hit (Props.onImpact, in the collision callback: only remember it)
+---------------------------------------------------------------------------
+function Tricks.impact(ball, speed, x, y, vx, vy)
+    if speed > 150 and Props().has(ball, "heavy_hit") then ball.heavyT = Tricks.HEAVY_TIME end
+    if speed > 150 and Props().has(ball, "split") and ball.isLaunched and not ball.splitDone then
+        ball.splitDone = true
+        ball.pendingSplit = { x = x, y = y, vx = vx or 0, vy = vy or 0 }
+    end
+    if speed > 300 and Props().has(ball, "lucky") and (ball.luckyCool or 0) <= 0 then
+        ball.luckyCool = 0.5
+        if math.random() < Tricks.LUCKY_CHANCE * count(ball, "lucky") then ball.pendingLucky = { x = x, y = y } end
+    end
+end
+
+-- How heavy it is now, against its material (heavy hit: metal for a moment)
+function Tricks.weightFactor(ball)
+    if ball and (ball.heavyT or 0) > 0 then return Tricks.HEAVY_WEIGHT end
+    return 1
+end
+
+---------------------------------------------------------------------------
+-- Every frame (Props.update)
+---------------------------------------------------------------------------
+function Tricks.update(ball, dt, level)
+    if ball.isLaunched and not ball.trickArmed then arm(ball, level)
+    elseif not ball.isLaunched then ball.trickArmed = false end
+    if ball.heavyT then ball.heavyT = ball.heavyT - dt; if ball.heavyT <= 0 then ball.heavyT = nil end end
+    if ball.luckyCool then ball.luckyCool = ball.luckyCool - dt end
+    -- gravity flip: up for FLIP_TIME, then as before
+    if ball.flipT then
+        ball.flipT = ball.flipT - dt
+        if ball.flipT <= 0 or not ball.isLaunched then
+            ball.flipT = nil
+            ball.body:setGravityScale(ball.flipBase or 1)
+        end
+    end
+    for _, f in ipairs({ "hopFlash", "gustFlash" }) do
+        if ball[f] then ball[f].t = ball[f].t + dt; if ball[f].t > 0.35 then ball[f] = nil end end
+    end
+    -- the powder trail: a fuse behind it while it flies
+    if ball.isLaunched and ball.props.powder_trail then
+        ball.powderTimer = (ball.powderTimer or 0) - dt
+        if ball.powderTimer <= 0 then
+            local cx, cy = Props().cellBehind(ball)
+            if cx and level:getCellType(cx, cy) == T.EMPTY then
+                level:setCellType(cx, cy, T.POWDER)
+                ball.powderStart = ball.powderStart or { cx, cy }
+                ball.powderTimer = 0.03
+            end
+        end
+    end
+    -- lucky: gold out of the hit
+    if ball.pendingLucky then
+        local p = ball.pendingLucky
+        ball.pendingLucky = nil
+        local gx, gy = math.floor(p.x / CS), math.floor(p.y / CS)
+        local n = 0
+        for _ = 1, 20 do
+            if n >= 3 + math.random(0, 2) then break end
+            local cx, cy = gx + math.random(-2, 2), gy + math.random(-3, 0)
+            if level:getCellType(cx, cy) == T.EMPTY then level:setCellType(cx, cy, T.NUGGET); n = n + 1 end
+        end
+        if n > 0 then Events.emit("lucky_gold", n) end
+    end
+    -- split: the shards fly off
+    if ball.pendingSplit then
+        local s = ball.pendingSplit
+        ball.pendingSplit = nil
+        Tricks.spawnShards(level, ball, s)
+    end
+    Tricks.updateShards(level, dt)
+end
+
+---------------------------------------------------------------------------
+-- Shards (split): small bodies, a few seconds; they pick up coins and gold
+---------------------------------------------------------------------------
+function Tricks.spawnShards(level, ball, s)
+    level.shards = level.shards or {}
+    local bx, by = ball.body:getPosition()
+    local vx, vy = ball.body:getLinearVelocity()
+    local sp = math.max(250, math.sqrt(vx * vx + vy * vy))
+    local base = math.atan2(-(math.abs(vy) + 100), vx) -- (up and on, away from what it hit)
+    local n = 1 + count(ball, "split")
+    for k = 1, n do
+        local a = base + (k - (n + 1) / 2) * 0.7
+        local body = love.physics.newBody(ball.body:getWorld(), bx, by - 6, "dynamic")
+        local fix = love.physics.newFixture(body, love.physics.newRectangleShape(8, 8), 2)
+        fix:setUserData("shard")
+        fix:setRestitution(0.4)
+        fix:setGroupIndex(-7) -- (they don't hit the ball or each other)
+        body:setLinearVelocity(math.cos(a) * sp * 0.7, math.sin(a) * sp * 0.7)
+        level.shards[#level.shards + 1] = { body = body, t = Tricks.SHARD_TIME, size = 8, props = {} }
+    end
+    for _, f in ipairs(ball.body:getFixtures()) do f:setGroupIndex(-7) end
+    Events.emit("ball_split", n)
+end
+
+function Tricks.updateShards(level, dt)
+    local list = level and level.shards
+    if not list or #list == 0 then return end
+    local Game = require("src.game")
+    for i = #list, 1, -1 do
+        local s = list[i]
+        s.t = s.t - dt
+        if s.body:isDestroyed() or s.t <= 0 or select(2, s.body:getPosition()) > level.height * CS then
+            if not s.body:isDestroyed() then s.body:destroy() end
+            table.remove(list, i)
+        else
+            local got = require("src.gold").collect(level, s) + require("src.coins").collect(level, s)
+            if got > 0 then Game.coinsCollected = (Game.coinsCollected or 0) + got; s.got = (s.got or 0) + got end
+        end
+    end
+end
+
+-- Drawn with the ball (Status.draw): shards, a hop's flash, a gust
+function Tricks.draw(ball)
+    local level = ball.level
+    for _, s in ipairs(level and level.shards or {}) do
+        if not s.body:isDestroyed() then
+            local x, y = s.body:getPosition()
+            love.graphics.setColor(1, 0.8, 0.45, math.min(1, s.t))
+            love.graphics.rectangle("fill", math.floor(x / 4) * 4 - 4, math.floor(y / 4) * 4 - 4, 8, 8)
+        end
+    end
+    local h = ball.hopFlash
+    if h then
+        local a = 1 - h.t / 0.35
+        love.graphics.setColor(0.75, 0.35, 1, a)
+        for k = 0, 6 do
+            local t = k / 6
+            love.graphics.rectangle("fill", math.floor((h[1] + (h[3] - h[1]) * t) / 4) * 4, math.floor((h[2] + (h[4] - h[2]) * t) / 4) * 4, 4, 4)
+        end
+    end
+    local g = ball.gustFlash
+    if g then
+        local a = 1 - g.t / 0.35
+        love.graphics.setColor(0.85, 1, 0.95, 0.7 * a)
+        local r = 20 + g.t * 160
+        for k = 0, 11 do
+            local ang = k / 12 * math.pi * 2
+            love.graphics.rectangle("fill", math.floor((g[1] + math.cos(ang) * r) / 4) * 4, math.floor((g[2] + math.sin(ang) * r) / 4) * 4, 4, 4)
+        end
+    end
+end
+
+return Tricks

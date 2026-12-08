@@ -78,13 +78,34 @@ Props.LIST = {
       module = "src.balls.props.anchor", trigger = "rest", stacks = false },
     { id = "tip",          name = "Steel tip",       text = "bores through sand, earth, ice, glass while its shot lasts", color = { 0.62, 0.64, 0.7 }, trigger = "flight", stacks = false,
       module = "src.balls.props.tip" },
+    -- (tricks: src/balls/props/tricks.lua - a tap in flight, a hit, a trail)
+    { id = "recall",       name = "Recall",          text = "tap in flight: it flies back to where you shot it from", color = { 0.55, 0.95, 1.0 }, trigger = "tap", stacks = true, tier = "rare" },
+    { id = "hop",          name = "Portal hop",      text = "tap in flight: it jumps ahead along its flight - through anything", color = { 0.75, 0.35, 1.0 }, trigger = "tap", stacks = true, tier = "legendary" },
+    { id = "gravity",      name = "Gravity flip",    text = "tap in flight: it falls upward for a second", color = { 0.45, 0.6, 1.0 }, trigger = "tap", stacks = true, tier = "legendary" },
+    { id = "split",        name = "Split",           text = "the first hit throws off shards that pick up coins and gold", color = { 1.0, 0.75, 0.4 }, trigger = "hit", stacks = true, tier = "legendary" },
+    { id = "heavy_hit",    name = "Heavy hit",       text = "a hit lands like metal: breaks glass, ice, sand", color = { 0.6, 0.62, 0.75 }, trigger = "hit", stacks = false, tier = "rare" },
+    { id = "powder_trail", name = "Powder trail",    text = "lays a gunpowder fuse; the next shot lights it", color = { 0.45, 0.4, 0.38 }, trigger = "flight", stacks = false, tier = "common" },
+    { id = "wind",         name = "Wind",            text = "tap in flight: a gust blows sand, water and gas away", color = { 0.8, 0.95, 0.9 }, trigger = "tap", stacks = true, tier = "rare" },
+    { id = "lucky",        name = "Lucky",           text = "a hard hit may knock out a few gold nuggets", color = { 0.4, 1.0, 0.5 }, trigger = "hit", stacks = true, tier = "common" },
 }
+-- How rare an upgrade is (LIST tier, default common): how often it is on a
+-- card, and the card's colour
+Props.TIERS = {
+    common    = { weight = 1,    label = "COMMON",    color = { 0.75, 0.75, 0.8 } },
+    rare      = { weight = 0.5,  label = "RARE",      color = { 0.45, 0.75, 1 } },
+    legendary = { weight = 0.15, label = "LEGENDARY", color = { 1, 0.7, 0.2 } },
+}
+for _, id in ipairs({ "ghost", "seeker", "tip", "jump", "anchor" }) do
+    for _, p in ipairs(Props.LIST) do if p.id == id then p.tier = "rare" end end
+end
+function Props.tier(id) return Props.TIERS[(Props.byId[id] and Props.byId[id].tier) or "common"] end
 -- what the cards say for a trigger (short: a phone's card)
 Props.TRIGGERS = {
     flight = { label = "IN FLIGHT", color = { 0.55, 0.8, 1 } },
     hit    = { label = "ON A HIT", color = { 1, 0.6, 0.35 } },
     rest   = { label = "WHEN IT STOPS", color = { 0.6, 1, 0.6 } },
     always = { label = "ALWAYS", color = { 0.85, 0.85, 0.9 } },
+    tap    = { label = "TAP IN FLIGHT", color = { 0.75, 0.6, 1 } },
 }
 local byId = {}
 for i, p in ipairs(Props.LIST) do p.index = i; byId[p.id] = p end
@@ -176,6 +197,7 @@ end
 
 -- Called from the collision callback (world locked): only remember the hit
 function Props.onImpact(ball, speed, x, y, vx, vy)
+    require("src.balls.props.tricks").impact(ball, speed, x, y, vx, vy) -- (split, heavy hit, lucky)
     if Props.has(ball, "grip") and ball.isLaunched and not ball.gripActive and speed > 60 then
         ball.gripHit = true
     end
@@ -242,6 +264,19 @@ local function cellBehind(ball)
     if sp < 60 then return nil end
     local r = (ball.size or 20) * 0.75 + 10 -- (past the corners)
     return math.floor((x - vx / sp * r) / CS), math.floor((y - vy / sp * r) / CS)
+end
+
+Props.cellBehind = cellBehind
+
+-- A tap while the ball flies (src/game_input.lua, main.lua): the double
+-- jump and every tap upgrade (src/balls/props/tricks.lua). Returns true if
+-- the ball did something with it.
+function Props.airClick(ball, x, y)
+    if not (ball and ball.body and ball.isLaunched) then return false end
+    local used = false
+    if ball.onAirClick and ball:onAirClick(x, y) then used = true end
+    if require("src.balls.props.tricks").tap(ball, x, y) then used = true end
+    return used
 end
 
 -- A sand trail ball in flight doesn't catch the sand it drops: sand level
@@ -316,6 +351,7 @@ function Props.update(ball, dt, level)
     end
 
     require("src.balls.looks").update(ball, dt)
+    require("src.balls.props.tricks").update(ball, dt, level) -- (taps, split, powder trail, lucky)
 
     ball.seeking = false
     if not ball.isLaunched then return end

@@ -225,6 +225,7 @@ end
 function Materials.weight(ball)
     return Materials.density(ball) / Materials.BY_BODY.standard.density
         * (1 + require("src.balls.deposit").extra(ball, "mass")) -- (a deposit weighs too)
+        * require("src.balls.props.tricks").weightFactor(ball) -- (heavy hit: metal for a moment)
 end
 
 function Materials.friction(ball)
