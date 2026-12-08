@@ -62,11 +62,6 @@ Menu.backgroundLevelLoaded = false
 
 -- Initialize the menu
 function Menu.init()
-    -- Load the logo image if not already loaded
-    if not Menu.logoImage then
-        Menu.logoImage = love.graphics.newImage("img/logo.png")
-    end
-    
     -- Load the menu font if not already loaded
     if not Menu.titleFont then
         Menu.titleFont = love.graphics.newFont("fonts/pixel_font.ttf", 48)
@@ -304,12 +299,27 @@ end
 
 -- Draw menu UI elements (without scaling)
 function Menu.drawUI(width, height)
--- Draw logo image as title at half size
-love.graphics.setColor(1, 1, 1, 1) -- Reset color to white for proper image rendering
-local logoWidth = Menu.logoImage:getWidth() * 0.5 -- Half width
-local logoHeight = Menu.logoImage:getHeight() * 0.5 -- Half height
--- Position centered horizontally and at y=50, with scale factors of 0.5
-love.graphics.draw(Menu.logoImage, (width - logoWidth) / 2, 50, 0, 0.5, 0.5)
+    -- The title: the logo built of square pixels like the cells
+    -- (src/logo_art.lua), whole pixels only, at most 3 screen units each
+    local art = require("src.logo_art")
+    local PixelArt = require("src.pixelart")
+    local cols, rows = 0, #art.rows
+    for _, line in ipairs(art.rows) do cols = math.max(cols, #line) end
+    local p = math.max(1, math.min(3, math.floor(width * 0.9 / cols)))
+    local lx, ly = math.floor((width - cols * p) / 2), 50 + math.floor((134 - rows * p) / 2)
+    PixelArt.draw(art.rows, lx, ly, art.palette, p)
+    -- the leaves sway in a draught, each at its own pace: a shear round the
+    -- pixel it grows from (whole pixels, no gaps), the tip moving most
+    local t = love.timer.getTime()
+    for i, leaf in ipairs(art.leaves or {}) do
+        local lean = math.sin(t * (1.3 + i * 0.37) + i * 2.1) * 0.22 + math.sin(t * 3.1 + i) * 0.05
+        for _, px in ipairs(leaf.pixels) do
+            local dx = math.floor((leaf.pivot[2] - px[2]) * lean + 0.5)
+            local c = art.palette[px[3]]
+            love.graphics.setColor(c[1], c[2], c[3], 1)
+            love.graphics.rectangle("fill", lx + (px[1] + dx) * p, ly + px[2] * p, p, p)
+        end
+    end
     
     -- Draw options
     love.graphics.setFont(Menu.optionFont)
