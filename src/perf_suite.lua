@@ -111,10 +111,14 @@ Suite.SCENARIOS = {
 local function roomsLevel(plan, theme, stage)
     return function()
         local Run = require("levelgen.run")
-        local orig = Run.holeParams
+        local orig, origFlavour = Run.holeParams, Run.applyFlavour
+        -- (no level flavour: its shape tuning and modifier are noise for a
+        -- fixed room plan)
+        Run.applyFlavour = function() end
         Run.holeParams = function(...)
             local p = orig(...)
             p.roomPlan, p.theme, p.stage, p.surprise = plan, theme, stage or 6, nil
+            p.flavour, p.flavourRooms, p.flavourMod, p.bigRoom = nil, nil, nil, nil
             return p
         end
         -- (the named theme wins: the run's biome for the hole's stretch -
@@ -127,7 +131,7 @@ local function roomsLevel(plan, theme, stage)
         end
         local ok, err = pcall(Run.start, 5, { mode = "dev", hole = 3 })
         Run.new = origNew
-        Run.holeParams = orig
+        Run.holeParams, Run.applyFlavour = orig, origFlavour
         if not ok then error(err) end
     end
 end
