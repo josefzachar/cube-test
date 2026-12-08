@@ -529,10 +529,17 @@ test("the materials lab: every material, a ball for each reaction, the barrels s
     local seen = {}
     for _, row in pairs(d.cells) do for _, t in pairs(row) do seen[t] = true end end
     for _, t in ipairs({ T.STONE, T.DIRT, T.SAND, T.WATER, T.LAVA, T.GLASS, T.ICE, T.SNOW, T.TURF, T.MUD, T.GAS,
-                         T.SALT, T.PIPE, T.GOLD, T.WIN_HOLE }) do
+                         T.SALT, T.PIPE, T.GOLD, T.WIN_HOLE, T.POWDER, T.BEAM, T.NUGGET }) do
         assertTrue(seen[t], "no cells of type " .. t)
     end
-    assertTrue(#d.slots == 8 and #d.barrels >= 6 and #d.vents == 2 and #d.pipes == 1, "slots / barrels / vents / pipes")
+    assertTrue(#d.slots == 14 and #d.barrels >= 7 and #d.vents == 3 and #d.pipes == 1, "slots / barrels / vents / pipes")
+    -- a ball of every material in a run's cards
+    local Materials = require("src.balls.materials")
+    local bodies = {}
+    for _, str in ipairs(d.slots) do bodies[require("src.loadout").parse(str).body] = true end
+    for body, m in pairs(Materials.BY_BODY) do
+        assertTrue(bodies[body] or m.lab or body == "sticky", "no " .. body .. " ball in the lab")
+    end
     local Loadout = require("src.loadout")
     for _, str in ipairs(d.slots) do assertTrue(Loadout.parse(str), "bad slot " .. str) end
     for _, b in ipairs(d.barrels) do
@@ -544,7 +551,7 @@ test("the materials lab: every material, a ball for each reaction, the barrels s
     end
     local game = { session = { slots = {} } }
     for i, str in ipairs(d.slots) do game.session.slots[i] = Loadout.parse(str) end
-    assertTrue(#Loadout.gameBalls(game) == 8, "the ball bar doesn't show all 8 balls")
+    assertTrue(#Loadout.gameBalls(game) == 14, "the ball bar doesn't show all 14 balls")
 end)
 
 test("collapse: rock salt and gold ore fall too, rock and earth never do", function()

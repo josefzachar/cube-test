@@ -12,27 +12,38 @@
 --           (melt it: a flood), big ice icicles, snow drifts, a drift on a
 --           ledge, a barrel between the pond and the snow (thaw, flood)
 --
--- 640 x 170 cells - big on purpose: it is also the performance test with
+-- 860 x 170 cells - big on purpose: it is also the performance test with
 -- everything moving at once
 --   BOG     mud, bog gas under a low ceiling, gas vents
 --   SALT    a block of salt with a water barrel on it (the water eats in), a
 --           salt slab on a salt neck under an overhang (wash the neck away), an old
 --           pipe under a barrel, gold ore in rock hanging from the roof
---   LAVA    a lava pit and a water barrel next to it, then the hole
+--   STEAM   a hot crack blowing steam up past a shelf with gold on it (the
+--           wood / pumice ball rides it up)
+--   FIRE    a lava puddle (light the coal ball, bake the clay one), then a
+--           fuse of gunpowder along the floor to a barrel under timber
+--           beams holding gold (the blast lights the beams: the gold falls),
+--           a gunpowder heap
+--   POOL    a basin of water (the sponge drinks it, the salt ball dissolves
+--           in it, the clay one sinks)
+--   LAVA    a lava pit and a water barrel next to it, then the portal
 
 local CellTypes = require("src.cell_types")
 local T = CellTypes.TYPES
 
 local Showcase = {}
 
-Showcase.W, Showcase.H = 640, 170
+Showcase.W, Showcase.H = 860, 170
 local FLOOR = 150 -- the cave floor's top row
 local CEIL = 15   -- the first row of air
 
 -- The balls: one per reaction (src/loadout.lua specs)
+-- (a ball of every material; resin and any upgrade with [ ] and , . on a
+-- keyboard)
 Showcase.SLOTS = {
     "standard", "heavy", "standard:fiery", "standard:explosive",
-    "standard:ice", "standard:water", "bullet", "wood",
+    "standard:ice", "standard:water", "wood", "glass",
+    "ice_block", "pumice", "sponge", "salt", "clay", "coal",
 }
 
 function Showcase.build()
@@ -141,11 +152,31 @@ function Showcase.build()
     fill(582, CEIL, 594, 80, T.STONE)                 -- rock hanging from the roof, gold ore in it
     for y = 40, 76, 4 do fill(584 + y % 3, y, 591, y + 2, T.GOLD) end
 
-    -- LAVA (x 597-625), then the hole
-    fill(598, FLOOR, 622, FLOOR + 10, T.STONE)
-    fill(600, FLOOR, 620, FLOOR + 8, T.LAVA)
-    barrel(625, "water")
-    local hx, hy = 632, FLOOR + 1
+    -- STEAM (x 600-650): a hot crack in the floor, a shelf of gold up high
+    vents[#vents + 1] = { x = 612, y = FLOOR, kind = "steam" }
+    fill(618, 96, 644, 98, T.STONE)                   -- the shelf (the jet reaches row 80)
+    fill(622, 93, 642, 95, T.NUGGET)
+
+    -- FIRE (x 655-760): a lava puddle, a gunpowder fuse to a barrel under beams
+    fill(658, FLOOR, 672, FLOOR + 6, T.STONE)
+    fill(660, FLOOR, 670, FLOOR + 3, T.LAVA)          -- (light the coal, bake the clay)
+    fill(680, FLOOR - 1, 716, FLOOR - 1, T.POWDER)    -- the fuse ...
+    barrel(718)                                       -- ... to a barrel by the posts
+    fill(724, FLOOR - 40, 726, FLOOR - 1, T.BEAM)     -- two posts ...
+    fill(744, FLOOR - 40, 746, FLOOR - 1, T.BEAM)
+    fill(722, FLOOR - 43, 748, FLOOR - 41, T.BEAM)    -- ... a deck of timber ...
+    fill(726, FLOOR - 47, 744, FLOOR - 44, T.GOLD)    -- ... with gold ore on it
+    fill(752, FLOOR - 6, 760, FLOOR - 1, T.POWDER)    -- a heap (it flares up)
+
+    -- POOL (x 765-815): a basin of water
+    fill(764, FLOOR, 816, FLOOR + 14, T.STONE)
+    fill(766, FLOOR, 814, FLOOR + 12, T.WATER)
+
+    -- LAVA (x 818-845), then the portal
+    fill(818, FLOOR, 842, FLOOR + 10, T.STONE)
+    fill(820, FLOOR, 840, FLOOR + 8, T.LAVA)
+    barrel(845, "water")
+    local hx, hy = 852, FLOOR + 1
     for dy = -2, 2 do
         for dx = -2, 2 do
             if math.abs(dx) + math.abs(dy) <= 2 then g[hy + dy][hx + dx] = T.WIN_HOLE end
