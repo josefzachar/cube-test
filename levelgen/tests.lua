@@ -1030,45 +1030,37 @@ test("course: the first three levels of a run run left to right and down; later 
     assertTrue(later.left and later.up, "later levels: right to left " .. tostring(later.left) .. ", up " .. tostring(later.up))
 end)
 
-test("rooms: the rising chamber - the liquid rises with every shot up to under the ledges, the passage under the curtain floods", function()
-    local Tide = require("src.tide")
-    for _, theme in ipairs({ "bog", "volcanic" }) do
+test("rooms: the flooded chamber - water over the curtain's foot from the start, or lava under stepping stones; nothing rises", function()
+    for _, theme in ipairs({ "classic", "volcanic" }) do
+        Rooms.setTheme(theme)
         for seed = 1, 4 do
             Rooms.setHeight(seed % 2 == 0 and 40 or 55)
-            Rooms.setOpenness(0.7)
-            Rooms.setTheme(theme)
-            local room = Rooms.risingChamber(love.math.newRandomGenerator(seed))
+            local room = Rooms.floodedChamber(love.math.newRandomGenerator(seed))
             if seed > 2 then Rooms.mirror(room) end
             local where = theme .. " seed " .. seed
-            local c, t = room.chamber, room.tides[1]
-            assertTrue(t.kind == (theme == "volcanic" and "lava" or "water"), where .. ": kind " .. t.kind)
+            local c = room.chamber
+            assertTrue(not room.tides or #room.tides == 0, where .. ": a tide")
             local a = roomArena(room)
-            a.level.tides = Tide.load(room.tides)
-            local liquid = theme == "volcanic" and T.LAVA or T.WATER
-            local function under() -- the passage under the curtain: liquid in its top row?
-                return a.level:getCellType(math.floor((c.curtain.x0 + c.curtain.x1) / 2), c.pit - 6) == liquid
-            end
-            a:run(30)
-            assertTrue(not under(), where .. ": flooded from the start")
-            local shots = 0
-            while not under() and shots < 20 do
-                Tide.rise(a.level, 1, true); shots = shots + 1 -- (instant: no animation in the arena)
-                a:run(20)
-            end
-            -- (the first shot of a level is free; it rises every `every` shots)
-            local every = t.every or 1
-            assertTrue(shots >= 3 and shots <= 8 * every + 1, where .. ": the passage floods after " .. shots .. " shots")
-            for _ = 1, 200 do Tide.rise(a.level, 1, true); a:run(1) end
-            assertTrue(a.level.tides[1].top == t.max, where .. ": stopped at row " .. a.level.tides[1].top .. ", not " .. t.max)
-            -- it never spills onto the ledges
-            for x = 0, room.w - 1 do
-                if x < c.a - 1 or x > c.b + 1 then
-                    assertTrue(a.level:getCellType(x, c.ledge - 1) ~= liquid, where .. ": spilled onto a ledge at " .. x)
+            a:run(120)
+            local mid = math.floor((c.curtain.x0 + c.curtain.x1) / 2)
+            if theme == "volcanic" then
+                assertTrue(c.lava and a.level:getCellType(mid, c.pit - 1) == T.LAVA, where .. ": no lava under the curtain")
+                -- the passage over the stones is dry
+                for y = c.pit - 6, c.pit - 4 do
+                    assertTrue(a.level:getCellType(mid, y) == T.EMPTY, where .. ": the passage is blocked at row " .. y)
+                end
+            else
+                -- the passage under the curtain is under water, and the water stays in the pit
+                assertTrue(a.level:getCellType(mid, c.pit - 6) == T.WATER, where .. ": the passage isn't flooded")
+                for x = 0, room.w - 1 do
+                    if x < c.a - 1 or x > c.b + 1 then
+                        assertTrue(a.level:getCellType(x, c.ledge - 1) ~= T.WATER, where .. ": spilled onto a ledge at " .. x)
+                    end
                 end
             end
         end
     end
-    Rooms.setTheme(nil); Rooms.setHeight(40); Rooms.setOpenness(0.7)
+    Rooms.setTheme(nil); Rooms.setHeight(40)
 end)
 
 test("hidden chests: off the way - a cavity behind earth, a nook high in a wall; the treasure on the way is gold", function()
@@ -1260,7 +1252,7 @@ test("run: every level from the third has a flavour, never the same twice in a r
         end
         return k
     end
-    local wet = { lake = true, siphon = true, pond = true, dam = true, ["flooded gallery"] = true, ["rising chamber"] = true }
+    local wet = { lake = true, siphon = true, pond = true, dam = true, ["flooded gallery"] = true, ["flooded chamber"] = true }
     local wetF, wetI = count("flooded", wet), count("inferno", wet)
     assertTrue(wetF > wetI * 1.5, "the flooded halls aren't wetter: " .. wetF .. " wet rooms against " .. wetI)
 end)

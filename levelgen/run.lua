@@ -253,7 +253,7 @@ end
 -- level starts.
 Run.FLAVOURS = {
     { id = "flooded", title = "FLOODED HALLS", weight = 1, mod = "flooded",
-      rooms = { lake = 4, siphon = 4, pond = 3, ["flooded gallery"] = 4, dam = 3, ["frozen dam"] = 2, ["rising chamber"] = 3, ["salt plug"] = 2 } },
+      rooms = { lake = 4, siphon = 4, pond = 3, ["flooded gallery"] = 4, dam = 3, ["frozen dam"] = 2, ["flooded chamber"] = 3, ["salt plug"] = 2 } },
     { id = "inferno", title = "THE FURNACE", weight = 1, mod = "timberShelf",
       rooms = { ["lava river"] = 4, ["lava pit"] = 4, ["gas dome"] = 3, ["timber loft"] = 3, ["timber barricade"] = 4, ["steam chimney"] = 3, ["barrel chain"] = 3 },
       tune = function(p) p.barrels = (p.barrels or 2) + 2 end },

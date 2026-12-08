@@ -1515,18 +1515,20 @@ function Rooms.floodedGallery(rng)
     return room
 end
 
--- A rising chamber (late levels): a deep pit between two high ledges, a
+-- A flooded chamber (late levels): a deep pit between two high ledges, a
 -- curtain of rock hanging from the roof into it, and the way on is under
--- the curtain and up the far side. Water (lava in the fire caves and the
--- glassworks) stands in the bottom and rises with every shot the player
--- takes (src/tide.lua) - a dashed mark shows where it will be after the
--- next one. Go under the curtain before the passage floods; a floating
--- ball (wood on water, pumice on lava) can let it lift it, a heavy one dive.
+-- the curtain and up the far side (shelves).
+-- * water: the pit stands full above the curtain's foot - dive under it (a
+--   sinking ball rolls along the bottom, a floating one needs a push down:
+--   heavy, a hard shot; the water coating swims up again)
+-- * lava (the fire caves and the glassworks, from level 8): two rows of
+--   lava on the bottom and stepping stones over it with gaps - roll across
+--   fast enough not to drop in; plenty of air above
 Rooms.theme = nil -- (the level's biome: levelgen/course.lua sets it)
 function Rooms.setTheme(t) Rooms.theme = t end
-function Rooms.risingChamber(rng)
+function Rooms.floodedChamber(rng)
     local h = math.floor(Rooms.H * 1.4)
-    local room = tallRoom("rising chamber", rng:random(40, 48), h)
+    local room = tallRoom("flooded chamber", rng:random(40, 48), h)
     local w = room.w
     local e = rng:random(r(15), r(19))         -- both ledges' floor
     room.entry, room.exit = { y = e }, { y = e }
@@ -1547,18 +1549,30 @@ function Rooms.risingChamber(rng)
         fillRect(room, x0, y, x0 + sw - 1, y + 1, T.STONE, true)
         right = not right
     end
-    -- the liquid in the bottom, a row of it to start with
     local lava = Rooms.theme == "volcanic" or Rooms.theme == "glass"
-    local liquid = lava and T.LAVA or T.WATER
-    for x = a, b do room.grid:set(x, P - 1, liquid) end
+    local top
+    if lava then
+        -- two rows of lava, stepping stones a row above it with gaps of 2
+        top = P - 2
+        for x = a, b do
+            for y = P - 2, P - 1 do room.grid:set(x, y, T.LAVA) end
+            local gap = (x - a) % 7 >= 5 and x > a + 2 and x < b - 2
+            room.grid:set(x, P - 3, gap and T.EMPTY or T.STONE)
+        end
+    else
+        -- water up to 3 rows over the curtain's foot (the passage is under water)
+        top = P - 9
+        for x = a, b do
+            for y = top, P - 1 do
+                if room.grid:get(x, y) == T.EMPTY then room.grid:set(x, y, T.WATER) end
+            end
+        end
+    end
     -- (rock it can't eat round the pit, and no decor in it)
     for y = 4, P do
         for x = a - 1, b + 1 do room.keep[y * w + x + 1] = true end
     end
-    -- (lava: a row every other shot, and it stops lower - more air over it)
-    room.tides = { { x0 = a, x1 = b, top = P - 1, max = lava and e + 7 or e + 2, rate = lava and 1 or 2,
-                     every = lava and 2 or nil, kind = lava and "lava" or "water" } }
-    room.chamber = { pit = P, ledge = e, curtain = { x0 = c0, x1 = c0 + cw - 1 }, a = a, b = b }
+    room.chamber = { pit = P, ledge = e, curtain = { x0 = c0, x1 = c0 + cw - 1 }, a = a, b = b, top = top, lava = lava }
     return room
 end
 
@@ -1883,7 +1897,7 @@ Rooms.PLAIN = {
     -- (minStage = from this level of a run on: a hard room)
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
     -- (lava only from level 8: in the hot biomes it rises with lava)
-    { name = "rising chamber", build = Rooms.risingChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
+    { name = "flooded chamber", build = Rooms.floodedChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)
@@ -1925,6 +1939,7 @@ end
 
 -- Every builder by name (tests, tool)
 Rooms.ALL = {
+    ["rising chamber"] = Rooms.floodedChamber, -- (its old name: the perf scenes)
     start = Rooms.start, green = Rooms.green, treasure = Rooms.treasure, ["great hall"] = Rooms.greatHall,
     shaft = function(rng) return Rooms.shaft(rng, rng:random(15, 40)) end,
 }

@@ -164,4 +164,4 @@ The rock wall's and the barrel chain's pillar are stone only about a quarter of 
 
 Each also opens its own way: glass breaks, salt dissolves in water, ice melts, earth is dug, and gold ore cracks into nuggets (a reward). Every one opens to its barrel.
 
-The rising chamber fills with lava (the hot biomes) only from level 8. Its lava rises one row every other shot (`every = 2` in the tide) and stops 7 rows under the ledges. Water still comes from level 4.
+The flooded chamber (formerly the rising chamber: nothing rises any more) comes from level 4. With water, the pit stands full above the curtain's foot: dive under it. With lava (the hot biomes, only from level 8) there are two rows of lava with stepping stones over them and plenty of air.

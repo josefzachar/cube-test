@@ -493,7 +493,7 @@ function Course.generate(p)
         for _, c in ipairs(room.chests) do
             result.chests[#result.chests + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 - 9, ball = c.ball, content = c.content }
         end
-        for _, t in ipairs(room.tides or {}) do -- (a rising chamber's tide, src/tide.lua)
+        for _, t in ipairs(room.tides or {}) do -- (a tide, src/tide.lua: no room has one now)
             result.tides = result.tides or {}
             result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
         end
