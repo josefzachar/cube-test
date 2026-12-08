@@ -52,9 +52,9 @@ local DIFF = { { "Easy", Kit.hex("#7be08a") }, { "Medium", Kit.hex("#ffb454") },
 
 -- What level i holds besides the shop after it: "chest" (hidden upgrade
 -- chests), "gold" (a golden level: coins x2), else "shop"
-function MapUI.reward(run, i)
+function MapUI.reward(run, i, theme)
     local Run = require("levelgen.run")
-    local ok, p = pcall(Run.holeParams, run.seed, i, run.mode)
+    local ok, p = pcall(Run.holeParams, run.seed, i, run.mode, theme) -- (as the level will be built: its biome)
     if not ok then return "shop" end
     if p.surprise == "golden" then return "gold" end
     if (p.hiddenChests or 0) > 0 then return "chest", p.hiddenChests end
@@ -81,7 +81,7 @@ function MapUI.nodes(run)
     for _, row in ipairs(rows) do
         for _, n in ipairs(row) do
             if not n.fog and not n.you then
-                n.reward, n.chests = MapUI.reward(run, n.level)
+                n.reward, n.chests = MapUI.reward(run, n.level, n.theme)
                 n.flavour = MapUI.flavour(run, n.level, n.theme)
             end
             -- (a tap target: the node and its label)
@@ -249,7 +249,7 @@ function MapUI.draw(run, u, w, h, env)
         local col = biome(t)
         local lvl = run.hole + 1
         plaque(k, 574, 110, 12, col[1], col[2])
-        icon(k, MapUI.reward(run, lvl), 574, 110)
+        icon(k, MapUI.reward(run, lvl, t), 574, 110)
         k:text(title(t), 596, 96, 16, col[3])
         local per = require("levelgen.run").HOLES_PER_BIOME
         k:text((per > 1 and ("levels " .. lvl .. "-" .. (lvl + per - 1)) or ("level " .. lvl)), 596, 116, 9, C.muted)
@@ -265,7 +265,7 @@ function MapUI.draw(run, u, w, h, env)
         local d = DIFF[MapUI.difficulty(lvl)]
         pips(k, MapUI.difficulty(lvl), 562, 190, 1)
         k:text(d[1], 598, 188, 11, d[2])
-        local reward = MapUI.reward(run, lvl)
+        local reward = MapUI.reward(run, lvl, t)
         icon(k, reward, 570, 224)
         k:text(REWARD_TEXT[reward], 584, 218, 10, C.gold, "left", 270)
     end
