@@ -413,6 +413,9 @@ function Level:updateBoulders(dt)
                 end
             end
         end
+        -- what the pieces lie in: lava melts glass, ice, salt and lifts them;
+        -- a hard landing cracks ore into nuggets (src/piece_react.lua)
+        require("src.piece_react").update(self, dt)
     end
 end
 

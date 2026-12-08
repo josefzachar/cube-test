@@ -158,6 +158,12 @@ function Boulder.newPiece(parent, mask)
     self.pixel, self.ox, self.oy = parent.pixel, parent.ox, parent.oy
     self.palette, self.material, self.brittle, self.settleType =
         parent.palette, parent.material, parent.brittle, parent.settleType
+    self.colourType = parent.colourType
+    if parent.colourType then
+        for _, colour in pairs(mask.cells) do
+            if parent.colourType[colour] == CellTypes.TYPES.GOLD then self.ore = true; break end
+        end
+    end
     self.mask = mask
     self.timber, self.burn = Boulder.subset(parent.timber, mask), Boulder.subset(parent.burn, mask)
     self.intact = false
@@ -202,16 +208,19 @@ function Boulder.fromCells(level, cells)
     self.pixelDensity = Boulder.CELL_DENSITY
     -- palette: three shades of each material's colour
     self.palette, self.material = {}, nil
+    self.colourType = {} -- (palette colour -> the cell type of that pixel: src/piece_react.lua)
     local index = {}
     for t, n in pairs(counts) do
         if not self.material or n > counts[self.material] then self.material = t end
         local c = CellTypes.COLORS[t]
         index[t] = #self.palette + 1
+        for k = 0, 2 do self.colourType[index[t] + k] = t end
         for _, k in ipairs({ 1.0, 0.92, 1.08 }) do
             self.palette[#self.palette + 1] = { c[1] * k, c[2] * k, c[3] * k, math.max(0.8, c[4] or 1) }
         end
     end
     self.brittle = self.material == CellTypes.TYPES.GLASS
+    self.ore = (counts[CellTypes.TYPES.GOLD] or 0) > 0 -- (a hard landing cracks it into nuggets)
     self.settleType = self.material
     self.mask = PixelMask.new(cols, rows)
     for _, c in ipairs(cells) do
@@ -255,9 +264,11 @@ function Boulder:update(dt)
     local vx, vy = self.body:getLinearVelocity()
     local speed = math.sqrt(vx*vx + vy*vy)
     -- a falling glass piece that comes to a hard stop shatters (Level:updateBoulders)
-    if self.brittle then
+    -- (an ore piece that lands hard cracks into nuggets - not on sand or in water)
+    if self.brittle or self.ore then
         if (self.lastSpeed or 0) > Boulder.SHATTER_SPEED and speed < self.lastSpeed * 0.45 then
-            self.pendingShatter = true
+            if self.brittle then self.pendingShatter = true
+            elseif not (self.inWater or self.inSand) then self.pendingCrack = true end
         end
         self.lastSpeed = speed
     end
@@ -464,6 +475,17 @@ function Boulder:draw(debug)
                 c = c + run
             else
                 c = c + 1
+            end
+        end
+    end
+
+    -- pixels melting in lava (src/piece_react.lua): glowing
+    if self.melt then
+        for i, acc in pairs(self.melt) do
+            if cells[i] ~= nil then
+                local c, r = PixelMask.colRow(m, i)
+                love.graphics.setColor(1, 0.4, 0.1, math.min(0.8, acc))
+                love.graphics.rectangle("fill", self.ox + c * p, self.oy + r * p, p, p)
             end
         end
     end

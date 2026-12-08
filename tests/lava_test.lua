@@ -988,6 +988,54 @@ test("timber burns on as a falling piece: a burning deck that loses its hold fal
     assertTrue(piece.burn ~= nil, "fire didn't light the fallen timber")
 end)
 
+test("fallen pieces react to what they lie in: glass and salt melt away in lava, ice in it fast, salt dissolves in water; a gold ore piece cracks into nuggets on a hard landing on rock, stays whole in water", function()
+    local function drop(material, liquid, frames)
+        local a = Arena.new(40, 40)
+        a:fill(1, 30, 38, 33, T.STONE)
+        if liquid then a:fill(1, 22, 38, 29, liquid) end
+        a:fill(8, 5, 13, 14, T.STONE); a:fill(27, 5, 32, 14, T.STONE) -- two pillars ...
+        a:fill(15, 10, 25, 12, material)                              -- ... the slab between
+        a:fill(14, 11, 14, 11, T.BEAM); a:fill(26, 11, 26, 11, T.BEAM) -- ... on two pegs
+        a:run(3)
+        local n0 = a:count(material)
+        a.level:setCellType(14, 11, T.EMPTY); a.level:setCellType(26, 11, T.EMPTY)
+        a:run(10)
+        assertTrue(#a.level.boulders > 0, "the " .. material .. " slab didn't fall as a piece")
+        a:run(frames)
+        local pixels = 0
+        for _, b in ipairs(a.level.boulders) do if b.body then pixels = pixels + b.mask.count end end
+        return pixels, n0, a
+    end
+    local glass, n0 = drop(T.GLASS, T.LAVA, 60 * 6)
+    assertTrue(glass < n0 * 0.2, "glass didn't melt in lava: " .. glass .. " of " .. n0)
+    local ice = drop(T.ICE, T.LAVA, 60 * 2)
+    assertTrue(ice < n0 * 0.2, "ice didn't melt in lava fast: " .. ice)
+    local salt = drop(T.SALT, T.LAVA, 60 * 5)
+    assertTrue(salt < n0 * 0.3, "salt didn't melt in lava: " .. salt)
+    local saltW = drop(T.SALT, T.WATER, 60 * 20)
+    assertTrue(saltW < n0 * 0.5, "salt didn't dissolve in water: " .. saltW)
+    -- gold ore: on rock it cracks into nuggets, in water it stays whole
+    local _, ore0, a = drop(T.GOLD, nil, 60 * 2)
+    assertTrue(a:count(T.NUGGET) >= ore0 * 0.7, "the ore didn't crack into nuggets: " .. a:count(T.NUGGET) .. " of " .. ore0)
+    local whole, oreW = drop(T.GOLD, T.WATER, 60 * 2)
+    assertTrue(whole >= oreW - 2, "the ore cracked in water: " .. whole .. " of " .. oreW)
+end)
+
+test("a burning timber deck with gold ore on it: the deck burns, the ore drops onto rock and cracks - nuggets to take (at least 70 % of the ore)", function()
+    local Beam = require("src.beam")
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 33, T.STONE)
+    a:fill(8, 5, 13, 14, T.STONE); a:fill(27, 5, 32, 14, T.STONE)
+    a:fill(14, 12, 26, 13, T.BEAM)          -- the deck, resting on the pillars' edges
+    a:fill(16, 9, 24, 11, T.GOLD)           -- gold ore on it
+    a:run(3)
+    local ore0 = a:count(T.GOLD)
+    for x = 14, 26 do for y = 12, 13 do Beam.ignite(a.level, x, y); Beam.burning[x .. "," .. y].t = 0.3 end end
+    a:run(60 * 5)
+    local nuggets = a:count(T.NUGGET)
+    assertTrue(nuggets >= ore0 * 0.7, "the gold didn't pay out: " .. nuggets .. " nuggets of " .. ore0 .. " ore")
+end)
+
 test("far from the camera the world runs slower, not stopped: sand far off the view falls a step in three, sand in view every step", function()
     local Updater = require("src.updater")
     local a = Arena.new(200, 40)
