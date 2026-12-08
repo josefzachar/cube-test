@@ -1052,11 +1052,13 @@ test("rooms: the rising chamber - the liquid rises with every shot up to under t
             assertTrue(not under(), where .. ": flooded from the start")
             local shots = 0
             while not under() and shots < 20 do
-                Tide.rise(a.level, 1); shots = shots + 1
+                Tide.rise(a.level, 1, true); shots = shots + 1 -- (instant: no animation in the arena)
                 a:run(20)
             end
-            assertTrue(shots >= 3 and shots <= 8, where .. ": the passage floods after " .. shots .. " shots")
-            for _ = 1, 60 do Tide.rise(a.level, 1); a:run(2) end
+            -- (the first shot of a level is free; it rises every `every` shots)
+            local every = t.every or 1
+            assertTrue(shots >= 3 and shots <= 8 * every + 1, where .. ": the passage floods after " .. shots .. " shots")
+            for _ = 1, 60 do Tide.rise(a.level, 1, true); a:run(2) end
             assertTrue(a.level.tides[1].top == t.max, where .. ": stopped at row " .. a.level.tides[1].top .. ", not " .. t.max)
             -- it never spills onto the ledges
             for x = 0, room.w - 1 do

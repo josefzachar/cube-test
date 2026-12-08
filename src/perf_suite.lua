@@ -148,6 +148,7 @@ table.insert(Suite.SCENARIOS, { name = "rooms-tide", frames = 900, run = true,
     setup = roomsLevel("rising chamber,pond,rising chamber", "classic"),
     act = function(frame, state)
         if frame == 60 then require("src.tide").rise(Game().level, 8); Perf.note("tide +8") end
+        if frame == 50 or frame == 75 then love.graphics.captureScreenshot("perf_tide_" .. frame .. ".png") end
         botShoot(state, frame)
     end })
 

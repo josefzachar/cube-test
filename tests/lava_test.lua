@@ -1058,6 +1058,28 @@ test("burning timber crumbs (a piece too small for a body) settle as burning tim
     assertTrue(lit > 0, "the burning crumbs settled cold")
 end)
 
+test("the tide: the level's first shot is free, then it rises every `every` shots, smoothly over RISE_TIME (not a jump), never past its max", function()
+    local Tide = require("src.tide")
+    local a = Arena.new(30, 60)
+    a:fill(1, 50, 28, 58, T.STONE)
+    a.level.tides = Tide.load({ { x0 = 5, x1 = 20, top = 50, max = 30, rate = 2, every = 2, kind = "lava" } })
+    local t = a.level.tides[1]
+    local Game = { level = a.level, attempts = 0 }
+    Tide.update(Game, 0)
+    Game.attempts = 1; Tide.update(Game, 0.01)
+    assertTrue(t.top == 50 and t.pending == 0, "the first shot raised it")
+    Game.attempts = 2; Tide.update(Game, 0.01)
+    assertTrue(t.top == 50 and t.pending == 0, "every = 2: it rose on shot 2")
+    Game.attempts = 3; Tide.update(Game, 0.01)
+    assertTrue(t.pending > 0 and t.top == 50, "it jumped instead of rising: top " .. t.top)
+    Tide.update(Game, Tide.RISE_TIME / 2 + 0.01)
+    assertTrue(t.top == 49, "half-way: top " .. t.top)
+    Tide.update(Game, Tide.RISE_TIME)
+    assertTrue(t.top == 48 and t.pending == 0, "not risen: top " .. t.top)
+    for k = 4, 60 do Game.attempts = k; Tide.update(Game, 1) end
+    assertTrue(t.top == 30, "past or short of its max: " .. t.top)
+end)
+
 test("far from the camera the world runs slower, not stopped: sand far off the view falls a step in three, sand in view every step", function()
     local Updater = require("src.updater")
     local a = Arena.new(200, 40)
