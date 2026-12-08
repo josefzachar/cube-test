@@ -885,4 +885,18 @@ test("a run's chests hold upgrades, not balls: a random one - the treasure choic
     assertTrue(Game.ball.props.explosive, "the next ball hasn't got the level's upgrade")
 end)
 
+test("the place screen: the +1 SLOT card lands on a ball with upgrades (steel tip, charge) without an error", function()
+    local Game = require("src.game")
+    Run.start(6, { mode = "dev", slots = { { body = "standard", props = { "tip", "charge" } } } })
+    local run = Game.run
+    run.state, run.coins = "reward", 999
+    run.offers = { { kind = "slot" } }
+    assertTrue(run:choose(1) and run.state == "place", "place screen")
+    local k
+    for i, o in ipairs(run:placeOptions()) do if o.kind == "add" then k = i end end
+    assertTrue(k and run:commitPlace(k), "+1 SLOT didn't land")
+    assertTrue(Loadout.cap(run.slots[1]) == 3, "no slot more")
+    run:draw()
+end)
+
 return tests

@@ -409,7 +409,10 @@ function Run:commitPlace(k, from)
     end
     local fx, fy, fs = pendingCard()
     from = from or { x = fx, y = fy, s = fs }
-    local text = opt.kind == "add" and ("+ " .. string.upper(Props.byId[offer.id].name))
+    -- (the +1 SLOT card has no upgrade: offer.kind "slot", no id)
+    local prop = offer and offer.kind == "prop" and Props.byId[offer.id]
+    local text = offer and offer.kind == "slot" and "+1 SLOT!"
+        or opt.kind == "add" and prop and ("+ " .. string.upper(prop.name))
         or opt.kind == "new" and "NEW BALL!" or "SWAPPED!"
     u.outro = { stay = self.state ~= "playing", t = 0, hitAt = 0.26, dur = 1.15, slot = opt.slot, kind = opt.kind, spec = opt.spec, offer = offer,
                 small = from.small, rect = rect, from = from, text = text, old = old, hole = hole }
