@@ -348,13 +348,7 @@ function Menu.drawUI(width, height)
         local optionWidth = Menu.optionFont:getWidth(option.text)
         love.graphics.print(option.text, option.x + 30, option.y + 8)
     end
-    
-    -- Display zoom level in the top center
-    love.graphics.setFont(Menu.optionFont)
-    love.graphics.setColor(1, 1, 1, 0.7)
-    local zoomText = string.format("%.1f", ZOOM_LEVEL) .. "x"
-    local zoomTextWidth = Menu.optionFont:getWidth(zoomText)
-    love.graphics.print(zoomText, (width - zoomTextWidth) / 2, 10)
+    -- (no zoom label here: it belongs to play - src/draw.lua)
 end
 
 -- Update the menu
