@@ -161,19 +161,21 @@ end
 local function coinBadge() local m = menuRect(); return { x = m.x - 192, y = m.y + 2, w = 180, h = 46 } end
 
 -- The ball buttons while playing a hole (bottom left)
+-- The ball bar: square tiles, the ball's icon only (hold one: what it is);
+-- big enough for a thumb in flight. Many balls (the materials lab): two rows.
+local BAR_TILE, BAR_GAP = 76, 10
 local function slotBarRects(n)
     local sh = vh()
+    local per = n
+    local size = BAR_TILE
+    if 16 + n * (size + BAR_GAP) > vw() - 220 then per = math.ceil(n / 2) end
+    size = math.min(BAR_TILE, math.floor((vw() - 240) / math.max(1, per)) - BAR_GAP)
+    size = math.max(48, size)
+    local rows = math.ceil(n / per)
     local rects = {}
-    if n <= 3 then
-        for i = 1, n do rects[i] = { x = 16 + (i - 1) * 252, y = sh - 76, w = 240, h = 60 } end
-        return rects
-    end
-    -- many balls (the materials lab): two rows
-    local per = math.ceil(n / 2)
-    local w = math.min(240, math.floor((vw() - 32) / per) - 8)
     for i = 1, n do
         local row, col = math.floor((i - 1) / per), (i - 1) % per
-        rects[i] = { x = 16 + col * (w + 8), y = sh - 136 + row * 64, w = w, h = 56 }
+        rects[i] = { x = 16 + col * (size + BAR_GAP), y = sh - 16 - (rows - row) * (size + BAR_GAP) + BAR_GAP, w = size, h = size }
     end
     return rects
 end
@@ -848,7 +850,9 @@ end
 local function undoRect()
     local Game = require("src.game")
     local list = Loadout.gameBalls(Game) or {}
-    return { x = 16 + #list * 252, y = vh() - 76, w = 170, h = 60 }
+    local rs = slotBarRects(math.max(1, #list))
+    local last = rs[#rs]
+    return { x = (#list > 0 and last.x + last.w + 16 or 16), y = vh() - 76, w = 170, h = 60 }
 end
 
 local function drawUndo(self, u)
@@ -1051,36 +1055,55 @@ local function drawLostIcon(why, x, y)
     require("src.pixelart").draw(icon.rows, x - 10, y - 10, icon.pal, 5)
 end
 
-local function drawSlotBar()
+local function drawSlotBar(u)
     local Game = require("src.game")
     local list = Loadout.gameBalls(Game)
     if not list then return end
-    local mx, my = love.mouse.getPosition()
-    mx, my = mx / uiScale(), my / uiScale()
-    love.graphics.setFont(font(16))
-    for i, r in ipairs(slotBarRects(#list)) do
+    local mx, my = (u and u.mx) or 0, (u and u.my) or 0
+    local rects = slotBarRects(#list)
+    local tip
+    for i, r in ipairs(rects) do
         local item = list[i]
         local sel = Game.session.slot == item.index
         drawButton(r, nil, item.lost and { 0.4, 0.4, 0.42 } or Loadout.color(item.spec), (sel or inside(r, mx, my)) and not item.lost, not item.lost)
-        BallIcon.draw(item.spec, r.x + 36, r.y + r.h / 2, 1.6)
+        BallIcon.draw(item.spec, r.x + r.w / 2 + 3, r.y + r.h / 2, r.w / 34)
         if item.lost then -- (lost for this level: greyed, why on it - src/balls/status.lua)
             love.graphics.setColor(0.08, 0.08, 0.1, 0.65)
             love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-            drawLostIcon(item.lost, r.x + 36, r.y + r.h / 2)
+            drawLostIcon(item.lost, r.x + r.w / 2, r.y + r.h / 2)
         end
-        love.graphics.setColor(1, 1, 1, item.lost and 0.45 or 1)
-        love.graphics.print(tostring(i), r.x + 12, r.y + 4)
-        local label = Loadout.name(item.spec) .. (item.index == "chest" and "  (this level)" or "")
-            .. (item.lost and "  - lost" or "")
-        local f = love.graphics.getFont()
-        local _, lines = f:getWrap(label, r.w - 74)
-        love.graphics.printf(label, r.x + 66, r.y + (r.h - #lines * f:getHeight()) / 2, r.w - 74, "left")
+        if item.index == "chest" then -- (the chest's ball: this level only - a small chest mark)
+            love.graphics.setColor(1, 0.85, 0.2, 1)
+            love.graphics.rectangle("fill", r.x + r.w - 14, r.y + 6, 8, 6)
+        end
         if sel then
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.setLineWidth(3)
             love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
             love.graphics.setLineWidth(1)
         end
+        -- what it is: held down (a finger) or hovered (a mouse) a moment
+        local hold = u and u.barHold
+        local held = hold and hold.i == i and love.timer.getTime() - hold.t > 0.35
+        local hovered = not (u and u.touch) and inside(r, mx, my) and (u.barHover == i) and love.timer.getTime() - (u.barHoverT or 0) > 0.5
+        if u and not (u.touch) and inside(r, mx, my) and u.barHover ~= i then u.barHover, u.barHoverT = i, love.timer.getTime() end
+        if held or hovered then
+            tip = { r = r, text = Loadout.name(item.spec) .. (item.index == "chest" and "  (this level)" or "")
+                .. (item.lost and ("  - " .. string.lower(item.lost)) or "") }
+        end
+    end
+    if tip then
+        love.graphics.setFont(font(16))
+        local f = love.graphics.getFont()
+        local w = math.min(vw() - 32, f:getWidth(tip.text) + 24)
+        local x = math.max(16, math.min(vw() - 16 - w, tip.r.x + tip.r.w / 2 - w / 2))
+        local y = tip.r.y - 46
+        love.graphics.setColor(0.08, 0.07, 0.12, 0.95)
+        love.graphics.rectangle("fill", x, y, w, 36, 6, 6)
+        love.graphics.setColor(1, 0.85, 0.2, 1)
+        love.graphics.rectangle("line", x, y, w, 36, 6, 6)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.printf(tip.text, x + 12, y + 9, w - 24, "center")
     end
 end
 
@@ -1196,7 +1219,7 @@ function Run:draw()
     love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
-    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawHoverName(); drawLabHint(self); drawBuildButton(self, u) end
+    if self.state == "playing" and not u.outro then drawSlotBar(u); drawUndo(self, u); drawHoverName(); drawLabHint(self); drawBuildButton(self, u) end
     if self.state == "build" then
         drawBuild(self, u)
         love.graphics.setFont(prev)
@@ -1511,6 +1534,7 @@ function Run:pressed(x, y)
             for i, r in ipairs(slotBarRects(#list)) do
                 if inside(r, x, y) then
                     Loadout.selectSlot(Game, list[i].index)
+                    u.barHold = { i = i, t = love.timer.getTime() } -- (held: what it is)
                     return true
                 end
             end
@@ -1529,6 +1553,7 @@ end
 -- Pointer up: a card dropped (on a ball?) or clicked
 function Run:released(x, y)
     local u = ui(self)
+    if u.barHold then u.barHold = nil; return true end -- (the ball bar's tile let go)
     x, y = x / uiScale(), y / uiScale()
     u.mx, u.my = x, y
     local d = u.drag
