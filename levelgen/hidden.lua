@@ -55,7 +55,7 @@ end
 -- The way out of a cavity: from the middle of its left / right side or its
 -- top, the first passable cell within PLUG_MAX. Returns dir, length (the
 -- shortest; sideways first on a tie - a ball can't climb into a hole above).
-local function plugWay(grid, x0, y0, x1, y1)
+local function plugWay(grid, keep, x0, y0, x1, y1)
     local best
     local midY = y1 - 1 -- (low on the side: the ball rolls in on the floor)
     local midX = math.floor((x0 + x1) / 2)
@@ -68,12 +68,19 @@ local function plugWay(grid, x0, y0, x1, y1)
         for n = 0, Hidden.PLUG_MAX do
             local t = grid:get(wy.sx + wy.dx * n, wy.sy + wy.dy * n)
             if t == nil then break end
+            -- (designed rock - a room's own - is no plug: it stays as it is)
+            local designed = false
+            for k = -1, 1 do
+                local px, py = wy.sx + wy.dx * n + (wy.dy ~= 0 and k or 0), wy.sy + wy.dy * n + (wy.dx ~= 0 and k or 0)
+                if keep[py * grid.w + px + 1] then designed = true end
+            end
             if Grid.PASSABLE[t] then
                 if n >= Hidden.PLUG_MIN and (not best or n < best.len) then
                     best = { dir = wy.dir, len = n, sx = wy.sx, sy = wy.sy, dx = wy.dx, dy = wy.dy }
                 end
                 break
             end
+            if designed then break end
         end
     end
     return best
@@ -86,7 +93,7 @@ local function tryCavity(grid, keep, rng, result)
         local x0, y0 = rng:random(3, w - cw - 4), rng:random(3, h - chh - 4)
         local x1, y1 = x0 + cw - 1, y0 + chh - 1
         if solidBox(grid, keep, x0 - 1, y0 - 1, x1 + 1, y1 + 1) and farFromPlay(result, x0 + cw / 2, y0 + chh / 2) then
-            local way = plugWay(grid, x0, y0, x1, y1)
+            local way = plugWay(grid, keep, x0, y0, x1, y1)
             -- (the air beyond the plug must be a chamber: 3 free cells across it)
             if way then
                 local ax, ay = way.sx + way.dx * way.len, way.sy + way.dy * way.len
