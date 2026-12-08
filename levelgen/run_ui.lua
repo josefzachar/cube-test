@@ -170,8 +170,11 @@ local function coinBadge() local m = menuRect(); return { x = m.x - 192, y = m.y
 -- The ball buttons while playing a hole (bottom left)
 -- The ball bar: square tiles, the ball's icon only (hold one: what it is);
 -- big enough for a thumb in flight. Many balls (the materials lab): two rows.
-local BAR_TILE, BAR_GAP = 76, 10
+local BAR_GAP = 10
 local function slotBarRects(n)
+    -- (~72 points on the screen whatever the scale: a phone's UI is scaled
+    -- down, so in layout units its tiles are bigger)
+    local BAR_TILE = math.floor(math.max(76, 72 / uiScale()))
     local L, _, Rr, B = insets()
     local sh = vh() - B
     local per = n
