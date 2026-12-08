@@ -318,8 +318,10 @@ function Course.generate(p)
     for _ = 1, (p.bonusChests or 0) do
         local ball = ALL_BALLS[rng:random(2, #ALL_BALLS)] -- (not the standard ball)
         local upgrade = p.bonusContent ~= "ball"
+        -- (where upgrades hide off the way, the treasure on the way is gold)
+        local content = upgrade and ((p.hiddenChests or 0) > 0 and "gold" or "upgrade") or nil
         table.insert(units, rng:random(2, math.max(2, #units)),
-            { Rooms.treasure(rng, (not upgrade) and ball or nil, upgrade and "upgrade" or nil) })
+            { Rooms.treasure(rng, (not upgrade) and ball or nil, content) })
     end
 
     -- Hazard barrels on the floor of ordinary rooms (not tee, green, gates,
@@ -506,6 +508,10 @@ function Course.generate(p)
     local secret = {}
     local under, depth = require("levelgen.decor").underground(grid, keep, rng, p, { rooms = result.rooms, coins = secret })
     result.underground = under
+
+    -- Upgrade chests hidden off the way: a cavity behind earth, a nook high
+    -- in a wall (levelgen/hidden.lua)
+    result.hidden = require("levelgen.hidden").place(grid, keep, rng, p, result)
 
     -- the hole's theme: sandy, icy or burnt floors (levelgen/themes.lua)
     result.theme = p.theme or "classic"

@@ -173,6 +173,8 @@ local function storyParams(p, seed, i)
     p.barrels = 1 + math.floor(math.min(k, 8) / 2) -- (an endless run: the top from level 12 on)
     p.coins = 4 + math.min(k, 8)
     p.bonusChests = ((seed + i) % 3 ~= 0) and 1 or 0 -- two holes in three
+    -- upgrades hide off the way (levelgen/hidden.lua): one a level, two later
+    p.hiddenChests = (k >= 4 and (seed + i) % 2 == 0) and 2 or 1
     p.modifiers = 0.35
     Run.pickLayout(p, seed, i)
     Run.applySurprise(p, seed, i)
@@ -241,6 +243,9 @@ function Run.holeParams(seed, i, mode)
     p.height = 140
     p.openness = 0.85
     p.bonusChests = (i >= 2 and (seed + i) % 2 == 0) and 1 or 0
+    -- upgrades hide off the way (levelgen/hidden.lua): one a level from the
+    -- second, now and then two later
+    p.hiddenChests = (i >= 6 and (seed + i) % 2 == 0 and 2) or (i >= 2 and 1) or 0
     p.barrels = 2 + math.floor(math.min(i, 8) / 2)
     p.decor = 0.8                -- stalactites, rocks, sand piles, ledges
     p.barrelKinds = "mixed"

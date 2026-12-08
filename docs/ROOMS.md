@@ -105,3 +105,11 @@ Konkrétní místnost na kontaktním archu:
   biom (`PASS.course`); místnost, kde výbuch potrubí zaplaví bunkr na bláto
   nebo naplní jezírko jako most pro dřevo.
 - **Řetěz sudů s plynem**: kapsa plynu pod stropem, výbuch řetězu ji zapálí.
+
+## Hidden chests (levelgen/hidden.lua)
+
+Upgrades should take effort. `p.hiddenChests` (a run: 1 a level from level 2, sometimes 2 later) places chests off the way:
+- **cavity**: a chamber sealed in rock with a gold heap. A 3–5 cell earth plug (visible brown patch) separates it from a chamber's side or from above; gold ore on both sides of the plug's mouth is the hint. Dig it, blow it up, or ghost through it.
+- **nook**: a niche cut into a wall 14–28 cells above the floor, with a lip at its mouth. Get in with a precise lob, a jump or a bounce.
+
+When a level has hidden chests, the treasure room on the way holds a heap of gold instead of an upgrade chest.

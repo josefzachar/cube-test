@@ -397,6 +397,15 @@ function Rooms.treasure(rng, ball, content)
     local sx1 = sx0 + rng:random(7, 10)
     local sy = f - rng:random(r(12), r(16))
     fillRect(room, sx0, sy, sx1, sy + 2, T.STONE, true)
+    if content == "gold" then
+        -- a heap of gold on the shelf instead of a chest (levelgen/hidden.lua
+        -- hides the upgrades)
+        for x = sx0, sx1 do
+            local d = math.min(x - sx0, sx1 - x)
+            for k = 1, math.min(3, d + 1) do room.grid:set(x, sy - k, T.NUGGET) end
+        end
+        return room
+    end
     room.chests[1] = { x = math.floor((sx0 + sx1) / 2), y = sy - 1, ball = ball, content = content }
     return room
 end

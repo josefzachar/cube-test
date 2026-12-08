@@ -1069,4 +1069,68 @@ test("rooms: the rising chamber - the liquid rises with every shot up to under t
     Rooms.setTheme(nil); Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
+test("hidden chests: off the way - a cavity behind earth, a nook high in a wall; the treasure on the way is gold", function()
+    local Course = require("levelgen.course")
+    local Grid = require("levelgen.grid")
+    local kinds = {}
+    for seed = 1, 8 do
+        local r = Course.generate(params({ archetype = "rooms", seed = seed, roomCount = 6, roomGates = 0,
+                                           bonusChests = 1, hiddenChests = 2, decor = 0.8 }))
+        local g, where = r.grid, "seed " .. seed
+        assertTrue(#r.hidden >= 1, where .. ": no hidden chest")
+        -- every cell the ball can reach from the tee without breaking anything
+        local w = g.w
+        local seen, q = {}, { math.floor(r.start.y) * w + math.floor(r.start.x) + 1 }
+        seen[q[1]] = true
+        local head = 1
+        while head <= #q do
+            local i = q[head]; head = head + 1
+            local x, y = (i - 1) % w, math.floor((i - 1) / w)
+            for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+                local nx, ny = x + d[1], y + d[2]
+                local j = ny * w + nx + 1
+                if not seen[j] and nx >= 0 and ny >= 0 and nx < w and ny < g.h and Grid.PASSABLE[g:get(nx, ny)] then
+                    seen[j] = true; q[#q + 1] = j
+                end
+            end
+        end
+        for _, c in ipairs(r.chests) do
+            local cx, cy = math.floor(c.x / 10), math.floor((c.y + 9) / 10) - 1
+            assertTrue(g:get(cx, cy) == T.EMPTY, where .. ": a chest in " .. tostring(g:get(cx, cy)))
+            if c.hidden == "cavity" then
+                assertTrue(not seen[cy * w + cx + 1], where .. ": the cavity is open to the tee")
+            end
+        end
+        for _, h in ipairs(r.hidden) do
+            kinds[h.kind] = true
+            if h.kind == "cavity" then
+                local pl, earth = h.plug, 0
+                for n = 0, pl.len - 1 do
+                    if g:get(pl.sx + pl.dx * n, pl.sy + pl.dy * n) == T.DIRT then earth = earth + 1 end
+                end
+                assertTrue(earth == pl.len and pl.len >= 3 and pl.len <= 5, where .. ": the plug is " .. earth .. "/" .. pl.len .. " earth")
+            else
+                local rise = 0
+                local mx = h.side == 1 and h.x0 - 1 or h.x1 + 1
+                while g:get(mx, h.y1 + rise + 1) == T.EMPTY do rise = rise + 1 end
+                assertTrue(rise >= 10, where .. ": the nook is only " .. rise .. " above the floor")
+            end
+        end
+        -- the treasure room's shelf holds gold, no chest: the upgrades are hidden
+        local treasure = 0
+        for _, room in ipairs(r.rooms) do
+            if room.name == "treasure" then
+                treasure = treasure + 1
+                for _, c in ipairs(r.chests) do
+                    local cx, cy = c.x / 10, c.y / 10
+                    assertTrue(c.hidden or not (cx >= room.x and cx < room.x + room.w and cy >= room.y and cy < room.y + room.h),
+                        where .. ": a chest in the treasure room")
+                end
+            end
+        end
+        assertTrue(treasure == 1, where .. ": " .. treasure .. " treasure rooms")
+    end
+    assertTrue(kinds.cavity and kinds.nook, "not both kinds seen: cavity " .. tostring(kinds.cavity) .. " nook " .. tostring(kinds.nook))
+end)
+
 return tests
