@@ -774,52 +774,38 @@ test("rooms: the lava river - a pumice ball floats on it and picks up the coin s
     end
 end)
 
-test("rooms: the gas dome - the gas stays up; the barrel lights it, a pop sets off the stashed barrel and the crust is gone", function()
+test("rooms: the gas dome - the gas stays up; the barrel lights it, the beams over it burn away and the gold falls", function()
     local CS = require("src.cell_types").SIZE
     local Barrel = require("src.barrel")
     for seed = 1, 12 do
+        freshFire(seed)
         Rooms.setHeight(seed % 2 == 0 and 40 or 55)
         Rooms.setOpenness((seed % 3) / 2)
-        freshFire(seed)
         local room = Rooms.gasDome(love.math.newRandomGenerator(seed))
         if seed > 6 then Rooms.mirror(room) end
         local where = "seed " .. seed
         local a = roomArena(room)
-        local function crust()
+        local pk = room.dome.pocket
+        local function count(t)
             local n = 0
-            for _, i in ipairs(room.dome.crust) do
-                local x, y = cellXY(room, i)
-                if a.level:getCellType(x, y) == T.DIRT then n = n + 1 end
+            for y = pk.y0 - 1, pk.y1 + 2 do
+                for x = pk.x0, pk.x1 do if a.level:getCellType(x, y) == t then n = n + 1 end end
             end
             return n
         end
-        a.level.barrels = {}
-        for _, b in ipairs(room.barrels) do
-            local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, b.kind)
-            barrel.armed = true
-            a.level.barrels[#a.level.barrels + 1] = barrel
-        end
-        local gas0, crust0 = a:count(T.GAS), crust()
+        local b = room.barrels[1]
+        local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, b.kind)
+        barrel.armed = true
+        a.level.barrels = { barrel }
+        local gas0, beams0, gold0 = a:count(T.GAS), count(T.BEAM), count(T.NUGGET)
+        assertTrue(beams0 > 0 and gold0 > 0, where .. ": no beams or gold")
         a:run(120)
-        assertTrue(a:count(T.GAS) > gas0 * 0.9 and crust() == crust0, where .. ": it changed by itself")
-        local spark = a.level.barrels[1]
-        spark:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
-        a:run(300)
+        assertTrue(a:count(T.GAS) > gas0 * 0.9 and count(T.BEAM) == beams0 and count(T.NUGGET) == gold0, where .. ": it changed by itself")
+        barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+        a:run(600)
         assertTrue(a:count(T.GAS) < gas0 * 0.2, where .. ": the gas didn't burn (" .. a:count(T.GAS) .. " of " .. gas0 .. ")")
-        assertTrue(a.level.barrels[2].exploded, where .. ": the stashed barrel didn't go off")
-        -- open: 3 columns side by side clear through both rows of the crust
-        -- (a clod thrown up by the blast may land back on it here and there)
-        local open, run = 0, 0
-        local cols = {}
-        for _, i in ipairs(room.dome.crust) do
-            local x, y = cellXY(room, i)
-            cols[x] = (cols[x] or true) and a.level:getCellType(x, y) ~= T.DIRT
-        end
-        for x = room.dome.pocket.x0, room.dome.pocket.x1 do
-            run = cols[x] and run + 1 or 0
-            open = math.max(open, run)
-        end
-        assertTrue(open >= 3, where .. ": the crust is open only " .. open .. " columns wide")
+        assertTrue(count(T.BEAM) == 0, where .. ": " .. count(T.BEAM) .. " beam cells left")
+        assertTrue(count(T.NUGGET) < gold0 / 2, where .. ": the gold stayed up (" .. count(T.NUGGET) .. " of " .. gold0 .. ")")
     end
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)

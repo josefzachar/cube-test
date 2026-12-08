@@ -78,6 +78,7 @@ function Beam.update(dt, level)
             if b.t <= 0 then
                 done[#done + 1] = key
                 level:setCellType(b.x, b.y, T.EMPTY) -- (burnt away: what it held may fall)
+                level:wakeRect(b.x - 2, b.y - 3, b.x + 2, b.y + 1) -- (sand, gold over it: fall now)
                 if math.random() < 0.5 then Fire.createSmoke(level, b.x, b.y) end
                 Events.emit("beam_burned")
             end

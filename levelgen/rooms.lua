@@ -1050,12 +1050,10 @@ function Rooms.lavaRiver(rng)
 end
 
 -- A dome in the ceiling over the way through, full of bog gas (it rises
--- and stays up there), and over the dome, behind a thin crust of earth, a
--- pocket with coins and a barrel stashed in it (the gas seeps up into it
--- through cracks). Light the gas - the barrel under it, a fiery ball, a
--- blast - and it burns in a flash with small blasts all through the dome
--- and the pocket; they set off the stashed barrel and the crust is gone:
--- lob up into the pocket for the coins. Or just go through under it (a wet
+-- and stays up there), and over the dome a pocket of gold on a floor of
+-- wooden beams. Light the gas - the barrel under it, a fiery ball, a blast
+-- - and it burns in a flash: the beams over it catch and burn away, and
+-- the gold rains down into the room. Or just go through under it (a wet
 -- ball doesn't catch, a dry wooden one does).
 function Rooms.gasDome(rng)
     local h = math.max(Rooms.H, 44)
@@ -1079,26 +1077,18 @@ function Rooms.gasDome(rng)
         local t = (x - d0 + 0.5) / dw
         local hx = (x >= p0 and x <= p1) and dh or math.max(2, math.floor(dh * math.sin(t * math.pi) ^ 0.6 + 0.5))
         -- gas from the dome's top down into the chamber's top two rows
-        for y = ceil - hx + 1, ceil + 2 do
+        for y = ceil - hx, ceil + 2 do
             room.grid:set(x, y, T.GAS)
             room.keep[y * w + x + 1] = true
         end
     end
-    -- the crust (2 rows of earth) and the pocket over it: coins and a
-    -- barrel stashed in it. The burning gas pops all through the dome, a
-    -- pop near the barrel sets it off and it takes the crust out
+    -- the pocket over the dome: a heap of gold on a floor of wooden beams
+    -- (src/beam.lua). The burning gas under it sets the beams alight, they
+    -- burn away and the gold rains down into the room
     fillRect(room, p0 - 1, top - 6, p1 + 1, top - 1, T.STONE, true)
-    fillRect(room, p0, top - 2, p1, top - 1, T.DIRT, true)
-    -- (cracked: the gas seeps up into the pocket through two thin cracks -
-    -- too thin for a ball - so it burns right round the barrel too)
-    fillRect(room, p0, top - 5, p1, top - 3, T.GAS, true)
-    local mid = math.floor((p0 + p1) / 2)
-    for _, cx in ipairs({ p0 + 1, p1 - 1 }) do fillRect(room, cx, top - 2, cx, top - 1, T.GAS, true) end
-    -- a heap of gold either side of the barrel (a blast doesn't touch gold)
-    for cx = p0, p1 do
-        if math.abs(cx - mid) > 1 then room.grid:set(cx, top - 3, T.NUGGET) end -- (one row: the gas over it pops by the barrel)
-    end
-    room.barrels[#room.barrels + 1] = { x = mid, y = top - 3, kind = "explosive" }
+    fillRect(room, p0, top - 2, p1, top - 1, T.BEAM, true)
+    fillRect(room, p0, top - 5, p1, top - 3, T.EMPTY, true)
+    fillRect(room, p0, top - 4, p1, top - 3, T.NUGGET, true)
     -- the spark: a barrel right under the dome
     table.insert(room.barrels, 1, { x = math.floor((d0 + d1) / 2) + rng:random(-2, 2), y = f - 1, kind = "explosive" })
     room.dome = { x0 = d0, x1 = d1, top = top, ceil = ceil, crust = rectCells(room, p0, top - 2, p1, top - 1),

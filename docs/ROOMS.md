@@ -23,7 +23,7 @@ váhy podle biomu: `Themes.ROOMS`.
 | místnost | biom (váha) | otázka | basic | zkratka / mince |
 |---|---|---|---|---|
 | **lava river** | ohnivé ×3, sklárna ×2 | široká láva přes celou podlahu, uprostřed skalní ostrůvek | dva loby přes ostrůvek | pemza přepluje (pomalu, rána z lávy je slabá) a sebere 2 mince na hladině; kov leze po dně |
-| **gas dome** | bažina ×4, ohnivé ×1,5 | klenba plná plynu nad cestou, nad ní za hliněnou krustou kapsa se 2 mincemi a schovaným sudem; plyn do kapsy prosakuje dvěma tenkými prasklinami (míček jimi neprojde) | projít pod plynem | zapálit (sud pod klenbou, ohnivý upgrade, výbuch): plyn shoří s malými výbuchy i v kapse, ty odpálí schovaný sud a ten krustu vezme celou; lobem do kapsy. Suché dřevo chytne, mokrý míček ne |
+| **gas dome** | bažina ×4, ohnivé ×1,5 | klenba plná plynu nad cestou, nad ní kapsa se zlatem na podlaze z dřevěných trámů | projít pod plynem | zapálit (sud pod klenbou, ohnivý upgrade, výbuch): hořící plyn zapálí trámy, ty shoří a zlato se sype dolů do místnosti. Suché dřevo chytne, mokrý míček ne |
 | **steam chimney** | ohnivé ×2,5, sklárna, bažina (jen tyto) | vysoký komín: dole vstup, nahoře východ. Podél římsy úzký průduch s horkou puklinou, která v cyklech fouká páru (2,5 s ano, 2 s ne; puklina září, když fouká) | šplhá po policích ve „schodišti“ vedle průduchu (max 8 řádků na schod) | dřevo vjede do průduchu, když fouká, a pára ho vynese až k východu |
 | **salt plug** | jen solný důl (brána) | kamenný pilíř na solné noze, u něj vodní sud | rozbít sud, voda nohu rozpustí | vodní nebo mokrý míček, výbuch, bullet |
 | **glass floor** | sklárna ×4, poušť ×1,5 | skleněná podlaha nad jeskyňkou se 3 mincemi | přejet po skle (valení ho nerozbije) | kov dopadne a probije se dovnitř; basic jen tvrdou ranou dolů; skleněný míček se o sklo rozbije. Ven: ranou zpět dírou |
@@ -89,8 +89,9 @@ Konkrétní místnost na kontaktním archu:
 ## Parní komín: jak funguje pára
 
 - Páru vyrábí **parní průduch** (`src/gas.lua`, průduch s `kind = "steam"`):
-  sloupec 4 buňky široký, jen do prázdných buněk, v cyklu
-  `Gas.STEAM_ON`/`STEAM_OFF`. Voda na lávě by nefungovala: láva od vody
+  když fouká (`Gas.STEAM_ON`/`STEAM_OFF`), drží celý sloupec nad puklinou
+  (4 buňky široký, až `STEAM_REACH` řádků) plný páry – proud. Samovolně
+  stoupající pára byla náhodně řídká a dřevo vyneslo jen někdy. Voda na lávě by nefungovala: láva od vody
   chladne na kámen a pára by po chvíli došla.
 - Pára v otevřené jeskyni stoupá nepravidelně a rozptýlí se. Míček v ní je
   v průměru jen z poloviny, proto je průduch úzký (stěny drží sloupec

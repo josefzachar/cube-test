@@ -70,6 +70,7 @@ end
 Gas.STEAM_ON = 2.5
 Gas.STEAM_OFF = 2.0
 Gas.STEAM_WIDTH = 4 -- cells across the column (wider than the ball)
+Gas.STEAM_REACH = 70 -- rows the jet fills over the crack
 function Gas.loadVents(list)
     local out = {}
     for i, v in ipairs(list or {}) do
@@ -92,9 +93,16 @@ function Gas.updateVents(level, dt)
             if Gas.blowing(v) then
                 local Fire = require("src.fire")
                 local half = math.floor(Gas.STEAM_WIDTH / 2)
+                -- a jet: the whole column over the crack stays full of steam
+                -- while it blows (up to the first thing in the way, at most
+                -- STEAM_REACH rows). Rising steam left to itself goes up in
+                -- a ragged random walk and a ball rode it only now and then
                 for dx = -half + 1, half do
-                    for dy = 1, 3 do -- (three rows a frame: a dense column; only into empty cells)
-                        if empty(level, v.x + dx, v.y - dy) then Fire.createSteam(level, v.x + dx, v.y - dy) end
+                    local x = v.x + dx
+                    for dy = 1, Gas.STEAM_REACH do
+                        local t = level:getCellType(x, v.y - dy)
+                        if t == T.EMPTY then Fire.createSteam(level, x, v.y - dy)
+                        elseif t ~= T.SMOKE then break end
                     end
                 end
             end
