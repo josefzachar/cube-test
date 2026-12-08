@@ -74,14 +74,25 @@ function Run.view(i, n)
     local list = VIEWS[math.min(5, acts)]
     return list[math.min(#list, act)]
 end
--- The stand between holes: 3 cards, nothing is free. A property costs more
--- the more properties your balls already have (all of them together: the
--- 1st 12, the 2nd 22, ... - a ball with four is a reward for playing well),
--- a new ball body a flat price. Prices set with a simulation of a run's
--- income: tools/economy_sim.py (keep them in sync).
-Run.PROP_PRICES = { 12, 22, 34, 48, 64, 82, 102, 124 }
-Run.BODY_PRICE = 35 -- (a second ball: not before hole 2-3, tools/economy_sim.py)
-Run.SLOT_PRICE = 40 -- "+1 SLOT": one more upgrade fits on a ball (dear)
+-- The shop between levels: 3 cards, nothing is free. Prices go by DEPTH -
+-- the level just cleared - never by what you own (going by the upgrades your
+-- balls had, swapping a ball full of upgrades for a new one made the next
+-- upgrade cheap). An upgrade: PRICE_BASE at level 2, PRICE_STEP more a level
+-- up to level PRICE_KNEE, then PRICE_LATE a level; a new ball and "+1 SLOT"
+-- the same curve, dearer. Fitted with tools/economy_sim.py so a player
+-- owns about as many upgrades by level 5 / 10 / 15 as with the old prices
+-- (keep them in sync).
+Run.PRICE_BASE, Run.PRICE_STEP, Run.PRICE_LATE, Run.PRICE_KNEE = 18, 6, 5, 10
+Run.BODY_FACTOR = 1.5 -- (a new ball: half as dear again as an upgrade; +10 a slot more)
+Run.SLOT_FACTOR = 1.65 -- "+1 SLOT": one more upgrade fits on a ball (dear)
+function Run.price(kind, level, cap)
+    level = math.max(2, level or 2)
+    local p = Run.PRICE_BASE + Run.PRICE_STEP * (math.min(level, Run.PRICE_KNEE) - 2)
+        + Run.PRICE_LATE * math.max(0, level - Run.PRICE_KNEE)
+    if kind == "body" then return math.floor(p * Run.BODY_FACTOR + 0.5) + ((cap or Loadout.START_CAP) - Loadout.START_CAP) * 10 end
+    if kind == "slot" then return math.floor(p * Run.SLOT_FACTOR + 0.5) end
+    return p
+end
 Run.SLOT_WEIGHT = 0.7 -- (how often it is among the cards, against an upgrade's 1)
 -- Undo the last shot while playing (the ball back where it was, the shot
 -- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
@@ -404,18 +415,10 @@ function Run:holeWon(shots, score)
     end
 end
 
--- Properties on all the balls together (what the next one's price goes by)
-function Run:propsOwned()
-    local n = 0
-    for i = 1, Loadout.SLOTS do n = n + (self.slots[i] and #self.slots[i].props or 0) end
-    return n
-end
-
 -- What offer o costs now
 function Run:priceOf(o)
-    if o.kind == "body" then return Run.BODY_PRICE + ((o.cap or Loadout.START_CAP) - Loadout.START_CAP) * 10 end
-    if o.kind == "slot" then return Run.SLOT_PRICE end
-    return Run.PROP_PRICES[math.min(#Run.PROP_PRICES, self:propsOwned() + 1)]
+    -- (by how deep the run is - nothing you own changes it)
+    return Run.price(o.kind, self.hole, o.cap)
 end
 
 -- Biomes: holes go in stretches (Run.HOLES_PER_BIOME) from `themeFrom` on;

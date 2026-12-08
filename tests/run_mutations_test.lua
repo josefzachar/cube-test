@@ -444,7 +444,7 @@ test("run: a body or property goes to a slot, onto a ball, or replaces one; fusi
     offer({ kind = "prop", id = "ice" })
     pickKind("add", 1)
     assertTrue(Loadout.name(run.slots[1]) == "BASIC + ICE" and run.state == "reward" and run.hole == 1, "ice onto ball 1")
-    assertTrue(run.coins == 100 - Run.PROP_PRICES[1] and #run.offers == 0, "paid, the card gone: " .. run.coins)
+    assertTrue(run.coins == 100 - Run.price("prop", run.hole) and #run.offers == 0, "paid, the card gone: " .. run.coins)
     -- a body into the free slot
     offer({ kind = "body", id = "heavy" })
     pickKind("new", 2)
@@ -620,19 +620,20 @@ test("run: nothing is free - the stand sells the cards, each property dearer; un
     run:holeWon(4, Scoring.result(4))
     assertTrue(run.state == "reward" and #run.offers == 3, "the stand")
     run.offers = { { kind = "prop", id = "ice" }, { kind = "prop", id = "bouncy" }, { kind = "body", id = "heavy" } }
-    run.coins = Run.PROP_PRICES[1] - 1
+    run.coins = Run.price("prop", run.hole) - 1
     assertTrue(not run:choose(1), "can't buy without coins")
     run.coins = 100
-    assertTrue(run:priceOf(run.offers[1]) == Run.PROP_PRICES[1] and run:priceOf(run.offers[3]) == Run.BODY_PRICE, "prices")
+    local p0 = run:priceOf(run.offers[1])
+    assertTrue(p0 == Run.price("prop", run.hole) and run:priceOf(run.offers[3]) > p0, "prices")
     assertTrue(run:choose(1) and run.state == "place", "buy -> place")
     -- leave it: nothing paid, back at the stand
     local opts = run:placeOptions()
     assertTrue(run:place(#opts) and run.state == "reward" and run.coins == 100 and #run.offers == 3, "left it")
     run:choose(1)
     for i, o in ipairs(run:placeOptions()) do if o.kind == "add" then run:place(i); break end end
-    assertTrue(run.state == "reward" and run.coins == 100 - Run.PROP_PRICES[1] and #run.offers == 2, "bought")
-    -- the next property costs more
-    assertTrue(run:priceOf(run.offers[1]) == Run.PROP_PRICES[2], "dearer: " .. run:priceOf(run.offers[1]))
+    assertTrue(run.state == "reward" and run.coins == 100 - p0 and #run.offers == 2, "bought")
+    -- what you own doesn't change a price - only how deep the run is
+    assertTrue(run:priceOf(run.offers[1]) == p0, "dearer for owning: " .. run:priceOf(run.offers[1]))
     assertTrue(run.hole == 1 and run:continue() and run.hole == 2 and run.state == "playing", "on to the next hole")
 
     -- undo
@@ -823,7 +824,7 @@ test("upgrade slots: a ball starts with 2, the strings keep the count, fusion ke
     local opts = run:placeOptions()
     assertTrue(opts[1].kind == "add" and L.cap(opts[1].spec) == 3, "+1 SLOT doesn't add a slot")
     run:place(1)
-    assertTrue(L.cap(run.slots[1]) == 3 and run.coins == 999 - Run.SLOT_PRICE, "not placed / not paid")
+    assertTrue(L.cap(run.slots[1]) == 3 and run.coins == 999 - Run.price("slot", run.hole), "not placed / not paid")
     -- bigger balls only later
     local early, late = Run.new(9), Run.new(9)
     early.hole, late.hole = 1, early.holes
@@ -1053,6 +1054,31 @@ test("the first biome is chosen on the map too: the level before it opens the wa
         assertTrue(run.hole == from and run:themeFor(from) == c.options[2] and run.data.theme == c.options[2],
             mode .. ": the first biome isn't the one picked: " .. tostring(run.data and run.data.theme))
         run.inGame = false
+    end
+end)
+
+test("prices go by depth: the same before and after a ball full of upgrades is replaced by a new one; they rise with the level", function()
+    local run = Run.new(31)
+    run.slots = { { body = "standard", props = { "ice", "bouncy" } }, { body = "heavy", props = { "digger", "fiery" } } }
+    run.hole, run.state = 4, "reward"
+    local offer = { kind = "prop", id = "magnet" }
+    local before = run:priceOf(offer)
+    run.coins = 999
+    run.offers = { { kind = "body", id = "wood" }, offer }
+    assertTrue(run:choose(1), "can't buy the ball")
+    for i, o in ipairs(run:placeOptions()) do if o.kind == "replace" and o.slot == 2 then run:place(i); break end end
+    assertTrue(run.slots[2].body == "wood", "the ball wasn't replaced")
+    assertTrue(run:priceOf(offer) == before, "replacing a ball changed the price: " .. before .. " -> " .. run:priceOf(offer))
+    local last = 0
+    for lvl = 2, 20 do
+        run.hole = lvl
+        for _, k in ipairs({ "prop", "body", "slot" }) do
+            local p = run:priceOf({ kind = k, id = k == "body" and "wood" or "ice" })
+            assertTrue(p > 0, "free")
+        end
+        local p = run:priceOf(offer)
+        assertTrue(p > last, "not rising at level " .. lvl)
+        last = p
     end
 end)
 
