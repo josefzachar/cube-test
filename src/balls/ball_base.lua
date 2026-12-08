@@ -62,7 +62,9 @@ function Ball:updateStatus(dt, level)
     end
     -- heat, burning, a fuse (src/balls/status.lua)
     require("src.balls.status").update(self, dt, level)
-    if not self.body then return end
+    -- (lost just now - shattered, burnt up: in a run its slot's next ball
+    -- took over and this body is destroyed)
+    if not self.body or self.body:isDestroyed() then return end
     if self.wet > 0 and level and self.body then
         local Fire = require("src.fire")
         local bx, by = self.body:getPosition()

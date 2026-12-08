@@ -467,6 +467,27 @@ test("the sponge: dry, it breaks nothing (no crater in sand or earth, no glass);
     assertTrue((ws.matScale or 1) == 1, "restored, it stays swollen")
 end)
 
+test("a ball lost while wet in a run (clay baked to ceramic, shattering on rock salt by a water barrel) hands over to the next one - its status update doesn't touch the destroyed body", function()
+    local Game = require("src.game")
+    local saved = { Game.ball, Game.world, Game.level, Game.session, Game.lie, Game.attempts }
+    local ok, err = pcall(function()
+        local a = Arena.new(60, 40)
+        a:fill(1, 36, 58, 38, T.SALT)
+        local ball = newBall(a, 10, 34, { body = "clay", props = {} })
+        Game.ball, Game.world, Game.level = ball, a.world, a.level
+        Game.session = { slots = { { body = "clay", props = {} }, { body = "standard", props = {} } }, slot = 1 }
+        Game.lie, Game.attempts = { x = 105, y = 345 }, 1
+        ball.baked = true; Materials.apply(ball)
+        ball.inWater = true -- (wet: the barrel's water)
+        ball.hardHit = 2000
+        ball:updateStatus(1 / 60, a.level)
+        assertTrue(Game.ball ~= ball and Game.ball.body and not Game.ball.body:isDestroyed(), "no new ball in play")
+        assertTrue(Game.session.lost[1] == "SHATTERED!", "not lost: " .. tostring(Game.session.lost[1]))
+    end)
+    Game.ball, Game.world, Game.level, Game.session, Game.lie, Game.attempts = unpack(saved)
+    assertTrue(ok, err)
+end)
+
 test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. (FULL and " (full)" or " (sample)"), function()
     for _, spec in ipairs(combos()) do
         local a = Arena.new(30, 40)
