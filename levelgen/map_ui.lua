@@ -80,12 +80,25 @@ function MapUI.nodes(run)
     end
     for _, row in ipairs(rows) do
         for _, n in ipairs(row) do
-            if not n.fog and not n.you then n.reward, n.chests = MapUI.reward(run, n.level) end
+            if not n.fog and not n.you then
+                n.reward, n.chests = MapUI.reward(run, n.level)
+                n.flavour = MapUI.flavour(run, n.level, n.theme)
+            end
             -- (a tap target: the node and its label)
             n.hit = { x = n.x - 26, y = n.y - 26, w = 150, h = 52 }
         end
     end
     return rows
+end
+
+-- The level's character (levelgen/run.lua Run.pickFlavour: Flooded Halls,
+-- The Furnace...), or nil
+function MapUI.flavour(run, i, theme)
+    local Run = require("levelgen.run")
+    if not Run.pickFlavour then return nil end
+    local ok, f = pcall(Run.pickFlavour, run.seed, i, theme) -- (theme: once flavours follow the biome)
+    if not (ok and f and f.title) then return nil end
+    return (f.title:lower():gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
 end
 
 function MapUI.best()
@@ -218,7 +231,12 @@ function MapUI.draw(run, u, w, h, env)
                 local half = (sel and not n.stretch) and 20 or 16
                 plaque(k, n.x, n.y, half, col[1], (sel and not n.stretch) and C.gold or col[2], a)
                 icon(k, n.reward, n.x, n.y, a)
-                if not n.stretch then k:text(title(n.theme), n.x + half + 10, n.y - 6, 11, sel and col[3] or C.text, nil, nil, a) end
+                if not n.stretch then
+                    k:text(title(n.theme), n.x + half + 10, n.y - 10, 11, sel and col[3] or C.text, nil, nil, a)
+                    if n.flavour then k:text(n.flavour, n.x + half + 10, n.y + 4, 9, C.muted, nil, nil, a) end
+                elseif n.flavour then
+                    k:text(n.flavour, n.x + half + 10, n.y - 4, 9, C.muted, nil, nil, a)
+                end
             end
         end
     end
@@ -235,8 +253,15 @@ function MapUI.draw(run, u, w, h, env)
         k:text(title(t), 596, 96, 16, col[3])
         local per = require("levelgen.run").HOLES_PER_BIOME
         k:text((per > 1 and ("levels " .. lvl .. "-" .. (lvl + per - 1)) or ("level " .. lvl)), 596, 116, 9, C.muted)
+        -- what each level of the stretch is like
+        local fl = {}
+        for i = lvl, lvl + per - 1 do
+            local f = MapUI.flavour(run, i, t)
+            if f then fl[#fl + 1] = f end
+        end
+        if #fl > 0 then k:text(table.concat(fl, ", then "), 562, 132, 9, C.legend, "left", 290) end
         local blurb = Themes.BLURB[t] or ""
-        k:text(blurb:sub(1, 1):upper() .. blurb:sub(2) .. ".", 562, 146, 11, C.text, "left", 290)
+        k:text(blurb:sub(1, 1):upper() .. blurb:sub(2) .. ".", 562, 152, 11, C.text, "left", 290)
         local d = DIFF[MapUI.difficulty(lvl)]
         pips(k, MapUI.difficulty(lvl), 562, 190, 1)
         k:text(d[1], 598, 188, 11, d[2])
