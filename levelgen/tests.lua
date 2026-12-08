@@ -1058,7 +1058,7 @@ test("rooms: the rising chamber - the liquid rises with every shot up to under t
             -- (the first shot of a level is free; it rises every `every` shots)
             local every = t.every or 1
             assertTrue(shots >= 3 and shots <= 8 * every + 1, where .. ": the passage floods after " .. shots .. " shots")
-            for _ = 1, 60 do Tide.rise(a.level, 1, true); a:run(2) end
+            for _ = 1, 200 do Tide.rise(a.level, 1, true); a:run(1) end
             assertTrue(a.level.tides[1].top == t.max, where .. ": stopped at row " .. a.level.tides[1].top .. ", not " .. t.max)
             -- it never spills onto the ledges
             for x = 0, room.w - 1 do
