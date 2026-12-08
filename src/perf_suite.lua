@@ -118,8 +118,18 @@ local function roomsLevel(plan, theme)
             p.roomPlan, p.theme, p.stage, p.surprise = plan, theme, 6, nil
             return p
         end
-        Run.start(5, { mode = "dev", hole = 3 })
+        -- (the named theme wins: the run's biome for the hole's stretch -
+        -- Run:buildHole builds a hole in the biome chosen for it)
+        local origNew = Run.new
+        Run.new = function(...)
+            local r = origNew(...)
+            if theme then r.biomes = { [r:actOf(3)] = theme } end
+            return r
+        end
+        local ok, err = pcall(Run.start, 5, { mode = "dev", hole = 3 })
+        Run.new = origNew
         Run.holeParams = orig
+        if not ok then error(err) end
     end
 end
 table.insert(Suite.SCENARIOS, { name = "rooms-water", frames = 1200, run = true,
