@@ -62,7 +62,7 @@ Run `tools/pull_perf_log.sh [device-id]`. It copies `perf_spikes.log` out of the
 
 | scenario | what it isolates |
 |----------|------------------|
-| `lab-idle` | the materials lab (640×170) at rest. Must cost almost nothing: work that grows with the level's size while nothing happens shows up here |
+| `lab-idle` | the materials lab (860×170) at rest. Must cost almost nothing: work that grows with the level's size while nothing happens shows up here |
 | `lab-gc` | the same, with the garbage collector running all the time: what its steps cost in a big heap |
 | `lab-pan` | the ball and camera jump along the lab: drawing new places, bodies around the ball |
 | `lab-chaos` | everything in the lab set off at once: explosions, collapses, floods, fire |
@@ -104,6 +104,7 @@ For each scenario the report gives:
 | `Fire.cleanupStrayCells` scanned a quarter of the whole level every 30 frames, even with nothing burning | 7 ms twice a second in the lab (~25 ms on a phone): the "frame drops from nowhere" | walks only fire and smoke cells |
 | every new hole / lab start kept the previous level: no `world:destroy()` | +70 MB per lab start, a heap the garbage collector had to walk ever longer | `Game.init` destroys the old world |
 | the renderer walked every glass / water / sand / gold cell of the level each frame | 1–4 ms in the lab with nothing on screen | scans the screen's rows when that is cheaper |
+| steam moved by adding keys to `Fire.steamCells` while `pairs()` walked it (undefined: cells met twice, rehashing), a new table per move; nothing throttled it off screen | the lab's steam vent (~2000 cells): `lab-idle` p95 9.3 ms, 140 spikes, 190 KB/frame | moves applied after the loop, the cell table reused; far steam moves one step in `FAR_EVERY` like the cells - `lab-idle` p95 5.5 ms, 0 spikes, 38 KB/frame; `lab-chaos` 17.2 -> 10.3 ms |
 
 Still open, measured:
 

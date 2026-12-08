@@ -285,124 +285,61 @@ function Fire.update(dt, level)
     end
     
     -- Update steam cells
-    local steamsToRemove = {}
+    -- (moves are applied after the loop: a key added to a table while
+    -- pairs() runs over it is undefined - the steam that rose was met again
+    -- the same frame, the table rehashed: frames of 20-40 ms over a vent)
+    local steamsToRemove, steamMoved = {}, {}
+    local SMOKE, EMPTY, WATER, SPRAY = CellTypes.TYPES.SMOKE, CellTypes.TYPES.EMPTY, CellTypes.TYPES.WATER, CellTypes.TYPES.SPRAY_WATER
+    -- (far from the camera it moves one step in FAR_EVERY, as the cells do:
+    -- src/updater.lua - a steam vent nobody watches costs a third)
+    local Updater = require("src.updater")
+    local every, frame = Updater.FAR_EVERY, level.frameCount or 0
+    local vx0, vy0, vx1, vy1
+    if level.viewMinX and every > 1 then
+        local m = Updater.FAR_MARGIN
+        vx0, vy0, vx1, vy1 = level.viewMinX - m, level.viewMinY - m, level.viewMaxX + m, level.viewMaxY + m
+    end
     for key, steamCell in pairs(Fire.steamCells) do
-        -- Reduce lifetime
-        steamCell.lifetime = steamCell.lifetime - dt
-        
-        -- Check if steam should disappear
+        local x, y = steamCell.x, steamCell.y
+        local far = vx0 and (x < vx0 or x > vx1 or y < vy0 or y > vy1)
+        if far and (frame + x) % every ~= 0 then goto next_steam end
+        steamCell.lifetime = steamCell.lifetime - (far and dt * every or dt)
         if steamCell.lifetime <= 0 then
-            -- Mark for removal
-            table.insert(steamsToRemove, key)
-            
-            -- Remove steam if the cell is still smoke
-            if level:getCellType(steamCell.x, steamCell.y) == CellTypes.TYPES.SMOKE then
-                level:setCellType(steamCell.x, steamCell.y, CellTypes.TYPES.EMPTY)
-            end
+            steamsToRemove[#steamsToRemove + 1] = key
+            if level:getCellType(x, y) == SMOKE then level:setCellType(x, y, EMPTY) end
         else
-            -- Steam rises upward faster than smoke
-            local riseChance = 0.5 -- 50% chance per update
-            if math.random() < riseChance then
-                local newY = steamCell.y - 1 -- Move up
-                
-                -- Check if the position is valid and empty (or water: the
-                -- steam bubbles up through it and the water sinks)
-                local above = newY >= 0 and level:getCellType(steamCell.x, newY)
-                local bubble = above == CellTypes.TYPES.WATER or above == CellTypes.TYPES.SPRAY_WATER
-                if newY >= 0 and (above == CellTypes.TYPES.EMPTY or bubble) then
-                    -- Move steam upward
-                    level:setCellType(steamCell.x, steamCell.y, bubble and above or CellTypes.TYPES.EMPTY)
-                    level:setCellType(steamCell.x, newY, CellTypes.TYPES.SMOKE)
-                    
-                    -- Update position in steam cells table
-                    Fire.steamCells[key] = nil
-                    local newKey = steamCell.x .. "," .. newY
-                    Fire.steamCells[newKey] = {
-                        x = steamCell.x,
-                        y = newY,
-                        lifetime = steamCell.lifetime,
-                        isRising = true
-                    }
-                    
-                    -- Skip the rest of this iteration
-                    goto continue_steam
-                end
+            local nx, ny, leave
+            -- steam rises faster than smoke: straight up half the time
+            -- (through water too: it bubbles up, the water sinks)
+            if math.random() < 0.5 and y - 1 >= 0 then
+                local above = level:getCellType(x, y - 1)
+                if above == EMPTY then nx, ny, leave = x, y - 1, EMPTY
+                elseif above == WATER or above == SPRAY then nx, ny, leave = x, y - 1, above end
             end
-            
-            -- Steam can also move diagonally upward
-            if steamCell.isRising then
-                local leftClear = steamCell.x > 0 and steamCell.y > 0 and 
-                                 level:getCellType(steamCell.x - 1, steamCell.y - 1) == CellTypes.TYPES.EMPTY
-                local rightClear = steamCell.x < level.width - 1 and steamCell.y > 0 and 
-                                  level:getCellType(steamCell.x + 1, steamCell.y - 1) == CellTypes.TYPES.EMPTY
-                
+            -- or diagonally up
+            if not nx and steamCell.isRising and y > 0 then
+                local leftClear = x > 0 and level:getCellType(x - 1, y - 1) == EMPTY
+                local rightClear = x < level.width - 1 and level:getCellType(x + 1, y - 1) == EMPTY
                 if leftClear and rightClear then
-                    -- Choose randomly between left and right
-                    if math.random() < 0.5 then
-                        level:setCellType(steamCell.x, steamCell.y, CellTypes.TYPES.EMPTY)
-                        level:setCellType(steamCell.x - 1, steamCell.y - 1, CellTypes.TYPES.SMOKE)
-                        
-                        -- Update position in steam cells table
-                        Fire.steamCells[key] = nil
-                        local newKey = (steamCell.x - 1) .. "," .. (steamCell.y - 1)
-                        Fire.steamCells[newKey] = {
-                            x = steamCell.x - 1,
-                            y = steamCell.y - 1,
-                            lifetime = steamCell.lifetime,
-                            isRising = true
-                        }
-                    else
-                        level:setCellType(steamCell.x, steamCell.y, CellTypes.TYPES.EMPTY)
-                        level:setCellType(steamCell.x + 1, steamCell.y - 1, CellTypes.TYPES.SMOKE)
-                        
-                        -- Update position in steam cells table
-                        Fire.steamCells[key] = nil
-                        local newKey = (steamCell.x + 1) .. "," .. (steamCell.y - 1)
-                        Fire.steamCells[newKey] = {
-                            x = steamCell.x + 1,
-                            y = steamCell.y - 1,
-                            lifetime = steamCell.lifetime,
-                            isRising = true
-                        }
-                    end
-                elseif leftClear then
-                    level:setCellType(steamCell.x, steamCell.y, CellTypes.TYPES.EMPTY)
-                    level:setCellType(steamCell.x - 1, steamCell.y - 1, CellTypes.TYPES.SMOKE)
-                    
-                    -- Update position in steam cells table
-                    Fire.steamCells[key] = nil
-                    local newKey = (steamCell.x - 1) .. "," .. (steamCell.y - 1)
-                    Fire.steamCells[newKey] = {
-                        x = steamCell.x - 1,
-                        y = steamCell.y - 1,
-                        lifetime = steamCell.lifetime,
-                        isRising = true
-                    }
-                elseif rightClear then
-                    level:setCellType(steamCell.x, steamCell.y, CellTypes.TYPES.EMPTY)
-                    level:setCellType(steamCell.x + 1, steamCell.y - 1, CellTypes.TYPES.SMOKE)
-                    
-                    -- Update position in steam cells table
-                    Fire.steamCells[key] = nil
-                    local newKey = (steamCell.x + 1) .. "," .. (steamCell.y - 1)
-                    Fire.steamCells[newKey] = {
-                        x = steamCell.x + 1,
-                        y = steamCell.y - 1,
-                        lifetime = steamCell.lifetime,
-                        isRising = true
-                    }
-                end
+                    nx = math.random() < 0.5 and x - 1 or x + 1
+                elseif leftClear then nx = x - 1
+                elseif rightClear then nx = x + 1 end
+                if nx then ny, leave = y - 1, EMPTY end
+            end
+            if nx then
+                level:setCellType(x, y, leave)
+                level:setCellType(nx, ny, SMOKE)
+                steamCell.x, steamCell.y = nx, ny
+                steamsToRemove[#steamsToRemove + 1] = key
+                steamMoved[#steamMoved + 1] = steamCell
             end
         end
-        
-        ::continue_steam::
+        ::next_steam::
     end
-    
-    -- Remove expired steam cells
-    for _, key in ipairs(steamsToRemove) do
-        Fire.steamCells[key] = nil
-    end
-    
+    -- (the old places first: a cell may have moved into one just left)
+    for _, key in ipairs(steamsToRemove) do Fire.steamCells[key] = nil end
+    for _, c in ipairs(steamMoved) do Fire.steamCells[c.x .. "," .. c.y] = c end
+
     -- Update smoke cells
     local smokesToRemove = {}
     for key, smokeCell in pairs(Fire.smokeCells) do
