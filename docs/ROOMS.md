@@ -113,3 +113,10 @@ Upgrades should take effort. `p.hiddenChests` (a run: 1 a level from level 2, so
 - **nook**: a niche cut into a wall 14–28 cells above the floor, with a lip at its mouth. Get in with a precise lob, a jump or a bounce.
 
 When a level has hidden chests, the treasure room on the way holds a heap of gold instead of an upgrade chest.
+
+## Timber (src/beam.lua: it burns away, what it held falls)
+
+- **timber loft**: a shelf hung under the ceiling with gold ore on it and a barrel under it. Blow the barrel (or bring a fiery or lit coal ball): the shelf burns and the ore falls and cracks into nuggets.
+- **timber barricade** (a gate, not required): timber from floor to ceiling with an explosive barrel against its near side. It burns open.
+- **timberShelf** (a room modifier, any room with room under its ceiling): the same shelf without the barrel, with gold ore or rock salt on it. Fire from anywhere brings it down.
+- Biomes: most in the salt mine and the desert (shored-up mines) and the bog (burning gas).

@@ -49,15 +49,15 @@ function Themes.temperature(theme) return Themes.TEMPERATURE[theme or ""] or 15 
 
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
-    course = { ["lava river"] = 0.2, ["gas dome"] = 0.3, ["glass floor"] = 0.4, ["ice bridge"] = 0.3, ["frozen dam"] = 0.2, ["glass hopper"] = 0.3, ["glass wall"] = 0.3, bunker = 3, pond = 2.5, lake = 1.5, corridor = 1.5, cavern = 1.5, ["lava pit"] = 0.2, dam = 0.2, ["sand hopper"] = 0.3, vault = 0.5 },
-    desert = { ["glass floor"] = 1.5, ["lava river"] = 0.5, ["gas dome"] = 0.3, bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5, ["glass hopper"] = 1.5, ["frozen dam"] = 0.2, ["ice bridge"] = 0.3 },
+    course = { ["timber loft"] = 0.5, ["timber barricade"] = 0.5, ["lava river"] = 0.2, ["gas dome"] = 0.3, ["glass floor"] = 0.4, ["ice bridge"] = 0.3, ["frozen dam"] = 0.2, ["glass hopper"] = 0.3, ["glass wall"] = 0.3, bunker = 3, pond = 2.5, lake = 1.5, corridor = 1.5, cavern = 1.5, ["lava pit"] = 0.2, dam = 0.2, ["sand hopper"] = 0.3, vault = 0.5 },
+    desert = { ["timber loft"] = 1.5, ["timber barricade"] = 1.5, ["glass floor"] = 1.5, ["lava river"] = 0.5, ["gas dome"] = 0.3, bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5, ["glass hopper"] = 1.5, ["frozen dam"] = 0.2, ["ice bridge"] = 0.3 },
     -- (no dam in the ice caves: its water would freeze in the outflow and
     -- block it before it reached the lava)
-    ice = { ["snow slope"] = 3, ["lava river"] = 0.3, ["gas dome"] = 0.3, ["glass floor"] = 0.5, pond = 3, dam = 0, ["lava pit"] = 0.3, ["sand hopper"] = 0.5, ["ice bridge"] = 3, ["frozen dam"] = 1.5 },
-    volcanic = { ["steam chimney"] = 2.5, ["lava river"] = 3, ["gas dome"] = 1.5, ["glass floor"] = 1, ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5, ["frozen dam"] = 1.5, ["ice bridge"] = 0.4 },
-    salt = { ["salt plug"] = 3, ["glass floor"] = 0.5, ["gas dome"] = 0.5, pond = 2, lake = 1.5, siphon = 1.5, ["rock wall"] = 1.5, dam = 1.5, ["lava pit"] = 0.4 },
-    bog = { ["steam chimney"] = 1, ["gas dome"] = 4, ["lava river"] = 0.5, ["glass floor"] = 0.3, pond = 2, lake = 2, siphon = 2, cavern = 1.5, ["lava pit"] = 0.7, bunker = 0.5, ["sand hopper"] = 0.3 },
-    glass = { ["steam chimney"] = 1, ["glass floor"] = 4, ["lava river"] = 2, ["gas dome"] = 0.4, ["lava pit"] = 2.5, bunker = 2, ["sand hopper"] = 2, dam = 0.3, pond = 0.5, lake = 0.5,
+    ice = { ["timber loft"] = 0.5, ["timber barricade"] = 0.7, ["snow slope"] = 3, ["lava river"] = 0.3, ["gas dome"] = 0.3, ["glass floor"] = 0.5, pond = 3, dam = 0, ["lava pit"] = 0.3, ["sand hopper"] = 0.5, ["ice bridge"] = 3, ["frozen dam"] = 1.5 },
+    volcanic = { ["timber loft"] = 0.7, ["timber barricade"] = 0.5, ["steam chimney"] = 2.5, ["lava river"] = 3, ["gas dome"] = 1.5, ["glass floor"] = 1, ["lava pit"] = 3, dam = 2, pond = 0.4, bunker = 0.5, cavern = 1.5, ["frozen dam"] = 1.5, ["ice bridge"] = 0.4 },
+    salt = { ["timber loft"] = 2, ["timber barricade"] = 2.5, ["salt plug"] = 3, ["glass floor"] = 0.5, ["gas dome"] = 0.5, pond = 2, lake = 1.5, siphon = 1.5, ["rock wall"] = 1.5, dam = 1.5, ["lava pit"] = 0.4 },
+    bog = { ["timber loft"] = 1.5, ["timber barricade"] = 1, ["steam chimney"] = 1, ["gas dome"] = 4, ["lava river"] = 0.5, ["glass floor"] = 0.3, pond = 2, lake = 2, siphon = 2, cavern = 1.5, ["lava pit"] = 0.7, bunker = 0.5, ["sand hopper"] = 0.3 },
+    glass = { ["timber loft"] = 0.6, ["steam chimney"] = 1, ["glass floor"] = 4, ["lava river"] = 2, ["gas dome"] = 0.4, ["lava pit"] = 2.5, bunker = 2, ["sand hopper"] = 2, dam = 0.3, pond = 0.5, lake = 0.5,
               ["glass hopper"] = 3, ["glass wall"] = 3, ["ice bridge"] = 1.5 },
 }
 

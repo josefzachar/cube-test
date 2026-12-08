@@ -840,7 +840,47 @@ function MODS.barrels(room, rng)
     return n > 0
 end
 
+-- A timber shelf hung from the ceiling on two hangers, a load on it
+-- (src/beam.lua: timber burns away, src/collapse.lua: what it held falls):
+-- deck rows deckY..deckY+1 from x0 to x1, the hangers at both ends up to the
+-- rock, the load (`load` cells, loadH rows) between them - clear of the
+-- ceiling (it must hang on the timber alone). Returns false (and changes
+-- nothing) where it doesn't fit.
+local function hangShelf(room, x0, x1, deckY, load, loadH)
+    local g = room.grid
+    local free = function(x, y) return g:get(x, y) == T.EMPTY and not room.keep[y * room.w + x + 1] end
+    local tops = {}
+    for x = x0, x1 do
+        local c = ceilRow(room, x)
+        if not c or c >= deckY - loadH - 2 then return false end
+        for y = c + 1, deckY + 1 do if not free(x, y) then return false end end
+        tops[x] = c
+    end
+    for _, x in ipairs({ x0, x0 + 1, x1 - 1, x1 }) do fillRect(room, x, tops[x] + 1, x, deckY - 1, T.BEAM, true) end
+    fillRect(room, x0, deckY, x1, deckY + 1, T.BEAM, true)
+    fillRect(room, x0 + 2, deckY - loadH, x1 - 2, deckY - 1, load, true)
+    room.shelf = { x0 = x0, x1 = x1, deck = deckY, loadTop = deckY - loadH, load = load }
+    return true
+end
+
+-- a timber shelf hanging from the ceiling with gold ore or rock salt on it:
+-- set it alight (a blast, a fiery ball, burning gas) and it comes down
+function MODS.timberShelf(room, rng, theme)
+    for _ = 1, 8 do
+        local w = rng:random(9, 13)
+        local x0 = rng:random(math.floor(room.w * 0.25), math.max(math.floor(room.w * 0.25), math.floor(room.w * 0.75) - w))
+        local f = floorRow(room, x0 + math.floor(w / 2))
+        if f then
+            local deckY = f - rng:random(9, 11)
+            local load = (theme == "salt" and T.SALT) or (rng:random() < 0.6 and T.GOLD or T.SALT)
+            if hangShelf(room, x0, x0 + w - 1, deckY, load, rng:random(2, 3)) then return true end
+        end
+    end
+    return false
+end
+
 Rooms.MODIFIERS = {
+    { name = "timberShelf", weight = 1 },
     { name = "flooded", weight = 3 },
     { name = "sandCeiling", weight = 2 },
     { name = "boulders", weight = 1.5 },
@@ -852,7 +892,7 @@ Rooms.MODIFIER_BIAS = {
     glass = { flooded = 2, sandCeiling = 2 }, -- (sand falling into lava: glass)
     course = { flooded = 2.5, sandCeiling = 0.3, boulders = 0.5 }, -- (water hazards)
     bog = { flooded = 2, sandCeiling = 0.3 },
-    salt = { flooded = 2, barrels = 1.5 },
+    salt = { flooded = 2, barrels = 1.5, timberShelf = 1.5 },
 }
 
 -- Apply a random modifier; returns its name if it changed the room
@@ -1012,6 +1052,46 @@ function Rooms.vault(rng)
         fillRect(room, vx0, top + 3, vx0 + vw - 1, top + 4, T.NUGGET, true)
     end
     room.barrels[1] = { x = vx0 + math.floor(vw / 2), y = f - 1, kind = "explosive" }
+    return room
+end
+
+-- A loft of timber hanging under the ceiling with a heap of gold ore on it,
+-- a barrel under it: blow the barrel, the timber catches, burns away and
+-- the ore comes down - landing hard it cracks into nuggets. (A fiery ball,
+-- a lit coal one sets it alight as well.)
+function Rooms.timberLoft(rng)
+    local room = newRoom("timber loft", rng:random(34, 42))
+    local f = rng:random(r(24), r(30))
+    room.entry, room.exit = { y = f }, { y = f }
+    local deckY = f - rng:random(9, 10)
+    local loadH = rng:random(2, 3)
+    local ceil = deckY - loadH - rng:random(3, 4)
+    carveProfile(room, function() return f end, function() return ceil end)
+    local dw = rng:random(11, 14)
+    local x0 = math.floor((room.w - dw) / 2) + rng:random(-3, 3)
+    assert(hangShelf(room, x0, x0 + dw - 1, deckY, T.GOLD, loadH), "timber loft: no room for the shelf")
+    room.barrels[1] = { x = x0 + math.floor(dw / 2) + rng:random(-1, 1), y = f - 1, kind = "explosive" }
+    return room
+end
+
+-- A barricade of timber across the chamber, an explosive barrel against it
+-- on the near side: blow the barrel and the timber burns away (a fiery or
+-- a lit coal ball burns it too, an exploding one blows it)
+function Rooms.timberBarricade(rng)
+    local room, wx, f, ceil = pillarRoom(rng, "timber barricade")
+    local thick = rng:random(2, 3)
+    local cells = {}
+    for y = ceil + 1, f - 1 do
+        for x = wx, wx + thick - 1 do
+            room.grid:set(x, y, T.BEAM)
+            local i = y * room.w + x + 1
+            room.keep[i] = true
+            cells[#cells + 1] = i
+        end
+    end
+    room.barrels[1] = { x = wx - 2, y = f - 1, kind = "explosive" }
+    room.barricade = { x0 = wx, x1 = wx + thick - 1, ceil = ceil, floor = f }
+    room.gate = { cells = cells, solvers = { "standard", "exploding" }, required = false }
     return room
 end
 
@@ -1605,6 +1685,10 @@ function Rooms.mirror(room)
         d.pocket.x0, d.pocket.x1 = w - 1 - d.pocket.x1, w - 1 - d.pocket.x0
     end
     for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
+    for _, key in ipairs({ "shelf", "barricade" }) do
+        local sp = room[key]
+        if sp then sp.x0, sp.x1 = w - 1 - sp.x1, w - 1 - sp.x0 end
+    end
     if room.chamber then
         local c = room.chamber
         c.a, c.b = w - 1 - c.b, w - 1 - c.a
@@ -1675,6 +1759,7 @@ Rooms.PLAIN = {
     { name = "lava river", build = Rooms.lavaRiver, weight = 1.5 },
     { name = "gas dome", build = Rooms.gasDome, weight = 1 },
     { name = "glass floor", build = Rooms.glassFloor, weight = 1 },
+    { name = "timber loft", build = Rooms.timberLoft, weight = 1.2 },
     -- (only = the biomes a room belongs to: snow outside the ice caves would
     -- be out of place; levels without a biome take every room)
     { name = "snow slope", build = Rooms.snowSlope, weight = 1.5, only = { ice = true } },
@@ -1705,6 +1790,7 @@ Rooms.GATES = {
     { name = "dirt plug", build = Rooms.dirtPlug, weight = 2 },
     { name = "glass wall", build = Rooms.glassWall, weight = 1 },
     { name = "salt plug", build = Rooms.saltPlug, weight = 1.5, only = { salt = true } },
+    { name = "timber barricade", build = Rooms.timberBarricade, weight = 1.5 },
 }
 
 -- bias: optional {room name = weight multiplier} (a theme's)

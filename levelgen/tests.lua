@@ -1108,7 +1108,9 @@ test("hidden chests: off the way - a cavity behind earth, a nook high in a wall;
                 for n = 0, pl.len - 1 do
                     if g:get(pl.sx + pl.dx * n, pl.sy + pl.dy * n) == T.DIRT then earth = earth + 1 end
                 end
-                assertTrue(earth == pl.len and pl.len >= 3 and pl.len <= 5, where .. ": the plug is " .. earth .. "/" .. pl.len .. " earth")
+                local what = {}
+                for n = 0, pl.len - 1 do what[#what + 1] = tostring(g:get(pl.sx + pl.dx * n, pl.sy + pl.dy * n)) end
+                assertTrue(earth == pl.len and pl.len >= 3 and pl.len <= 5, where .. ": the plug is " .. earth .. "/" .. pl.len .. " earth: " .. table.concat(what, ",") .. " " .. pl.dx .. "," .. pl.dy)
             else
                 local rise = 0
                 local mx = h.side == 1 and h.x0 - 1 or h.x1 + 1
@@ -1131,6 +1133,80 @@ test("hidden chests: off the way - a cavity behind earth, a nook high in a wall;
         assertTrue(treasure == 1, where .. ": " .. treasure .. " treasure rooms")
     end
     assertTrue(kinds.cavity and kinds.nook, "not both kinds seen: cavity " .. tostring(kinds.cavity) .. " nook " .. tostring(kinds.nook))
+end)
+
+test("rooms: timber - the loft's barrel sets it alight and the ore comes down as nuggets; the barricade burns open", function()
+    local CS = require("src.cell_types").SIZE
+    local Barrel = require("src.barrel")
+    local function blow(a, room)
+        local b = room.barrels[1]
+        local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, b.kind)
+        barrel.armed = true
+        a.level.barrels = { barrel }
+        a:run(30)
+        barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+    end
+    for seed = 1, 8 do
+        freshFire(seed)
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        Rooms.setOpenness((seed % 3) / 2)
+        local where = "seed " .. seed
+        -- the loft
+        local room = Rooms.timberLoft(love.math.newRandomGenerator(seed))
+        if seed > 4 then Rooms.mirror(room) end
+        local sh = room.shelf
+        local a = roomArena(room)
+        local gold0 = a:count(T.GOLD)
+        assertTrue(gold0 >= 12 and a:count(T.BEAM) > 0, where .. ": no load / no timber")
+        a:run(120)
+        assertTrue(a:count(T.GOLD) == gold0, where .. ": the loft came down by itself")
+        blow(a, room)
+        a:run(900)
+        local up = 0
+        for y = sh.loadTop - 1, sh.deck + 1 do
+            for x = sh.x0, sh.x1 do
+                local t = a.level:getCellType(x, y)
+                if t == T.GOLD or t == T.BEAM then up = up + 1 end
+            end
+        end
+        assertTrue(up == 0, where .. ": " .. up .. " cells of the loft still up")
+        assertTrue(a:count(T.NUGGET) >= gold0 * 0.5, where .. ": the ore didn't crack (" .. a:count(T.NUGGET) .. " nuggets of " .. gold0 .. " ore)")
+        -- the barricade
+        freshFire(seed)
+        room = Rooms.timberBarricade(love.math.newRandomGenerator(seed))
+        if seed > 4 then Rooms.mirror(room) end
+        a = roomArena(room)
+        local beams0 = a:count(T.BEAM)
+        assertTrue(beams0 > 0, where .. ": no barricade")
+        a:run(120)
+        assertTrue(a:count(T.BEAM) == beams0, where .. ": the barricade went by itself")
+        blow(a, room)
+        a:run(900)
+        -- (bits of it may fall burnt out into the barrel's crater: the way is what counts)
+        local bc, left = room.barricade, 0
+        for y = bc.ceil + 1, bc.floor - 1 do
+            for x = bc.x0, bc.x1 do if a.level:getCellType(x, y) == T.BEAM then left = left + 1 end end
+        end
+        assertTrue(left == 0, where .. ": " .. left .. " of " .. beams0 .. " timber cells still across the way")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
+test("rooms: a timber shelf now and then - hanging on its timber alone, clear of the ceiling", function()
+    local made = 0
+    for seed = 1, 30 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+        local room = Rooms.cavern(love.math.newRandomGenerator(seed))
+        if Rooms.modify(room, love.math.newRandomGenerator(seed), nil, "timberShelf") then
+            made = made + 1
+            local sh = room.shelf
+            for x = sh.x0 + 2, sh.x1 - 2 do
+                assertTrue(room.grid:get(x, sh.loadTop - 1) == T.EMPTY, "seed " .. seed .. ": the load touches the rock")
+            end
+        end
+    end
+    assertTrue(made >= 10, "a timber shelf fits only " .. made .. " caverns in 30")
+    Rooms.setHeight(40)
 end)
 
 return tests
