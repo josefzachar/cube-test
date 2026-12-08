@@ -296,7 +296,10 @@ function Menu.draw()
     
     -- Draw UI elements without scaling
     Menu.drawUI(width, height)
-    if Menu.page == "balls" then Menu.drawBalls() end
+    if Menu.page == "balls" then
+        Menu.drawBalls()
+        require("src.menu_button").draw("BACK", true) -- (any tap closes the page; the button says so)
+    end
 end
 
 -- Draw menu UI elements (without scaling)
