@@ -190,9 +190,16 @@ function Coins.draw(level)
             local a = 1 - p.time / POPUP_TIME
             love.graphics.setColor(0, 0, 0, 0.6 * a)
             local txt = "+" .. (p.n or 1)
-            love.graphics.print(txt, p.x - 7, p.y + 1)
+            -- (held on the screen: src/popup_clamp.lua)
+            local Clamp = require("src.popup_clamp")
+            local z = Clamp.zoom()
+            local tw, th = popupFont:getWidth(txt), popupFont:getHeight()
+            local cx, cy, arrow = Clamp.place(p.x - 8 + tw / 2, p.y + th / 2, tw * z, th * z)
+            local x, y = cx - tw / 2, cy - th / 2
+            love.graphics.print(txt, x + 1, y + 1)
             love.graphics.setColor(1, 0.85, 0.2, a)
-            love.graphics.print(txt, p.x - 8, p.y)
+            love.graphics.print(txt, x, y)
+            Clamp.drawArrow(cx, cy, arrow, th * z, a)
         end
         love.graphics.setFont(prev)
     end

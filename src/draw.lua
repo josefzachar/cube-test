@@ -52,6 +52,7 @@ function Draw.draw(Game)
     
     -- Apply camera transformation (includes scaling, centering, and camera position)
     Camera.apply(Game)
+    require("src.popup_clamp").begin() -- (popups held on the screen stack afresh)
     
     -- Get screen dimensions
     local screenWidth, screenHeight = love.graphics.getDimensions()

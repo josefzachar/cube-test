@@ -106,11 +106,18 @@ function Gold.drawPopups()
     for _, p in ipairs(Gold.popups) do
         local a = 1 - p.time / POPUP_TIME
         local txt = p.n < 0 and tostring(p.n) or ("+" .. p.n)
+        -- (held on the screen: src/popup_clamp.lua)
+        local Clamp = require("src.popup_clamp")
+        local z = Clamp.zoom()
+        local tw, th = popupFont:getWidth(txt), popupFont:getHeight()
+        local cx, cy, arrow = Clamp.place(p.x + tw / 2, p.y + th / 2, tw * z, th * z)
+        local x, y = cx - tw / 2, cy - th / 2
         love.graphics.setColor(0, 0, 0, 0.6 * a)
-        love.graphics.print(txt, p.x + 1, p.y + 1)
+        love.graphics.print(txt, x + 1, y + 1)
         if p.n < 0 then love.graphics.setColor(0.65, 0.55, 0.3, a) -- (lost: a dull gold)
         else love.graphics.setColor(1, 0.85, 0.2, a) end
-        love.graphics.print(txt, p.x, p.y)
+        love.graphics.print(txt, x, y)
+        Clamp.drawArrow(cx, cy, arrow, th * z, a)
     end
     love.graphics.setFont(prev)
 end
