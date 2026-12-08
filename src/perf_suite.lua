@@ -126,6 +126,13 @@ table.insert(Suite.SCENARIOS, { name = "rooms-water", frames = 1200, run = true,
     about = "a level of a rising chamber, a steam chimney, a flooded gallery, a lake (volcanic): the bot shoots, the tide rises",
     setup = roomsLevel("rising chamber,steam chimney,flooded gallery,lake", "volcanic"),
     act = function(frame, state) botShoot(state, frame) end })
+table.insert(Suite.SCENARIOS, { name = "rooms-hall", frames = 1200, run = true,
+    about = "two great halls (~110 rows tall, a lake, ledges in the air) and a cavern: the bot shoots across them",
+    setup = roomsLevel("great hall,cavern,great hall", "classic"),
+    act = function(frame, state)
+        if frame == 200 or frame == 700 then love.graphics.captureScreenshot(string.format("perf_hall_%d.png", frame)) end
+        botShoot(state, frame)
+    end })
 table.insert(Suite.SCENARIOS, { name = "rooms-tide", frames = 900, run = true,
     about = "two rising chambers (water) and a pond: the tide raised 8 rows at once at frame 60, then the bot",
     setup = roomsLevel("rising chamber,pond,rising chamber", "classic"),
