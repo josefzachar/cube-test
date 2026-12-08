@@ -247,7 +247,9 @@ end
 -- the levels of a long run don't run together - its rooms weighted
 -- (rooms: name -> multiplier, gates too), its room twist (mod: a
 -- levelgen/rooms.lua modifier, most of the time), its shape (tune: params).
--- Two levels in a row never share one. Its name shows when the level starts.
+-- It depends on the level's biome too (two branches of the map differ);
+-- two levels in a row of one biome never share one. Its name shows when the
+-- level starts.
 Run.FLAVOURS = {
     { id = "flooded", title = "FLOODED HALLS", weight = 1, mod = "flooded",
       rooms = { lake = 4, siphon = 4, pond = 3, ["flooded gallery"] = 4, dam = 3, ["frozen dam"] = 2, ["rising chamber"] = 3, ["salt plug"] = 2 } },
@@ -271,12 +273,14 @@ Run.FLAVOURS = {
     { id = "mixed", title = nil, weight = 0.8, rooms = {} },
 }
 local flavourMemo = {}
-function Run.pickFlavour(seed, i)
+function Run.pickFlavour(seed, i, theme)
     if i < 3 then return nil end
-    local key = seed .. ":" .. i
+    local key = seed .. ":" .. i .. ":" .. tostring(theme)
     if flavourMemo[key] ~= nil then return flavourMemo[key] or nil end
-    local prev = Run.pickFlavour(seed, i - 1)
-    local rng = love.math.newRandomGenerator(seed * 131 + i * 17)
+    local prev = Run.pickFlavour(seed, i - 1, theme)
+    local salt = 0
+    for c in tostring(theme or ""):gmatch(".") do salt = (salt * 31 + c:byte()) % 100003 end
+    local rng = love.math.newRandomGenerator(seed * 131 + i * 17 + salt * 7919)
     local total = 0
     for _, f in ipairs(Run.FLAVOURS) do if f ~= prev then total = total + f.weight end end
     local roll, pick = rng:random() * total, nil
@@ -291,7 +295,7 @@ function Run.pickFlavour(seed, i)
     return pick
 end
 function Run.applyFlavour(p, seed, i)
-    local f = Run.pickFlavour(seed, i)
+    local f = Run.pickFlavour(seed, i, p.theme)
     if not f then return end
     p.flavour = f.id
     p.flavourRooms, p.flavourMod = f.rooms, f.mod
@@ -299,7 +303,8 @@ function Run.applyFlavour(p, seed, i)
 end
 
 -- Generator parameters for hole i: longer courses and more gates later
-function Run.holeParams(seed, i, mode)
+-- (theme: the biome chosen for the level, if known - its flavour goes by it)
+function Run.holeParams(seed, i, mode, theme)
     local p = Params.defaults()
     p.archetype = "rooms"
     p.seed = seed * 100 + i
@@ -324,10 +329,10 @@ function Run.holeParams(seed, i, mode)
     p.coins = 2 + math.min(i, 8)
     if mode == "story" then
         p.featureFirst = false
-        p.theme = require("levelgen.themes").pick(seed, i, #LESSONS + 1, Run.HOLES_PER_BIOME)
+        p.theme = theme or require("levelgen.themes").pick(seed, i, #LESSONS + 1, Run.HOLES_PER_BIOME)
         return storyParams(p, seed, i)
     end
-    p.theme = require("levelgen.themes").pick(seed, i, 2, Run.HOLES_PER_BIOME)
+    p.theme = theme or require("levelgen.themes").pick(seed, i, 2, Run.HOLES_PER_BIOME)
     p.modifiers = 0.4
     Run.pickLayout(p, seed, i)
     Run.applyFlavour(p, seed, i)
@@ -354,7 +359,7 @@ end
 function Run:buildHole()
     -- the materials lab: one hand-built level, a ball for every reaction
     if self.mode == "lab" then return require("levelgen.showcase").build() end
-    local p = Run.holeParams(self.seed, self.hole, self.mode)
+    local p = Run.holeParams(self.seed, self.hole, self.mode, self:themeFor(self.hole))
     p.avoidRooms = self.lastRooms -- (the last hole's rooms come up less)
     p.theme = self:themeFor(self.hole) -- (the biome chosen for this stretch)
     local r = Generator.generate(p)

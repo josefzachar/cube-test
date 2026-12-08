@@ -123,7 +123,7 @@ When a level has hidden chests, the treasure room on the way holds a heap of gol
 
 ## Level flavours (levelgen/run.lua Run.FLAVOURS)
 
-From level 3 on, each level of a run has a character. Two levels in a row never share one, and the name shows when the level starts. A flavour weights its rooms and gates, uses its own room twist most of the time, and tunes the level's shape:
+From level 3 on, each level of a run has a character. It depends on the level's biome too, so the map's two branches mostly differ. Within one biome no flavour comes twice in a row, and the name shows when the level starts. A flavour weights its rooms and gates, uses its own room twist most of the time, and tunes the level's shape:
 
 | Flavour | Rooms | Shape |
 |---|---|---|
