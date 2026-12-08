@@ -1036,6 +1036,28 @@ test("a burning timber deck with gold ore on it: the deck burns, the ore drops o
     assertTrue(nuggets >= ore0 * 0.7, "the gold didn't pay out: " .. nuggets .. " nuggets of " .. ore0 .. " ore")
 end)
 
+test("burning timber crumbs (a piece too small for a body) settle as burning timber", function()
+    local Beam = require("src.beam")
+    local Boulder = require("src.boulder")
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 33, T.STONE)
+    local cells = {}
+    for x = 10, 19 do cells[#cells + 1] = { x, 20, T.BEAM, 2 } end -- (all burning, 2 s left)
+    local b = Boulder.fromCells(a.level, cells)
+    a.level.boulders[#a.level.boulders + 1] = b
+    -- burn a gap: a 3-pixel end breaks off - too small for a body, it crumbles
+    for _, i in ipairs({ 7 }) do b.mask.cells[i] = nil; b.mask.count = b.mask.count - 1 end
+    local x, y = b.body:getPosition()
+    local pieces, gone = b:split(a.level, x, y, b.size)
+    a:run(90)
+    local lit = 0
+    for key in pairs(Beam.burning) do
+        local bx, by = key:match("(%-?%d+),(%-?%d+)")
+        if a.level:getCellType(tonumber(bx), tonumber(by)) == T.BEAM then lit = lit + 1 end
+    end
+    assertTrue(lit > 0, "the burning crumbs settled cold")
+end)
+
 test("far from the camera the world runs slower, not stopped: sand far off the view falls a step in three, sand in view every step", function()
     local Updater = require("src.updater")
     local a = Arena.new(200, 40)

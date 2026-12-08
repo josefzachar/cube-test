@@ -353,7 +353,10 @@ crumble = function(level, boulder, i, colour, bx, by, radius, gentle)
     elseif level.crumbArea >= Cell.SIZE * Cell.SIZE then
         level.crumbArea = level.crumbArea - Cell.SIZE * Cell.SIZE
         crumb.willSettle = true
-        crumb.settleType = boulder.settleType or CellTypes.TYPES.STONE
+        -- (its own material - a piece of timber and ore drops timber and
+        -- ore - and burning timber settles burning)
+        crumb.settleType = (boulder.colourType and boulder.colourType[colour]) or boulder.settleType or CellTypes.TYPES.STONE
+        crumb.burnT = boulder.burn and boulder.burn[i] and boulder.burn[i].t
         -- the rubble that stays drops near the boulder instead of flying away
         crumb.velocityX = crumb.velocityX * 0.35
         crumb.velocityY = crumb.velocityY * 0.35

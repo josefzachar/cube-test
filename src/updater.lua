@@ -235,7 +235,12 @@ function Updater.updateVisualSand(level, dt)
         local shouldRemove = outOfBounds or (cell.lifetime >= maxLifetime)
 
         if shouldSettle then
-            settleSandGrain(level, gx, gy, cell.type, cell.settleType)
+            local placed = settleSandGrain(level, gx, gy, cell.type, cell.settleType)
+            -- (a burning crumb of timber settles burning: src/beam.lua)
+            if placed and cell.burnT and level:getCellType(gx, gy) == CellTypes.TYPES.BEAM then
+                local Beam = require("src.beam")
+                if Beam.ignite(level, gx, gy) and Beam.burning[gx .. "," .. gy] then Beam.burning[gx .. "," .. gy].t = cell.burnT end
+            end
             shouldRemove = true
         end
 
