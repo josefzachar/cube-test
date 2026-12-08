@@ -380,7 +380,8 @@ Nové upgrady mění to, jak se hraje, nejen o kolik (`src/balls/props/tricks.lu
 - **Recall** (vzácný): míček letí zpátky tam, odkud byl odpálen.
 - **Portal hop** (legendární): skok o 9 buněk dál po dráze letu skrz cokoli, jednou za ránu na každou kopii.
 - **Gravity flip** (legendární): na 1 s padá míček nahoru.
-- **Wind** (vzácný): poryv odfoukne volný písek, vodu, sníh, prach, plyn a nugety kolem.
+- **Wind** (vzácný): poryv v okruhu 14 buněk (+4 za kopii) odfoukne volný písek, vodu, prach,
+  plyn a nugety až o 10 buněk a odstrčí volné kusy a sudy.
 
 **Náraz.**
 - **Split** (legendární): první náraz rány odhodí 2–3 střepy. Ty 4 s sbírají mince a zlato. Pro portál se počítá jen míček.

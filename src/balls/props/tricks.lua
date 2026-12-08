@@ -23,8 +23,9 @@ local Tricks = {}
 Tricks.HOP_CELLS = 9
 Tricks.FLIP_TIME = 1.0
 Tricks.RECALL_SPEED = 650
-Tricks.WIND_RADIUS = 8
-Tricks.WIND_PUSH = 4
+Tricks.WIND_RADIUS = 14     -- cells (a copy more: +4)
+Tricks.WIND_PUSH = 10       -- cells it throws a loose cell
+Tricks.WIND_SHOVE = 520     -- px/s it gives loose pieces, barrels at the gust's heart
 Tricks.SHARD_TIME = 4
 Tricks.HEAVY_TIME = 0.3
 Tricks.HEAVY_WEIGHT = 4
@@ -117,7 +118,7 @@ function Tricks.tap(ball, x, y, level)
     end
     if (ball.windLeft or 0) > 0 and level then
         ball.windLeft = ball.windLeft - 1
-        Tricks.gust(level, bx, by, Tricks.WIND_RADIUS)
+        Tricks.gust(level, bx, by, Tricks.WIND_RADIUS + 4 * (count(ball, "wind") - 1))
         ball.gustFlash = { bx, by, t = 0 }
         used = true
     end
@@ -155,6 +156,20 @@ function Tricks.gust(level, x, y, r)
             moved = moved + 1
         end
     end
+    -- loose pieces and barrels round it: shoved away (less further off)
+    local function shove(body)
+        if not body or body:isDestroyed() then return end
+        local px, py = body:getPosition()
+        local dx, dy = px - x, py - y
+        local d = math.sqrt(dx * dx + dy * dy)
+        local reach = r * CS
+        if d < 1 or d > reach then return end
+        local v = Tricks.WIND_SHOVE * (1 - d / reach)
+        local m = body:getMass()
+        body:applyLinearImpulse(dx / d * v * m, (dy / d * v - v * 0.3) * m)
+    end
+    for _, b in ipairs(level.boulders or {}) do shove(b.body) end
+    for _, b in ipairs(level.barrels or {}) do if not b.exploded then shove(b.body) end end
     if moved > 0 then Events.emit("wind_blew", moved) end
     return moved
 end
@@ -297,7 +312,7 @@ function Tricks.draw(ball)
     if g then
         local a = 1 - g.t / 0.35
         love.graphics.setColor(0.85, 1, 0.95, 0.7 * a)
-        local r = 20 + g.t * 160
+        local r = 20 + g.t * 420 -- (out to the gust's reach)
         for k = 0, 11 do
             local ang = k / 12 * math.pi * 2
             love.graphics.rectangle("fill", math.floor((g[1] + math.cos(ang) * r) / 4) * 4, math.floor((g[2] + math.sin(ang) * r) / 4) * 4, 4, 4)
