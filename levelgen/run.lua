@@ -708,6 +708,7 @@ end
 
 -- Back: from the place screen or fusion to the stand
 function Run:back()
+    if self.state == "build" then self.state = "playing"; return true end -- (the lab's builder)
     if self.state == "place" or self.state == "fuse" then
         self.state, self.pending = "reward", nil
         return true
@@ -901,9 +902,13 @@ require("levelgen.run_ui")(Run) -- the screens: drawing, animations, input
 -- with every material and a ball for each reaction (levelgen/showcase.lua)
 function Run.startLab()
     local Showcase = require("levelgen.showcase")
-    local slots = {}
-    for _, s in ipairs(Showcase.SLOTS) do slots[#slots + 1] = Loadout.parse(s) end
-    Run.start(1, { mode = "lab", holes = 1, slots = slots, maxSlots = #slots })
+    -- (the balls built in it keep: levelgen/lab_build.lua)
+    local slots = require("levelgen.lab_build").load()
+    if not slots then
+        slots = {}
+        for _, s in ipairs(Showcase.SLOTS) do slots[#slots + 1] = Loadout.parse(s) end
+    end
+    Run.start(1, { mode = "lab", holes = 1, slots = slots, maxSlots = require("levelgen.lab_build").MAX_SLOTS })
     require("src.discoveries").toast("MATERIALS LAB")
 end
 
@@ -920,7 +925,8 @@ function Run.start(seed, opts)
     local mousereleased, touchreleased = love.mousereleased, love.touchreleased
     local mousemoved, touchmoved = love.mousemoved, love.touchmoved
     function love.update(dt)
-        if update then update(dt) end
+        -- (the lab's ball builder is open: the lab waits)
+        if update and not (active() and current.state == "build") then update(dt) end
         local Perf = require("src.perf")
         local t = Perf.now()
         if active() then

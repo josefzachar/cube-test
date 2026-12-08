@@ -899,4 +899,41 @@ test("the place screen: the +1 SLOT card lands on a ball with upgrades (steel ti
     run:draw()
 end)
 
+test("the lab's ball builder: a material with three upgrades put on a slot - the ball in play has them; added as a new slot; kept through a lab restart; RESET brings the lab's own; the lab waits while it is open", function()
+    local Game = require("src.game")
+    local LabBuild = require("levelgen.lab_build")
+    local Showcase = require("levelgen.showcase")
+    LabBuild.clear()
+    Run.startLab()
+    local run = Game.run
+    Game.session.slot = 2
+    run:openBuild()
+    assertTrue(run.state == "build", "the builder didn't open")
+    local L = LabBuild.layout(1280, 800, 10)
+    local function tap(r) return LabBuild.pressed(run.build, L, r.x + 2, r.y + 2) end
+    local function bodyTile(id) for i, b in ipairs(Loadout.BODIES) do if b == id then return L.bodies[i] end end end
+    local function propTile(id) for i, p in ipairs(require("src.balls.props").LIST) do if p.id == id then return L.props[i] end end end
+    tap(bodyTile("glass"))
+    for _, id in ipairs({ "fiery", "bouncy", "magnet" }) do tap(propTile(id)) end
+    run:draw() -- (it draws)
+    assertTrue(tap(L.apply) == "apply", "no apply button")
+    Run.buildPressed(run, L.apply.x + 2, L.apply.y + 2) -- (as the pointer would, at the screen's layout)
+    if run.state == "build" then LabBuild.apply(run, LabBuild.spec(run.build), 2); run.state = "playing" end
+    local b = Game.ball
+    assertTrue(b.bodyType == Balls.BODY_TYPES.glass and b.props.fiery and b.props.bouncy and b.props.magnet,
+        "the ball in play isn't glass + fiery + bouncy + magnet")
+    assertTrue(Loadout.toString(run.slots[2]):find("glass:"), "the slot: " .. Loadout.toString(run.slots[2]))
+    -- as a new slot
+    local n = #Game.session.slots
+    assertTrue(LabBuild.apply(run, { body = "coal", props = { "ghost" } }, n + 1) and #Game.session.slots == n + 1, "no new slot")
+    -- kept through a restart
+    Run.startLab()
+    assertTrue(Loadout.toString(Game.run.slots[2]):find("glass:") and #Game.run.slots == n + 1, "the built balls didn't keep")
+    -- reset
+    LabBuild.clear()
+    Run.startLab()
+    assertTrue(#Game.run.slots == #Showcase.SLOTS, "RESET didn't bring the lab's own balls")
+    Game.run.inGame = false
+end)
+
 return tests

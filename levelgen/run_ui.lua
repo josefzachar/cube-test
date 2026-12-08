@@ -924,18 +924,74 @@ labKey = function(self, key)
     if self.slots[s.slot] then self.slots[s.slot] = Loadout.copy(spec) end
     if s.lost then s.lost[s.slot] = nil end
     Loadout.selectSlot(Game, s.slot, true)
+    require("levelgen.lab_build").save(self.slots)
     return true
+end
+
+-- The lab's BUILD button (levelgen/lab_build.lua): top left, under the status
+local LabBuild = require("levelgen.lab_build")
+local function buildRect() return { x = 16, y = 140, w = 130, h = 48 } end
+
+function Run:openBuild()
+    local Game = require("src.game")
+    local s = Game.session
+    local spec = s and s.slots and type(s.slot) == "number" and s.slots[s.slot]
+    self.build = LabBuild.new(spec)
+    self.state = "build"
+end
+
+local function buildLayout() return LabBuild.layout(vw(), vh(), top()) end
+
+local function buildPressed(self, x, y)
+    local Game = require("src.game")
+    local s = Game.session
+    local act = LabBuild.pressed(self.build, buildLayout(), x, y)
+    if act == "apply" and s and type(s.slot) == "number" then
+        LabBuild.apply(self, LabBuild.spec(self.build), s.slot)
+        self.state = "playing"
+    elseif act == "add" and s and s.slots and #s.slots < LabBuild.MAX_SLOTS then
+        LabBuild.apply(self, LabBuild.spec(self.build), #s.slots + 1)
+        self.state = "playing"
+    elseif act == "reset" then
+        LabBuild.clear()
+        self.state = "playing"
+        Run.startLab()
+    elseif act == "close" then
+        self.state = "playing"
+    end
+    return true
+end
+Run.buildPressed = buildPressed
+
+local function drawBuild(self, u)
+    local Game = require("src.game")
+    local s = Game.session
+    love.graphics.setColor(0, 0, 0, 0.85)
+    love.graphics.rectangle("fill", 0, 0, vw(), vh())
+    LabBuild.draw(self.build, buildLayout(), {
+        font = font, drawButton = drawButton, mx = u.mx, my = u.my,
+        slot = s and s.slot, canAdd = s and s.slots and #s.slots < LabBuild.MAX_SLOTS,
+    })
+end
+
+local function drawBuildButton(self, u)
+    if self.mode ~= "lab" then return end
+    local r = buildRect()
+    love.graphics.setFont(font(18))
+    drawButton(r, nil, { 0.6, 1, 0.6 }, inside(r, u.mx, u.my), true)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.print("BUILD", r.x + 34, midY(r.y, r.h))
 end
 
 local function drawLabHint(self)
     if self.mode ~= "lab" or require("src.menu").isMobileDevice() then return end
     love.graphics.setFont(font(14))
-    local text = "LAB   [ ] material    , . upgrade"
+    local text = "LAB   [ ] material    , . upgrade    BUILD: any ball"
     local f = love.graphics.getFont()
     love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 112, f:getWidth(text) + 16, 22)
+    love.graphics.rectangle("fill", 0, 194, f:getWidth(text) + 16, 22)
     love.graphics.setColor(0.8, 0.9, 1, 1)
-    love.graphics.print(text, 8, 115)
+    love.graphics.print(text, 8, 197)
 end
 
 -- What a lost ball's slot shows: why it was lost (a coal, shards, a drop)
@@ -1097,7 +1153,13 @@ function Run:draw()
     love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
-    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawHoverName(); drawLabHint(self) end
+    if self.state == "playing" and not u.outro then drawSlotBar(); drawUndo(self, u); drawHoverName(); drawLabHint(self); drawBuildButton(self, u) end
+    if self.state == "build" then
+        drawBuild(self, u)
+        love.graphics.setFont(prev)
+        love.graphics.pop()
+        return
+    end
 
     if overlay then
         local y0 = top()
@@ -1305,6 +1367,7 @@ function Run:pressed(x, y)
     u.mx, u.my = x, y
     if inside(menuRect(), x, y) then self:toMenu(); return true end
     if u.outro then finishOutro(self); return true end -- (a click skips the landing)
+    if self.state == "build" then return buildPressed(self, x, y) end
     if self.state == "treasure" then
         for i, r in ipairs(cardRects()) do
             if inside(r, x, y) then self:takeTreasure(i); return true end
@@ -1366,6 +1429,7 @@ function Run:pressed(x, y)
         return true
     elseif self.state == "playing" then
         if self.beforeShot and inside(undoRect(), x, y) then self:undo(); return true end
+        if self.mode == "lab" and inside(buildRect(), x, y) then self:openBuild(); return true end
         -- the ball bar
         local Game = require("src.game")
         local list = Loadout.gameBalls(Game)
