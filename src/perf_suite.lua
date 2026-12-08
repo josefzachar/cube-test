@@ -106,16 +106,15 @@ Suite.SCENARIOS = {
       setup = lab, act = labChaos },
 }
 
--- The watery rooms of the later levels: a rising chamber (the tide rises a
--- row a shot), a steam chimney, a flooded gallery, a lake - the bot plays
--- through them (each shot raises the tide)
-local function roomsLevel(plan, theme)
+-- Rooms of the later levels built on their own (a level of the rooms named,
+-- the theme named, at `stage`): the bot plays through them
+local function roomsLevel(plan, theme, stage)
     return function()
         local Run = require("levelgen.run")
         local orig = Run.holeParams
         Run.holeParams = function(...)
             local p = orig(...)
-            p.roomPlan, p.theme, p.stage, p.surprise = plan, theme, 6, nil
+            p.roomPlan, p.theme, p.stage, p.surprise = plan, theme, stage or 6, nil
             return p
         end
         -- (the named theme wins: the run's biome for the hole's stretch -
@@ -133,8 +132,8 @@ local function roomsLevel(plan, theme)
     end
 end
 table.insert(Suite.SCENARIOS, { name = "rooms-water", frames = 1200, run = true,
-    about = "a level of a rising chamber, a steam chimney, a flooded gallery, a lake (volcanic): the bot shoots, the tide rises",
-    setup = roomsLevel("rising chamber,steam chimney,flooded gallery,lake", "volcanic"),
+    about = "a level of a flooded chamber, a steam chimney, a flooded gallery, a lake (volcanic): the bot shoots",
+    setup = roomsLevel("flooded chamber,steam chimney,flooded gallery,lake", "volcanic"),
     act = function(frame, state) botShoot(state, frame) end })
 table.insert(Suite.SCENARIOS, { name = "rooms-hall", frames = 1200, run = true,
     about = "two great halls (~110 rows tall, a lake, ledges in the air) and a cavern: the bot shoots across them",
@@ -143,12 +142,15 @@ table.insert(Suite.SCENARIOS, { name = "rooms-hall", frames = 1200, run = true,
         if frame == 200 or frame == 700 then love.graphics.captureScreenshot(string.format("perf_hall_%d.png", frame)) end
         botShoot(state, frame)
     end })
-table.insert(Suite.SCENARIOS, { name = "rooms-tide", frames = 900, run = true,
-    about = "two rising chambers (water) and a pond: the tide raised 8 rows at once at frame 60, then the bot",
-    setup = roomsLevel("rising chamber,pond,rising chamber", "classic"),
+table.insert(Suite.SCENARIOS, { name = "rooms-flooded", frames = 900, run = true,
+    about = "two flooded chambers (water) and a pond, then the same deep in the fire caves (lava under stepping stones): the bot shoots",
+    setup = roomsLevel("flooded chamber,pond,flooded chamber", "classic"),
+    act = function(frame, state) botShoot(state, frame) end })
+table.insert(Suite.SCENARIOS, { name = "rooms-lava", frames = 900, run = true,
+    about = "a flooded chamber of lava (level 9), a lava river: lava under stepping stones, the bot shoots",
+    setup = roomsLevel("flooded chamber,lava river,flooded chamber", "volcanic", 9),
     act = function(frame, state)
-        if frame == 60 then require("src.tide").rise(Game().level, 8); Perf.note("tide +8") end
-        if frame == 50 or frame == 75 then love.graphics.captureScreenshot("perf_tide_" .. frame .. ".png") end
+        if frame == 120 then love.graphics.captureScreenshot("perf_lava_120.png") end
         botShoot(state, frame)
     end })
 
