@@ -1289,4 +1289,55 @@ test("rooms: the great hall - twice as tall, two or three rooms wide, ledges in 
     assertTrue(halls >= levels * 0.3 and halls <= levels * 0.8, halls .. " great halls in " .. levels .. " levels")
 end)
 
+test("traps: pillar walls of what the biome has (stone a quarter of the time); each opens to its barrel", function()
+    local CS = require("src.cell_types").SIZE
+    local Barrel = require("src.barrel")
+    -- the mix: stone about a quarter, the biome's own material most
+    local own = { glass = T.GLASS, salt = T.SALT, ice = T.ICE }
+    for theme, t in pairs(own) do
+        Rooms.setTheme(theme)
+        local rng = love.math.newRandomGenerator(7)
+        local n, stone, mine = 400, 0, 0
+        for _ = 1, n do
+            local m = Rooms.trapMaterial(rng)
+            if m == T.STONE then stone = stone + 1 elseif m == t then mine = mine + 1 end
+        end
+        assertTrue(stone > n * 0.15 and stone < n * 0.35, theme .. ": stone " .. stone .. " of " .. n)
+        assertTrue(mine > n * 0.45, theme .. ": its own material only " .. mine .. " of " .. n)
+    end
+    -- every material opens to the barrel standing at its foot
+    local keepStone, keepList = Rooms.TRAP_STONE, Rooms.TRAP_MATERIALS.default
+    Rooms.setTheme(nil)
+    Rooms.TRAP_STONE = 0
+    for _, m in ipairs({ T.GLASS, T.SALT, T.ICE, T.GOLD, T.DIRT }) do
+        Rooms.TRAP_MATERIALS.default = { [m] = 1 }
+        local opened = 0
+        for seed = 1, 4 do
+            freshFire(seed)
+            Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+            Rooms.setOpenness(0.7)
+            local room
+            for k = 0, 30 do -- (a solid wall: no joint)
+                room = Rooms.rockWall(love.math.newRandomGenerator(seed * 100 + k))
+                if room.variant == "rock" then break end
+            end
+            assertTrue(room.material == m, "material " .. m .. ": built of " .. tostring(room.material))
+            local a = roomArena(room)
+            a:run(60)
+            assertTrue(not pillarOpen(a, room), "material " .. m .. " seed " .. seed .. ": open from the start")
+            local b = room.barrels[1]
+            local barrel = Barrel.new(a.world, (b.x + 0.5) * CS, (b.y + 1) * CS - 14, b.kind)
+            barrel.armed = true
+            a.level.barrels = { barrel }
+            a:run(20)
+            barrel:explode(a.level, require("src.collision").sandToConvert, a.level.barrels, nil)
+            a:run(m == T.SALT and 900 or 300)
+            if pillarOpen(a, room) then opened = opened + 1 end
+        end
+        assertTrue(opened >= 3, "material " .. m .. ": the barrel opened " .. opened .. " walls of 4")
+    end
+    Rooms.TRAP_STONE, Rooms.TRAP_MATERIALS.default = keepStone, keepList
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
 return tests

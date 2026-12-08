@@ -151,3 +151,17 @@ From level 3 on, each level of a run has a character. It depends on the level's 
   - rock salt, which water dissolves (mostly in the salt mine).
 - With the chest: a gold heap, a pool round the chest's step, or gold ore in the walls.
 - Nooks vary in width, depth and height (14–36 rows above the floor).
+
+## Trap materials (Rooms.trapMaterial)
+
+The rock wall's and the barrel chain's pillar are stone only about a quarter of the time. Otherwise they are built of what the biome has:
+- glassworks: glass;
+- salt mine: rock salt, with a water barrel instead of an explosive one;
+- ice caves: ice;
+- fire caves: glass and gold ore;
+- bog and course: earth;
+- elsewhere a mix.
+
+Each also opens its own way: glass breaks, salt dissolves in water, ice melts, earth is dug, and gold ore cracks into nuggets (a reward). Every one opens to its barrel.
+
+The rising chamber fills with lava (the hot biomes) only from level 8. Its lava rises one row every other shot (`every = 2` in the tide) and stops 7 rows under the ledges. Water still comes from level 4.

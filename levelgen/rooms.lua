@@ -450,7 +450,7 @@ local function pillar(room, rng, wx, ceil, f, material, joint)
     if joint == "sand" then baseHalf = cone + 1 + rng:random(1, 2) end
     -- (solid rock opens to the barrel at its foot: a slim foot, the blast
     -- takes it out even if the barrel has rolled a cell or two)
-    if not joint and material == T.STONE then baseHalf = rng:random(2, 3) end
+    if not joint then baseHalf = rng:random(2, 3) end
     local lean = (rng:random() - 0.5) * 3
     local bl, br = bumps(rng, 2), bumps(rng, 2)
     local edges, cells = {}, {}
@@ -509,6 +509,38 @@ local function pillar(room, rng, wx, ceil, f, material, joint)
     return cells, jy, edges
 end
 
+-- What a trap is built of (the pillar walls): stone a quarter of the time,
+-- else something that reacts - by the biome (Rooms.theme). Each opens its
+-- own way as well as to a blast: glass breaks under a heavy or fast ball,
+-- rock salt melts in water, ice in heat (or under a heavy ball), earth is
+-- dug, gold ore cracks into nuggets.
+Rooms.TRAP_MATERIALS = {
+    default  = { [T.DIRT] = 3, [T.GLASS] = 2, [T.GOLD] = 2, [T.ICE] = 1, [T.SALT] = 1 },
+    classic  = { [T.DIRT] = 3, [T.GLASS] = 2, [T.GOLD] = 2, [T.ICE] = 1, [T.SALT] = 1 },
+    course   = { [T.DIRT] = 4, [T.GLASS] = 1, [T.GOLD] = 1 },
+    desert   = { [T.DIRT] = 2, [T.GLASS] = 3, [T.GOLD] = 2 },
+    glass    = { [T.GLASS] = 6, [T.GOLD] = 1 },
+    salt     = { [T.SALT] = 6, [T.GOLD] = 1, [T.GLASS] = 1 },
+    ice      = { [T.ICE] = 6, [T.GLASS] = 1 },
+    volcanic = { [T.GLASS] = 3, [T.GOLD] = 3, [T.DIRT] = 1 },
+    bog      = { [T.DIRT] = 5, [T.GOLD] = 1, [T.GLASS] = 1 },
+}
+Rooms.TRAP_STONE = 0.25
+function Rooms.trapMaterial(rng)
+    if rng:random() < Rooms.TRAP_STONE then return T.STONE end
+    local list = Rooms.TRAP_MATERIALS[Rooms.theme or "default"] or Rooms.TRAP_MATERIALS.default
+    local total, order = 0, { T.DIRT, T.GLASS, T.GOLD, T.ICE, T.SALT }
+    for _, t in ipairs(order) do total = total + (list[t] or 0) end
+    local roll = rng:random() * total
+    for _, t in ipairs(order) do
+        roll = roll - (list[t] or 0)
+        if roll <= 0 and (list[t] or 0) > 0 then return t end
+    end
+    return T.STONE
+end
+-- the barrel that opens a pillar of this material (water eats salt)
+local function barrelFor(t) return t == T.SALT and "water" or "explosive" end
+
 -- The chamber for a pillar wall
 local function pillarRoom(rng, name)
     local room = newRoom(name, rng:random(36, 48))
@@ -527,11 +559,15 @@ function Rooms.rockWall(rng)
     local room, wx, f, ceil = pillarRoom(rng, "rock wall")
     local roll = rng:random()
     local joint = roll < 0.35 and "sand" or (roll < 0.6 and "earth" or nil)
-    local cells, _, edges = pillar(room, rng, wx, ceil, f, T.STONE, joint)
+    -- (what it's built of: levelgen/rooms.lua Rooms.trapMaterial - with a
+    -- joint the joint is the way, the rest is rock or what the biome has)
+    local material = Rooms.trapMaterial(rng)
+    local cells, _, edges = pillar(room, rng, wx, ceil, f, material, joint)
     room.variant = joint or "rock"
+    room.material = material
     local solvers = { "standard", "exploding", "bullet" }
     if not joint then
-        room.barrels[1] = { x = edges[f - 1][1] - 2, y = f - 1, kind = "explosive" }
+        room.barrels[1] = { x = edges[f - 1][1] - 2, y = f - 1, kind = barrelFor(material) }
     end
     -- (soft: sand holds it shut - the way-through tests count sand as passable)
     room.gate = { cells = cells, solvers = solvers, required = false, soft = joint == "sand" }
@@ -1092,7 +1128,10 @@ end
 -- away) and the last one takes the pillar's foot out
 function Rooms.barrelChain(rng)
     local room, wx, f, ceil = pillarRoom(rng, "barrel chain")
-    local cells, _, edges = pillar(room, rng, wx, ceil, f, T.STONE, nil)
+    local material = Rooms.trapMaterial(rng)
+    if material == T.SALT then material = T.GLASS end -- (a chain of blasts: salt wants water)
+    room.material = material
+    local cells, _, edges = pillar(room, rng, wx, ceil, f, material, nil)
     local x = edges[f - 1][1] - 2
     while x >= 5 or #room.barrels < 2 do
         room.barrels[#room.barrels + 1] = { x = math.max(4, x), y = f - 1, kind = "explosive" }
@@ -1516,7 +1555,9 @@ function Rooms.risingChamber(rng)
     for y = 4, P do
         for x = a - 1, b + 1 do room.keep[y * w + x + 1] = true end
     end
-    room.tides = { { x0 = a, x1 = b, top = P - 1, max = e + 2, rate = lava and 1 or 2, kind = lava and "lava" or "water" } }
+    -- (lava: a row every other shot, and it stops lower - more air over it)
+    room.tides = { { x0 = a, x1 = b, top = P - 1, max = lava and e + 7 or e + 2, rate = lava and 1 or 2,
+                     every = lava and 2 or nil, kind = lava and "lava" or "water" } }
     room.chamber = { pit = P, ledge = e, curtain = { x0 = c0, x1 = c0 + cw - 1 }, a = a, b = b }
     return room
 end
@@ -1841,7 +1882,8 @@ Rooms.PLAIN = {
     { name = "steam chimney", build = Rooms.steamChimney, weight = 1.2, only = { volcanic = true, glass = true, bog = true } },
     -- (minStage = from this level of a run on: a hard room)
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
-    { name = "rising chamber", build = Rooms.risingChamber, weight = 1.5, minStage = 4 },
+    -- (lava only from level 8: in the hot biomes it rises with lava)
+    { name = "rising chamber", build = Rooms.risingChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }
 -- The first middle room of an easy hole: something to play with, not a plain
 -- tunnel (Run's first hole)

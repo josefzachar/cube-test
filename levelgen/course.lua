@@ -248,6 +248,8 @@ function Course.plan(rng, p)
                 * ((r.only and p.theme and not r.only[p.theme]) and 0 or 1)
                 -- (a hard room only from this level of a run on; the tools take it any time)
                 * ((r.minStage and p.stage and p.stage < r.minStage) and 0 or 1)
+                -- (and in a hot biome only from minStageHot on: lava instead of water)
+                * ((r.minStageHot and p.stage and p.stage < r.minStageHot and (p.theme == "volcanic" or p.theme == "glass")) and 0 or 1)
         end
         local def = Rooms.pick(rng, list, bias)
         used[def.name] = true
