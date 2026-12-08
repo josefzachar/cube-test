@@ -37,6 +37,10 @@ Status.LAVA_SHOT = 0.55       -- a shot out of lava has this much of its power
 Status.MIN_SCALE = 0.45       -- melted / crumbled smaller than this: it's gone
 Status.MELT_RATE = { 0.18, 0.7 } -- size lost per s at heat 1 (fire) and 2 (lava)
 Status.CRUMBLE = 0.12         -- size a hard hit knocks off pumice
+Status.EMBER_HEAT = 1.5       -- a lit coal ball (smoulders): hot enough to light what it touches
+Status.BAKE_TIME = 1          -- s at heat 1 (fire; lava twice as fast) to bake clay
+Status.THAW_CHANCE = 0.3      -- per frame: salt melts a cell of the snow / ice it touches
+Status.SALT_CELL = 0.03       -- size a dissolving salt ball loses for each cell of salt it leaves
 -- what takes a brittle ball's landing softly
 Status.SOFT = { sand = true, snow = true, water = true, mud = true, win_hole = true }
 
@@ -253,14 +257,53 @@ function Status.soak(ball, level, mat, heat)
     end
 end
 
+-- Salt: the snow and ice it touches melt (to water)
+local function thaw(level, ball)
+    if math.random() >= Status.THAW_CHANCE then return end
+    local x, y = ball.body:getPosition()
+    local r = (ball.size or 20) / 2 + 2
+    for gy = math.floor((y - r) / CS), math.floor((y + r) / CS) do
+        for gx = math.floor((x - r) / CS), math.floor((x + r) / CS) do
+            if COLD[level:getCellType(gx, gy)] then
+                level:setCellType(gx, gy, T.WATER)
+                return true
+            end
+        end
+    end
+end
+
+-- Salt under water dissolves: it shrinks, the salt it loses settles as rock
+-- salt in the water round it. Returns true if it is gone (lost).
+local function dissolve(ball, level, mat, dt)
+    local loss = mat.dissolves * math.min(1, ball.waterFraction or 0) * dt
+    ball.saltAcc = (ball.saltAcc or 0) + loss
+    if ball.saltAcc >= Status.SALT_CELL then
+        ball.saltAcc = ball.saltAcc - Status.SALT_CELL
+        local x, y = ball.body:getPosition()
+        local r = math.ceil((ball.size or 20) / 2 / CS)
+        local gx, gy = math.floor(x / CS), math.floor(y / CS)
+        for _ = 1, 6 do
+            local cx, cy = gx + math.random(-r - 1, r + 1), gy + math.random(0, r + 1)
+            if WATERY[level:getCellType(cx, cy)] then level:setCellType(cx, cy, T.SALT); break end
+        end
+    end
+    -- (its size kept apart: a frame's loss is below what setScale takes up)
+    local s = (ball.saltLeft or ball.matScale or 1) - loss
+    ball.saltLeft = s
+    if s < Status.MIN_SCALE then Status.lose(ball, "DISSOLVED!"); return true end
+    Status.setScale(ball, s)
+end
+
 -- Whole again (a new level, a lost ball)
 function Status.restore(ball)
+    ball.baked, ball.bake, ball.ember, ball.saltAcc, ball.saltLeft = nil, nil, nil, nil, nil
     ball.heat, ball.fuse, ball.burning, ball.coatingLit = 0, nil, false, false
     ball.chill, ball.cracks, ball.deposit, ball.depositDirty = nil, nil, nil, true
     ball.fuel = Materials.of(ball).flammable
     ball.soaked = nil
     ball.hardHit = nil
     Status.setScale(ball, 1)
+    Materials.apply(ball) -- (clay baked into ceramic: clay again)
 end
 
 -- Every frame (Ball:updateStatus)
@@ -284,6 +327,21 @@ function Status.update(ball, dt, level)
     if ball.inLava then source = math.max(source, Status.LAVA_HEAT) end
     if (ball.wet or 0) <= 0 and touching(level, ball, FIRE) then source = math.max(source, Status.FIRE_HEAT) end
     if ball.burning then source = math.max(source, 1) end
+    -- coal (smoulders): lit by heat from outside it glows on - an ember, hot
+    -- enough to light what it touches, for mat.smoulders s; water puts it out
+    if mat.smoulders then
+        if (ball.waterFraction or 0) > 0 and not ball.inLava then
+            ball.ember = nil
+        elseif source >= 1 then
+            if not ball.ember then require("src.events").emit("coal_lit") end
+            ball.ember = mat.smoulders
+        end
+        if ball.ember then
+            ball.ember = ball.ember - dt
+            if ball.ember <= 0 then ball.ember = nil
+            else source = math.max(source, Status.EMBER_HEAT) end
+        end
+    end
     -- in water: a flame goes out at once, but a hot ball (the fiery coating,
     -- metal out of lava) boils the water round it while it cools - steam
     -- bubbles up - and a fiery coating is out then until the next shot
@@ -321,6 +379,21 @@ function Status.update(ball, dt, level)
     -- fire burns it off, a hard hit shakes it off
     require("src.balls.deposit").update(ball, level, underwater,
         ball.burning or ball.inLava or heat >= 1.5 or touching(level, ball, FIRE))
+
+    -- salt melts the snow and ice it touches; under water it dissolves
+    if mat.thaws then thaw(level, ball) end
+    if mat.dissolves and underwater and dissolve(ball, level, mat, dt) then return end
+
+    -- clay bakes in the heat (fire, lava) into ceramic, for the level
+    if mat.bakes and heat >= 1 and not underwater then
+        ball.bake = (ball.bake or 0) + dt * heat
+        if ball.bake >= Status.BAKE_TIME then
+            ball.baked = true
+            Materials.apply(ball)
+            mat = Materials.of(ball)
+            require("src.events").emit("clay_baked")
+        end
+    end
 
     -- a hard hit: a brittle ball shatters, pumice crumbles a bit
     if ball.hardHit then

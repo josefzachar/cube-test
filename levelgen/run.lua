@@ -466,8 +466,9 @@ end
 -- What helps in a biome: the stand offers it more often (marked "good for ...")
 -- Materials a biome brings to the cards more often (x3)
 Run.MATERIAL_FAVOURS = {
-    volcanic = { pumice = true, heavy = true }, ice = { ice_block = true }, glass = { glass = true },
-    bog = { wood = true, sponge = true }, desert = { glass = true }, classic = { sponge = true },
+    volcanic = { pumice = true, heavy = true, coal = true }, ice = { ice_block = true, salt = true }, glass = { glass = true },
+    bog = { wood = true, sponge = true, clay = true }, desert = { glass = true }, classic = { sponge = true },
+    salt = { salt = true },
 }
 
 Run.SHOP_FAVOURS = {

@@ -279,6 +279,140 @@ end)
 -- The matrix: every combination in the same scenes, the oracle decides
 ---------------------------------------------------------------------------
 
+test("salt: heavy, it sinks in water and dissolves there - smaller, rock salt settling round it, at last gone", function()
+    local lost = {}
+    local off = Events.on("ball_lost", function(why) lost[#lost + 1] = why end)
+    local ok, err = pcall(function()
+        local a = Arena.new(40, 50)
+        a:fill(1, 45, 38, 48, T.STONE)
+        a:fill(1, 20, 38, 44, T.WATER)
+        local b = newBall(a, 20, 15, { body = "salt", props = {} })
+        local salt0 = a:count(T.SALT)
+        local seenSalt = false
+        for _ = 1, 60 * 5 do
+            a:step()
+            if a:count(T.SALT) > salt0 then seenSalt = true end
+        end
+        assertTrue(b.body:getY() > 38 * CS, "it doesn't sink: y " .. b.body:getY())
+        assertTrue((b.matScale or 1) < 0.9, "it doesn't dissolve: scale " .. tostring(b.matScale))
+        assertTrue(seenSalt, "no rock salt settles round it")
+        for _ = 1, 60 * 20 do a:step(); if lost[1] then break end end
+        assertTrue(lost[1] == "DISSOLVED!", "not gone in the end: " .. tostring(lost[1]))
+        -- dry, it stays whole
+        local d = Arena.new(40, 30)
+        d:fill(1, 26, 38, 28, T.STONE)
+        local db = newBall(d, 20, 24, { body = "salt", props = {} })
+        d:run(240)
+        assertTrue((db.matScale or 1) == 1, "dry salt shrinks")
+    end)
+    if off then off() end
+    assertTrue(ok, err)
+end)
+
+test("salt: the snow and ice it touches melt to water (other balls leave them)", function()
+    local function melted(body)
+        local a = Arena.new(40, 30)
+        a:fill(1, 26, 38, 28, T.STONE)
+        a:fill(1, 22, 38, 25, T.SNOW)
+        local n0 = a:count(T.SNOW)
+        newBall(a, 20, 20, { body = body, props = {} })
+        a:run(240)
+        return n0 - a:count(T.SNOW)
+    end
+    local s, basic = melted("salt"), melted("standard")
+    assertTrue(s >= 10, "salt melted only " .. s .. " cells of snow")
+    assertTrue(basic == 0, "the basic ball melted snow: " .. basic)
+    local a = Arena.new(40, 30)
+    a:fill(1, 26, 38, 28, T.STONE)
+    a:fill(1, 23, 38, 25, T.ICE)
+    local i0 = a:count(T.ICE)
+    newBall(a, 20, 21, { body = "salt", props = {} })
+    a:run(240)
+    assertTrue(a:count(T.ICE) < i0, "salt didn't melt ice")
+end)
+
+test("clay: no bounce, picks up sand; fire bakes it into ceramic - bounces, lava-proof, brittle - for the level", function()
+    local a = Arena.new(60, 30)
+    a:fill(1, 26, 58, 28, T.STONE)
+    local b = newBall(a, 20, 24, { body = "clay", props = {} })
+    assertTrue(Materials.bounce(b) == 0 and Materials.of(b).collects, "clay bounces / doesn't collect")
+    assertTrue(not Materials.heatProof(b), "raw clay is lava-proof")
+    local m0 = b.body:getMass()
+    for _ = 1, 120 do
+        for x = 21, 22 do a.level:setCellType(x, 24, T.FIRE) end -- (kept burning beside it)
+        a:step()
+    end
+    assertTrue(b.baked and Materials.of(b).id == "ceramic", "fire didn't bake it")
+    assertTrue(Materials.bounce(b) > 0.3 and math.abs(b.fixture:getRestitution() - Materials.bounce(b)) < 1e-6, "ceramic doesn't bounce")
+    assertTrue(Materials.heatProof(b) and Materials.of(b).brittle, "ceramic isn't lava-proof / brittle")
+    assertTrue(math.abs(b.body:getMass() - m0) < m0 * 0.2, "mass jumped")
+    -- brittle: a hard landing on rock shatters it
+    local why
+    local off = Events.on("ball_lost", function(w) why = w end)
+    b.hardHit = 1000
+    a:step()
+    if off then off() end
+    assertTrue(why == "SHATTERED!", "ceramic didn't shatter: " .. tostring(why))
+    -- (lost and restored: clay again)
+    assertTrue(not b.baked and Materials.of(b).id == "clay", "it stays ceramic after it is restored")
+    -- it picks up sand rolling through it
+    local s = Arena.new(60, 40)
+    s:fill(1, 30, 58, 32, T.STONE)
+    s:fill(25, 26, 45, 29, T.SAND)
+    local cb = newBall(s, 10, 20, { body = "clay", props = {} })
+    cb:shoot({ x = 1, y = 0.3 }, 400)
+    s:run(60)
+    assertTrue(require("src.balls.deposit").count(cb) > 0, "clay picked up no sand")
+end)
+
+test("coal: lit by fire it glows on long after (an ember), lights gas, isn't burnt away; water puts it out; lava lights it, it floats there", function()
+    local lost = 0
+    local off = Events.on("ball_lost", function() lost = lost + 1 end)
+    local ok, err = pcall(function()
+        local a = Arena.new(80, 30)
+        a:fill(1, 26, 78, 28, T.STONE)
+        local b = newBall(a, 20, 24, { body = "coal", props = {} })
+        for _ = 1, 20 do
+            for x = 21, 22 do a.level:setCellType(x, 24, T.FIRE) end
+            a:step()
+        end
+        assertTrue(b.ember, "fire didn't light it")
+        a:fill(19, 20, 24, 25, T.EMPTY) -- (the fire gone)
+        a:run(60 * 8)
+        assertTrue(b.ember and (b.heat or 0) >= Status.EMBER_HEAT - 0.01, "not glowing 8 s on: heat " .. tostring(b.heat))
+        assertTrue(lost == 0 and not b.burning, "it burnt away")
+        -- a moving fuse: it lights the gas it rolls into
+        a:fill(40, 18, 60, 18, T.STONE) -- (a ceiling: the gas stays put)
+        a:fill(40, 19, 60, 25, T.GAS)
+        local gas0 = a:count(T.GAS)
+        b:shoot({ x = 1, y = 0 }, 500)
+        a:run(200)
+        assertTrue(a:count(T.GAS) < gas0 * 0.5, "the lit coal didn't light the gas: " .. a:count(T.GAS) .. " of " .. gas0)
+        -- out after its time
+        b.ember = 0.1
+        a:run(60 * 3)
+        assertTrue(not b.ember and (b.heat or 0) < 0.5, "it glows for ever")
+        -- water puts it out
+        local w = Arena.new(40, 50)
+        w:fill(1, 45, 38, 48, T.STONE)
+        w:fill(1, 30, 38, 44, T.WATER)
+        local wb = newBall(w, 20, 20, { body = "coal", props = {} })
+        wb.ember = 15
+        w:run(120)
+        assertTrue(not wb.ember, "the water didn't put it out")
+        -- lava: it floats and is lit
+        local l = Arena.new(30, 50)
+        l:fill(1, 15, 28, 46, T.LAVA)
+        l:fill(1, 47, 28, 48, T.STONE)
+        local lb = newBall(l, 15, 10, { body = "coal", props = {} })
+        l:run(240)
+        assertTrue(lb.ember and lb.body:getY() / CS < 20, "coal in lava: lit " .. tostring(lb.ember) .. ", row " .. lb.body:getY() / CS)
+        assertTrue(lost == 0, "lava burnt it")
+    end)
+    if off then off() end
+    assertTrue(ok, err)
+end)
+
 test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. (FULL and " (full)" or " (sample)"), function()
     for _, spec in ipairs(combos()) do
         local a = Arena.new(30, 40)

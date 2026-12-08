@@ -21,6 +21,9 @@ Ball.TYPES = {
     ICE_BLOCK = 12,
     GLASS = 13,
     SPONGE = 14,
+    SALT = 15,
+    CLAY = 16,
+    COAL = 17,
 }
 
 -- Colors

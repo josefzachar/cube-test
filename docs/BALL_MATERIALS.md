@@ -298,3 +298,22 @@ z pravidel ve `src/balls/status.lua`:
   střepy). Písek, sníh, voda a bláto ho vezmou měkce. Ve vodě je každý náraz měkký.
   Vrtání (hrot) se za náraz nepočítá.
 - Velikost (`matScale`) patří míčku na celý level. Obnoví se při ztrátě a v dalším levelu.
+
+## 11. Sůl, jíl, uhlí (2026-12-08)
+
+Každý biom má materiál, na kterém v něm záleží. Opět jen řádky tabulky, nová pole a vzhled.
+
+- **Sůl** (solný důl, ledové jeskyně; 2,2, drsná, `thaws`, `dissolves = 0,04`): sníh a led,
+  kterých se dotkne, roztají na vodu. Pod vodou se rozpouští: zmenšuje se o 0,04 velikosti
+  za s (podle toho, jak moc je ve vodě) a kolem ní se usazuje kamenná sůl. Když je moc
+  malá, je pryč („DISSOLVED!“). Je těžká, takže ve vodě klesne ke dnu.
+- **Jíl** (bažina; 1,8, odraz 0, `collects`, `bakes = "ceramic"`): neodráží se a nabírá
+  písek a sníh. Teplo (oheň, láva dvakrát rychleji, `Status.BAKE_TIME` = 1 s při teple 1)
+  ho vypálí na **keramiku** (`Materials.FORMS.ceramic`: odraz 0,38, `heatProof`,
+  `brittle = 420`). Je to jednosměrná změna na celý level, při ztrátě nebo v dalším
+  levelu je z něj zase jíl. Syrový jíl láva spálí.
+- **Uhlí** (ohnivé jeskyně; 1,3, `heatProof`, `smoulders = 20`): když ho zapálí teplo
+  zvenku (oheň, láva, výbuch, ohnivý povlak), žhne 20 s na teple 1,5
+  (`Status.EMBER_HEAT`). Zapaluje plyn, prach i trámy a taví sníh, jako rozžhavený míček.
+  Samo neshoří. Voda ho zhasne. Na lávě plave a chytne od ní.
+- Odemčení: sůl za rozpuštění kamenné soli vodou, jíl za vyrobení bahna, uhlí za zapálení plynu.

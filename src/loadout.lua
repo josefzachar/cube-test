@@ -21,7 +21,7 @@ function Loadout.cap(spec)
 end
 Loadout.FUSE_COST = 15
 
-Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing", "wood", "pumice", "ice_block", "glass", "sponge" }
+Loadout.BODIES = { "standard", "heavy", "sticky", "bullet", "growing", "wood", "pumice", "ice_block", "glass", "sponge", "salt", "clay", "coal" }
 local IS_BODY = {}
 for _, b in ipairs(Loadout.BODIES) do IS_BODY[b] = true end
 
@@ -38,7 +38,8 @@ Loadout.BODY_COLORS = {
     standard = { 1, 1, 1 }, heavy = { 0.6, 0.6, 0.8 }, sticky = { 0.3, 0.8, 0.3 },
     bullet = { 0.55, 0.55, 0.6 }, growing = { 0.5, 1.0, 0.1 }, wood = { 0.72, 0.5, 0.28 },
     pumice = { 0.62, 0.6, 0.56 }, ice_block = { 0.72, 0.9, 1 }, glass = { 0.55, 0.85, 0.82 },
-    sponge = { 0.95, 0.85, 0.35 },
+    sponge = { 0.95, 0.85, 0.35 }, salt = { 0.93, 0.9, 0.86 }, clay = { 0.7, 0.42, 0.28 },
+    coal = { 0.16, 0.15, 0.15 },
 }
 
 function Loadout.copy(spec)

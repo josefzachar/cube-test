@@ -28,6 +28,14 @@ Materials.LAVA_DENSITY = 3
 --   rarity      how often it is among the run's cards (1 = like an upgrade)
 --   absorbs, soakedDensity  water cells it drinks, its density full (the sponge)
 --   collects    sand and snow it touches stick to it (a deposit, src/balls/deposit.lua)
+--   thaws       the snow and ice it touches turn to water (salt)
+--   dissolves   size lost per s under water; what it loses settles as rock
+--               salt round it - too small, it's gone (salt)
+--   bakes       heat turns it into this material (Materials.FORMS) for the
+--               level - a one-way change (clay -> ceramic)
+--   smoulders   lit (fire, lava, a blast), it stays hot this many seconds -
+--               an ember: it lights what it touches, never burns away;
+--               water puts it out (coal)
 --   bores, grows  what its body does (the bullet, the growing ball): for its card
 --   lab         only in the materials lab, never among a run's cards (the
 --               growing ball: the sponge will take its place; the bullet:
@@ -57,6 +65,22 @@ Materials.BY_BODY = {
     -- some out, heat boils it off
     sponge   = { id = "sponge", name = "Sponge", density = 0.4,  bounce = 0.05, friction = 0.9, absorbs = 25, soakedDensity = 1.4, rarity = 1 },
     glass    = { id = "glass",  name = "Glass",  density = 2.5,  bounce = 0.35, friction = 0.2, brittle = 450, rarity = 0.5 },
+    -- salt (the salt mine, the ice caves): heavy, rough; it melts the snow
+    -- and ice it touches - and water dissolves it
+    salt     = { id = "salt",   name = "Salt",   density = 2.2,  bounce = 0.1,  friction = 0.85, thaws = true, dissolves = 0.04, rarity = 0.7 },
+    -- clay (the bog): soft - no bounce - and heavy-ish, sand and mud stick
+    -- to it; fire bakes it into ceramic
+    clay     = { id = "clay",   name = "Clay",   density = 1.8,  bounce = 0.0,  friction = 0.7, collects = true, bakes = "ceramic", rarity = 0.8 },
+    -- coal (the fire caves): lit, it glows for a long time - a moving fuse
+    -- for gas, powder, beams; lava doesn't burn it, it floats there and lights
+    coal     = { id = "coal",   name = "Coal",   density = 1.3,  bounce = 0.2,  friction = 0.6, heatProof = true, smoulders = 20, rarity = 0.8 },
+}
+
+-- What a material turns into (bakes): not a ball of its own, never on a card
+Materials.FORMS = {
+    -- ceramic: fired clay - bounces, lava doesn't burn it, but a hard
+    -- landing on rock shatters it
+    ceramic  = { id = "ceramic", name = "Ceramic", density = 1.8, bounce = 0.38, friction = 0.45, heatProof = true, brittle = 420 },
 }
 
 -- Coatings, in the same words. Only what they change in the ball itself;
@@ -84,7 +108,12 @@ function Materials.of(ball)
     local body = ball and ball.bodyType
     local Balls = require("src.balls")
     for name, t in pairs(Balls.BODY_TYPES) do
-        if t == body then return Materials.BY_BODY[name] end
+        if t == body then
+            local m = Materials.BY_BODY[name]
+            -- (baked: the material it turned into)
+            if ball.baked and m.bakes then return Materials.FORMS[m.bakes] end
+            return m
+        end
     end
     return Materials.BY_BODY.standard
 end
@@ -140,7 +169,13 @@ function Materials.traits(body)
     if m.brittle then add("shatters on rock", true) end
     if m.crumbles then add("crumbles", true) end
     if m.friction <= 0.1 then add("slides") elseif m.friction >= 5 then add("sticks") elseif m.friction >= 0.8 and m.bounce <= 0.2 then add("rough") end
+    if m.bounce <= 0.02 and m.friction < 5 then add("no bounce") end
     if m.absorbs then add("drinks water") end
+    if m.collects then add("picks up sand") end
+    if m.thaws then add("melts snow & ice") end
+    if m.dissolves then add("dissolves in water", true) end
+    if m.bakes then add("fire bakes it hard") end
+    if m.smoulders then add("lit, it glows & lights things") end
     if m.bores then add("bores") end
     if m.grows then add("grows") end
     return t

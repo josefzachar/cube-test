@@ -32,6 +32,9 @@ local BODIES = {
     [TYPES.ICE_BLOCK] = MaterialBall.Ice,
     [TYPES.GLASS] = MaterialBall.Glass,
     [TYPES.SPONGE] = MaterialBall.Sponge,
+    [TYPES.SALT] = MaterialBall.Salt,
+    [TYPES.CLAY] = MaterialBall.Clay,
+    [TYPES.COAL] = MaterialBall.Coal,
 }
 
 -- Ball type -> body + properties
@@ -46,6 +49,9 @@ local PRESETS = {
     [TYPES.ICE_BLOCK]    = { body = TYPES.ICE_BLOCK },
     [TYPES.GLASS]        = { body = TYPES.GLASS },
     [TYPES.SPONGE]       = { body = TYPES.SPONGE },
+    [TYPES.SALT]         = { body = TYPES.SALT },
+    [TYPES.CLAY]         = { body = TYPES.CLAY },
+    [TYPES.COAL]         = { body = TYPES.COAL },
     [TYPES.ICE_BALL]     = { body = TYPES.STANDARD, props = { "ice" } },
     [TYPES.WATER_BALL]   = { body = TYPES.STANDARD, props = { "water" } },
     [TYPES.EXPLODING]    = { body = TYPES.STANDARD, props = { "explosive" } },
@@ -114,6 +120,7 @@ Balls.BODY_TYPES = {
     standard = TYPES.STANDARD, heavy = TYPES.HEAVY, sticky = TYPES.STICKY,
     bullet = TYPES.BULLET, growing = TYPES.GROWING_BALL, wood = TYPES.WOOD,
     pumice = TYPES.PUMICE, ice_block = TYPES.ICE_BLOCK, glass = TYPES.GLASS, sponge = TYPES.SPONGE,
+    salt = TYPES.SALT, clay = TYPES.CLAY, coal = TYPES.COAL,
 }
 
 -- The preset that is exactly this spec, if any

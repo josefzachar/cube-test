@@ -24,7 +24,8 @@ local function classes()
         CLASSES = { standard = Balls.StandardBall, heavy = Balls.HeavyBall, sticky = Balls.StickyBall,
                     bullet = Balls.BulletBall, growing = Balls.GrowingBall, wood = Balls.WoodBall,
                     pumice = Balls.MaterialBall.Pumice, ice_block = Balls.MaterialBall.Ice, glass = Balls.MaterialBall.Glass,
-                    sponge = Balls.MaterialBall.Sponge }
+                    sponge = Balls.MaterialBall.Sponge, salt = Balls.MaterialBall.Salt,
+                    clay = Balls.MaterialBall.Clay, coal = Balls.MaterialBall.Coal }
     end
     return CLASSES
 end
