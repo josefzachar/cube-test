@@ -311,6 +311,7 @@ function Level:processBlasts()
         -- the blast's heat reaches the ball (it lights wood, a fuse;
         -- src/balls/status.lua) - it throws the ball out of its fire at once
         if self.ball then require("src.balls.status").blastHeat(self.ball, b.x, b.y, b.radius) end
+        require("src.beam").blastBodies(self, b.x, b.y, b.radius) -- (timber in a falling piece catches)
         local kept = {}
         local Events = require("src.events")
         for _, boulder in ipairs(self.boulders) do

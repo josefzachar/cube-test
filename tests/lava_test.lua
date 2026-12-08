@@ -938,6 +938,56 @@ test("beams: timber burns (fire next to it, a fuse of powder), burnt away it's g
     assertTrue(not Beam.ignite(b.level, 8, 12), "a wet beam caught")
 end)
 
+test("timber burns on as a falling piece: a burning deck that loses its hold falls burning, lights the powder it lands on and burns away within ~BURN_TIME + 2 s; an unlit piece catches from fire", function()
+    local Beam = require("src.beam")
+    local function scene(lit)
+        local a = Arena.new(40, 40)
+        a:fill(1, 30, 38, 33, T.STONE)
+        a:fill(8, 5, 13, 14, T.STONE); a:fill(27, 5, 32, 14, T.STONE) -- two pillars
+        a:fill(15, 10, 25, 12, T.BEAM)                                 -- a deck ...
+        a:fill(14, 11, 14, 11, T.BEAM); a:fill(26, 11, 26, 11, T.BEAM) -- ... on two pegs
+        a:fill(16, 26, 24, 29, T.POWDER)                               -- a powder heap under it
+        a:run(5)
+        for _, x in ipairs({ 14, 26 }) do
+            if lit then Beam.ignite(a.level, x, 11); Beam.burning[x .. ",11"].t = 0.2
+            else a.level:setCellType(x, 11, T.EMPTY) end -- (cold: the pegs just go)
+        end
+        if lit then
+            for y = 10, 12 do for x = 15, 25 do Beam.ignite(a.level, x, y); Beam.burning[x .. "," .. y].t = Beam.BURN_TIME end end
+        end
+        return a
+    end
+    -- lit: it falls burning
+    local a = scene(true)
+    local powder0 = a:count(T.POWDER)
+    local fell, burning = false, false
+    for _ = 1, 60 do
+        a:step()
+        if #a.level.boulders > 0 then fell = true; burning = burning or a.level.boulders[1].burn ~= nil end
+    end
+    assertTrue(fell and burning, "the deck didn't fall as a burning piece: fell " .. tostring(fell) .. " burning " .. tostring(burning))
+    assertTrue(a:count(T.BEAM) == 0, "deck cells stayed in the grid: " .. a:count(T.BEAM))
+    a:run(60 * (Beam.BURN_TIME * 1.2 + 1))
+    local left = 0
+    for _, b in ipairs(a.level.boulders) do if b.body then left = left + 1 end end
+    assertTrue(left == 0, "the burning piece is still there: " .. left)
+    assertTrue(a:count(T.POWDER) < powder0 * 0.5, "it didn't light the powder it fell on: " .. a:count(T.POWDER) .. " of " .. powder0)
+    -- unlit: it falls cold; fire next to it lights it
+    local u = scene(false)
+    u:fill(16, 26, 24, 29, T.STONE) -- (no powder: a cold landing)
+    u:run(60)
+    local piece = u.level.boulders[1]
+    assertTrue(piece and piece.body and not piece.burn, "the cold deck didn't fall as a cold piece")
+    for _ = 1, 120 do
+        local x, y = piece.body:getPosition()
+        local gx, gy = math.floor(x / CS), math.floor(y / CS)
+        for dx = -6, 6 do if u.level:getCellType(gx + dx, gy - 2) == T.EMPTY then require("src.fire").createFire(u.level, gx + dx, gy - 2) end end
+        u:step()
+        if piece.burn then break end
+    end
+    assertTrue(piece.burn ~= nil, "fire didn't light the fallen timber")
+end)
+
 test("far from the camera the world runs slower, not stopped: sand far off the view falls a step in three, sand in view every step", function()
     local Updater = require("src.updater")
     local a = Arena.new(200, 40)

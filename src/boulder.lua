@@ -136,6 +136,17 @@ function Boulder:rebuildFixtures()
     self.collisionRadius = math.sqrt(r2)
 end
 
+-- The entries of a pixel table (timber, burning: src/beam.lua) whose pixels
+-- are in `mask`
+function Boulder.subset(t, mask)
+    if not t then return nil end
+    local out
+    for i, v in pairs(t) do
+        if mask.cells[i] ~= nil then out = out or {}; out[i] = v end
+    end
+    return out
+end
+
 -- A piece broken off `parent`: same transform, its own pixels, and the
 -- velocity the parent had at the piece's centre of mass
 function Boulder.newPiece(parent, mask)
@@ -148,6 +159,7 @@ function Boulder.newPiece(parent, mask)
     self.palette, self.material, self.brittle, self.settleType =
         parent.palette, parent.material, parent.brittle, parent.settleType
     self.mask = mask
+    self.timber, self.burn = Boulder.subset(parent.timber, mask), Boulder.subset(parent.burn, mask)
     self.intact = false
     self.pixelDensity = parent.pixelDensity
     local x, y = parent.body:getPosition()
@@ -205,6 +217,13 @@ function Boulder.fromCells(level, cells)
     for _, c in ipairs(cells) do
         local shade = (c[1] * 7 + c[2] * 13) % 3
         PixelMask.set(self.mask, c[1] - minX, c[2] - minY, index[c[3]] + shade)
+        -- timber in it burns on as a body (src/beam.lua): c[4] = burn time left
+        if c[3] == CellTypes.TYPES.BEAM then
+            local i = PixelMask.index(self.mask, c[1] - minX, c[2] - minY)
+            self.timber = self.timber or {}
+            self.timber[i] = true
+            if c[4] then self.burn = self.burn or {}; self.burn[i] = { t = c[4], flame = 0 } end
+        end
     end
     self.body = love.physics.newBody(level.world, (minX + cols / 2) * CS, (minY + rows / 2) * CS, "dynamic")
     self.body:setGravityScale(Boulder.PIECE_GRAVITY)
@@ -360,7 +379,13 @@ function Boulder:applyBlast(level, bx, by, radius, carveR)
     end
     self.lastRemoved = removed -- (pixels cut out: the bullet pays for them)
     if removed == 0 then return {}, false end
+    return self:split(level, bx, by, radius)
+end
 
+-- Pixels were taken out (a blast, timber burnt away): the pieces that are no
+-- longer joined become bodies of their own, crumbs too small for a body fly
+-- off. Returns the new pieces and true if this one is gone.
+function Boulder:split(level, bx, by, radius)
     self.intact = false
     local pieces = PixelMask.components(self.mask)
     local newPieces = {}
@@ -387,6 +412,7 @@ function Boulder:applyBlast(level, bx, by, radius, carveR)
         return newPieces, true
     end
     self.mask = keep
+    self.timber, self.burn = Boulder.subset(self.timber, keep), Boulder.subset(self.burn, keep)
     self:rebuildFixtures()
     return newPieces, false
 end
@@ -439,6 +465,20 @@ function Boulder:draw(debug)
             else
                 c = c + 1
             end
+        end
+    end
+
+    -- burning timber (src/beam.lua): glowing, charring as it burns down
+    if self.burn then
+        local now = love.timer.getTime()
+        local BURN = require("src.beam").BURN_TIME
+        for i, f in pairs(self.burn) do
+            local c, r = PixelMask.colRow(m, i)
+            local fl = 0.5 + 0.5 * math.sin(now * 11 + i * 1.7)
+            love.graphics.setColor(0.15, 0.08, 0.04, 0.6 * (1 - math.max(0, f.t / BURN)))
+            love.graphics.rectangle("fill", self.ox + c * p, self.oy + r * p, p, p)
+            love.graphics.setColor(1, 0.45 + 0.3 * fl, 0.1, 0.35 + 0.35 * fl)
+            love.graphics.rectangle("fill", self.ox + c * p, self.oy + r * p, p, p)
         end
     end
 

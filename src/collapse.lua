@@ -64,8 +64,15 @@ end
 local function drop(level, list)
     local Collision = require("src.collision")
     local rigid = {}
+    local Beam = require("src.beam")
     for _, c in ipairs(list) do
         if c[3] ~= T.SNOW then rigid[#rigid + 1] = c end
+        -- burning timber burns on in the piece (its time left goes with it)
+        if c[3] == T.BEAM then
+            local key = c[1] .. "," .. c[2]
+            local b = Beam.burning[key]
+            if b then c[4] = b.t; Beam.burning[key] = nil end
+        end
     end
     local asBody = #rigid >= Collapse.MIN_BODY
     for _, c in ipairs(list) do
