@@ -317,3 +317,23 @@ Každý biom má materiál, na kterém v něm záleží. Opět jen řádky tabul
   (`Status.EMBER_HEAT`). Zapaluje plyn, prach i trámy a taví sníh, jako rozžhavený míček.
   Samo neshoří. Voda ho zhasne. Na lávě plave a chytne od ní.
 - Odemčení: sůl za rozpuštění kamenné soli vodou, jíl za vyrobení bahna, uhlí za zapálení plynu.
+
+## 12. Valení, měkká houba, bobtnání (2026-12-08)
+
+- **`roll`** je odpor valení. Tření brzdí jen míček, který klouže, takže „drsná“ pemza se
+  dřív kutálela stejně daleko jako basic. Na zemi (dotyk s pevnou buňkou, ne ve vodě ani v lávě)
+  míček zpomaluje o `roll × g` a jeho rotace slábne (`Status.SPIN_DAMP`).
+  Hodnoty:
+  - led, basic a kov 0 (basic a kov drží zlaté testy dopadů);
+  - sklo 0,02;
+  - keramika 0,05;
+  - dřevo a uhlí 0,08;
+  - sůl 0,25;
+  - pemza, jíl a pryskyřice 0,3;
+  - houba 0,5.
+
+  Slovo „rough“ na kartě znamená `roll ≥ 0,2`.
+- **`soft`** (houba): suchá nic nerozbije, neudělá kráter a nerozbije sklo ani led.
+  Od poloviny nasáklosti bouchá jako běžný míček (`Materials.soft`).
+- **`swells`** (houba, 1,4): velikost roste s nasátou vodou. Když se vymačká nebo vyschne,
+  splaskne. Tím nahrazuje zrušený rostoucí míček.

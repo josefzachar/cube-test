@@ -211,6 +211,8 @@ function Collision.beginContact(a, b, coll, level, ball)
             Props.onImpact(ballObject, speed, bx, by, vx, vy)
         end
         speed = speed / Props.craterFactor(ballObject)
+        -- (a soft ball - the dry sponge - breaks nothing: no crater)
+        if ballObject and Materials.soft(ballObject) then speed = 0 end
         
         -- Check if the material has properties
         if cellType and CellTypes.PROPERTIES[cellType] then

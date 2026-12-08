@@ -16,6 +16,7 @@ Glass.RADIUS = 2               -- cells around the impact that break
 function Glass.breakSpeed(ball)
     -- (a heavier ball breaks it slower: its weight - metal ~180 px/s)
     if not ball then return Glass.BREAK_SPEED end
+    if require("src.balls.materials").soft(ball) then return math.huge end -- (the dry sponge)
     return Glass.BREAK_SPEED * require("src.balls.materials").weight(ball) ^ -0.55
 end
 

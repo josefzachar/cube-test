@@ -315,8 +315,13 @@ test("salt: the snow and ice it touches melt to water (other balls leave them)",
         a:fill(1, 26, 38, 28, T.STONE)
         a:fill(1, 22, 38, 25, T.SNOW)
         local n0 = a:count(T.SNOW)
-        newBall(a, 20, 20, { body = body, props = {} })
-        a:run(240)
+        local bb = newBall(a, 6, 20, { body = body, props = {} })
+        -- (set down on fresh snow again and again: in its own meltwater it
+        -- touches no snow)
+        for k = 0, 5 do
+            bb.body:setPosition((6 + k * 5 + 0.5) * CS, 20 * CS); bb.body:setLinearVelocity(0, 0)
+            a:run(40)
+        end
         return n0 - a:count(T.SNOW)
     end
     local s, basic = melted("salt"), melted("standard")
@@ -411,6 +416,55 @@ test("coal: lit by fire it glows on long after (an ember), lights gas, isn't bur
     end)
     if off then off() end
     assertTrue(ok, err)
+end)
+
+test("rolling: the same putt on flat rock - a rough ball (roll) stops far sooner than the basic one, ice slides further; the card's 'rough' is its roll", function()
+    local function putt(body)
+        local a = Arena.new(300, 30)
+        a:fill(1, 26, 298, 28, T.STONE)
+        local b = newBall(a, 10, 24, { body = body, props = {} })
+        a:run(30) -- (settled)
+        local x0 = b.body:getX()
+        b:shoot({ x = 1, y = 0 }, 450)
+        a:run(60 * 6)
+        return b.body:getX() - x0
+    end
+    local basic, pumice, ice, sponge = putt("standard"), putt("pumice"), putt("ice_block"), putt("sponge")
+    assertTrue(pumice < basic * 0.5, "pumice rolled " .. pumice .. " vs basic " .. basic)
+    assertTrue(sponge < pumice, "the sponge rolled further than pumice: " .. sponge .. " vs " .. pumice)
+    assertTrue(ice > basic, "ice " .. ice .. " not further than basic " .. basic)
+    assertTrue(Materials.traitLine("pumice"):find("rough") and not Materials.traitLine("standard"):find("rough"), "the card's rough")
+end)
+
+test("the sponge: dry, it breaks nothing (no crater in sand or earth, no glass); soaked it hits like the basic ball, and swells (x1.4 full), shrinking as it is wrung out", function()
+    local function crater(soaked, t)
+        local a = Arena.new(40, 40)
+        a:fill(1, 30, 38, 38, t)
+        local n0 = a:count(t)
+        local b = newBall(a, 20, 10, { body = "sponge", props = {} })
+        if soaked then b.soaked = Materials.forBody("sponge").absorbs; Materials.apply(b) end
+        b.body:setLinearVelocity(0, 900); b.isLaunched = true
+        a:run(40)
+        return n0 - a:count(t)
+    end
+    assertTrue(crater(false, T.SAND) == 0 and crater(false, T.DIRT) == 0, "a dry sponge dug a crater")
+    assertTrue(crater(true, T.SAND) > 0, "a soaked sponge doesn't hit like a ball")
+    local a = Arena.new(40, 40)
+    local sp = newBall(a, 20, 20, { body = "sponge", props = {} })
+    assertTrue(require("src.glass").breakSpeed(sp) == math.huge, "a dry sponge breaks glass")
+    assertTrue(Materials.traitLine("sponge"):find("soft when dry") and Materials.traitLine("sponge"):find("swells with water"), "card: " .. Materials.traitLine("sponge"))
+    -- swells as it drinks, shrinks as it is wrung out
+    local w = Arena.new(40, 50)
+    w:fill(1, 45, 38, 48, T.STONE)
+    w:fill(1, 20, 38, 44, T.WATER)
+    local ws = newBall(w, 20, 15, { body = "sponge", props = {} })
+    w:run(300)
+    assertTrue(math.abs((ws.matScale or 1) - 1.4) < 0.01 and ws.size > 27, "full, it didn't swell: " .. tostring(ws.matScale))
+    ws.squirtHit = 600
+    Status.soak(ws, w.level, Materials.forBody("sponge"), 0)
+    assertTrue(ws.matScale < 1.4, "wrung out, it didn't shrink")
+    Status.restore(ws)
+    assertTrue((ws.matScale or 1) == 1, "restored, it stays swollen")
 end)
 
 test("materials matrix: lava burns exactly the balls that aren't heat-proof" .. (FULL and " (full)" or " (sample)"), function()

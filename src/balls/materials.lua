@@ -27,6 +27,12 @@ Materials.LAVA_DENSITY = 3
 --   magnetic    (pulled by magnets - later)
 --   rarity      how often it is among the run's cards (1 = like an upgrade)
 --   absorbs, soakedDensity  water cells it drinks, its density full (the sponge)
+--   roll        rolling resistance: on the ground it slows by roll x gravity
+--               (friction only acts on a ball that slides - a rough ball
+--               rolled as far as the basic one); not in flight, nor in water
+--   soft        dry, it breaks nothing: no craters, no glass, no ice (the
+--               sponge - soaked half full it hits like any ball)
+--   swells      its size full of water (the sponge: up to x1.4)
 --   collects    sand and snow it touches stick to it (a deposit, src/balls/deposit.lua)
 --   thaws       the snow and ice it touches turn to water (salt)
 --   dissolves   size lost per s under water; what it loses settles as rock
@@ -43,44 +49,44 @@ Materials.LAVA_DENSITY = 3
 Materials.BY_BODY = {
     -- basic: the golf ball, the reference the others are told against
     -- (a real one is 1.13 and sinks)
-    standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4,  friction = 0.5 },
-    heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, friction = 0.5, heatProof = true, magnetic = true, rarity = 1 },
-    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10,  flammable = 3, rarity = 1, collects = true },
-    bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, heatProof = true, magnetic = true, rarity = 0.8, bores = true, lab = true },
-    growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5, rarity = 0.8, grows = true, lab = true },
-    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, flammable = 6, rarity = 1 },
+    standard = { id = "basic",  name = "Basic",  density = 1.13, bounce = 0.4,  friction = 0.5, roll = 0 },
+    heavy    = { id = "metal",  name = "Metal",  density = 7.8,  bounce = 0.15, friction = 0.5, roll = 0, heatProof = true, magnetic = true, rarity = 1 },
+    sticky   = { id = "resin",  name = "Resin",  density = 1.1,  bounce = 0.0,  friction = 10, roll = 0.3,  flammable = 3, rarity = 1, collects = true },
+    bullet   = { id = "steel",  name = "Bullet", density = 7.8,  bounce = 0.0,  friction = 0.8, roll = 0, heatProof = true, magnetic = true, rarity = 0.8, bores = true, lab = true },
+    growing  = { id = "growing", name = "Growing", density = 1.13, bounce = 0.3, friction = 0.5, roll = 0, rarity = 0.8, grows = true, lab = true },
+    wood     = { id = "wood",   name = "Wood",   density = 0.6,  bounce = 0.2,  friction = 0.6, roll = 0.08, flammable = 6, rarity = 1 },
     -- pumice: volcanic stone full of air - light (floats on water and on
     -- lava, digs no craters, breaks no ice, a blast blows it away), rough
     -- (hardly rolls), lava doesn't burn it. Nothing more: its drawbacks come
     -- from the numbers. (A row may have crumbles = speed: a hard hit knocks a
     -- bit off - the rule is in src/balls/status.lua, no material uses it now.)
-    pumice   = { id = "pumice", name = "Pumice", density = 0.8,  bounce = 0.15, friction = 0.8, heatProof = true, rarity = 0.8 },
+    pumice   = { id = "pumice", name = "Pumice", density = 0.8,  bounce = 0.15, friction = 0.8, roll = 0.3, heatProof = true, rarity = 0.8 },
     -- ice: slides on everything; heat melts it (smaller, dripping water) -
     -- in lava it melts fast instead of burning
-    ice_block = { id = "ice",   name = "Ice",    density = 0.9,  bounce = 0.15, friction = 0.02, melts = true, rarity = 0.5 },
+    ice_block = { id = "ice",   name = "Ice",    density = 0.9,  bounce = 0.15, friction = 0.02, roll = 0, melts = true, rarity = 0.5 },
     -- glass: bounces, heavy; a hard landing on rock shatters it - sand, snow,
     -- water, mud take it softly
     -- sponge: light and dry, it drinks the water it touches (absorbs: cells)
     -- and gets heavy - full, it sinks (soakedDensity); a hard hit squirts
     -- some out, heat boils it off
-    sponge   = { id = "sponge", name = "Sponge", density = 0.4,  bounce = 0.05, friction = 0.9, absorbs = 25, soakedDensity = 1.4, rarity = 1 },
-    glass    = { id = "glass",  name = "Glass",  density = 2.5,  bounce = 0.35, friction = 0.2, brittle = 450, rarity = 0.5 },
+    sponge   = { id = "sponge", name = "Sponge", density = 0.4,  bounce = 0.05, friction = 0.9, roll = 0.5, absorbs = 25, soakedDensity = 1.4, soft = true, swells = 1.4, rarity = 1 },
+    glass    = { id = "glass",  name = "Glass",  density = 2.5,  bounce = 0.35, friction = 0.2, roll = 0.02, brittle = 450, rarity = 0.5 },
     -- salt (the salt mine, the ice caves): heavy, rough; it melts the snow
     -- and ice it touches - and water dissolves it
-    salt     = { id = "salt",   name = "Salt",   density = 2.2,  bounce = 0.1,  friction = 0.85, thaws = true, dissolves = 0.04, rarity = 0.7 },
+    salt     = { id = "salt",   name = "Salt",   density = 2.2,  bounce = 0.1,  friction = 0.85, roll = 0.25, thaws = true, dissolves = 0.04, rarity = 0.7 },
     -- clay (the bog): soft - no bounce - and heavy-ish, sand and mud stick
     -- to it; fire bakes it into ceramic
-    clay     = { id = "clay",   name = "Clay",   density = 1.8,  bounce = 0.0,  friction = 0.7, collects = true, bakes = "ceramic", rarity = 0.8 },
+    clay     = { id = "clay",   name = "Clay",   density = 1.8,  bounce = 0.0,  friction = 0.7, roll = 0.3, collects = true, bakes = "ceramic", rarity = 0.8 },
     -- coal (the fire caves): lit, it glows for a long time - a moving fuse
     -- for gas, powder, beams; lava doesn't burn it, it floats there and lights
-    coal     = { id = "coal",   name = "Coal",   density = 1.3,  bounce = 0.2,  friction = 0.6, heatProof = true, smoulders = 20, rarity = 0.8 },
+    coal     = { id = "coal",   name = "Coal",   density = 1.3,  bounce = 0.2,  friction = 0.6, roll = 0.08, heatProof = true, smoulders = 20, rarity = 0.8 },
 }
 
 -- What a material turns into (bakes): not a ball of its own, never on a card
 Materials.FORMS = {
     -- ceramic: fired clay - bounces, lava doesn't burn it, but a hard
     -- landing on rock shatters it
-    ceramic  = { id = "ceramic", name = "Ceramic", density = 1.8, bounce = 0.38, friction = 0.45, heatProof = true, brittle = 420 },
+    ceramic  = { id = "ceramic", name = "Ceramic", density = 1.8, bounce = 0.38, friction = 0.45, roll = 0.05, heatProof = true, brittle = 420 },
 }
 
 -- Coatings, in the same words. Only what they change in the ball itself;
@@ -168,9 +174,11 @@ function Materials.traits(body)
     if m.melts then add("melts", true) end
     if m.brittle then add("shatters on rock", true) end
     if m.crumbles then add("crumbles", true) end
-    if m.friction <= 0.1 then add("slides") elseif m.friction >= 5 then add("sticks") elseif m.friction >= 0.8 and m.bounce <= 0.2 then add("rough") end
+    if m.friction <= 0.1 then add("slides") elseif m.friction >= 5 then add("sticks") elseif (m.roll or 0) >= 0.2 then add("rough") end
     if m.bounce <= 0.02 and m.friction < 5 then add("no bounce") end
     if m.absorbs then add("drinks water") end
+    if m.soft then add("soft when dry") end
+    if m.swells then add("swells with water") end
     if m.collects then add("picks up sand") end
     if m.thaws then add("melts snow & ice") end
     if m.dissolves then add("dissolves in water", true) end
@@ -201,6 +209,14 @@ function Materials.density(ball)
         return m.density + (m.soakedDensity - m.density) * math.min(1, ball.soaked / m.absorbs)
     end
     return m.density
+end
+
+-- Soft (the dry sponge): it breaks nothing - soaked half full it hits as
+-- any ball does
+function Materials.soft(ball)
+    local m = Materials.of(ball)
+    if not m.soft then return false end
+    return not (m.absorbs and (ball.soaked or 0) >= m.absorbs * 0.5)
 end
 
 function Materials.weight(ball)

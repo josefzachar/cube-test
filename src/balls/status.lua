@@ -253,7 +253,11 @@ function Status.soak(ball, level, mat, heat)
     end
     if soaked ~= (ball.soaked or 0) then
         ball.soaked = soaked
-        Materials.apply(ball) -- (heavier / lighter)
+        -- (heavier / lighter - and it swells with the water it holds)
+        if mat.swells then
+            Status.setScale(ball, 1 + (mat.swells - 1) * math.min(1, soaked / mat.absorbs))
+        end
+        Materials.apply(ball)
     end
 end
 
@@ -292,6 +296,33 @@ local function dissolve(ball, level, mat, dt)
     ball.saltLeft = s
     if s < Status.MIN_SCALE then Status.lose(ball, "DISSOLVED!"); return true end
     Status.setScale(ball, s)
+end
+
+-- Rolling resistance (the material's roll): on the ground - touching
+-- something solid, not in water or lava - the ball slows by roll x gravity
+-- and its spin dies down. (Friction only brakes a ball that slides.)
+Status.SPIN_DAMP = 8 -- per s, x roll
+local function onGround(body)
+    for _, c in ipairs(body:getContacts()) do
+        if c:isTouching() and c:isEnabled() then
+            local f1, f2 = c:getFixtures()
+            if not f1:isSensor() and not f2:isSensor() then return true end
+        end
+    end
+    return false
+end
+function Status.rollResist(ball, roll, dt)
+    if roll <= 0 or (ball.waterFraction or 0) > 0 or ball.inLava then return end
+    local body = ball.body
+    if not onGround(body) then return end
+    local vx, vy = body:getLinearVelocity()
+    local sp = math.sqrt(vx * vx + vy * vy)
+    if sp > 0.01 then
+        local _, g = body:getWorld():getGravity()
+        local k = math.max(0, 1 - roll * g * body:getGravityScale() * dt / sp)
+        body:setLinearVelocity(vx * k, vy * k)
+    end
+    body:setAngularVelocity(body:getAngularVelocity() * math.max(0, 1 - roll * Status.SPIN_DAMP * dt))
 end
 
 -- Whole again (a new level, a lost ball)
@@ -370,6 +401,9 @@ function Status.update(ball, dt, level)
         ball.chill = ball.chill - dt
         if ball.chill <= 0 or heat > 0 then ball.chill = nil end
     end
+
+    -- a rough ball stops rolling sooner
+    if mat.roll then Status.rollResist(ball, mat.roll, dt) end
 
     -- a sponge drinks the water round it, a hard hit squirts some out, heat
     -- boils it off
