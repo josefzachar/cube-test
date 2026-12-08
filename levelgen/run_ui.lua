@@ -85,6 +85,23 @@ local function cardRects()
     return rects
 end
 
+-- A treasure chest's screen: the 3 cards (scaled to fit a phone) and a
+-- button to leave it - the chest may hold nothing you want
+local function treasureLayout()
+    local sh, y0 = vh(), top()
+    local compact = sh < 620 -- (a phone: no big ball icon)
+    local cardsTop = y0 + (compact and 84 or 190)
+    local base = cardRects()
+    local s = math.max(0.5, math.min(1, (sh - 76 - cardsTop) / base[1].h))
+    local cards = {}
+    for i, r in ipairs(base) do
+        local cx = r.x + r.w / 2
+        cards[i] = { x = cx - r.w * s / 2, y = cardsTop, w = r.w * s, h = r.h * s, cx = cx, cy = cardsTop + r.h * s / 2, s = s }
+    end
+    local leave = { x = vw() / 2 - 130, y = math.min(cardsTop + base[1].h * s + 16, sh - 60), w = 260, h = 48 }
+    return { cards = cards, leave = leave, compact = compact }
+end
+
 -- The way on is the big button; the shop's extras are small, at the sides
 -- under the cards (a six-year-old didn't find which button goes on: three
 -- buttons of the same size and the biome choice under them)
@@ -1203,14 +1220,14 @@ function Run:draw()
             love.graphics.setColor(1, 1, 1, 1)
             love.graphics.printf("PICK AN UPGRADE FOR " .. Loadout.name(self.slots[t.slot]) .. " - FOR THE REST OF THE RUN",
                 20, y0 + 54, sw - 40, "center")
-            BallIcon.draw(self.slots[t.slot], sw / 2, y0 + 140, 3)
-            for i, r in ipairs(cardRects()) do
+            local TL = treasureLayout()
+            if not TL.compact then BallIcon.draw(self.slots[t.slot], sw / 2, y0 + 140, 3) end
+            for i, r in ipairs(TL.cards) do
                 local o = t.offers[i]
-                if o then
-                    local cx, cy = center(r)
-                    drawCardAt(i, o, inside(r, u.mx, u.my) and 1 or 0, u.t, cx, cy, 1, 0)
-                end
+                if o then drawCardAt(i, o, inside(r, u.mx, u.my) and 1 or 0, u.t, r.cx, r.cy, r.s, 0) end
             end
+            love.graphics.setFont(font(16))
+            drawButton(TL.leave, "LEAVE IT (Esc)", { 0.5, 0.5, 0.55 }, inside(TL.leave, u.mx, u.my), true)
         elseif self.state == "reward" or self.state == "map" or (u.outro and u.outro.shop) then
             -- (the shop and the map are whole screens: levelgen/shop_ui.lua, map_ui.lua)
         else
@@ -1417,9 +1434,11 @@ function Run:pressed(x, y)
     if u.outro then finishOutro(self); return true end -- (a click skips the landing)
     if self.state == "build" then return buildPressed(self, x, y) end
     if self.state == "treasure" then
-        for i, r in ipairs(cardRects()) do
+        local TL = treasureLayout()
+        for i, r in ipairs(TL.cards) do
             if inside(r, x, y) then self:takeTreasure(i); return true end
         end
+        if inside(TL.leave, x, y) then self:leaveTreasure() end
         return true
     end
     if self.state == "reward" then
@@ -1572,6 +1591,7 @@ function Run:key(key)
     if self.state == "treasure" then
         local i = tonumber(key)
         if i then self:takeTreasure(i) end
+        if key == "backspace" then self:leaveTreasure() end
         return true
     end
     if self.state == "reward" then

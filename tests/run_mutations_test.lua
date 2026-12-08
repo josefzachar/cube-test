@@ -1082,4 +1082,21 @@ test("prices go by depth: the same before and after a ball full of upgrades is r
     end
 end)
 
+test("a treasure chest can be left without taking anything (the button, Esc); its screen fits a phone", function()
+    local Chest = require("src.chest")
+    local Game = require("src.game")
+    Run.start(7, { mode = "dev" })
+    local r = Game.run
+    Game.session.slot = 1
+    local before = Loadout.toString(r.slots[1])
+    Chest.grant(Chest.new(10, 10))
+    assertTrue(r.state == "treasure", "no treasure screen")
+    r:draw()
+    assertTrue(r:back() and r.state == "playing" and not r.treasure, "Esc didn't leave the chest")
+    assertTrue(Loadout.toString(r.slots[1]) == before, "something was taken")
+    Chest.grant(Chest.new(12, 10))
+    assertTrue(r.state == "treasure" and r:leaveTreasure() and r.state == "playing", "the leave button's action")
+    r.inGame = false
+end)
+
 return tests

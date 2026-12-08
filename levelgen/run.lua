@@ -694,6 +694,13 @@ function Run:takeTreasure(i)
     return true
 end
 
+-- Leave a treasure chest without taking anything (back to playing)
+function Run:leaveTreasure()
+    if self.state ~= "treasure" then return false end
+    self.treasure, self.state = nil, "playing"
+    return true
+end
+
 -- Leave the stand: on to the next hole (the caller starts it)
 function Run:continue()
     if self.state ~= "reward" then return false end
@@ -805,7 +812,8 @@ end
 -- Back: from the place screen or fusion to the stand
 function Run:back()
     if self.state == "build" then self.state = "playing"; return true end -- (the lab's builder)
-    if self.state == "map" then self.state = "reward"; return true end -- (the way down: back to the shop)
+    if self.state == "map" then self.state = "reward"; return true end
+    if self.state == "treasure" then return self:leaveTreasure() end -- (a chest: leave it) -- (the way down: back to the shop)
     if self.state == "place" or self.state == "fuse" then
         self.state, self.pending = "reward", nil
         return true
