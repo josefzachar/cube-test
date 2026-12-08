@@ -289,4 +289,46 @@ test("barrel kinds survive the level file (generator -> game)", function()
     for _, b in ipairs(Game.level.barrels) do b:draw(false) end
 end)
 
+test("the camera eases out in a tall room (a phone's screen), back in a normal one; the player's own zoom wins until the next shot", function()
+    local Camera = require("src.camera")
+    local T = CellTypes.TYPES
+    local CS = CellTypes.SIZE
+    local savedZoom, savedH = ZOOM_LEVEL, love.graphics.getHeight
+    ZOOM_LEVEL = 0.7
+    love.graphics.getHeight = function() return 402 end -- (a phone in landscape, UI units)
+    local ok, err = pcall(function()
+        local a = Arena.new(120, 160)
+        a:fill(1, 1, 118, 158, T.STONE)
+        a:fill(10, 20, 50, 130, T.EMPTY)   -- a great hall, 111 rows
+        a:fill(70, 100, 110, 130, T.EMPTY) -- a normal room, 31 rows
+        a:fill(51, 120, 69, 130, T.EMPTY)  -- the way between
+        local tall = Camera.autoTarget(a.level, 30 * CS, 120 * CS, 402)
+        local low = Camera.autoTarget(a.level, 90 * CS, 120 * CS, 402)
+        assertTrue(tall < 0.9 and tall * ZOOM_LEVEL >= Camera.MIN_SCALE - 1e-6, "tall room: " .. tall)
+        assertTrue(low == 1, "a normal room zooms: " .. low)
+        -- easing in the hall, back in the room
+        Camera.reset()
+        local ball = a:addBall(30, 125)
+        for _ = 1, 240 do Camera.updateZoom(a.level, ball, 1 / 60) end
+        assertTrue(math.abs(Camera.autoFactor - tall) < 0.01, "didn't ease out: " .. Camera.autoFactor)
+        ball.body:setPosition(90 * CS, 125 * CS)
+        for _ = 1, 240 do Camera.updateZoom(a.level, ball, 1 / 60) end
+        assertTrue(Camera.autoFactor == 1, "didn't ease back: " .. Camera.autoFactor)
+        -- the player's zoom: kept until the next shot
+        ball.body:setPosition(30 * CS, 125 * CS)
+        for _ = 1, 240 do Camera.updateZoom(a.level, ball, 1 / 60) end
+        local shown = ZOOM_LEVEL * Camera.autoFactor
+        require("src.game_state").increaseZoomBy(0.1)
+        assertTrue(math.abs(ZOOM_LEVEL - (shown + 0.1)) < 1e-6 and Camera.autoFactor == 1, "a pinch jumped: " .. ZOOM_LEVEL)
+        for _ = 1, 120 do Camera.updateZoom(a.level, ball, 1 / 60) end
+        assertTrue(Camera.autoFactor == 1, "auto fought the pinch")
+        ball.isLaunched = true
+        for _ = 1, 240 do Camera.updateZoom(a.level, ball, 1 / 60) end
+        assertTrue(Camera.autoFactor < 1, "no auto after the next shot")
+    end)
+    ZOOM_LEVEL, love.graphics.getHeight = savedZoom, savedH
+    Camera.reset()
+    assertTrue(ok, err)
+end)
+
 return tests

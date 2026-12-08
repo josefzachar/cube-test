@@ -55,30 +55,35 @@ GAME_OFFSET_Y = 0
 
 -- Function to increase zoom level
 function GameState.increaseZoom()
+    require("src.camera").onManualZoom() -- (the player's own zoom wins until the next shot)
     ZOOM_LEVEL = math.min(ZOOM_LEVEL + GameState.ZOOM_STEP, GameState.MAX_ZOOM)
     print("Zoom level increased to: " .. ZOOM_LEVEL)
 end
 
 -- Function to increase zoom level by a specific amount
 function GameState.increaseZoomBy(amount)
+    require("src.camera").onManualZoom() -- (the player's own zoom wins until the next shot)
     ZOOM_LEVEL = math.min(ZOOM_LEVEL + amount, GameState.MAX_ZOOM)
     print("Zoom level increased to: " .. ZOOM_LEVEL)
 end
 
 -- Function to decrease zoom level
 function GameState.decreaseZoom()
+    require("src.camera").onManualZoom() -- (the player's own zoom wins until the next shot)
     ZOOM_LEVEL = math.max(ZOOM_LEVEL - GameState.ZOOM_STEP, GameState.MIN_ZOOM)
     print("Zoom level decreased to: " .. ZOOM_LEVEL)
 end
 
 -- Function to decrease zoom level by a specific amount
 function GameState.decreaseZoomBy(amount)
+    require("src.camera").onManualZoom() -- (the player's own zoom wins until the next shot)
     ZOOM_LEVEL = math.max(ZOOM_LEVEL - amount, GameState.MIN_ZOOM)
     print("Zoom level decreased to: " .. ZOOM_LEVEL)
 end
 
 -- Function to reset zoom level to default
 function GameState.resetZoom()
+    require("src.camera").onManualZoom() -- (the player's own zoom wins until the next shot)
     ZOOM_LEVEL = 1.0
     print("Zoom level reset to: " .. ZOOM_LEVEL)
 end

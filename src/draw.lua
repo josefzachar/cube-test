@@ -48,6 +48,7 @@ function Draw.draw(Game)
     if Game.ball then
         local ballX, ballY = Game.ball:getPosition()
         Camera.update(ballX, ballY, love.timer.getDelta())
+        Camera.updateZoom(Game.level, Game.ball, love.timer.getDelta()) -- (tall rooms: ease out)
     end
     
     -- Apply camera transformation (includes scaling, centering, and camera position)

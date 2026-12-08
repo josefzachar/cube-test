@@ -278,7 +278,7 @@ function Renderer.drawLevel(level, debug, noCull)
         maxY = level.height - 1
     else
         -- Game mode: frustum-cull to visible viewport for performance
-        local zoom = ZOOM_LEVEL or 1
+        local zoom = GAME_SCALE or ZOOM_LEVEL or 1
         local viewportWidth  = screenWidth  / zoom
         local viewportHeight = screenHeight / zoom
         local cameraX = Camera.x or (level.width  * Cell.SIZE / 2)

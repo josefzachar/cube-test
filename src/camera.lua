@@ -33,6 +33,72 @@ local Camera = {
     aimSmoothing = 0.08  -- separate (slightly slower) smoothing for the aim shift
 }
 
+-- Tall rooms (the great hall, caverns): the camera eases out so the
+-- room's height fits the screen - down to MIN_SCALE on the screen - and
+-- back in a normal room. A zoom of the player's own (pinch, keys) wins
+-- until the next shot. autoFactor multiplies ZOOM_LEVEL.
+Camera.autoFactor = 1
+Camera.MIN_SCALE = 0.45
+Camera.AUTO_RATE = 1.5       -- per s: how fast it eases
+Camera.FIT = 0.85            -- of the screen's height the room may fill
+Camera.manual = false
+
+-- How tall the open space round (x, y) px is (cells: the air above and
+-- below the ball, a few columns either side), nil without a level
+local OPEN = nil
+function Camera.roomHeight(level, x, y)
+    local CS = require("src.cell_types").SIZE
+    local T = require("src.cell_types").TYPES
+    OPEN = OPEN or { [T.EMPTY] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.SMOKE] = true,
+                     [T.FIRE] = true, [T.GAS] = true, [T.VISUAL_SAND] = true, [T.VISUAL_DIRT] = true, [T.LAVA] = true }
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local best = 0
+    for _, dx in ipairs({ -12, -6, 0, 6, 12 }) do
+        local cx = gx + dx
+        if cx >= 0 and cx < level.width then
+            local top, bottom = gy, gy
+            while top > 0 and OPEN[level:getCellType(cx, top - 1)] and gy - top < 200 do top = top - 1 end
+            while bottom < level.height - 1 and OPEN[level:getCellType(cx, bottom + 1)] and bottom - gy < 200 do bottom = bottom + 1 end
+            if OPEN[level:getCellType(cx, gy)] then best = math.max(best, bottom - top + 1) end
+        end
+    end
+    return best * CS
+end
+
+-- The factor the room asks for (1: it fits)
+function Camera.autoTarget(level, x, y, screenH)
+    if not level then return 1 end
+    local h = Camera.roomHeight(level, x, y)
+    local base = ZOOM_LEVEL or 1
+    if h <= 0 or h * base <= screenH * Camera.FIT then return 1 end
+    local f = screenH * Camera.FIT / (h * base)
+    return math.min(1, math.max(Camera.MIN_SCALE / base, f))
+end
+
+-- A zoom of the player's own: it takes what is on the screen now and wins
+-- until the next shot (src/game_state.lua calls this before it zooms)
+function Camera.onManualZoom()
+    if Camera.autoFactor ~= 1 then ZOOM_LEVEL = (ZOOM_LEVEL or 1) * Camera.autoFactor end
+    Camera.autoFactor = 1
+    Camera.manual = true
+end
+
+-- Every frame (src/draw.lua): ease towards what the room asks for
+function Camera.updateZoom(level, ball, dt)
+    if not (level and ball and ball.body) then return end
+    local launched = ball.isLaunched
+    if launched and not Camera.wasLaunched then Camera.manual = false end -- (a shot: auto again)
+    Camera.wasLaunched = launched
+    local target = 1
+    if not Camera.manual then
+        local x, y = ball.body:getPosition()
+        target = Camera.autoTarget(level, x, y, love.graphics.getHeight())
+    end
+    local k = math.min(1, Camera.AUTO_RATE * (dt or 0))
+    Camera.autoFactor = Camera.autoFactor + (target - Camera.autoFactor) * k
+    if math.abs(Camera.autoFactor - target) < 0.002 then Camera.autoFactor = target end
+end
+
 -- Initialize the camera with the ball's position
 function Camera.init(ballX, ballY)
     Camera.x = ballX
@@ -86,7 +152,7 @@ function Camera.apply(Game)
     local levelHeight = Game.level.height * Cell.SIZE
     
     -- Apply zoom level to scale (only for game content, not UI)
-    local scale = ZOOM_LEVEL -- Use the global zoom level
+    local scale = ZOOM_LEVEL * (Camera.autoFactor or 1) -- (the player's zoom, eased out in a tall room)
     
     -- We're completely disabling automatic scaling
     Camera.enableScaling = false
@@ -127,6 +193,7 @@ end
 -- Reset the camera
 function Camera.reset()
     Camera.initialized = false
+    Camera.autoFactor, Camera.manual = 1, false
 end
 
 return Camera
