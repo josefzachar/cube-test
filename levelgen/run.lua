@@ -187,6 +187,7 @@ local function storyParams(p, seed, i)
     -- upgrades hide off the way (levelgen/hidden.lua): one a level, two later
     p.hiddenChests = (k >= 4 and (seed + i) % 2 == 0) and 2 or 1
     p.modifiers = 0.35
+    p.bigRoom = 0.5
     Run.pickLayout(p, seed, i)
     Run.applyFlavour(p, seed, i)
     Run.applySurprise(p, seed, i)
@@ -260,10 +261,10 @@ Run.FLAVOURS = {
       rooms = { ["sand hopper"] = 4, ["glass hopper"] = 4, ["ice bridge"] = 3, ["glass floor"] = 3, ["boulder slope"] = 4, ["timber loft"] = 2, ["glass wall"] = 3 } },
     { id = "caverns", title = "GREAT CAVERNS", weight = 1, mod = "boulders",
       rooms = { cavern = 5, lake = 3, chasm = 3, ["lava river"] = 2 },
-      tune = function(p) p.roomWidth = 1.7; p.openness = 1; p.height = 165; p.layout = "long"; p.width = 4000 end },
+      tune = function(p) p.roomWidth = 1.7; p.openness = 1; p.height = 165; p.layout = "long"; p.width = 4000; p.bigRoom = 1 end },
     { id = "tunnels", title = "THE WARRENS", weight = 1,
       rooms = { corridor = 4, bunker = 3, fork = 4, drop = 2, climb = 2, ["dirt plug"] = 3, ["rock wall"] = 2 },
-      tune = function(p) p.openness = 0.55; p.height = 120; p.roomGates = (p.roomGates or 0) + 1; p.layout = "snake" end },
+      tune = function(p) p.openness = 0.55; p.height = 120; p.roomGates = (p.roomGates or 0) + 1; p.layout = "snake"; p.bigRoom = 0 end },
     { id = "depths", title = "THE SHAFTS", weight = 1,
       rooms = { drop = 3, climb = 3, chasm = 3, fork = 2 },
       tune = function(p) p.layout = "descent"; p.width = 130; p.climbChance = 0.6 end },
@@ -334,6 +335,7 @@ function Run.holeParams(seed, i, mode, theme)
     end
     p.theme = theme or require("levelgen.themes").pick(seed, i, 2, Run.HOLES_PER_BIOME)
     p.modifiers = 0.4
+    p.bigRoom = i >= 3 and 0.5 or 0 -- (a great hall in every other level: room to fly)
     Run.pickLayout(p, seed, i)
     Run.applyFlavour(p, seed, i)
     if i >= 2 then Run.applySurprise(p, seed, i) end

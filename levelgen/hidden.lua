@@ -3,10 +3,13 @@
 -- A run's upgrades should take effort to get (as wands in Noita): these
 -- chests are never on the way to the portal. Two kinds:
 --   cavity  a chamber sealed in the rock, 3-5 cells from a chamber's side
---           or from above; the rock between is a plug of earth, gold ore
---           glints on both sides of its mouth. Dig it (digger), blow it up (a
---           barrel, explosive), or fly through it (ghost: 5 cells at most).
---           A heap of gold lies by the chest.
+--           or from above, shaped as a box, a round grotto, a tall crack or
+--           a long low gallery (Hidden.SHAPES). The plug between (Hidden.PLUGS):
+--           earth (gold ore glints round its mouth: dig it, blow it up),
+--           glass (a window: break it), timber (burn it), rock salt (water).
+--           A ghost flies through any of them (5 cells at most). With the
+--           chest: a heap of gold, a pool round its step, or gold ore in
+--           the walls.
 --   nook    a niche cut into a chamber's wall high above its floor, with a
 --           lip at its mouth: a precise lob (or a jump, a bounce) gets in.
 -- Runs after the rock is decorated (levelgen/decor.lua underground) and
@@ -86,13 +89,60 @@ local function plugWay(grid, keep, x0, y0, x1, y1)
     return best
 end
 
-local function tryCavity(grid, keep, rng, result)
+-- Cavity shapes: the box they fill (w, h) and which of its cells are air.
+-- Every shape has a flat floor along its bottom two rows (the chest, the
+-- plug's ways in at the sides)
+Hidden.SHAPES = {
+    box     = { w = { 8, 11 },  h = { 4, 6 } },
+    grotto  = { w = { 11, 15 }, h = { 6, 8 } },   -- round, roomy
+    crack   = { w = { 4, 5 },   h = { 8, 11 } },  -- tall and narrow
+    gallery = { w = { 14, 19 }, h = { 3, 4 } },   -- long and low, the chest at its far end
+}
+local SHAPE_ORDER = { "box", "grotto", "crack", "gallery" }
+local function inShape(shape, x, y, x0, y0, x1, y1)
+    if y >= y1 - 1 then return true end
+    if shape == "grotto" then
+        local cx, cy = (x0 + x1) / 2, y1 - 1
+        local rx, ry = (x1 - x0) / 2 + 0.5, (y1 - y0) + 0.5
+        return ((x - cx) / rx) ^ 2 + ((y - cy) / ry) ^ 2 <= 1
+    end
+    return true
+end
+
+-- What keeps it shut: material, how to open it. Earth shows by gold ore
+-- round its mouth; glass is a window (the chest shows through); timber
+-- burns; rock salt melts in water.
+Hidden.PLUGS = {
+    { kind = "earth",  cell = T.DIRT,  weight = 3 },
+    { kind = "glass",  cell = T.GLASS, weight = 2 },
+    { kind = "timber", cell = T.BEAM,  weight = 2 },
+    { kind = "salt",   cell = T.SALT,  weight = 1, theme = { salt = 6, ice = 1 } },
+}
+local function pickPlug(rng, theme)
+    local total = 0
+    local function wt(pl) return pl.weight * ((pl.theme and pl.theme[theme or ""]) or 1) end
+    for _, pl in ipairs(Hidden.PLUGS) do total = total + wt(pl) end
+    local roll = rng:random() * total
+    for _, pl in ipairs(Hidden.PLUGS) do
+        roll = roll - wt(pl)
+        if roll <= 0 then return pl end
+    end
+    return Hidden.PLUGS[1]
+end
+
+local function tryCavity(grid, keep, rng, result, theme)
     local w, h = grid.w, grid.h
-    local cw, chh = Hidden.CAVITY_W, Hidden.CAVITY_H
+    local shape = SHAPE_ORDER[rng:random(1, #SHAPE_ORDER)]
+    local sh = Hidden.SHAPES[shape]
+    local plug = pickPlug(rng, theme)
+    local inside = ({ "heap", "heap", "pool", "vein" })[rng:random(1, 4)]
+    if shape == "crack" and inside == "pool" then inside = "heap" end
     for _ = 1, 600 do
+        local cw, chh = rng:random(sh.w[1], sh.w[2]), rng:random(sh.h[1], sh.h[2])
         local x0, y0 = rng:random(3, w - cw - 4), rng:random(3, h - chh - 4)
         local x1, y1 = x0 + cw - 1, y0 + chh - 1
-        if solidBox(grid, keep, x0 - 1, y0 - 1, x1 + 1, y1 + 1) and farFromPlay(result, x0 + cw / 2, y0 + chh / 2) then
+        -- (rock under it too: a pool goes 3 rows down)
+        if solidBox(grid, keep, x0 - 1, y0 - 1, x1 + 1, y1 + 4) and farFromPlay(result, x0 + cw / 2, y0 + chh / 2) then
             local way = plugWay(grid, keep, x0, y0, x1, y1)
             -- (the air beyond the plug must be a chamber: 3 free cells across it)
             if way then
@@ -103,41 +153,66 @@ local function tryCavity(grid, keep, rng, result)
                     if t and Grid.PASSABLE[t] then open = open + 1 end
                 end
                 if open == 3 then
-                    -- carve: air, a gold heap along the floor, the chest
                     for y = y0, y1 do
-                        for x = x0, x1 do grid:set(x, y, T.EMPTY) end
-                    end
-                    local cx = math.floor((x0 + x1) / 2)
-                    for x = x0, x1 do
-                        if math.abs(x - cx) > 1 then
-                            grid:set(x, y1, T.NUGGET)
-                            if math.abs(x - cx) > 2 and x ~= x0 and x ~= x1 then grid:set(x, y1 - 1, T.NUGGET) end
+                        for x = x0, x1 do
+                            if inShape(shape, x, y, x0, y0, x1, y1) then grid:set(x, y, T.EMPTY) end
                         end
                     end
-                    -- the plug: earth, 3 cells across (wider than the ball's way)
+                    -- the chest: in the middle, or at the far end of a gallery
+                    local cx = math.floor((x0 + x1) / 2)
+                    if shape == "gallery" then cx = (way.dir == "left") and x1 - 2 or x0 + 2 end
+                    -- what lies with it
+                    if inside == "heap" then
+                        for x = x0, x1 do
+                            if math.abs(x - cx) > 1 then
+                                grid:set(x, y1, T.NUGGET)
+                                if math.abs(x - cx) > 2 and x ~= x0 and x ~= x1 and shape ~= "gallery" then grid:set(x, y1 - 1, T.NUGGET) end
+                            end
+                        end
+                    elseif inside == "pool" then
+                        -- water round a stone step the chest stands on
+                        local bottom = y1 + 2
+                        for x = x0, x1 do
+                            for y = y1 + 1, bottom do grid:set(x, y, math.abs(x - cx) <= 1 and T.STONE or T.WATER) end
+                            grid:set(x, bottom + 1, T.STONE)
+                        end
+                        for y = y1 + 1, bottom + 1 do grid:set(x0 - 1, y, T.STONE); grid:set(x1 + 1, y, T.STONE) end
+                        for y = y1 + 1, bottom + 1 do
+                            for x = x0 - 1, x1 + 1 do keep[y * w + x + 1] = true end
+                        end
+                    else -- "vein": gold ore in the cavity's walls (blow it, dig it)
+                        for x = x0 - 1, x1 + 1 do
+                            if (x + y0) % 3 ~= 0 and solidFree(grid, keep, x, y0 - 1) then grid:set(x, y0 - 1, T.GOLD) end
+                            if (x + y1) % 2 == 0 and solidFree(grid, keep, x, y1 + 1) and math.abs(x - cx) > 1 then grid:set(x, y1 + 1, T.GOLD) end
+                        end
+                    end
+                    -- the plug, 3 cells across (wider than the ball's way)
                     for n = 0, way.len - 1 do
                         for k = -1, 1 do
                             local px = way.sx + way.dx * n + (way.dy ~= 0 and k or 0)
                             local py = way.sy + way.dy * n + (way.dx ~= 0 and k or 0)
-                            if solidFree(grid, keep, px, py) then grid:set(px, py, T.DIRT) end
+                            if not keep[py * w + px + 1] and not Grid.PASSABLE[grid:get(px, py)] then grid:set(px, py, plug.cell) end
                             keep[py * w + px + 1] = true
                         end
                     end
-                    -- the hint: gold ore framing the plug's mouth on the wall
+                    -- earth needs a hint: gold ore framing its mouth on the wall
                     -- (the earth band round the chambers hides earth)
-                    local mx, my = way.sx + way.dx * (way.len - 1), way.sy + way.dy * (way.len - 1)
-                    for _, k in ipairs({ -2, 2 }) do
-                        for back = 0, 1 do
-                            local gx = mx + (way.dy ~= 0 and k or -way.dx * back)
-                            local gy = my + (way.dx ~= 0 and k or -way.dy * back)
-                            if solidFree(grid, keep, gx, gy) then grid:set(gx, gy, T.GOLD) end
-                            keep[gy * w + gx + 1] = true
+                    if plug.kind == "earth" then
+                        local mx, my = way.sx + way.dx * (way.len - 1), way.sy + way.dy * (way.len - 1)
+                        for _, k in ipairs({ -2, 2 }) do
+                            for back = 0, 1 do
+                                local gx = mx + (way.dy ~= 0 and k or -way.dx * back)
+                                local gy = my + (way.dx ~= 0 and k or -way.dy * back)
+                                if solidFree(grid, keep, gx, gy) then grid:set(gx, gy, T.GOLD) end
+                                keep[gy * w + gx + 1] = true
+                            end
                         end
                     end
                     for y = y0 - 1, y1 + 1 do
                         for x = x0 - 1, x1 + 1 do keep[y * w + x + 1] = true end
                     end
-                    return chestAt(cx, y1 + 1, "cavity"), { x0 = x0, y0 = y0, x1 = x1, y1 = y1, plug = way }
+                    return chestAt(cx, y1 + 1, "cavity"),
+                        { x0 = x0, y0 = y0, x1 = x1, y1 = y1, plug = way, plugKind = plug.kind, shape = shape, inside = inside }
                 end
             end
         end
@@ -147,7 +222,9 @@ end
 -- A niche in a wall: an air cell with rock on one side and a long drop below
 local function tryNook(grid, keep, rng, result)
     local w, h = grid.w, grid.h
-    local nw, nh = Hidden.NOOK_W, Hidden.NOOK_H
+    -- (each nook its own: wide or deep, low or tall, a step or a ledge high up)
+    local nw, nh = rng:random(5, 9), rng:random(3, 6)
+    local rise = rng:random(Hidden.NOOK_RISE, 26)
     for _ = 1, 1500 do
         local x, y = rng:random(4, w - 5), rng:random(4, h - 5)
         local t = grid:get(x, y)
@@ -159,7 +236,7 @@ local function tryNook(grid, keep, rng, result)
                 while drop < 40 and grid:get(x, y + drop + 1) == T.EMPTY do drop = drop + 1 end
                 local floorT = grid:get(x, y + drop + 1)
                 -- (not over water / lava: a lob from a floor)
-                if drop >= Hidden.NOOK_RISE and drop <= 28 and floorT and not Grid.PASSABLE[floorT]
+                if drop >= rise and drop <= rise + 10 and floorT and not Grid.PASSABLE[floorT]
                     and farFromPlay(result, x, y) then
                     -- the niche goes into the rock from x + side, its floor row y
                     local ax = side == 1 and x + 1 or x - nw
@@ -198,8 +275,8 @@ function Hidden.place(grid, keep, rng, p, result)
     for n = 1, (p.hiddenChests or 0) do
         local first = (n % 2 == 1) and tryCavity or tryNook
         local second = (first == tryCavity) and tryNook or tryCavity
-        local chest, info = first(grid, keep, rng, result)
-        if not chest then chest, info = second(grid, keep, rng, result) end
+        local chest, info = first(grid, keep, rng, result, p.theme)
+        if not chest then chest, info = second(grid, keep, rng, result, p.theme) end
         if chest then
             result.chests[#result.chests + 1] = chest
             info.kind = chest.hidden

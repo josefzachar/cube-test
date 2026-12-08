@@ -253,6 +253,10 @@ function Course.plan(rng, p)
         used[def.name] = true
         plan[#plan + 1] = { name = def.name, build = def.build }
     end
+    -- a great hall somewhere in the middle (p.bigRoom: chance a level; room to fly)
+    if p.bigRoom and rng:random() < p.bigRoom and #plan >= 2 then
+        table.insert(plan, rng:random(2, #plan), { name = "great hall", build = Rooms.greatHall })
+    end
     plan[#plan + 1] = { name = "green", build = function(r) return Rooms.green(r, p.greenVariant) end }
     return plan
 end

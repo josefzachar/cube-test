@@ -511,10 +511,10 @@ end
 
 -- The chamber for a pillar wall
 local function pillarRoom(rng, name)
-    local room = newRoom(name, rng:random(30, 38))
-    local f = rng:random(r(22), r(30))
+    local room = newRoom(name, rng:random(36, 48))
+    local f = rng:random(r(24), r(31))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = openCeil(f - rng:random(r(13), r(16)))
+    local ceil = openCeil(f - rng:random(r(16), r(21)))
     carveProfile(room, function() return f end, function() return ceil end)
     local wx = math.floor(room.w / 2) + rng:random(-2, 2)
     return room, wx, f, ceil
@@ -604,6 +604,81 @@ function Rooms.cavern(rng)
         end
         if rng:random() < 0.7 then room.coins[#room.coins + 1] = { x = ix + math.floor(iw / 2), y = iy - 3 } end
     end
+    return room
+end
+
+-- A great hall: a cave twice as tall and two or three rooms wide - a high
+-- dome of a ceiling, rolling hills, a lake in a hollow, ledges of rock at
+-- different heights in the air (coins, a heap of gold on the highest), the
+-- way out low on the far side or up on a high shelf. Room to fly: long
+-- lobs, high bounces.
+function Rooms.greatHall(rng)
+    local h = math.floor(Rooms.H * 2)
+    local room = newRoom("great hall", rng:random(90, 120), h)
+    room.w = math.floor(room.w * Rooms.widthScale + 0.5)
+    room.grid = Grid.new(room.w, h, T.STONE)
+    local w = room.w
+    local e = h - rng:random(14, 18)
+    local high = rng:random() < 0.35
+    local x = high and (e - rng:random(18, 26)) or (h - rng:random(14, 18))
+    room.entry, room.exit = { y = e }, { y = x }
+    local hills = bumps(rng, rng:random(3, 5))
+    local base = math.max(e, x) + 2
+    local ledge = w - rng:random(10, 14)
+    local top = rng:random(5, 8)
+    carveProfile(room,
+        function(cx)
+            if high and cx >= ledge then return x end
+            if cx < 7 then return e end
+            if cx > w - 8 and not high then return x end
+            return math.min(h - 4, base + hills(cx))
+        end,
+        function(cx)
+            -- a dome: high in the middle, lower to the sides, a bit ragged
+            local t = cx / (w - 1)
+            local dome = math.floor((h * 0.32) * (1 - math.sin(t * math.pi) ^ 0.7) + 2 * math.sin(cx * 0.27) + 0.5)
+            return math.max(2, top + dome)
+        end)
+    if high then fillRect(room, ledge, x, w - 1, h - 4, T.STONE, true) end
+    -- a lake in a hollow of the floor
+    if rng:random() < 0.65 then
+        local lx0 = math.floor(w * (0.3 + rng:random() * 0.2))
+        local lx1 = lx0 + rng:random(14, 22)
+        local f = base + hills(lx0)
+        for cx = lx0, lx1 do f = math.max(f, base + hills(cx)) end
+        local depth = math.min(rng:random(5, 8), h - 4 - f)
+        if depth >= 3 then basin(room, rng, lx0, lx1, f, depth, T.WATER, { dry = 1, lining = T.STONE }) end
+    end
+    -- ledges of rock in the air, stepping up towards the middle
+    local n = rng:random(3, 5)
+    local best
+    for k = 1, n do
+        local lw = rng:random(8, 13)
+        local lx = math.floor((w - lw) * k / (n + 1)) + rng:random(-5, 5)
+        local floorHere = base + hills(lx + math.floor(lw / 2))
+        local ly = floorHere - rng:random(14, math.max(16, math.floor(h * 0.55)))
+        -- (only where there is air all round it)
+        local clear = true
+        for cx = lx - 1, lx + lw do
+            for cy = ly - 4, ly + 3 do if room.grid:get(cx, cy) ~= T.EMPTY then clear = false end end
+        end
+        if clear then
+            for dx = 0, lw - 1 do
+                local thick = (dx == 0 or dx == lw - 1) and 1 or 2 + (dx % 4 == 1 and 1 or 0)
+                for dy = 0, thick - 1 do room.grid:set(lx + dx, ly + dy, T.STONE); room.keep[(ly + dy) * w + lx + dx + 1] = true end
+            end
+            room.coins[#room.coins + 1] = { x = lx + math.floor(lw / 2), y = ly - 3 }
+            if not best or ly < best.y then best = { x = lx, y = ly, w = lw } end
+        end
+    end
+    -- the highest ledge holds a heap of gold
+    if best then
+        for dx = 2, best.w - 3 do
+            local k = math.min(dx - 1, best.w - 2 - dx)
+            for dy = 1, math.min(2, k) do room.grid:set(best.x + dx, best.y - dy, T.NUGGET) end
+        end
+    end
+    room.hall = { ledges = n, high = high }
     return room
 end
 
@@ -917,10 +992,10 @@ end
 -- no barrel - the ball itself springs it
 local function tankOverPit(rng, name, pitFill, pitDepth, fill, opts)
     opts = opts or {}
-    local room = newRoom(name, rng:random(36, 44))
-    local f = rng:random(r(24), r(29))
+    local room = newRoom(name, rng:random(42, 52))
+    local f = rng:random(r(25), r(30))
     room.entry, room.exit = { y = f }, { y = f }
-    local ceil = math.min(openCeil(f - rng:random(r(14), r(17))), f - 18)
+    local ceil = math.min(openCeil(f - rng:random(r(16), r(21))), f - 18)
     carveProfile(room, function() return f end, function() return ceil end)
     local x0 = math.floor(room.w * 0.42) + rng:random(-2, 2)
     local x1 = math.min(room.w - 9, x0 + rng:random(10, 14))
@@ -1808,7 +1883,7 @@ end
 
 -- Every builder by name (tests, tool)
 Rooms.ALL = {
-    start = Rooms.start, green = Rooms.green, treasure = Rooms.treasure,
+    start = Rooms.start, green = Rooms.green, treasure = Rooms.treasure, ["great hall"] = Rooms.greatHall,
     shaft = function(rng) return Rooms.shaft(rng, rng:random(15, 40)) end,
 }
 for _, t in ipairs(Rooms.TRANSITIONS) do

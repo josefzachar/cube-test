@@ -1072,8 +1072,8 @@ end)
 test("hidden chests: off the way - a cavity behind earth, a nook high in a wall; the treasure on the way is gold", function()
     local Course = require("levelgen.course")
     local Grid = require("levelgen.grid")
-    local kinds = {}
-    for seed = 1, 8 do
+    local kinds, plugs, shapes = {}, {}, {}
+    for seed = 1, 16 do
         local r = Course.generate(params({ archetype = "rooms", seed = seed, roomCount = 6, roomGates = 0,
                                            bonusChests = 1, hiddenChests = 2, decor = 0.8 }))
         local g, where = r.grid, "seed " .. seed
@@ -1104,13 +1104,13 @@ test("hidden chests: off the way - a cavity behind earth, a nook high in a wall;
         for _, h in ipairs(r.hidden) do
             kinds[h.kind] = true
             if h.kind == "cavity" then
-                local pl, earth = h.plug, 0
+                local pl, ok = h.plug, 0
+                local want = ({ earth = T.DIRT, glass = T.GLASS, timber = T.BEAM, salt = T.SALT })[h.plugKind]
                 for n = 0, pl.len - 1 do
-                    if g:get(pl.sx + pl.dx * n, pl.sy + pl.dy * n) == T.DIRT then earth = earth + 1 end
+                    if g:get(pl.sx + pl.dx * n, pl.sy + pl.dy * n) == want then ok = ok + 1 end
                 end
-                local what = {}
-                for n = 0, pl.len - 1 do what[#what + 1] = tostring(g:get(pl.sx + pl.dx * n, pl.sy + pl.dy * n)) end
-                assertTrue(earth == pl.len and pl.len >= 3 and pl.len <= 5, where .. ": the plug is " .. earth .. "/" .. pl.len .. " earth: " .. table.concat(what, ",") .. " " .. pl.dx .. "," .. pl.dy)
+                assertTrue(ok == pl.len and pl.len >= 3 and pl.len <= 5, where .. ": the " .. h.plugKind .. " plug is " .. ok .. "/" .. pl.len)
+                plugs[h.plugKind], shapes[h.shape] = true, true
             else
                 local rise = 0
                 local mx = h.side == 1 and h.x0 - 1 or h.x1 + 1
@@ -1132,6 +1132,10 @@ test("hidden chests: off the way - a cavity behind earth, a nook high in a wall;
         end
         assertTrue(treasure == 1, where .. ": " .. treasure .. " treasure rooms")
     end
+    local np, ns = 0, 0
+    for _ in pairs(plugs) do np = np + 1 end
+    for _ in pairs(shapes) do ns = ns + 1 end
+    assertTrue(np >= 3 and ns >= 3, "little variety: " .. np .. " plug kinds, " .. ns .. " shapes")
     assertTrue(kinds.cavity and kinds.nook, "not both kinds seen: cavity " .. tostring(kinds.cavity) .. " nook " .. tostring(kinds.nook))
 end)
 
@@ -1257,6 +1261,30 @@ test("run: every level from the third has a flavour, never the same twice in a r
     local wet = { lake = true, siphon = true, pond = true, dam = true, ["flooded gallery"] = true, ["rising chamber"] = true }
     local wetF, wetI = count("flooded", wet), count("inferno", wet)
     assertTrue(wetF > wetI * 1.5, "the flooded halls aren't wetter: " .. wetF .. " wet rooms against " .. wetI)
+end)
+
+test("rooms: the great hall - twice as tall, two or three rooms wide, ledges in the air; in every other level of a run", function()
+    for seed = 1, 6 do
+        Rooms.setHeight(seed % 2 == 0 and 40 or 56)
+        local room = Rooms.greatHall(love.math.newRandomGenerator(seed))
+        local air = 0
+        for i = 1, room.w * room.h do if room.grid.cells[i] == T.EMPTY then air = air + 1 end end
+        assertTrue(room.h >= Rooms.H * 2 - 1 and room.w >= 90, "seed " .. seed .. ": " .. room.w .. " x " .. room.h)
+        assertTrue(air > room.w * room.h * 0.4, "seed " .. seed .. ": only " .. air .. " cells of air")
+    end
+    Rooms.setHeight(40)
+    local Run = require("levelgen.run")
+    local Course = require("levelgen.course")
+    local halls, levels = 0, 0
+    for seed = 1, 4 do
+        for i = 3, 10 do
+            levels = levels + 1
+            for _, r in ipairs(Course.generate(Run.holeParams(seed, i, "dev")).rooms) do
+                if r.name == "great hall" then halls = halls + 1; break end
+            end
+        end
+    end
+    assertTrue(halls >= levels * 0.3 and halls <= levels * 0.8, halls .. " great halls in " .. levels .. " levels")
 end)
 
 return tests

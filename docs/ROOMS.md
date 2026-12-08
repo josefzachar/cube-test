@@ -135,3 +135,19 @@ From level 3 on, each level of a run has a character. It depends on the level's 
 | **The Shafts** | drops, chasms | a descent of short rows |
 | **The Hoard** | vaults, gold under glass and timber | +1 hidden chest, gold veins, more coins |
 | **mixed** | no bias | — |
+
+## Room to fly
+
+- **great hall**: twice the usual height and two or three rooms wide. It has a domed ceiling, rolling hills, a lake in a hollow and 3–5 rock ledges in the air (coins, with a gold heap on the highest). The way out is low on the far side or up on a high shelf. A run puts one in every other level from level 3 (`p.bigRoom`): Great Caverns always, The Warrens never.
+- The pillar gates (rock wall, dirt plug, glass wall, barrel chain, timber barricade) and the tank traps (dam, hoppers, frozen dam) have bigger chambers: wider, and 16–21 rows tall instead of 13–17.
+
+## Hidden chests vary
+
+- Cavity shapes: box, round grotto, tall crack, long low gallery (the chest at its far end).
+- Plugs:
+  - earth, with gold ore round its mouth;
+  - glass, a window to break;
+  - timber, to burn;
+  - rock salt, which water dissolves (mostly in the salt mine).
+- With the chest: a gold heap, a pool round the chest's step, or gold ore in the walls.
+- Nooks vary in width, depth and height (14–36 rows above the floor).
