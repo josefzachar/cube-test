@@ -8,6 +8,27 @@ local Updater = {}
 local EMPTY = CellTypes.TYPES.EMPTY
 local STONE = CellTypes.TYPES.STONE
 
+-- The world's bottom edge is open: loose stuff reaching the bottom row falls
+-- out of the world and is gone (a pit bored down to the void kept a pile of
+-- gold nobody could reach - the ball is lost there - and water pooled on the
+-- edge for ever). Generated levels end in a row of stone: only what fell
+-- there gets here.
+do
+    local T = CellTypes.TYPES
+    Updater.FALLS_OUT = { [T.SAND] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.NUGGET] = true,
+                          [T.POWDER] = true, [T.LAVA] = true }
+end
+local PUFF = { [CellTypes.TYPES.SAND] = true, [CellTypes.TYPES.NUGGET] = true, [CellTypes.TYPES.POWDER] = true }
+function Updater.fallOut(level, x, y, t)
+    level:setCellType(x, y, EMPTY)
+    level:wakeRect(x - 1, y - 1, x + 1, y)
+    if t == CellTypes.TYPES.NUGGET then require("src.gold").lost(x, y) end
+    -- (a puff of dust where loose grains drop out: seen, not every grain)
+    if PUFF[t] and math.random() < 0.3 and level:getCellType(x, y - 1) == EMPTY then
+        require("src.fire").createSmoke(level, x, y - 1)
+    end
+end
+
 -- Simulate the cells inside the chunks' dirty rects (Noita-style).
 -- Rects collected during the previous frame (cell changes wake their 3x3
 -- neighbourhood, see Level:wakeRect) become this frame's work; chunks with an
@@ -51,6 +72,7 @@ function Updater.updateCells(level, dt)
     if activeChunks == 0 then return 0, 0 end
 
     local simulated = 0
+    local lastRow, FALLS_OUT = level.height - 1, Updater.FALLS_OUT
     for cr = rows - 1, 0, -1 do
         local base = cr * cols
         -- Vertical extent of the dirty rects in this chunk row
@@ -78,7 +100,11 @@ function Updater.updateCells(level, dt)
                         local t = cell.type
                         if t ~= EMPTY and t ~= STONE and cell.lastFrame ~= frame then
                             cell.lastFrame = frame
-                            cell:update(dt, level)
+                            if y == lastRow and FALLS_OUT[t] then
+                                Updater.fallOut(level, x, y, t)
+                            else
+                                cell:update(dt, level)
+                            end
                             simulated = simulated + 1
                         end
                     end

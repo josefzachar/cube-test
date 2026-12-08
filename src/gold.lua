@@ -75,6 +75,17 @@ end
 
 -- "+3" floating up from the ball (world space)
 Gold.popups = {}
+
+-- A nugget fell out of the world (src/updater.lua): "-1" where it went, the
+-- nuggets of a moment in one fleck
+function Gold.lost(gx, gy)
+    local CS = CellTypes.SIZE
+    local x, y = (gx + 0.5) * CS, (gy - 1) * CS
+    for _, p in ipairs(Gold.popups) do
+        if p.n < 0 and p.time < 0.4 and math.abs(p.x - x) < 60 then p.n = p.n - 1; return end
+    end
+    Gold.popups[#Gold.popups + 1] = { x = x, y = y, n = -1, time = 0 }
+end
 local POPUP_TIME = 1.0
 
 function Gold.update(dt)
@@ -94,10 +105,12 @@ function Gold.drawPopups()
     love.graphics.setFont(popupFont)
     for _, p in ipairs(Gold.popups) do
         local a = 1 - p.time / POPUP_TIME
+        local txt = p.n < 0 and tostring(p.n) or ("+" .. p.n)
         love.graphics.setColor(0, 0, 0, 0.6 * a)
-        love.graphics.print("+" .. p.n, p.x + 1, p.y + 1)
-        love.graphics.setColor(1, 0.85, 0.2, a)
-        love.graphics.print("+" .. p.n, p.x, p.y)
+        love.graphics.print(txt, p.x + 1, p.y + 1)
+        if p.n < 0 then love.graphics.setColor(0.65, 0.55, 0.3, a) -- (lost: a dull gold)
+        else love.graphics.setColor(1, 0.85, 0.2, a) end
+        love.graphics.print(txt, p.x, p.y)
     end
     love.graphics.setFont(prev)
 end

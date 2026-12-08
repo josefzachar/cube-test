@@ -17,6 +17,26 @@ local function assertTrue(cond, msg)
     if not cond then error(msg or "assertion failed", 2) end
 end
 
+test("the world's bottom is open: nuggets, sand and water that fall into a pit down to the void are gone (a '-N' fleck for the gold); stone and earth on the bottom row stay", function()
+    local a = Arena.new(40, 40)
+    a:fill(1, 30, 38, 39, T.STONE)
+    a:fill(25, 38, 30, 39, T.DIRT)           -- (earth on the bottom row: terrain, it stays)
+    a:fill(15, 30, 20, 39, T.EMPTY)          -- a pit down to the void
+    a:fill(14, 5, 14, 29, T.STONE); a:fill(21, 5, 21, 29, T.STONE) -- (a shaft over it)
+    a:fill(15, 10, 20, 12, T.NUGGET)
+    a:fill(16, 14, 19, 15, T.SAND)
+    a:fill(16, 17, 19, 19, T.WATER)
+    local dirt = a:count(T.DIRT)
+    Gold.popups = {}
+    a:run(200)
+    assertTrue(a:count(T.NUGGET) == 0 and a:count(T.SAND) == 0 and a:count(T.WATER) == 0,
+        "still there: nuggets " .. a:count(T.NUGGET) .. ", sand " .. a:count(T.SAND) .. ", water " .. a:count(T.WATER))
+    local lost = 0
+    for _, p in ipairs(Gold.popups) do if p.n < 0 then lost = lost - p.n end end
+    assertTrue(lost == 18, "the gold lost isn't shown: " .. lost)
+    assertTrue(a:count(T.DIRT) == dirt, "the earth on the bottom row went")
+end)
+
 test("gold ore is hard: a hard shot doesn't break it, a barrel's blast makes nuggets that fall", function()
     local a = Arena.new(60, 50)
     a:fill(1, 40, 58, 47, T.STONE)

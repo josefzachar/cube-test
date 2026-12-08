@@ -369,6 +369,15 @@ function Level:updateBoulders(dt)
                 kept[#kept + 1] = boulder
             end
         end
+        -- (a loose piece that fell out of the world's open bottom is gone)
+        local floor = (self.height + 20) * CellTypes.SIZE
+        for i = #kept, 1, -1 do
+            local b = kept[i]
+            if b.body and not b.body:isDestroyed() and select(2, b.body:getPosition()) > floor then
+                b.body:destroy(); b.body = nil; b.destroyed = true
+                table.remove(kept, i); shattered = true
+            end
+        end
         if shattered then self.boulders = kept end
         for _, boulder in ipairs(self.boulders) do
             boulder:update(dt)
