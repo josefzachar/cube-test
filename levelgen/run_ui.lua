@@ -843,10 +843,11 @@ end
 local T = require("src.cell_types").TYPES
 local MATERIAL_NAMES = {
     [T.SAND] = "SAND", [T.STONE] = "ROCK", [T.WATER] = "WATER", [T.SPRAY_WATER] = "SPRAYED WATER",
-    [T.DIRT] = "EARTH", [T.FIRE] = "FIRE", [T.SMOKE] = "SMOKE / STEAM", [T.WIN_HOLE] = "THE HOLE",
+    [T.DIRT] = "EARTH", [T.FIRE] = "FIRE", [T.SMOKE] = "SMOKE / STEAM", [T.WIN_HOLE] = "THE PORTAL",
     [T.ICE] = "ICE", [T.LAVA] = "LAVA", [T.GOLD] = "GOLD ORE", [T.NUGGET] = "GOLD NUGGET",
     [T.GLASS] = "GLASS", [T.TURF] = "FAIRWAY", [T.MUD] = "MUD", [T.PIPE] = "OLD PIPE",
     [T.GAS] = "BOG GAS", [T.SALT] = "ROCK SALT", [T.SNOW] = "SNOW",
+    [T.POWDER] = "GUNPOWDER", [T.BEAM] = "TIMBER",
 }
 local function hoverName(level)
     local x, y = level.hoverX, level.hoverY
