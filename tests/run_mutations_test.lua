@@ -936,4 +936,103 @@ test("the lab's ball builder: a material with three upgrades put on a slot - the
     Game.run.inGame = false
 end)
 
+test("the shop (A1) and the way down (I1): laid out for a phone and a desktop with nothing overlapping; a card then a ball buys it; the map picks a branch and descends", function()
+    local Game = require("src.game")
+    local ShopUI = require("levelgen.shop_ui")
+    local MapUI = require("levelgen.map_ui")
+    local Kit = require("levelgen.screen_kit")
+    local Progress = require("src.progress")
+    Run.start(11, { mode = "dev", slots = { { body = "standard", props = { "digger" } }, { body = "heavy", props = { "ice", "bouncy" } } } })
+    local run = Game.run
+    -- a level won at the end of a stretch: the shop, and a fork ahead
+    run.hole = 3
+    run:holeWon(2, { coins = 10 })
+    run.coins = 200
+    assertTrue(run.state == "reward" and #run.offers == 3, "no shop")
+    assertTrue(tonumber(Progress.setting("bestLevel", 0)) >= 3, "the best level isn't kept")
+    -- the layout: nothing overlaps, every tap target is >= 44 design px
+    local L = ShopUI.layout()
+    local rects = { L.coins, L.fuse, L.reroll, L.next, L.nextText }
+    for _, r in ipairs(L.cards) do rects[#rects + 1] = r end
+    for _, r in ipairs(L.balls) do rects[#rects + 1] = r end
+    for a = 1, #rects do
+        assertTrue(rects[a].x >= 0 and rects[a].y >= 0 and rects[a].x + rects[a].w <= Kit.W and rects[a].y + rects[a].h <= Kit.H, "off the screen: " .. a)
+        for b = a + 1, #rects do assertTrue(not Kit.overlap(rects[a], rects[b]), "shop rects overlap: " .. a .. ", " .. b) end
+    end
+    for _, r in ipairs({ L.fuse, L.reroll, L.next, L.balls[1], L.cards[1] }) do assertTrue(r.h >= 44 and r.w >= 44, "a tap target under 44 px") end
+    local u = {}
+    -- draws at a phone's and a desktop's size
+    for _, size in ipairs({ { 874, 402 }, { 1280, 800 } }) do
+        ShopUI.draw(run, u, size[1], size[2], {})
+        local k = Kit.new(size[1], size[2])
+        assertTrue(k.ox >= 0 and k.oy >= 0 and k.s > 0, "doesn't fit " .. size[1])
+        -- (the card texts fit their card)
+        for i, o in ipairs(run.offers) do
+            local w = L.cards[i].w - 20
+            local text = o.kind == "prop" and require("src.balls.props").byId[o.id].text or "x"
+            assertTrue(k:lines(text, 11, w) <= 5, "a card's text runs over: " .. text)
+        end
+    end
+    -- buy: a card, then a ball (an upgrade onto the basic ball)
+    local W, H = 874, 402
+    local k = Kit.new(W, H)
+    local function tap(r) ShopUI.pressed(run, u, k:x(r.x + r.w / 2), k:y(r.y + r.h / 2), W, H, {
+        commit = function(kk, from) run:commitPlace(kk, from) end }) end
+    run.offers[1] = { kind = "prop", id = "fiery" }
+    local coins0 = run.coins
+    tap(L.cards[1])
+    assertTrue(u.shopSel == 1, "the card isn't picked")
+    tap(L.balls[1])
+    assertTrue(Loadout.hasProp(run.slots[1], "fiery") and run.coins < coins0 and run.state == "reward",
+        "the card didn't land on the ball: " .. Loadout.toString(run.slots[1]) .. " " .. run.state)
+    -- can't pay: it shakes, nothing bought
+    run.offers[1] = { kind = "slot", id = "slot" }
+    run.coins = 0
+    tap(L.cards[1])
+    assertTrue(u.shopShake and not u.shopSel, "a card you can't pay for was picked")
+    -- the way down
+    run.coins = 50
+    assertTrue(run.biomeChoice, "no fork after a stretch")
+    tap(L.next)
+    assertTrue(run.state == "map", "NEXT didn't open the way down: " .. run.state)
+    local rows = MapUI.nodes(run)
+    local hits = {}
+    for _, row in ipairs(rows) do for _, n in ipairs(row) do if n.option then hits[#hits + 1] = n end end end
+    for a = 1, #hits do for b = a + 1, #hits do
+        if hits[a].option ~= hits[b].option then assertTrue(not Kit.overlap(hits[a].hit, hits[b].hit), "map nodes overlap") end
+    end end
+    for _, size in ipairs({ { 874, 402 }, { 1280, 800 } }) do MapUI.draw(run, u, size[1], size[2], {}) end
+    local two = rows[2][2]
+    MapUI.pressed(run, u, k:x(two.x), k:y(two.y), W, H)
+    assertTrue(run.biomeChoice.chosen == 2, "the branch wasn't picked")
+    local theme = run.biomeChoice.options[2]
+    local ML = MapUI.layout()
+    MapUI.pressed(run, u, k:x(ML.descend.x + 10), k:y(ML.descend.y + 10), W, H)
+    assertTrue(run.state == "playing" and run.hole == 4 and run:themeFor(4) == theme, "DESCEND didn't go down the branch")
+    -- screenshots for the design check: love . --test --only run_mutations --ui-shots
+    local shots = false
+    for _, a in ipairs(arg or {}) do if a == "--ui-shots" then shots = true end end
+    if shots then
+        run.hole = 5; run.state = "playing"; run:holeWon(1, { coins = 10 }); run.coins = 37
+        run.offers = { { kind = "body", id = "wood", goodFor = "bog" }, { kind = "prop", id = "fiery" }, { kind = "slot", id = "slot", } }
+        run.coins = 30
+        for _, size in ipairs({ { 874, 402 }, { 1280, 800 } }) do
+            for _, which in ipairs({ "shop", "map" }) do
+                local c = love.graphics.newCanvas(size[1] * 2, size[2] * 2)
+                love.graphics.setCanvas({ c, stencil = true })
+                love.graphics.push(); love.graphics.origin(); love.graphics.scale(2)
+                if which == "shop" then u.shopSel = 2; ShopUI.draw(run, u, size[1], size[2], {}); u.shopSel = nil
+                else
+                    run.biomeChoice = run.biomeChoice or { act = 9, options = { "bog", "salt" }, chosen = 1 }
+                    MapUI.draw(run, u, size[1], size[2], {})
+                end
+                love.graphics.pop()
+                love.graphics.setCanvas()
+                c:newImageData():encode("png", string.format("ui_%s_%dx%d.png", which, size[1], size[2]))
+            end
+        end
+    end
+    run.inGame = false
+end)
+
 return tests

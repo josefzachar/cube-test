@@ -389,6 +389,11 @@ function Run:holeWon(shots, score)
     self.card = self.card or {}
     self.card[#self.card + 1] = { hole = self.hole, theme = self.data and self.data.theme, shots = shots,
                                   coins = coins + (self.goldThisHole or 0) }
+    -- the deepest level reached (the map's "best run")
+    pcall(function()
+        local Progress = require("src.progress")
+        if self.hole > (tonumber(Progress.setting("bestLevel", 0)) or 0) then Progress.setSetting("bestLevel", self.hole) end
+    end)
     if self.hole >= self.holes then
         self.state = "complete"
         require("src.events").emit("run_complete")
@@ -709,6 +714,7 @@ end
 -- Back: from the place screen or fusion to the stand
 function Run:back()
     if self.state == "build" then self.state = "playing"; return true end -- (the lab's builder)
+    if self.state == "map" then self.state = "reward"; return true end -- (the way down: back to the shop)
     if self.state == "place" or self.state == "fuse" then
         self.state, self.pending = "reward", nil
         return true

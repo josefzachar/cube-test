@@ -17,6 +17,8 @@ local Loadout = require("src.loadout")
 local Props = require("src.balls.props")
 local BallIcon = require("src.balls.icon")
 local Coins = require("src.coins")
+local ShopUI = require("levelgen.shop_ui") -- (the shop: design A1)
+local MapUI = require("levelgen.map_ui")   -- (the way down: design I1)
 
 return function(Run)
 
@@ -301,6 +303,11 @@ function Run:animate(dt)
     u.t = u.t + dt
     if not u.touch and love.mouse then u.mx, u.my = love.mouse.getPosition(); u.mx, u.my = u.mx / uiScale(), u.my / uiScale() end
     u.mx, u.my = u.mx or 0, u.my or 0
+    if u.shopShake then -- (a card you can't pay for shakes)
+        u.shopShake.t = u.shopShake.t + dt
+        if u.shopShake.t > 0.4 then u.shopShake = nil end
+    end
+    if self.state ~= "reward" and self.state ~= "place" then u.shopSel = nil end
 
     if self.state ~= u.screen and not u.outro then
         enter(self, u, u.screen, self.state)
@@ -402,7 +409,9 @@ function Run:commitPlace(k, from)
         return true
     end
     local rect
-    if from and from.small then
+    if from and from.rect then
+        rect = from.rect -- (the shop's ball box)
+    elseif from and from.small then
         rect = slotBoxes()[opt.slot]
     else
         rect = panelRects(Loadout.SLOTS)[opt.slot]
@@ -415,7 +424,7 @@ function Run:commitPlace(k, from)
         or opt.kind == "add" and prop and ("+ " .. string.upper(prop.name))
         or opt.kind == "new" and "NEW BALL!" or "SWAPPED!"
     u.outro = { stay = self.state ~= "playing", t = 0, hitAt = 0.26, dur = 1.15, slot = opt.slot, kind = opt.kind, spec = opt.spec, offer = offer,
-                small = from.small, rect = rect, from = from, text = text, old = old, hole = hole }
+                small = from.small, shop = from.shop, rect = rect, from = from, text = text, old = old, hole = hole }
     u.drag = nil
     return true
 end
@@ -1185,12 +1194,32 @@ function Run:draw()
                     drawCardAt(i, o, inside(r, u.mx, u.my) and 1 or 0, u.t, cx, cy, 1, 0)
                 end
             end
+        elseif self.state == "reward" or self.state == "map" or (u.outro and u.outro.shop) then
+            -- (the shop and the map are whole screens: levelgen/shop_ui.lua, map_ui.lua)
         else
             drawHeader(self, u, y0, sw)
             drawCoinBadge(u, u.coinShown)
         end
 
-        if u.outro then
+        local shopEnv = { coinShown = u.coinShown, t = u.t, hotX = u.mx, hotY = u.my, shake = u.shopShake,
+                          hole = u.outro and u.outro.hole }
+        if u.outro and u.outro.shop then
+            -- bought in the shop: the card flies onto the ball's box, it flashes
+            local o = u.outro
+            ShopUI.draw(self, u, sw, sh, shopEnv)
+            if o.hit then
+                local a = 1 - clamp01((o.t - o.hitAt) / 0.3)
+                love.graphics.setColor(1, 1, 1, 0.6 * a)
+                love.graphics.rectangle("fill", o.rect.x, o.rect.y, o.rect.w, o.rect.h, 8, 8)
+            else
+                local p = outCubic(clamp01(o.t / o.hitAt))
+                local x, y = center(o.rect)
+                drawCardAt(1, o.offer, 1, u.t, o.from.x + (x - o.from.x) * p, o.from.y + (y - o.from.y) * p,
+                    o.from.s * (1 - 0.7 * p), p * 0.6)
+            end
+        elseif self.state == "map" and not u.outro then
+            MapUI.draw(self, u, sw, sh, shopEnv)
+        elseif u.outro then
             -- a choice landing: the card flies into the ball, then it pops
             local o = u.outro
             local popScale = o.hit and pop(o.t - o.hitAt) or 1
@@ -1227,6 +1256,8 @@ function Run:draw()
                     o.from.s * (1 - 0.85 * p), p * 0.6)
             end
         elseif self.state == "reward" then
+            ShopUI.draw(self, u, sw, sh, shopEnv)
+        elseif self.state == "reward_old" then -- (the stand before the A1 shop)
             local dragging = u.drag and u.drag.kind == "offer" and u.drag.moved
             drawSlotBoxes(self, u, { offer = dragging and self.offers[u.drag.i] or nil, dragging = dragging })
             love.graphics.setColor(1, 0.85, 0.2, 1)
@@ -1375,6 +1406,13 @@ function Run:pressed(x, y)
         return true
     end
     if self.state == "reward" then
+        return ShopUI.pressed(self, u, x, y, vw(), vh(), {
+            commit = function(k, from) self:commitPlace(k, from) end,
+            float = function(text, fx, fy) float(u, text, fx, fy, { 1, 0.45, 0.4 }) end,
+        })
+    end
+    if self.state == "map" then return MapUI.pressed(self, u, x, y, vw(), vh()) end
+    if self.state == "reward_old" then
         for i, r in ipairs(cardRects()) do
             local p = u.deal - 0.12 * (i - 1)
             if self.offers[i] and inside(r, x, y) and p > 0.2 then
@@ -1524,8 +1562,15 @@ function Run:key(key)
         if i then chooseOffer(self, i) end
         if key == "r" then self:reroll() end
         if key == "f" then self:startFuse() end
-        if (key == "return" or key == "kpenter" or key == "space") and self:continue() then self:startHole() end
+        if key == "return" or key == "kpenter" or key == "space" then ShopUI.next(self, u) end
         if key == "b" and self.biomeChoice then self:chooseBiome(3 - self.biomeChoice.chosen) end
+        return true
+    elseif self.state == "map" then
+        local i = tonumber(key)
+        if i then self:chooseBiome(i) end
+        if key == "left" or key == "right" then self:chooseBiome(3 - self.biomeChoice.chosen) end
+        if key == "return" or key == "kpenter" or key == "space" then MapUI.descend(self) end
+        if key == "backspace" then self.state = "reward" end
         return true
     elseif self.state == "place" or self.state == "fuse" then
         local i = tonumber(key)
