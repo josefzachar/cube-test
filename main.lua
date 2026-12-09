@@ -23,6 +23,9 @@ if os.getenv("LOVE_BG") == "1" then
         return nil -- (quit at once)
     end
 end
+-- LOVE_BG_TIMEOUT=n: this instance quits itself after n seconds (a probe's
+-- guard - never kill LÖVE by name: that closes the player's own game too)
+local bgDeadline = tonumber(os.getenv("LOVE_BG_TIMEOUT") or "")
 
 -- love's loop with every part of the frame timed: spikes are found, logged
 -- and shown with F3 (src/perf.lua)
@@ -105,6 +108,7 @@ function love.load(args)
 end
 
 function love.update(dt)
+    if bgDeadline and love.timer.getTime() > bgDeadline then love.event.quit(); return end
     -- Update FPS counter
     fpsCounter.frames = fpsCounter.frames + 1
     fpsCounter.timer = fpsCounter.timer + dt
