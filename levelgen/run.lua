@@ -353,6 +353,8 @@ function Run.holeParams(seed, i, mode, theme)
     -- portals: two in a level (one at the end, one up in a room on the way);
     -- in the big late levels now and then three; now and then just one, with
     -- two ways to it (a fork)
+    -- a trader now and then from the third level (src/creatures.lua)
+    p.trader = i >= 3 and 0.25 or 0
     local roll = love.math.newRandomGenerator(seed * 7717 + i * 31 + 5):random()
     p.portals = 2
     if i >= 8 and roll < 0.15 then
