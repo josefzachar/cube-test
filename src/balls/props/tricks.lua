@@ -11,6 +11,10 @@
 --   heavy_hit     for a moment after a hit it weighs as metal (Materials.weight)
 --   powder_trail  lays a gunpowder fuse; the next shot lights where it began
 --   lucky         a hard hit may knock out a few gold nuggets
+--   aim           while aiming, dots show where the shot will fly (up to
+--                 what it hits first)
+--   bomber        drops bombs as it flies (2, a copy more: +1): each falls
+--                 and goes off on what it lands on
 -- A tap fires every tap upgrade the ball has (and the double jump).
 
 local CellTypes = require("src.cell_types")
@@ -30,6 +34,10 @@ Tricks.SHARD_TIME = 4
 Tricks.HEAVY_TIME = 0.3
 Tricks.HEAVY_WEIGHT = 4
 Tricks.LUCKY_CHANCE = 0.25
+Tricks.BOMB_FIRST = 0.3   -- s after the shot, the first bomb
+Tricks.BOMB_EVERY = 0.4   -- s between bombs
+Tricks.BOMB_BLAST = 4     -- cells
+Tricks.AIM_TIME = 2.5     -- s of the flight the aim shows
 
 local function Props() return require("src.balls.props") end
 local function count(ball, id) return Props().count(ball, id) end
@@ -54,6 +62,8 @@ local function arm(ball, level)
     ball.flipLeft, ball.windLeft = count(ball, "gravity"), count(ball, "wind")
     ball.splitDone = false
     ball.shotFrom = { ball.body:getPosition() }
+    ball.bombsLeft = ball.props.bomber and (1 + count(ball, "bomber")) or 0
+    ball.bombTimer = Tricks.BOMB_FIRST
     -- the fuse laid by the last shot is lit by this one
     -- (the grains fall: where the fuse began, or below it)
     if ball.powderStart and level then
@@ -226,6 +236,19 @@ function Tricks.update(ball, dt, level)
             end
         end
     end
+    -- bomber: a bomb now and then while it flies
+    if ball.isLaunched and (ball.bombsLeft or 0) > 0 then
+        ball.bombTimer = ball.bombTimer - dt
+        if ball.bombTimer <= 0 then
+            ball.bombTimer, ball.bombsLeft = Tricks.BOMB_EVERY, ball.bombsLeft - 1
+            local x, y = ball.body:getPosition()
+            local vx, vy = ball.body:getLinearVelocity()
+            level.bombs = level.bombs or {}
+            level.bombs[#level.bombs + 1] = { x = x, y = y + 6, vx = vx * 0.5, vy = math.max(vy * 0.5, 0), t = 0 }
+            Events.emit("bomb_dropped")
+        end
+    end
+    Tricks.updateBombs(level, dt, ball)
     -- lucky: gold out of the hit
     if ball.pendingLucky then
         local p = ball.pendingLucky
@@ -289,9 +312,112 @@ function Tricks.updateShards(level, dt)
     end
 end
 
+---------------------------------------------------------------------------
+-- Bombs (bomber): they fall (the world's gravity) and go off on what they
+-- touch - rock, earth, water, lava, sand - or after 5 s
+---------------------------------------------------------------------------
+local BOOM = {}
+for t in pairs(SOLID) do BOOM[t] = true end
+BOOM[T.WATER], BOOM[T.LAVA], BOOM[T.NUGGET], BOOM[T.WIN_HOLE] = true, true, true, nil
+function Tricks.updateBombs(level, dt, ball)
+    local list = level and level.bombs
+    if not list or #list == 0 then return end
+    local gx, gy = 0, 9.81 * 64
+    if ball and ball.body and not ball.body:isDestroyed() then gx, gy = ball.body:getWorld():getGravity() end
+    for i = #list, 1, -1 do
+        local b = list[i]
+        b.t = b.t + dt
+        b.vx, b.vy = b.vx + gx * dt, b.vy + gy * dt
+        local nx, ny = b.x + b.vx * dt, b.y + b.vy * dt
+        -- (along the step, a cell at a time: no tunnelling through a thin floor)
+        local steps = math.max(1, math.ceil(math.max(math.abs(nx - b.x), math.abs(ny - b.y)) / (CS / 2)))
+        local hit
+        for k = 1, steps do
+            local px, py = b.x + (nx - b.x) * k / steps, b.y + (ny - b.y) * k / steps
+            if BOOM[level:getCellType(math.floor(px / CS), math.floor(py / CS))] then hit = { px, py }; break end
+        end
+        if hit or b.t > 5 or ny > level.height * CS then
+            table.remove(list, i)
+            if hit or b.t > 5 then
+                Props().smallBlast(level, hit and hit[1] or b.x, hit and hit[2] or b.y, Tricks.BOMB_BLAST)
+                Events.emit("bomb_blast")
+            end
+        else
+            b.x, b.y = nx, ny
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Aim (aim): the flight the shot will take, drawn while aiming (input.lua,
+-- src/touch_input.lua - world space). The ball's speed off the shot (the
+-- impulse over its mass, as Ball:shoot gives it), its gravity, its damping;
+-- up to the first thing in the way.
+---------------------------------------------------------------------------
+local STOP = {}
+for t in pairs(SOLID) do STOP[t] = true end
+STOP[T.WATER], STOP[T.LAVA], STOP[T.WIN_HOLE] = true, true, true
+-- The flight: points every 1/60 s (pixels) and where it stops, or nil
+function Tricks.predict(ball, dir, power, level)
+    local body = ball.body
+    local w = require("src.balls.materials").weight(ball)
+    local m = body:getMass()
+    if m <= 0 then return {} end
+    local f = power * ball:getPowerMultiplier() * w / m
+    local vx, vy = dir.x * f, dir.y * f
+    local gx, gy = body:getWorld():getGravity()
+    local gs = body:getGravityScale()
+    local damp = body:getLinearDamping()
+    local x, y = body:getPosition()
+    local h = 1 / 60
+    local pts = {}
+    for _ = 1, math.floor(Tricks.AIM_TIME / h) do
+        vx, vy = vx + gx * gs * h, vy + gy * gs * h
+        if damp > 0 then vx, vy = vx / (1 + h * damp), vy / (1 + h * damp) end
+        x, y = x + vx * h, y + vy * h
+        local cx, cy = math.floor(x / CS), math.floor(y / CS)
+        if cx < 0 or cy < 0 or cx >= level.width or cy >= level.height or STOP[level:getCellType(cx, cy)] then
+            return pts, { x, y }
+        end
+        pts[#pts + 1] = { x, y }
+    end
+    return pts, nil
+end
+
+function Tricks.drawAim(ball, dir, power)
+    if not (ball and ball.props and ball.props.aim and ball.body and not ball.body:isDestroyed()) then return end
+    local level = ball.level or require("src.game").level
+    if not level or not power or power <= 0 then return end
+    local pts, stop = Tricks.predict(ball, dir, power, level)
+    local t = love.timer.getTime()
+    local n = math.floor(Tricks.AIM_TIME * 60)
+    -- a dot every few steps, marching along the flight, fading out
+    for k, p in ipairs(pts) do
+        if (k + math.floor(t * 20)) % 4 == 0 then
+            love.graphics.setColor(1, 0.95, 0.7, 0.85 * (1 - k / n))
+            love.graphics.rectangle("fill", math.floor(p[1] / 4) * 4 - 2, math.floor(p[2] / 4) * 4 - 2, 4, 4)
+        end
+    end
+    if stop then -- (where it lands: a small cross)
+        local x, y = math.floor(stop[1] / 4) * 4, math.floor(stop[2] / 4) * 4
+        love.graphics.setColor(1, 0.95, 0.6, 0.9)
+        love.graphics.rectangle("fill", x - 6, y - 2, 12, 4)
+        love.graphics.rectangle("fill", x - 2, y - 6, 4, 12)
+    end
+end
+
 -- Drawn with the ball (Status.draw): shards, a hop's flash, a gust
 function Tricks.draw(ball)
     local level = ball.level
+    for _, b in ipairs(level and level.bombs or {}) do
+        -- a dark bomb, its fuse blinking
+        love.graphics.setColor(0.18, 0.16, 0.16, 1)
+        love.graphics.rectangle("fill", math.floor(b.x / 4) * 4 - 4, math.floor(b.y / 4) * 4 - 4, 8, 8)
+        if math.floor(b.t * 10) % 2 == 0 then
+            love.graphics.setColor(1, 0.45, 0.15, 1)
+            love.graphics.rectangle("fill", math.floor(b.x / 4) * 4, math.floor(b.y / 4) * 4 - 8, 4, 4)
+        end
+    end
     for _, s in ipairs(level and level.shards or {}) do
         if not s.body:isDestroyed() then
             local x, y = s.body:getPosition()
