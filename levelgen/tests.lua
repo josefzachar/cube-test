@@ -1246,6 +1246,32 @@ test("rooms: the portal is up in the air more often than in the ground - every k
     Rooms.setHeight(40)
 end)
 
+test("run: two portals in a level (one up in a room on the way), now and then three late, now and then one with a fork", function()
+    local Run = require("levelgen.run")
+    local count, levels = {}, 0
+    for seed = 1, 6 do
+        for i = 2, 12 do
+            local p = Run.holeParams(seed, i, "dev")
+            p.roomGates = 0
+            local r = Generator.generate(p)
+            levels = levels + 1
+            local n = r.portals and #r.portals or 1
+            count[n] = (count[n] or 0) + 1
+            for _, h in ipairs(r.portals or { r.hole }) do
+                assertTrue(r.grid:get(h.x, h.y) == T.WIN_HOLE, "seed " .. seed .. " level " .. i .. ": no portal at " .. h.x .. "," .. h.y)
+                assertTrue(connected(r.grid, r.start, { x = h.x, y = h.y - 3 }, r.gateCells),
+                    "seed " .. seed .. " level " .. i .. ": the portal at " .. h.x .. "," .. h.y .. " out of reach")
+            end
+            if p.forceFork then
+                local fork = false
+                for _, room in ipairs(r.rooms) do if room.name == "fork" then fork = true end end
+                assertTrue(fork, "seed " .. seed .. " level " .. i .. ": one portal but no fork")
+            end
+        end
+    end
+    assertTrue((count[2] or 0) >= levels * 0.6, "two portals in only " .. tostring(count[2]) .. " of " .. levels)
+end)
+
 test("run: the first level has the tee in the middle and a portal each way, both in reach", function()
     local Run = require("levelgen.run")
     local Generator = require("levelgen.generator")
