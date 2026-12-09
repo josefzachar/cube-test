@@ -83,6 +83,9 @@ function GameInit.init(Game, mode, levelNumber)
         if handOff then
             Camera.x, Camera.y = handOff.x, handOff.y
             require("src.menu").handOff = nil
+            -- (no easing out for a tall room as the ball comes in: the zoom
+            -- stays the menu's until the first shot)
+            Camera.autoFactor, Camera.manual = 1, true
         end
 
         -- Create input handler
@@ -468,6 +471,9 @@ function GameInit.init(Game, mode, levelNumber)
         if handOff then
             Camera.x, Camera.y = handOff.x, handOff.y
             require("src.menu").handOff = nil
+            -- (no easing out for a tall room as the ball comes in: the zoom
+            -- stays the menu's until the first shot)
+            Camera.autoFactor, Camera.manual = 1, true
         end
     else
         Camera.init(0, 0) -- Fallback camera init

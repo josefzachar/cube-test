@@ -196,8 +196,8 @@ end
 --   centre (asked for only: the first level of a run) open both ways, the
 --          tee on a low mound in the middle - a portal each way
 Rooms.START_VARIANTS = { "flat", "ledge", "cave", "water", "hill" }
-Rooms.CENTRE_H = 116  -- the centre hall's height in rows (rock included)
-Rooms.CENTRE_AIR = 82 -- air over its floor in the middle (the menu's title in open air)
+Rooms.CENTRE_H = 98   -- the centre hall's height in rows (rock included)
+Rooms.CENTRE_AIR = 64 -- air over its floor in the middle (the menu's title in open air)
 
 function Rooms.start(rng, variant)
     variant = variant or Rooms.START_VARIANTS[rng:random(1, #Rooms.START_VARIANTS)]
@@ -315,7 +315,15 @@ end
 --   floor  in the floor, in a funnel: a ball landing near it rolls in
 --   wall   set into the far wall halfway up: fly into it
 --   air    hanging in the middle of the room: hit it in flight
-Rooms.GREEN_VARIANTS = { { name = "floor", weight = 3 }, { name = "wall", weight = 1.5 }, { name = "air", weight = 1.5 } }
+--   ceiling set into the roof, in a niche between two rock lips: hit it
+--          from below, a lob that peaks in it
+--   glass  hanging in a glass bowl, open on top: drop into it from above,
+--          or a fast or heavy ball smashes the glass
+-- (in the ground the least: the user wants portals up in the air)
+Rooms.GREEN_VARIANTS = {
+    { name = "floor", weight = 1 }, { name = "wall", weight = 1.5 }, { name = "air", weight = 2 },
+    { name = "ceiling", weight = 1.5 }, { name = "glass", weight = 1.5 },
+}
 function Rooms.green(rng, variant)
     variant = variant or Rooms.pick(rng, Rooms.GREEN_VARIANTS).name
     local room = newRoom("green", rng:random(26, 34))
@@ -333,6 +341,35 @@ function Rooms.green(rng, variant)
     carveProfile(room, function() return f end, function() return ceil end)
     local hy = math.max(ceil + 4, f - (variant == "wall" and rng:random(6, 9) or rng:random(7, 10)))
     if variant == "wall" then hx = room.w - 4 end
+    if variant == "ceiling" then
+        -- up in the roof (no higher than a lob reaches), rock lips each side
+        hy = math.max(ceil + 4, f - r(16))
+        for y = ceil + 1, hy - 3 do
+            for x = hx - 4, hx + 4 do room.grid:set(x, y, T.STONE); room.keep[y * room.w + x + 1] = true end
+        end
+        for _, side in ipairs({ -1, 1 }) do
+            for y = hy - 3, hy + 1 do
+                for k = 3, 4 do
+                    local x = hx + side * k
+                    if y <= hy - 1 or k == 4 then room.grid:set(x, y, T.STONE); room.keep[y * room.w + x + 1] = true end
+                end
+            end
+        end
+        -- (the cell over the portal stays open: the way-through checks aim there)
+        room.grid:set(hx, hy - 3, T.EMPTY)
+    elseif variant == "glass" then
+        -- a bowl of glass round it, open on top
+        hy = math.max(ceil + 7, f - rng:random(8, 11))
+        for dy = -3, 3 do
+            for dx = -3, 3 do
+                if math.abs(dx) + math.abs(dy) == 3 and dy > -2 then
+                    room.grid:set(hx + dx, hy + dy, T.GLASS)
+                    room.keep[(hy + dy) * room.w + hx + dx + 1] = true
+                end
+            end
+        end
+        room.glassBowl = true
+    end
     for dy = -2, 2 do
         for dx = -2, 2 do
             if math.abs(dx) + math.abs(dy) <= 2 then

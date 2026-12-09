@@ -146,10 +146,10 @@ end
 -- then generated holes, a room and a bit wider each time, gates from hole 6
 local LESSONS = {
     { rooms = { { "cavern", "pond" }, { "corridor", "bunker" }, { "pond", "cavern" }, { "bunker", "corridor" } },
-      start = "centre", twin = true, rows = 80, drop = 45, coins = 7, width = 1.5, height = 150, open = 0.9 },
+      start = "centre", twin = true, green = "air", rows = 110, drop = 45, coins = 7, width = 1.5, height = 150, open = 0.9 },
     { rooms = { { "corridor", "pond" }, { "bunker", "corridor" }, { "pond", "corridor" } }, start = "flat", coins = 4, width = 1.4 },
-    { rooms = { { "corridor", "rock wall" }, { "drop", "rock wall" } }, coins = 4, width = 1.3 },
-    { rooms = { { "lava pit", "corridor" }, { "corridor", "dam" }, { "climb", "lava pit" } }, coins = 5, width = 1.3 },
+    { rooms = { { "corridor", "rock wall" }, { "drop", "rock wall" } }, green = "wall", coins = 4, width = 1.3 },
+    { rooms = { { "lava pit", "corridor" }, { "corridor", "dam" }, { "climb", "lava pit" } }, green = "ceiling", coins = 5, width = 1.3 },
 }
 Run.LESSONS = LESSONS
 
@@ -165,7 +165,7 @@ local function storyParams(p, seed, i)
         if lesson.twin then -- (the way left: another pair of rooms)
             p.wingPlan = lesson.rooms[(seed + i + 1) % #lesson.rooms + 1]
         end
-        p.greenVariant = "floor" -- (portals in walls and in the air come later)
+        p.greenVariant = lesson.green or "floor" -- (the harder portals come later)
         p.roomWidth = lesson.width
         p.roomGates = 0
         p.barrels = 0

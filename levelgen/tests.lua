@@ -1207,6 +1207,31 @@ test("rooms: a timber shelf now and then - hanging on its timber alone, clear of
     Rooms.setHeight(40)
 end)
 
+test("rooms: the portal is up in the air more often than in the ground - every kind in reach", function()
+    local rng = love.math.newRandomGenerator(5)
+    local seen, floor = {}, 0
+    for i = 1, 300 do
+        local v = Rooms.pick(rng, Rooms.GREEN_VARIANTS).name
+        seen[v] = (seen[v] or 0) + 1
+    end
+    assertTrue(seen.floor < 300 * 0.2, "in the ground " .. seen.floor .. " of 300")
+    for _, v in ipairs({ "floor", "wall", "air", "ceiling", "glass" }) do
+        assertTrue((seen[v] or 0) > 0, v .. " never picked")
+        for seed = 1, 6 do
+            Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+            local room = Rooms.green(love.math.newRandomGenerator(seed), v)
+            local h = room.hole
+            assertTrue(room.grid:get(h.x, h.y) == T.WIN_HOLE, v .. ": no portal")
+            local from = { x = 1, y = room.entry.y - 2 }
+            assertTrue(reachable(room.grid, from, { x = h.x, y = h.y - 3 }), v .. " seed " .. seed .. ": not in reach")
+            if v == "glass" then
+                assertTrue(room.grid:get(h.x, h.y + 3) == T.GLASS and room.grid:get(h.x - 3, h.y) == T.GLASS, "glass: no bowl")
+            end
+        end
+    end
+    Rooms.setHeight(40)
+end)
+
 test("run: the first level has the tee in the middle and a portal each way, both in reach", function()
     local Run = require("levelgen.run")
     local Generator = require("levelgen.generator")
