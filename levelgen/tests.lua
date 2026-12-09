@@ -1257,7 +1257,17 @@ test("run: two portals in a level (one up in a room on the way), now and then th
             levels = levels + 1
             local n = r.portals and #r.portals or 1
             count[n] = (count[n] or 0) + 1
-            for _, h in ipairs(r.portals or { r.hole }) do
+            for k, h in ipairs(r.portals or { r.hole }) do
+                if r.portals and (h.x ~= r.hole.x or h.y ~= r.hole.y) then
+                    -- an extra portal floats clear: no rock within 6 cells
+                    for y = h.y - 6, h.y + 6 do
+                        for x = h.x - 6, h.x + 6 do
+                            local t = r.grid:get(x, y)
+                            assertTrue(t == T.EMPTY or t == T.WIN_HOLE or t == T.GLASS or t == T.WATER,
+                                "seed " .. seed .. " level " .. i .. ": rock (" .. tostring(t) .. ") by the portal at " .. h.x .. "," .. h.y)
+                        end
+                    end
+                end
                 assertTrue(r.grid:get(h.x, h.y) == T.WIN_HOLE, "seed " .. seed .. " level " .. i .. ": no portal at " .. h.x .. "," .. h.y)
                 assertTrue(connected(r.grid, r.start, { x = h.x, y = h.y - 3 }, r.gateCells),
                     "seed " .. seed .. " level " .. i .. ": the portal at " .. h.x .. "," .. h.y .. " out of reach")
