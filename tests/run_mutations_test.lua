@@ -414,7 +414,7 @@ test("run: no shot limit; coins (the same however many shots), offers, reroll, c
     run.par = 5
     run:holeWon(3, Scoring.result(3))
     assertTrue(run.coins == Scoring.LEVEL_COINS and run.state == "reward", "coins " .. run.coins)
-    run.coins = 20
+    run.coins = 52
     assertTrue(#run.offers == 3, "offers " .. #run.offers)
     local keys = {}
     for _, o in ipairs(run.offers) do
@@ -424,10 +424,15 @@ test("run: no shot limit; coins (the same however many shots), offers, reroll, c
         assertTrue(o.kind == "body" or o.kind == "prop", "offer " .. o.kind)
         assertTrue(not (o.kind == "body" and o.id == "standard"), "a body the slots have is offered")
     end
-    for _ = 1, 5 do assertTrue(run:reroll(), "reroll") end
-    assertTrue(run.coins == 0 and not run:reroll(), "rerolls cost coins: " .. run.coins)
+    -- rerolls in one shop: 4, 12, 36 (x3 each); the next shop: 4 again
+    for _, cost in ipairs({ 4, 12, 36 }) do
+        assertTrue(run:rerollCost() == cost, "a reroll costs " .. run:rerollCost() .. ", not " .. cost)
+        assertTrue(run:reroll(), "reroll")
+    end
+    assertTrue(run.coins == 0 and not run:reroll() and run:rerollCost() == 108, "rerolls cost coins: " .. run.coins)
     run.state, run.par = "playing", 4
     run:holeWon(15, Scoring.result(15))
+    assertTrue(run.state == "reward" and run:rerollCost() == Run.REROLL_COST, "the next shop's reroll isn't back to the base price")
     assertTrue(run.state == "reward" and run.coins == Scoring.LEVEL_COINS, "way over par " .. run.coins)
     -- a run is endless (until MENU): level 30 goes on to the stand; one
     -- given a number of holes ends after the last

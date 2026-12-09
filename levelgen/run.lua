@@ -35,7 +35,8 @@ Run.__index = Run
 Run.HOLES = 6               -- the pace of a dev run
 Run.STORY_HOLES = 8         -- the pace of a normal run
 Run.ENDLESS = math.huge
-Run.REROLL_COST = 4
+Run.REROLL_COST = 4 -- (the first reroll in a shop; each one more in the same shop costs REROLL_GROWTH x the last)
+Run.REROLL_GROWTH = 3
 -- Holes go in stretches of this many in one biome: the same theme (sand,
 -- ice, fire caves) and the same view behind; then deeper and a new one
 Run.HOLES_PER_BIOME = 2
@@ -507,6 +508,7 @@ function Run:holeWon(shots, score)
         require("src.events").emit("run_complete")
     else
         self.state = "reward"
+        self.rerolls = 0 -- (a new shop: rerolls from the base price again)
         self:offerBiomes()
         self.offers = self:makeOffers()
     end
@@ -677,9 +679,17 @@ function Run:makeOffers()
     return offers
 end
 
+-- What the next reroll costs: 4, 12, 36... in one shop (the next shop:
+-- from 4 again)
+function Run:rerollCost()
+    return Run.REROLL_COST * Run.REROLL_GROWTH ^ (self.rerolls or 0)
+end
+
 function Run:reroll()
-    if self.state ~= "reward" or self.coins < Run.REROLL_COST then return false end
-    self.coins = self.coins - Run.REROLL_COST
+    local cost = self:rerollCost()
+    if self.state ~= "reward" or self.coins < cost then return false end
+    self.coins = self.coins - cost
+    self.rerolls = (self.rerolls or 0) + 1
     self.offers = self:makeOffers()
     return true
 end

@@ -18,7 +18,7 @@ local Materials = require("src.balls.materials")
 
 local ShopUI = {}
 
-local function rerollCost() return require("levelgen.run").REROLL_COST end
+local function rerollCost(run) return run.rerollCost and run:rerollCost() or require("levelgen.run").REROLL_COST end
 
 local C = {
     bg = Kit.hex("#160c28"), panel = Kit.hex("#221636"), panelSel = Kit.hex("#2a1d44"), line = Kit.hex("#3a2c52"),
@@ -318,7 +318,7 @@ local function drawTable(k, it, mx, my)
     end
 end
 
-local function button(k, r, label, size, fill, textCol, enabled, hot, cost)
+local function button(k, r, label, size, fill, textCol, enabled, hot, cost, poor)
     local a = enabled and 1 or 0.4
     if fill then
         k:box(r.x, r.y, r.w, r.h, fill, a)
@@ -334,7 +334,7 @@ local function button(k, r, label, size, fill, textCol, enabled, hot, cost)
         k:text(label, x, ty, size, textCol, nil, nil, a)
         x = x + k:width(label, size) + 8
         require("src.coins").drawIcon(math.floor(k:x(x + 5)), math.floor(k:y(r.y + r.h / 2)), math.max(1, math.floor(2 * k.s)), 0)
-        k:text(num, x + 14, ty, size, C.gold, nil, nil, a)
+        k:text(num, x + 14, ty, size, poor and C.poorText or C.gold, nil, nil, poor and 1 or a) -- (can't pay: red)
         return
     end
     k:text(label, r.x, r.y + r.h / 2 - size * 0.55, size, textCol, "center", r.w, a)
@@ -373,7 +373,8 @@ function ShopUI.draw(run, u, w, h, env)
         end
     end
     -- under them: reroll (small), where next, NEXT (big)
-    button(k, L.reroll, "REROLL", 10, nil, C.muted, run.coins >= rerollCost(), Kit.inside(L.reroll, mx, my), rerollCost())
+    local rc = rerollCost(run)
+    button(k, L.reroll, "REROLL", 10, nil, C.muted, run.coins >= rc, Kit.inside(L.reroll, mx, my), rc, run.coins < rc)
     local pulse = 0.5 + 0.5 * math.sin((env.t or 0) * 3)
     button(k, L.next, run.biomeChoice and "MAP >" or "NEXT >", 14, C.green, C.dark, true, Kit.inside(L.next, mx, my) or pulse > 0.85)
     -- held (a finger) or hovered (a mouse) a moment on a ball, an upgrade or a
