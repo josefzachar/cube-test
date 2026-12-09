@@ -19,6 +19,8 @@ local T = CellTypes.TYPES
 local Decor = {}
 
 Decor.ICICLES = 0.7 -- clusters of icicles a room (times the decor amount)
+Decor.LEDGE_BOULDER = 0.4 -- of the ledges in open air: a boulder perched near the end
+Decor.TRAPDOORS = 0.5     -- timber trapdoors with a boulder over them, a room (times the decor amount)
 Decor.ICICLE_ROOM = 22 -- rows of air under a ceiling, at least, for icicles
 -- what icicles are made of, only where they belong (now and then gold ore):
 -- ice in the ice caves, glass in the glassworks, rock salt in the salt mine
@@ -297,6 +299,7 @@ function Decor.apply(grid, keep, rng, p, result)
         end
     end
 
+    Decor.lastLedges = {}
     -- Ledges: a shelf 6-10 wide in open air, with room all around
     local want = math.floor(amount * #(result.rooms or {}) * 0.8 + 0.5)
     tries = 0
@@ -325,8 +328,10 @@ function Decor.apply(grid, keep, rng, p, result)
             end
             if home and mat ~= T.STONE then home.structure = mat end
             stats.ledges = stats.ledges + 1
+            Decor.lastLedges[#Decor.lastLedges + 1] = { x0 = x0, y0 = y0, lw = lw }
         end
     end
+
     -- Icicles: big tapered ones of what breaks, under the high ceilings -
     -- ice, glass, rock salt by the biome, now and then gold ore. They hold
     -- on by their root (src/collapse.lua): break the root (a fast or heavy
@@ -391,6 +396,64 @@ function Decor.apply(grid, keep, rng, p, result)
         end
     end
 
+    -- Timber trapdoors: a pocket in a ceiling with a small boulder in it, sitting
+    -- on old timber across its mouth (the frame of rock round it holds the
+    -- timber). Burn it or blow it and the boulder comes down.
+    stats.trapdoors, stats.perched = 0, 0
+    -- (their own random numbers: the rest of the decor stays as it was)
+    local rng = love.math.newRandomGenerator((p.seed or 1) * 5113 + 29)
+    -- a boulder perched near the end of a ledge now and then: nudge it off
+    for _, L in ipairs(Decor.lastLedges) do
+        if rng:random() < Decor.LEDGE_BOULDER then
+            local bx = rng:random() < 0.5 and (L.x0 + 2) or (L.x0 + L.lw - 3)
+            local room = true
+            for y = L.y0 - 7, L.y0 - 1 do
+                for x = bx - 3, bx + 3 do if not isOpen(grid:get(x, y)) then room = false end end
+            end
+            if room then
+                result.boulders = result.boulders or {}
+                result.boulders[#result.boulders + 1] = { x = (bx + 0.5) * 10, y = (L.y0 - 3) * 10, size = 60 }
+                stats.perched = stats.perched + 1
+            end
+        end
+    end
+    local wantDoors = math.floor(amount * #(result.rooms or {}) * Decor.TRAPDOORS + 0.5)
+    local doorRoots = {}
+    for y = 10, h - 20 do
+        for x = 3, w - 14 do
+            local up = grid:get(x, y - 1)
+            if (up == T.STONE or up == T.DIRT) and isOpen(grid:get(x, y)) and not keep[y * w + x + 1] then doorRoots[#doorRoots + 1] = { x, y } end
+        end
+    end
+    tries = 0
+    while stats.trapdoors < wantDoors and tries < 300 and #doorRoots > 0 do
+        tries = tries + 1
+        local pick = doorRoots[rng:random(1, #doorRoots)]
+        local x, y = pick[1], pick[2]
+        local W = rng:random(7, 9)
+        local ok = runDown(grid, x + math.floor(W / 2), y, 40) >= 16
+        -- rock all round the pocket (frame and lid), nothing designed there
+        for yy = y - 7, y - 1 do
+            for xx = x - 1, x + W do
+                local t = grid:get(xx, yy)
+                if not (t == T.STONE or t == T.DIRT) or keep[yy * w + xx + 1] then ok = false end
+            end
+        end
+        -- the mouth: air under the whole span
+        for xx = x, x + W - 1 do if not isOpen(grid:get(xx, y)) or keep[y * w + xx + 1] then ok = false end end
+        if ok then
+            for yy = y - 6, y - 2 do
+                for xx = x + 1, x + W - 2 do grid:set(xx, yy, T.EMPTY) end
+            end
+            for xx = x, x + W - 1 do grid:set(xx, y - 1, T.BEAM) end
+            result.boulders = result.boulders or {}
+            result.boulders[#result.boulders + 1] = { x = (x + W / 2) * 10, y = (y - 3) * 10, size = 40 }
+            for xx = x - 1, x + W do
+                for yy = y - 7, y + 2 do avoid[yy * w + xx] = true end
+            end
+            stats.trapdoors = stats.trapdoors + 1
+        end
+    end
     return stats
 end
 

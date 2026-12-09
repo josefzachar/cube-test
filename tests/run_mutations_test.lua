@@ -883,6 +883,28 @@ test("thin ice: the basic ball breaks through a crust hit hard; thick ice holds 
     assertTrue(broke(6) == 0, "thick ice broke under the basic ball")
 end)
 
+test("a timber trapdoor: the boulder over it comes down when the timber burns", function()
+    local Boulder = require("src.boulder")
+    local Beam = require("src.beam")
+    local a = Arena.new(60, 60)
+    a:fill(1, 1, 58, 14, T.STONE)       -- the rock over the cave
+    a:fill(1, 54, 58, 57, T.STONE)
+    for y = 8, 12 do for x = 25, 31 do a.level:setCellType(x, y, T.EMPTY) end end -- the pocket
+    for x = 24, 32 do a.level:setCellType(x, 13, T.BEAM) end                        -- the timber across its mouth
+    a.level:setCellType(24, 14, T.EMPTY) -- (under the timber: air)
+    for x = 24, 32 do a.level:setCellType(x, 14, T.EMPTY) end
+    local b = Boulder.new(a.world, 28.5 * 10, 11 * 10, 40)
+    a.level.boulders = a.level.boulders or {}
+    table.insert(a.level.boulders, b)
+    a:run(60)
+    local _, y0 = b.body:getPosition()
+    assertTrue(y0 < 140, "the boulder fell through the timber at once: " .. y0)
+    for x = 24, 32 do Beam.ignite(a.level, x, 13) end
+    a:run(600)
+    local _, y1 = b.body:getPosition()
+    assertTrue(y1 > y0 + 150, "the boulder stayed up: " .. y0 .. " -> " .. y1)
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)

@@ -556,6 +556,20 @@ test("decor: icicles of what breaks under the high ceilings, by the biome - held
     assertTrue((Generator.generate(p).decor.icicles or 0) == 0, "icicles in a plain cave")
 end)
 
+test("decor: boulders perched on ledges, timber trapdoors with a boulder over them - in the plain caves too", function()
+    local Run = require("levelgen.run")
+    local perched, doors = 0, 0
+    for seed = 1, 6 do
+        local p = Run.holeParams(seed, 6, "dev", "classic"); p.theme = "classic"
+        local r = Generator.generate(p)
+        perched, doors = perched + (r.decor.perched or 0), doors + (r.decor.trapdoors or 0)
+        assertTrue(reachable(r.grid, r.start, { x = r.hole.x, y = r.hole.y - 3 }) or (r.gateCells and #r.gateCells > 0), "seed " .. seed .. ": no way")
+    end
+
+    assertTrue(perched >= 3, "perched boulders: " .. perched)
+    assertTrue(doors >= 3, "trapdoors: " .. doors)
+end)
+
 test("decor: stalactites, ledges and sealed sand/water pockets; the way stays open", function()
     local total = { stalactites = 0, ledges = 0, pockets = 0 }
     for seed = 1, 6 do
