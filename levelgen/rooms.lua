@@ -1632,16 +1632,20 @@ function Rooms.floodedGallery(rng)
     local w = room.w
     local e = rng:random(r(22), r(26))
     room.entry, room.exit = { y = e }, { y = e }
-    local depth = rng:random(5, 6)          -- water under the openings' floor
-    local bottom = e + depth                -- the gallery's floor
+    local depth = rng:random(5, 8)          -- water under the openings' floor
+    local bottom = e + depth                -- the gallery's floor (its highest: dips go deeper)
     local surf = e - 2                      -- the water's surface (2 rows into the openings)
-    local roof = surf - rng:random(3, 4)    -- the roof over the water
+    local roof = surf - rng:random(3, 4)    -- the roof over the water (bumps hang a row lower)
     local g = room.grid
+    -- (organic: the roof and the bottom wander along noise)
+    local seed = rng:random() * 100
+    local function roofAt(x) return roof + math.floor(love.math.noise(seed, x * 0.21) * 1.99) end
+    local function bottomAt(x) return bottom end -- (a level bottom: a ball rolling along it under the curtains mustn't catch on a step)
     -- the gallery: from the entry to the exit, banks at both ends
     local a, b = 6, w - 7
     for x = 3, w - 4 do
-        local fl = (x < a or x > b) and e or bottom
-        for y = roof + 1, fl - 1 do g:set(x, y, T.EMPTY) end
+        local fl = (x < a or x > b) and e or bottomAt(x)
+        for y = ((x < a or x > b) and roof or roofAt(x)) + 1, fl - 1 do g:set(x, y, T.EMPTY) end
     end
     for _, x0 in ipairs({ 0, w - 3 }) do
         for x = x0, x0 + 2 do
@@ -1658,24 +1662,44 @@ function Rooms.floodedGallery(rng)
     end
     -- water from the gallery's floor up to the surface
     for x = a, b do
-        for y = surf, bottom - 1 do
+        for y = surf, bottomAt(x) - 1 do
             if g:get(x, y) == T.EMPTY then g:set(x, y, T.WATER); room.keep[y * w + x + 1] = true end
         end
     end
     for x = a - 1, b + 1, b - a + 2 do -- (stone banks: the water stays in)
-        for y = surf, bottom do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
+        for y = surf, bottom + 1 do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
     end
-    for x = a, b do g:set(x, bottom, T.STONE); room.keep[bottom * w + x + 1] = true end
-    -- curtains: rock from the roof into the water, 3 rows of water under it
-    -- to dive through
-    local n = rng:random(2, 3)
+    for x = a, b do
+        local fl = bottomAt(x)
+        for y = fl, bottom + 1 do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
+    end
+    -- curtains: rock from the roof into the water, each its own - wide or a
+    -- thin tooth, barely dipping in or reaching deep (3 rows of water under
+    -- it at least, to dive through), tapering, its edges uneven, spaced
+    -- unevenly
+    local n = rng:random(2, 4)
     local cx = {}
+    local slots = {}
     for k = 1, n do
-        local x = a + math.floor((b - a) * k / (n + 1)) + rng:random(-2, 2)
+        -- (clear of the banks: room to roll up to the first and away from the last)
+        slots[k] = math.max(a + 8, math.min(b - 8, a + 8 + math.floor((b - a - 16) * (k - 0.5) / n) + rng:random(-3, 3)))
+    end
+    for _, x in ipairs(slots) do
         cx[#cx + 1] = x
-        local tip = bottom - 4 -- (its lowest row: 3 rows of water under it to dive through)
-        local cw = rng:random(2, 3)
-        fillRect(room, x, roof + 1, x + cw - 1, tip, T.STONE, true) -- (rock: earth in water slumps down)
+        local tip = rng:random(surf + 1, bottom - 4) -- (its lowest row: 3 rows of water under it at least)
+        local cw = rng:random(1, 4)
+        local top = roofAt(x) + 1
+        for y = top, tip do
+            local k = (y - top) / math.max(1, tip - top) -- 0 at the roof .. 1 at the tip
+            local width = math.max(1, cw - math.floor(k * (cw - 1) + rng:random(0, 1) * 0.6 + 0.2))
+            local shift = (cw > 2 and rng:random() < 0.25) and 1 or 0
+            for i = 0, width - 1 do
+                local xx = x + shift + i
+                if g:get(xx, y) ~= T.STONE then g:set(xx, y, T.STONE); room.keep[y * w + xx + 1] = true end
+            end
+        end
+        -- (its spine: the curtain's own column, roof to tip, has no gaps)
+        for y = top, tip do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
     end
     -- gold on the bottom between the curtains
     local xs = { a + 2 }
