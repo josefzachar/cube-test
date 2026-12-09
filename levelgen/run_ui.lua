@@ -338,6 +338,7 @@ local function finishOutro(self)
     local o = u.outro
     u.outro = nil
     if not (o and o.stay) then self:startHole() end -- (bought at the stand: back to it)
+    if o and o.thenNext and self.state == "reward" then ShopUI.next(self, u) end -- (bought on the way out: on)
 end
 
 function Run:animate(dt)
@@ -467,7 +468,7 @@ function Run:commitPlace(k, from)
         or opt.kind == "add" and prop and ("+ " .. string.upper(prop.name))
         or opt.kind == "new" and "NEW BALL!" or "SWAPPED!"
     u.outro = { stay = self.state ~= "playing", t = 0, hitAt = 0.26, dur = 1.15, slot = opt.slot, kind = opt.kind, spec = opt.spec, offer = offer,
-                small = from.small, shop = from.shop, rect = rect, from = from, text = text, old = old, hole = hole }
+                small = from.small, shop = from.shop, thenNext = from.thenNext, rect = rect, from = from, text = text, old = old, hole = hole }
     u.drag = nil
     return true
 end
@@ -1641,7 +1642,9 @@ function Run:key(key)
         if i then chooseOffer(self, i) end
         if key == "r" then self:reroll() end
         if key == "f" then self:startFuse() end
-        if key == "return" or key == "kpenter" or key == "space" then ShopUI.next(self, u) end
+        if key == "return" or key == "kpenter" or key == "space" then
+            ShopUI.next(self, u, { commit = function(k, from) self:commitPlace(k, from) end }, vw(), vh())
+        end
         if key == "b" and self.biomeChoice then self:chooseBiome(3 - self.biomeChoice.chosen) end
         return true
     elseif self.state == "map" then

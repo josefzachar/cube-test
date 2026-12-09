@@ -1089,6 +1089,50 @@ test("the lab's ball builder: a material with three upgrades put on a slot - the
     Game.run.inGame = false
 end)
 
+test("the shop's NEXT with a card picked: one way it can go - bought and put there, then on; several ways - the shop stays (its balls pulse), NEXT again goes without it; can't pay - just on", function()
+    local ShopUI = require("levelgen.shop_ui")
+    local function fresh()
+        Run.start(12, { mode = "dev", slots = { { body = "standard", props = { "digger" } }, { body = "heavy", props = { "ice", "bouncy" } } } })
+        local run = require("src.game").run
+        run.hole = 2
+        run:holeWon(2, { coins = 10 })
+        run.biomeChoice = nil
+        run.coins = 300
+        return run, {}
+    end
+    local function env(run) return { commit = function(kk, from) run:commitPlace(kk, from) end } end
+    local function settle(run) for _ = 1, 10 do run:animate(0.2) end end
+    -- an upgrade only ball 1 has room for: bought on the way out
+    local run, u = fresh()
+    run.offers = { { kind = "prop", id = "fiery" } }
+    u.shopSel = 1
+    local coins0 = run.coins
+    ShopUI.next(run, u, env(run), 874, 402)
+    settle(run)
+    assertTrue(Loadout.hasProp(run.slots[1], "fiery") and run.coins < coins0, "not bought: " .. Loadout.toString(run.slots[1]))
+    assertTrue(run.state == "playing" and run.hole == 3, "didn't go on: " .. run.state .. " " .. run.hole)
+    -- a new ball, both places full: it would throw one away - the shop stays
+    run, u = fresh()
+    run.offers = { { kind = "body", id = "heavy" } }
+    u.shopSel = 1
+    coins0 = run.coins
+    ShopUI.next(run, u, env(run), 874, 402)
+    settle(run)
+    assertTrue(run.state == "reward" and u.shopSel == 1 and run.coins == coins0, "left / bought with nowhere sure to go")
+    ShopUI.next(run, u, env(run), 874, 402)
+    settle(run)
+    assertTrue(run.state == "playing" and run.coins == coins0 and run.slots[1].body == "standard" and run.slots[2].body == "heavy",
+        "the second NEXT didn't go on without it")
+    -- can't pay: just on
+    run, u = fresh()
+    run.offers = { { kind = "prop", id = "fiery" } }
+    u.shopSel = 1
+    run.coins = 1
+    ShopUI.next(run, u, env(run), 874, 402)
+    settle(run)
+    assertTrue(run.state == "playing" and not Loadout.hasProp(run.slots[1], "fiery"), "bought without the coins / stayed")
+end)
+
 test("the shop (A1) and the way down (I1): laid out for a phone and a desktop with nothing overlapping; a card then a ball buys it; the map picks a branch and descends", function()
     local Game = require("src.game")
     local ShopUI = require("levelgen.shop_ui")

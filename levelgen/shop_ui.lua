@@ -271,7 +271,8 @@ function ShopUI.draw(run, u, w, h, env)
     local selOffer = u.shopSel and run.offers and run.offers[u.shopSel]
     local targets = targetsOf(run, selOffer)
     -- (a card picked: the balls it can go on pulse - no words needed)
-    local glow = 0.5 + 0.5 * math.sin((env.t or 0) * 6)
+    -- (NEXT pressed with it still in hand: faster - it needs a ball)
+    local glow = 0.5 + 0.5 * math.sin((env.t or 0) * (selOffer and u.nextWarned == selOffer and 14 or 6))
     for i, r in ipairs(L.balls) do
         ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my))
         if targets[i] then k:rect(r.x + 4, r.y, r.w - 8, r.h, C.gold, 6, 1 + glow, 0.4 + 0.6 * glow) end
@@ -349,16 +350,50 @@ function ShopUI.pressed(run, u, x, y, w, h, env)
         return true
     end
     if Kit.inside(L.next, dx, dy) then
-        ShopUI.next(run, u)
+        ShopUI.next(run, u, env, w, h)
         return true
     end
     u.shopSel = nil
     return true
 end
 
--- On: the map when the way down forks here, else the next level
-function ShopUI.next(run, u)
-    u.shopSel = nil
+-- On: the map when the way down forks here, else the next level. A card
+-- picked and paid for but not put on a ball isn't forgotten: if it can go
+-- one way only (an upgrade only one ball has room for, a new ball into the
+-- empty place, a slot only one ball can grow), it's bought and put there
+-- first (the landing, then on); if it could go several ways (or only by
+-- swapping or throwing something away), the shop stays - its balls pulse - and a
+-- second NEXT goes on without it. (env.commit: the landing; w, h: the screen)
+function ShopUI.next(run, u, env, w, h)
+    local o = u.shopSel and run.offers and run.offers[u.shopSel]
+    if o and run.coins >= run:priceOf(o) and u.nextWarned ~= o then
+        -- (onto a ball with room, or into an empty place: a swap or a ball
+        -- thrown away is the player's call)
+        local only, n = nil, 0
+        for kk, opt in ipairs(run:placeOptions(o)) do
+            if opt.kind == "add" or opt.kind == "new" then n = n + 1; only = kk end
+        end
+        local opt = only and run:placeOptions(o)[only]
+        if n == 1 then
+            local sel = u.shopSel
+            u.shopSel, u.nextWarned = nil, nil
+            if not run:choose(sel) then return end
+            if env and env.commit and w then
+                local k = Kit.new(w, h)
+                local L = ShopUI.layout(run)
+                local cr, br = L.cards[sel], L.balls[opt.slot] or L.balls[1]
+                env.commit(only, { x = k:x(cr.x + cr.w / 2), y = k:y(cr.y + cr.h / 2), s = 0.6 * k.s,
+                                   rect = { x = k:x(br.x), y = k:y(br.y), w = br.w * k.s, h = br.h * k.s },
+                                   shop = true, thenNext = true })
+                return
+            end
+            run:place(only)
+        else
+            u.nextWarned = o -- (where should it go? its balls pulse; NEXT again: without it)
+            return
+        end
+    end
+    u.shopSel, u.nextWarned = nil, nil
     if run.biomeChoice then
         run.state = "map"
     elseif run:continue() then
