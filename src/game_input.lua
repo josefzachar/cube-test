@@ -33,7 +33,7 @@ function GameInput.handleKeyPressed(Game, key)
                 Game.init(Game.MODES.SANDBOX) -- Call wrapper correctly
                 Editor.active = true
             elseif result.action == "run" then
-                require("levelgen.run").start(os.time(), { mode = "story" })
+                require("levelgen.run").start(result.seed or os.time(), { mode = "story" })
             elseif result.action == "devrun" then
                 require("levelgen.run").start(os.time(), { mode = "dev" })
             elseif result.action == "materials" then
@@ -253,7 +253,7 @@ function GameInput.handleMousePressed(Game, x, y, button)
                 Game.init(Game.MODES.SANDBOX) -- Call wrapper correctly
                 Editor.active = true
             elseif result.action == "run" then
-                require("levelgen.run").start(os.time(), { mode = "story" })
+                require("levelgen.run").start(result.seed or os.time(), { mode = "story" })
             elseif result.action == "devrun" then
                 require("levelgen.run").start(os.time(), { mode = "dev" })
             elseif result.action == "materials" then

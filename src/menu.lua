@@ -32,11 +32,11 @@ Menu.selectedOption = 1
 
 -- Create menu options based on device type
 Menu.options = {
-    { text = "Play" },
-    { text = "Run" },     -- a roguelike series of holes, starting with ones that teach (levelgen/run.lua)
+    { text = "Play" },    -- a run: a roguelike series of levels, starting with ones that teach (levelgen/run.lua) - its first level is the one behind the menu
     { text = "Dev run" }, -- the same with everything from the first hole (testing the generator)
     { text = "Materials" }, -- one level with every material and a ball for each (levelgen/showcase.lua)
     { text = "Balls" },     -- the materials unlocked between runs, and what unlocks the next (src/unlocks.lua)
+    { text = "Levels" },    -- the hand-made levels (levels/levelN.json)
 }
 
 -- Only add Editor option if not on a mobile device
@@ -87,9 +87,19 @@ function Menu.init()
     end
 end
 
--- Load level1.json as background
+-- Behind the menu: the first level of the run Play starts (built now, with
+-- its seed kept: levelgen/run.lua Run.prepare), so on Play the ball comes in
+-- right where the menu is looking and the backdrop fades in behind (no cut).
+-- level1.json if the run can't be built.
 function Menu.loadBackgroundLevel()
-    local levelData = Menu.loadLevel(1)
+    local last = Menu.runSeed
+    Menu.runSeed = os.time()
+    if last and Menu.runSeed <= last then Menu.runSeed = last + 1 end -- (back in the menu within a second: still a new run)
+    local ok, levelData = pcall(require("levelgen.run").prepare, Menu.runSeed, { mode = "story" })
+    if not ok or not levelData then
+        print("menu: no run level behind the menu: " .. tostring(levelData))
+        Menu.runSeed, levelData = nil, Menu.loadLevel(1)
+    end
     if levelData then
         -- Create a level object to store the background
         local Level = require("level")
@@ -138,6 +148,8 @@ function Menu.loadBackgroundLevel()
         Camera.init(Menu.ballStartX, Menu.ballStartY)
         
         Menu.backgroundLevelLoaded = true
+    else
+        Menu.backgroundFailed = true -- (nothing to show: the plain colour, don't try every frame)
     end
 end
 
@@ -355,6 +367,8 @@ end
 function Menu.update(dt)
     Menu.calculateButtonPositions()
     
+    -- (Play took the level behind: build the next run's)
+    if not Menu.backgroundLevelLoaded and not Menu.backgroundFailed then Menu.loadBackgroundLevel() end
     -- Update camera if needed
     if Menu.backgroundLevelLoaded and Menu.ballStartX and Menu.ballStartY then
         Camera.update(Menu.ballStartX, Menu.ballStartY, dt)
@@ -445,13 +459,15 @@ function Menu.executeOption(optionIndex)
         return true
     end
     
-    if selectedOption.text == "Play" then
-        -- PLAY
+    if selectedOption.text == "Levels" then
         Menu.active = false
         return { action = "play", level = Menu.currentLevel }
-    elseif selectedOption.text == "Run" then
+    elseif selectedOption.text == "Play" then
+        -- the run whose first level is behind the menu (the next time the
+        -- menu shows, a new one)
         Menu.active = false
-        return { action = "run" }
+        Menu.backgroundLevelLoaded = false
+        return { action = "run", seed = Menu.runSeed }
     elseif selectedOption.text == "Dev run" then
         Menu.active = false
         return { action = "devrun" }
