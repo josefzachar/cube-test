@@ -31,6 +31,8 @@ Tricks.WIND_RADIUS = 14     -- cells (a copy more: +4)
 Tricks.WIND_PUSH = 10       -- cells it throws a loose cell
 Tricks.WIND_SHOVE = 520     -- px/s it gives loose pieces, barrels at the gust's heart
 Tricks.SHARD_TIME = 4
+Tricks.SHARD_PROPS = { sand_trail = true, lava_trail = true, magnet = true, greedy = true, acid = true,
+                       digger = true, fiery = true, seeker = true }
 Tricks.HEAVY_TIME = 0.3
 Tricks.HEAVY_WEIGHT = 4
 Tricks.LUCKY_CHANCE = 0.25
@@ -297,7 +299,12 @@ function Tricks.spawnShards(level, ball, s)
         fix:setRestitution(0.4)
         fix:setGroupIndex(-7) -- (they don't hit the ball or each other)
         body:setLinearVelocity(math.cos(a) * sp * 0.7, math.sin(a) * sp * 0.7)
-        level.shards[#level.shards + 1] = { body = body, t = Tricks.SHARD_TIME, size = 8, props = {} }
+        -- (a shard does what its ball does: its trails, magnet, greed, acid,
+        -- drill, heat, seeker - not the tricks, not another split)
+        local props = {}
+        for id, v in pairs(ball.props or {}) do if Tricks.SHARD_PROPS[id] then props[id] = v end end
+        level.shards[#level.shards + 1] = { body = body, t = Tricks.SHARD_TIME, size = 8, props = props,
+                                            shard = true, isLaunched = true, level = level, color = ball.color }
     end
     for _, f in ipairs(ball.body:getFixtures()) do f:setGroupIndex(-7) end
     Events.emit("ball_split", n)
@@ -314,6 +321,7 @@ function Tricks.updateShards(level, dt)
             if not s.body:isDestroyed() then s.body:destroy() end
             table.remove(list, i)
         else
+            if next(s.props) then Props().flying(s, dt, level, 1) end
             local got = require("src.gold").collect(level, s) + require("src.coins").collect(level, s)
             if got > 0 then Game.coinsCollected = (Game.coinsCollected or 0) + got; s.got = (s.got or 0) + got end
         end
