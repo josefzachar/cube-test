@@ -356,6 +356,9 @@ crumble = function(level, boulder, i, colour, bx, by, radius, gentle)
         -- (its own material - a piece of timber and ore drops timber and
         -- ore - and burning timber settles burning)
         crumb.settleType = (boulder.colourType and boulder.colourType[colour]) or boulder.settleType or CellTypes.TYPES.STONE
+        -- (a crumb of ore is loose gold: a nugget, never a cell of ore left
+        -- hanging where the body that held it moved on)
+        if crumb.settleType == CellTypes.TYPES.GOLD then crumb.settleType = CellTypes.TYPES.NUGGET end
         crumb.burnT = boulder.burn and boulder.burn[i] and boulder.burn[i].t
         -- the rubble that stays drops near the boulder instead of flying away
         crumb.velocityX = crumb.velocityX * 0.35

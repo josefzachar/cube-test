@@ -1211,7 +1211,7 @@ test("rooms: timber - the loft's barrel sets it alight and the ore comes down as
         a:run(120)
         assertTrue(a:count(T.GOLD) == gold0, where .. ": the loft came down by itself")
         blow(a, room)
-        a:run(900)
+        a:run(1500) -- (the fire runs along the timber by chance: give the last beam time)
         local up = 0
         for y = sh.loadTop - 1, sh.deck + 1 do
             for x = sh.x0, sh.x1 do

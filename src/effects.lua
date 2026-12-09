@@ -92,6 +92,22 @@ function Effects.processSandConversion(sandToConvert, level)
                         visualParticle.maxLifetime = 0.9 + math.random() * 0.8
                         visualParticle.size = math.random() < 0.5 and 5 or nil
                     end
+                    if cellType == CellTypes.TYPES.STONE then
+                        -- blown rock: grey dust that flies and is gone (it
+                        -- settled as sand before - rock doesn't turn to sand),
+                        -- (no settling)
+                        local c = CellTypes.COLORS[CellTypes.TYPES.STONE]
+                        local k = 0.8 + math.random() * 0.4
+                        visualParticle.color = { c[1] * k, c[2] * k, c[3] * k }
+                        visualParticle.willSettle = false
+                        visualParticle.maxLifetime = 0.6 + math.random() * 0.9
+                    end
+                    if cellType == CellTypes.TYPES.GOLD then -- (crumbs of ore: they land as nuggets)
+                        local c = CellTypes.COLORS[CellTypes.TYPES.GOLD]
+                        visualParticle.color = { c[1], c[2], c[3] }
+                        visualParticle.settleType = CellTypes.TYPES.NUGGET
+                        visualParticle.willSettle = true
+                    end
                     if cellType == CellTypes.TYPES.SALT then -- (salt crumbs: gone)
                         local c = CellTypes.COLORS[CellTypes.TYPES.SALT]
                         visualParticle.color = { c[1], c[2], c[3] }

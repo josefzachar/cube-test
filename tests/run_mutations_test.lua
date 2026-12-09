@@ -916,6 +916,20 @@ test("a small blast leaves the rock round it whole (no chequer of cells eaten by
     assertTrue(a:count(T.STONE) == stone, "the blast's flames took " .. (stone - a:count(T.STONE)) .. " rock cells")
 end)
 
+test("blown rock turns to dust, not sand: a barrel's blast in rock leaves no sand", function()
+    local Barrel = require("src.barrel")
+    local a = Arena.new(60, 60)
+    a:fill(1, 20, 58, 57, T.STONE)
+    for y = 14, 19 do for x = 25, 35 do a.level:setCellType(x, y, T.EMPTY) end end
+    local stone = a:count(T.STONE)
+    local barrel = Barrel.new(a.world, 30 * 10, 19 * 10)
+    a.level.barrels[#a.level.barrels + 1] = barrel
+    barrel.pendingExplosion = true
+    a:run(240)
+    assertTrue(a:count(T.STONE) < stone, "the blast broke no rock")
+    assertTrue(a:count(T.SAND) == 0, "blown rock settled as sand: " .. a:count(T.SAND))
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)
