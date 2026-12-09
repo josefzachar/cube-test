@@ -193,6 +193,8 @@ end
 --   cave   the tee in a low cave mouth that opens into a tall chamber
 --   water  the tee on a step over a pool: carry the water or freeze it
 --   hill   the tee on a hilltop, the floor rolls down to the exit
+--   centre (asked for only: the first level of a run) open both ways, the
+--          tee on a low mound in the middle - a portal each way
 Rooms.START_VARIANTS = { "flat", "ledge", "cave", "water", "hill" }
 
 function Rooms.start(rng, variant)
@@ -238,6 +240,18 @@ function Rooms.start(rng, variant)
         local ceil = openCeil(top - r(12))
         ceilAt = function() return ceil end
         room.exit = { y = f }
+    elseif variant == "centre" then
+        room = newRoom("start", rng:random(30, 36))
+        local f = rng:random(r(26), r(30))
+        local mid = math.floor(room.w / 2)
+        local ceil = openCeil(f - r(18))
+        floorAt = function(x) return f - math.max(0, 3 - math.floor(math.abs(x - mid) / 3)) end
+        ceilAt = function() return ceil end
+        room.entry, room.exit = { y = f }, { y = f }
+        carveProfile(room, floorAt, ceilAt)
+        room.variant = variant
+        room.tee = { x = mid, y = floorAt(mid) - 2 }
+        return room
     else
         variant = "flat"
         room = newRoom("start", rng:random(20, 26))

@@ -577,6 +577,27 @@ test("menu: Play starts the run whose first level is behind the menu (that very 
     Mutations.set({})
 end)
 
+test("run: the first level's two portals both work - the ball drops into the one it reaches", function()
+    local Game = require("src.game")
+    local Portals = require("src.portals")
+    for _, side in ipairs({ 1, 2 }) do
+        Run.start(31, { mode = "story" })
+        local list = Portals.list(Game.level)
+        assertTrue(#list == 2, "portals in the game: " .. #list)
+        table.sort(list, function(a, b) return a[1] < b[1] end)
+        local target = list[side]
+        Game.ball.body:setPosition(target[1], target[2])
+        Game.ball.body:setLinearVelocity(0, 0)
+        for _ = 1, 30 do
+            Game.update(1 / 60)
+            if Game.ball.hasWon then break end
+        end
+        assertTrue(Game.ball.hasWon, "side " .. side .. ": the ball didn't go in")
+        assertTrue(math.abs(Game.ball.winHoleCenterX - target[1]) < 20, "side " .. side .. ": falls to " .. Game.ball.winHoleCenterX .. ", the portal is at " .. target[1])
+    end
+    Mutations.set({})
+end)
+
 test("chaos: a chain of barrels pays a bonus once it calms down, capped per level", function()
     local Chaos = require("src.chaos")
     local Events = require("src.events")

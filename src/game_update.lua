@@ -198,21 +198,10 @@ function GameUpdate.update(Game, dt)
                         Game.ball.winEntrySpeed = math.sqrt(vx*vx + vy*vy)
                         local Sound = require("src.sound")
                         Sound.playWin()
-                        -- Compute hole centroid
-                        local holeSumX, holeSumY, holeCount = 0, 0, 0
-                        for sy = 0, Game.level.height - 1 do
-                            for sx = 0, Game.level.width - 1 do
-                                if Game.level.cells[sy] and Game.level.cells[sy][sx] and
-                                   Game.level.cells[sy][sx].type == CellTypes.TYPES.WIN_HOLE then
-                                    holeSumX = holeSumX + sx
-                                    holeSumY = holeSumY + sy
-                                    holeCount = holeCount + 1
-                                end
-                            end
-                        end
-                        if holeCount > 0 then
-                            Game.ball.winHoleCenterX = (holeSumX / holeCount + 0.5) * Cell.SIZE
-                            Game.ball.winHoleCenterY = (holeSumY / holeCount + 0.5) * Cell.SIZE
+                        -- the centre of the portal it is at (src/portals.lua)
+                        local portal = require("src.portals").nearest(Game.level, bx, by)
+                        if portal then
+                            Game.ball.winHoleCenterX, Game.ball.winHoleCenterY = portal[1], portal[2]
                         end
                         print("Win triggered by proximity fallback!")
                         break

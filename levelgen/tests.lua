@@ -1207,6 +1207,26 @@ test("rooms: a timber shelf now and then - hanging on its timber alone, clear of
     Rooms.setHeight(40)
 end)
 
+test("run: the first level has the tee in the middle and a portal each way, both in reach", function()
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    for seed = 1, 6 do
+        local p = Run.holeParams(seed, 1, "story", "course")
+        p.theme = "course"
+        local r = Generator.generate(p)
+        assertTrue(r.portals and #r.portals == 2, "seed " .. seed .. ": portals " .. tostring(r.portals and #r.portals))
+        local a, b = r.portals[1], r.portals[2]
+        assertTrue((a.x - r.start.x) * (b.x - r.start.x) < 0, "seed " .. seed .. ": both portals on one side")
+        local w = r.grid.w
+        assertTrue(math.abs(r.start.x - w / 2) < w * 0.2, "seed " .. seed .. ": the tee at " .. r.start.x .. " of " .. w)
+        for _, h in ipairs(r.portals) do
+            assertTrue(reachable(r.grid, r.start, { x = h.x, y = h.y - 3 }), "seed " .. seed .. ": no way to the portal at " .. h.x)
+        end
+        local data = require("levelgen.export").toTable(r.grid, r, {})
+        assertTrue(data.portals and #data.portals == 2, "export: the portals")
+    end
+end)
+
 test("run: the menu's level is the run's first - built ahead (Run.prepare), the same as built at the start", function()
     local Run = require("levelgen.run")
     for _, seed in ipairs({ 11, 1765000000 }) do

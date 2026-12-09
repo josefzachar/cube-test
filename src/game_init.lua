@@ -278,6 +278,14 @@ function GameInit.init(Game, mode, levelNumber)
         -- Create the win hole using the exact position from the level data
         local WinHoleGenerator = require("src.win_hole_generator") -- Re-require locally
         WinHoleGenerator.createDiamondWinHole(Game.level, levelData.winHoleX, levelData.winHoleY, levelData.startX, levelData.startY)
+        -- (a level with more than one portal: the others' physics too - only
+        -- where its cells are, else it would make a new one)
+        for _, h in ipairs(levelData.portals or {}) do
+            if (h.x ~= levelData.winHoleX or h.y ~= levelData.winHoleY)
+               and Game.level:getCellType(h.x, h.y) == require("src.cell_types").TYPES.WIN_HOLE then
+                WinHoleGenerator.createDiamondWinHole(Game.level, h.x, h.y, levelData.startX, levelData.startY)
+            end
+        end
 
         -- Only allow balls specified in the level
         if levelData.availableBalls then

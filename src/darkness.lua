@@ -15,8 +15,7 @@ local function lights(Game)
         local x, y = ball.body:getPosition()
         list[#list + 1] = { x, y, Darkness.RADIUS }
     end
-    local hole = require("src.balls.props").holeCenter(Game.level)
-    if hole then list[#list + 1] = { hole[1], hole[2], 60 } end
+    for _, hole in ipairs(require("src.portals").list(Game.level)) do list[#list + 1] = { hole[1], hole[2], 60 } end
     return list
 end
 

@@ -134,21 +134,11 @@ function Collision.beginContact(a, b, coll, level, ball)
                 -- Play win sound
                 Sound.playWin()
 
-                -- Find centroid of all win-hole cells so the ball has an exact target to fall into
-                local holeSumX, holeSumY, holeCount = 0, 0, 0
-                for gy = 0, level.height - 1 do
-                    for gx = 0, level.width - 1 do
-                        if level.cells[gy] and level.cells[gy][gx] and
-                           level.cells[gy][gx].type == CellTypes.TYPES.WIN_HOLE then
-                            holeSumX  = holeSumX  + gx
-                            holeSumY  = holeSumY  + gy
-                            holeCount = holeCount + 1
-                        end
-                    end
-                end
-                if holeCount > 0 then
-                    ball.winHoleCenterX = (holeSumX / holeCount + 0.5) * Cell.SIZE
-                    ball.winHoleCenterY = (holeSumY / holeCount + 0.5) * Cell.SIZE
+                -- The centre of the portal it went into (src/portals.lua: a
+                -- level may have more than one) - the ball falls to it
+                local portal = require("src.portals").nearest(level, winHoleX, winHoleY)
+                if portal then
+                    ball.winHoleCenterX, ball.winHoleCenterY = portal[1], portal[2]
                 end
 
                 print("Ball entered win hole! Player wins!")

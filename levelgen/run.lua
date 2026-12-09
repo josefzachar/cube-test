@@ -143,7 +143,7 @@ end
 --   4  lava: jump it or put it out
 -- then generated holes, a room and a bit wider each time, gates from hole 6
 local LESSONS = {
-    { rooms = { { "corridor", "cavern" }, { "corridor", "corridor" } }, start = "flat", coins = 4, width = 1.5, height = 150, open = 0.9 },
+    { rooms = { { "corridor", "cavern" }, { "corridor", "corridor" } }, start = "centre", twin = true, coins = 4, width = 1.5, height = 150, open = 0.9 },
     { rooms = { { "corridor", "pond" }, { "bunker", "corridor" }, { "pond", "corridor" } }, start = "flat", coins = 4, width = 1.4 },
     { rooms = { { "corridor", "rock wall" }, { "drop", "rock wall" } }, coins = 4, width = 1.3 },
     { rooms = { { "lava pit", "corridor" }, { "corridor", "dam" }, { "climb", "lava pit" } }, coins = 5, width = 1.3 },
@@ -155,6 +155,7 @@ local function storyParams(p, seed, i)
     if lesson then
         p.roomPlan = #lesson.rooms > 0 and lesson.rooms[(seed + i) % #lesson.rooms + 1] or {}
         p.startVariant = lesson.start
+        p.twinPortals = lesson.twin -- (the tee in the middle, a portal each way: the menu shows it)
         p.greenVariant = "floor" -- (portals in walls and in the air come later)
         p.roomWidth = lesson.width
         p.roomGates = 0

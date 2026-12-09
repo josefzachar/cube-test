@@ -28,6 +28,7 @@ function Export.toTable(grid, result, extra)
         startY = result.start.y,
         winHoleX = result.hole.x,
         winHoleY = result.hole.y,
+        portals = result.portals and #result.portals > 1 and result.portals or nil, -- (all of them, when more than one)
         availableBalls = result.balls,
         boulders = result.boulders,
         barrels = result.barrels,

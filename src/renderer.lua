@@ -11,8 +11,7 @@ local spriteBatches = {}
 local quadCache = {}
 
 -- Orbit-particle state for win hole (persists across frames)
-local orbitParticles    = {}
-local orbitCenterSnap   = nil  -- "x,y" string, detects level change
+local orbitSets         = {}   -- per portal on screen ("x,y" of its centre): its orbiting cells
 local currentBall       = nil  -- set each frame by Renderer.setBall()
 local prevBallHasWon    = false -- edge-detect the moment ball enters hole
 
@@ -834,13 +833,27 @@ function Renderer.drawSmokeBatch(level, smokeBatch, debug)
     end
 end
 
--- Draw win hole: orbiting purple pixel-art cells, like moths around a flame
+local drawPortal
+
+-- Draw the portals: orbiting purple pixel-art cells, like moths around a
+-- flame. A level may have more than one (the first level of a run: one each
+-- way): the portal cells on screen are grouped (src/portals.lua), each group
+-- its own vortex
 function Renderer.drawWinHoleBatch(level, winHoleBatch, debug)
     if not winHoleBatch or #winHoleBatch == 0 then
-        orbitParticles  = {}
-        orbitCenterSnap = nil
+        orbitSets = {}
         return
     end
+    local groups = require("src.portals").group(winHoleBatch)
+    -- (the ball goes into one: edge-detected once for all of them)
+    local ballJustWon = currentBall and currentBall.hasWon and not prevBallHasWon
+    prevBallHasWon    = (currentBall and currentBall.hasWon) or false
+    local sets = {}
+    for _, cells in ipairs(groups) do drawPortal(cells, sets, ballJustWon) end
+    orbitSets = sets
+end
+
+drawPortal = function(winHoleBatch, sets, ballJustWon)
     local Cell = require("cell")
     local dt   = love.timer.getDelta()
     local time = love.timer.getTime()
@@ -858,9 +871,11 @@ function Renderer.drawWinHoleBatch(level, winHoleBatch, debug)
     local snapKey = math.floor(centerX) .. "," .. math.floor(centerY)
 
     -- (Re-)initialise particles when hole appears or level changes
-    if orbitCenterSnap ~= snapKey then
-        orbitCenterSnap = snapKey
+    local orbitParticles = orbitSets[snapKey]
+    sets[snapKey] = orbitParticles
+    if not orbitParticles then
         orbitParticles  = {}
+        sets[snapKey] = orbitParticles
         local TOTAL = 42
         for i = 1, TOTAL do
             -- bias radius toward center: t^1.8 gives high density near 0
@@ -906,14 +921,16 @@ function Renderer.drawWinHoleBatch(level, winHoleBatch, debug)
 
     -- Win-spiral progress: 0 when idle, 0→1 as ball animates into the hole
     local winProg = 0
-    if currentBall and currentBall.hasWon and
+    -- (the portal the ball went into: the one nearest where it falls to)
+    local into = currentBall and currentBall.hasWon and (not currentBall.winHoleCenterX
+        or (math.abs(currentBall.winHoleCenterX - centerX) < 120 and math.abs((currentBall.winHoleCenterY or centerY) - centerY) < 120))
+    ballJustWon = ballJustWon and into
+    if into and
        currentBall.winAnimTimer and currentBall.winAnimDuration then
         winProg = math.min(currentBall.winAnimTimer / currentBall.winAnimDuration, 1.0)
     end
 
-    -- Detect the exact frame the ball enters the hole → apply scatter impulse
-    local ballJustWon = currentBall and currentBall.hasWon and not prevBallHasWon
-    prevBallHasWon    = (currentBall and currentBall.hasWon) or false
+    -- The exact frame the ball enters the hole → apply scatter impulse
     if ballJustWon then
         local es = (currentBall and currentBall.winEntrySpeed) or 0
         -- Power curve: gentle tap barely reacts, hard shot strongly reacts

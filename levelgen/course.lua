@@ -364,6 +364,21 @@ function Course.generate(p)
     end
     local rows = splitRows(units, math.max(60, p.width or 200))
 
+    -- p.twinPortals (the first level of a run): the tee in the middle and a
+    -- way to a portal each way - the same middle rooms built again (other
+    -- shapes) and a green, to the left of the tee
+    local wing
+    if p.twinPortals and p.roomPlan then
+        wing = {}
+        for _, step in ipairs(Course.plan(rng, p)) do
+            if step.name ~= "start" then
+                local room = step.build(rng)
+                Rooms.mirror(room)
+                wing[#wing + 1] = room
+            end
+        end
+    end
+
     -- Place every room: list of {room, x, y} in travel order (absolute cells,
     -- may be negative until shifted at the end)
     local placed = {}
@@ -453,6 +468,19 @@ function Course.generate(p)
             bottom = math.max(bottom, prev.y + room.h)
             top = math.min(top, prev.y)
         end
+        if k == 1 and wing then
+            -- (left of the tee room, each one's way in on its right: mirrored)
+            local at = placed[1]
+            local openY = at.y + at.room.entry.y
+            for _, room in ipairs(wing) do
+                local pl = { room = room, x = at.x - room.w, y = openY - room.entry.y }
+                placed[#placed + 1] = pl
+                bottom = math.max(bottom, pl.y + room.h)
+                top = math.min(top, pl.y)
+                at = pl
+                openY = room.exit and (pl.y + room.exit.y) or openY
+            end
+        end
         dir = -dir
     end
 
@@ -510,7 +538,13 @@ function Course.generate(p)
             roomCoins[#roomCoins + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 0.5) * 10, secret = true }
         end
         if room.tee then result.start = { x = room.tee.x + ox, y = room.tee.y + oy } end
-        if room.hole then result.hole = { x = room.hole.x + ox, y = room.hole.y + oy } end
+        if room.hole then
+            -- (more than one in a level: the first is the main one, all in portals)
+            local hole = { x = room.hole.x + ox, y = room.hole.y + oy }
+            result.hole = result.hole or hole
+            result.portals = result.portals or {}
+            result.portals[#result.portals + 1] = hole
+        end
         result.rooms[n] = { name = room.name, variant = room.variant, modifier = room.modifier, structure = room.structure, material = room.structMaterial, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
     end

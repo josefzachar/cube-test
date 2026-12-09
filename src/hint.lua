@@ -56,7 +56,7 @@ end
 function Hint.draw(Game)
     if not Hint.active(Game) then return end
     local bx, by = Game.ball.body:getPosition()
-    local hole = require("src.balls.props").holeCenter(Game.level)
+    local hole = require("src.balls.props").holeCenter(Game.level, bx, by)
     local dx, dy = 1, -0.5
     if hole then dx, dy = hole[1] - bx, hole[2] - by - 0.6 * math.abs(hole[1] - bx) end -- (a lob)
     local len = math.sqrt(dx * dx + dy * dy)

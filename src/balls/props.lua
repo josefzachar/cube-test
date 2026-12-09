@@ -510,25 +510,16 @@ end
 Props.SEEK_RANGE = 260
 Props.SEEK_ACCEL = 900
 
--- The hole's centre in pixels (cached per level)
-function Props.holeCenter(level)
-    if level.holeCenterCache == nil then
-        local sx, sy, n = 0, 0, 0
-        for y = 0, level.height - 1 do
-            local row = level.cells[y]
-            for x = 0, level.width - 1 do
-                if row and row[x] and row[x].type == T.WIN_HOLE then sx, sy, n = sx + x, sy + y, n + 1 end
-            end
-        end
-        level.holeCenterCache = n > 0 and { (sx / n + 0.5) * CS, (sy / n + 0.5) * CS } or false
-    end
-    return level.holeCenterCache or nil
+-- The portal's centre in pixels: the one nearest (px, py) when the level has
+-- more than one (src/portals.lua)
+function Props.holeCenter(level, px, py)
+    return require("src.portals").nearest(level, px, py)
 end
 
 function Props.seek(ball, level)
-    local h = Props.holeCenter(level)
-    if not h then return end
     local x, y = ball.body:getPosition()
+    local h = Props.holeCenter(level, x, y)
+    if not h then return end
     local dx, dy = h[1] - x, h[2] - y
     local d = math.sqrt(dx * dx + dy * dy)
     if d < 4 or d > Props.SEEK_RANGE then return end
