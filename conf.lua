@@ -21,4 +21,9 @@ function love.conf(t)
     t.window.highdpi = true        -- Enable high-DPI mode for crisp rendering on mobile
     t.window.fullscreen = false    -- Start windowed, can be toggled to fullscreen
     t.window.fullscreentype = "desktop" -- "desktop" fullscreen uses the desktop resolution
+
+    -- tools/love_bg.sh opens the window on another monitor than the main one
+    -- (LOVE_DISPLAY, 1 = the main one; past the last it takes the last)
+    local display = tonumber(os.getenv("LOVE_DISPLAY") or "")
+    if display then t.window.display = display end
 end

@@ -5,11 +5,13 @@
 #   tools/love_bg.sh --test --test-materials
 #   tools/love_bg.sh --perf lab
 # The window still opens (the tests draw: canvases, the renderer) but in the
-# background (`open -g`). Its output is printed when it is done; the exit
-# code is 1 if a test failed or LÖVE hit an error.
+# background (`open -g`) and on the last monitor, not the main one, so it
+# doesn't cover the work (LOVE_BG_DISPLAY=n for another, 1 = the main one).
+# Its output is printed when it is done; the exit code is 1 if a test failed
+# or LÖVE hit an error.
 cd "$(dirname "$0")/.." || exit 1
 OUT=$(mktemp -t love_bg)
-open -g -n -W -a love --stdout "$OUT" --stderr "$OUT" --args "$PWD" "$@"
+open -g -n -W -a love --env LOVE_DISPLAY="${LOVE_BG_DISPLAY:-9}" --stdout "$OUT" --stderr "$OUT" --args "$PWD" "$@"
 cat "$OUT"
 STATUS=0
 if grep -qE '^Error|[1-9][0-9]* failed' "$OUT"; then STATUS=1; fi
