@@ -290,9 +290,9 @@ function Tricks.spawnShards(level, ball, s)
     local vx, vy = ball.body:getLinearVelocity()
     local sp = math.max(250, math.sqrt(vx * vx + vy * vy))
     local base = math.atan2(-(math.abs(vy) + 100), vx) -- (up and on, away from what it hit)
-    local n = 1 + count(ball, "split")
+    local n = 2 * count(ball, "split") -- (two a copy: 2, 4, 6)
     for k = 1, n do
-        local a = base + (k - (n + 1) / 2) * 0.7
+        local a = base + (k - (n + 1) / 2) * math.min(0.7, 2.4 / math.max(1, n - 1)) -- (a fan, no wider however many)
         local body = love.physics.newBody(ball.body:getWorld(), bx, by - 6, "dynamic")
         local fix = love.physics.newFixture(body, love.physics.newRectangleShape(8, 8), 2)
         fix:setUserData("shard")

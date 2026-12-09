@@ -77,7 +77,7 @@ local PROP = {
     gravity = function(n) return { { "TAPS", n .. " a shot" }, { "FLIP", num(require("src.balls.props.tricks").FLIP_TIME) .. " s" } } end,
     split = function(n)
         local T = require("src.balls.props.tricks")
-        return { { "SHARDS", tostring(1 + n) }, { "LAST", T.SHARD_TIME .. " s" }, { "THEY KEEP", (function() local c = 0; for _ in pairs(T.SHARD_PROPS or {}) do c = c + 1 end; return c end)() .. " kinds of upgrade" } }
+        return { { "SHARDS", tostring(2 * n) }, { "LAST", T.SHARD_TIME .. " s" }, { "THEY KEEP", (function() local c = 0; for _ in pairs(T.SHARD_PROPS or {}) do c = c + 1 end; return c end)() .. " kinds of upgrade" } }
     end,
     heavy_hit = function() local T = require("src.balls.props.tricks"); return { { "WEIGHT", "x" .. T.HEAVY_WEIGHT }, { "FOR", num(T.HEAVY_TIME) .. " s" } } end,
     powder_trail = function() return { { "TRAIL", "gunpowder" }, { "LIT BY", "next shot" } } end,

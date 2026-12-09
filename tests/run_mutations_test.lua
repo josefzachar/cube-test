@@ -777,6 +777,13 @@ test("split: the shards do what their ball does - a lava trail, a magnet - till 
     Tricks.spawnShards(a.level, ball, {})
     local s = a.level.shards[1]
     assertTrue(s and s.props.lava_trail and s.props.magnet and not s.props.split, "a shard's props")
+    assertTrue(#a.level.shards == 2, "one split: " .. #a.level.shards .. " shards")
+    -- two splits on a ball: four shards
+    local b = Arena.new(160, 80)
+    local twice = b:addBall(80, 40)
+    Props.apply(twice, "split"); Props.apply(twice, "split")
+    Tricks.spawnShards(b.level, twice, {})
+    assertTrue(#b.level.shards == 4, "two splits: " .. #b.level.shards .. " shards")
     a:run(40)
     assertTrue(a:count(T.LAVA) > lava, "the shards laid no lava")
 end)
