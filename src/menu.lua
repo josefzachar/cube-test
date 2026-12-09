@@ -327,12 +327,11 @@ function Menu.drawUI(width, height)
     -- The title: the logo built of square pixels like the cells
     -- (src/logo_art.lua), whole pixels only, at most 3 screen units each
     local art = require("src.logo_art")
-    local PixelArt = require("src.pixelart")
     local cols, rows = 0, #art.rows
     for _, line in ipairs(art.rows) do cols = math.max(cols, #line) end
     local p = math.max(1, math.min(3, math.floor(width * 0.9 / cols)))
     local lx, ly = math.floor((width - cols * p) / 2), 50 + math.floor((134 - rows * p) / 2)
-    PixelArt.draw(art.rows, lx, ly, art.palette, p)
+    Menu.drawLogoFill(art, lx, ly, p)
     -- the leaves sway in a draught, each at its own pace: a shear round the
     -- pixel it grows from (whole pixels, no gaps), the tip moving most
     local t = love.timer.getTime()
@@ -397,6 +396,57 @@ end
 function Menu.lookAt()
     local _, h = love.graphics.getDimensions()
     return Menu.ballStartX, Menu.ballStartY - h * Menu.LOOK_UP / ZOOM_LEVEL
+end
+
+-- The title's letters: the outline as it is, the fill's gradient alive - a
+-- slow wave of light running down through it, and now and then a glint
+-- sweeping across the word (whole pixels, the logo's own colours lifted)
+Menu.GLINT_EVERY = 4.5 -- s
+local lightCache
+local function lightOf(c) return c[1] * 0.3 + c[2] * 0.55 + c[3] * 0.15 end
+function Menu.drawLogoFill(art, lx, ly, p)
+    local t = love.timer.getTime()
+    lightCache = lightCache or {}
+    local cols = 0
+    for _, line in ipairs(art.rows) do cols = math.max(cols, #line) end
+    -- the glint: a band slanting across, over in 0.9 s, then a pause
+    local cycle = t % Menu.GLINT_EVERY
+    local band = cycle < 0.9 and (cycle / 0.9) * (cols + 40) - 20 or nil
+    for r, line in ipairs(art.rows) do
+        -- the wave: brighter / darker by row, moving down
+        local wave = 1 + 0.09 * math.sin(t * 1.6 - r * 0.32)
+        local c, n = 1, #line
+        while c <= n do
+            local ch = line:sub(c, c)
+            local col = art.palette[ch]
+            if col then
+                local light = lightCache[ch]
+                if light == nil then light = lightOf(col) > 0.45; lightCache[ch] = light end
+                local run = 1
+                while c + run <= n and line:sub(c + run, c + run) == ch do run = run + 1 end
+                if light then
+                    -- (the fill, pixel by pixel: the glint lights each it passes)
+                    for k = 0, run - 1 do
+                        local x = c + k
+                        local g = 0
+                        if band then
+                            local d = math.abs((x + r * 0.7) - band)
+                            if d < 3 then g = (1 - d / 3) * 0.55 end
+                        end
+                        love.graphics.setColor(math.min(1, col[1] * wave + g * 0.7), math.min(1, col[2] * wave + g),
+                                               math.min(1, col[3] * wave + g * 0.95), 1)
+                        love.graphics.rectangle("fill", lx + (x - 1) * p, ly + (r - 1) * p, p, p)
+                    end
+                else
+                    love.graphics.setColor(col[1], col[2], col[3], col[4] or 1)
+                    love.graphics.rectangle("fill", lx + (c - 1) * p, ly + (r - 1) * p, run * p, p)
+                end
+                c = c + run
+            else
+                c = c + 1
+            end
+        end
+    end
 end
 
 -- Update the menu
