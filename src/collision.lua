@@ -186,7 +186,8 @@ function Collision.beginContact(a, b, coll, level, ball)
         local cellType = nil
         if otherData == "sand" then
             cellType = CellTypes.TYPES.SAND
-        elseif otherData == "dirt" then
+        elseif otherData == "dirt" or otherData == "turf" then
+            -- (the fairway is earth with grass on: it digs out the same)
             cellType = CellTypes.TYPES.DIRT
         elseif otherData == "stone" then
             cellType = CellTypes.TYPES.STONE
@@ -288,7 +289,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                 -- Only sand, dirt and ice can be displaced on direct hit (stone is never affected)
                 -- ICE breaks only under a heavy ball (weight)
                 local isHeavyBall = ballObject and Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT
-                local canDirectHit = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT
+                local canDirectHit = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT or cellType == CellTypes.TYPES.TURF
                                       or (cellType == CellTypes.TYPES.ICE and isHeavyBall))
                 
                 if canDirectHit and CellTypes.PROPERTIES[cellType] and speed > directHitThreshold then
@@ -311,7 +312,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                         y = gridY,
                         vx = 0,
                         vy = 0, -- No upward boost
-                        originalType = cellType, -- Store the original cell type
+                        originalType = (cellType == CellTypes.TYPES.TURF) and CellTypes.TYPES.DIRT or cellType, -- Store the original cell type (the fairway flies as earth)
                         shouldConvert = true -- Flag to indicate this cell should be converted
                     })
                 end
@@ -402,7 +403,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                             -- Only sand and dirt are displaced by crater physics (stone is never blasted)
                             -- Ice in crater radius also shatters to water, but only for heavy ball
                             local isHeavyBall = ballObject and Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT
-                            local canAffectCell = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT
+                            local canAffectCell = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT or cellType == CellTypes.TYPES.TURF
                                                    or (cellType == CellTypes.TYPES.ICE and isHeavyBall))
                             
                             if canAffectCell then
@@ -413,7 +414,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                                 
                                 -- Check for direct hit on a sand or dirt cell with properties
                                 if dx == 0 and dy == 0 and 
-                                   (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT) and
+                                   (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT or cellType == CellTypes.TYPES.TURF) and
                                    CellTypes.PROPERTIES[cellType] and 
                                    speed > CellTypes.PROPERTIES[cellType].directHitThreshold then
                                     shouldConvert = true
@@ -443,7 +444,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                                     flyVy = (flyVy + math.random(-50, 50)) * heft
                                     
                                     -- Queue up sand/dirt cells for conversion (stone is never converted)
-                                    local canConvert = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT) and
+                                    local canConvert = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT or cellType == CellTypes.TYPES.TURF) and
                                                       CellTypes.PROPERTIES[cellType] and
                                                       speed > CellTypes.PROPERTIES[cellType].displacementThreshold
 
@@ -466,7 +467,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                                             y = checkY,
                                             vx = flyVx,
                                             vy = flyVy,
-                                            originalType = cellType, -- Store the original cell type
+                                            originalType = (cellType == CellTypes.TYPES.TURF) and CellTypes.TYPES.DIRT or cellType, -- Store the original cell type (the fairway flies as earth)
                                             shouldConvert = true -- Flag to indicate this cell should be converted
                                         })
                                     end

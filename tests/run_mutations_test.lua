@@ -731,6 +731,23 @@ test("aim: the dots follow the flight the shot takes; bomber: bombs drop and go 
     assertTrue(b:count(T.STONE) < stone, "the bombs broke nothing")
 end)
 
+test("a hard shot knocks the fairway out like earth (a cell of turf is no harder than dirt)", function()
+    local function knocked(t)
+        local a = Arena.new(120, 60)
+        a:fill(1, 54, 118, 57, T.STONE)
+        a:fill(60, 40, 61, 53, t)
+        local ball = a:addBall(30, 52)
+        a:runUntilRest(120)
+        local before = a:count(t)
+        ball:shoot({ x = 1, y = -0.05 }, 2600)
+        a:run(90)
+        return before - a:count(t)
+    end
+    local dirt, turf = knocked(T.DIRT), knocked(T.TURF)
+    assertTrue(dirt > 0, "dirt not knocked out")
+    assertTrue(turf > 0 and turf >= dirt * 0.5, "turf knocked out " .. turf .. " (dirt " .. dirt .. ")")
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)
