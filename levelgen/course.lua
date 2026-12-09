@@ -204,6 +204,8 @@ function Course.placeCoins(grid, rng, groups, tee)
     return coins
 end
 
+Course.PORTAL_FAR = 60 -- cells along the way from the tee, at least, to an extra portal
+
 -- Which rooms, in order. Returns a list of {name, build}
 function Course.plan(rng, p)
     local count = p.roomCount or 5
@@ -378,7 +380,14 @@ function Course.generate(p)
     local extra = (p.portals or 1) - 1 - (p.twinPortals and 1 or 0)
     if extra > 0 then
         local order = {}
-        for _, room in ipairs(plain) do order[#order + 1] = { room = room, k = rng:random() * room.w * room.h } end
+        -- (only in the second half of the way: never near the tee)
+        local index, n = {}, 0
+        for _, unit in ipairs(units) do for _, room in ipairs(unit) do n = n + 1; index[room] = n end end
+        for _, room in ipairs(plain) do
+            if index[room] and index[room] > n / 2 then
+                order[#order + 1] = { room = room, k = rng:random() * room.w * room.h }
+            end
+        end
         table.sort(order, function(a, b) return a.k > b.k end)
         for _, o in ipairs(order) do
             if extra <= 0 then break end
@@ -591,6 +600,35 @@ function Course.generate(p)
         end
         result.rooms[n] = { name = room.name, variant = room.variant, modifier = room.modifier, structure = room.structure, material = room.structMaterial, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
+    end
+
+    -- An extra portal must be far from the tee along the way (at least half
+    -- as far as the green's, and 60 cells): one too near is taken away
+    if result.portals and #result.portals > 1 and result.start and result.hole then
+        local saved = {}
+        for _, i in ipairs(gateCells) do saved[i] = grid.cells[i]; grid.cells[i] = T.EMPTY end
+        local dist = grid:distanceField({ { x = result.start.x, y = result.start.y } },
+            function(t) return Grid.PASSABLE[t] or t == T.SAND or t == T.WIN_HOLE end)
+        for i, t in pairs(saved) do grid.cells[i] = t end
+        local function far(h) return dist[h.y * w + h.x + 1] end
+        local main = far(result.hole) or math.huge
+        local kept = {}
+        for _, h in ipairs(result.portals) do
+            local d = far(h)
+            if (h.x == result.hole.x and h.y == result.hole.y) or (d and d >= math.max(Course.PORTAL_FAR, main * 0.5)) then
+                kept[#kept + 1] = h
+            else
+                -- (the portal and its glass bowl back to air)
+                for y = h.y - 3, h.y + 3 do
+                    for x = h.x - 3, h.x + 3 do
+                        local t = grid:get(x, y)
+                        if t == T.WIN_HOLE or t == T.GLASS then grid:set(x, y, T.EMPTY) end
+                    end
+                end
+                warnings[#warnings + 1] = "portal too near the tee taken away"
+            end
+        end
+        result.portals = #kept > 1 and kept or nil
     end
 
     -- Stalactites, rocks, sand piles, ledges (levelgen/decor.lua)

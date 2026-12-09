@@ -1257,6 +1257,17 @@ test("run: two portals in a level (one up in a room on the way), now and then th
             levels = levels + 1
             local n = r.portals and #r.portals or 1
             count[n] = (count[n] or 0) + 1
+            -- (an extra portal far from the tee along the way)
+            for _, i in ipairs(r.gateCells or {}) do r.grid.cells[i] = T.EMPTY end
+            local dist = r.grid:distanceField({ { x = r.start.x, y = r.start.y } },
+                function(t) return Grid.PASSABLE[t] or t == T.SAND or t == T.WIN_HOLE end)
+            local main = dist[r.hole.y * r.grid.w + r.hole.x + 1] or math.huge
+            for _, h in ipairs(r.portals or {}) do
+                if h.x ~= r.hole.x or h.y ~= r.hole.y then
+                    local d = dist[h.y * r.grid.w + h.x + 1]
+                    assertTrue(d and d >= 60 and d >= main * 0.5, "seed " .. seed .. " level " .. i .. ": a portal " .. tostring(d) .. " cells from the tee (the green " .. main .. ")")
+                end
+            end
             for k, h in ipairs(r.portals or { r.hole }) do
                 if r.portals and (h.x ~= r.hole.x or h.y ~= r.hole.y) then
                     -- an extra portal floats clear: no rock within 6 cells
@@ -1279,7 +1290,7 @@ test("run: two portals in a level (one up in a room on the way), now and then th
             end
         end
     end
-    assertTrue((count[2] or 0) >= levels * 0.6, "two portals in only " .. tostring(count[2]) .. " of " .. levels)
+    assertTrue((count[2] or 0) >= levels * 0.5, "two portals in only " .. tostring(count[2]) .. " of " .. levels)
 end)
 
 test("run: the first level has the tee in the middle and a portal each way, both in reach", function()
