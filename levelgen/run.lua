@@ -136,14 +136,16 @@ function Run.new(seed, opts)
 end
 
 -- The first holes of a story run: each shows one thing, no words needed
---   1  a roomy, easy way to the hole (a tunnel, a big cave): nothing hard,
---      but too far for one shot - try the controls (a hand shows how)
+--   1  the tee in a high domed hall in the middle (the menu shows it
+--      behind the title), a tunnel or a cave each way to a portal at each
+--      end: nothing hard, but too far for one shot - try the controls (a
+--      hand shows how)
 --   2  one obstacle on the way (a pond or a bunker), coins to fly through
 --   3  a wall with a barrel in front of it: blow it up
 --   4  lava: jump it or put it out
 -- then generated holes, a room and a bit wider each time, gates from hole 6
 local LESSONS = {
-    { rooms = { { "corridor", "cavern" }, { "corridor", "corridor" } }, start = "centre", twin = true, coins = 4, width = 1.5, height = 150, open = 0.9 },
+    { rooms = { { "cavern" }, { "corridor" } }, start = "centre", twin = true, rows = 140, coins = 4, width = 1.5, height = 150, open = 0.9 },
     { rooms = { { "corridor", "pond" }, { "bunker", "corridor" }, { "pond", "corridor" } }, start = "flat", coins = 4, width = 1.4 },
     { rooms = { { "corridor", "rock wall" }, { "drop", "rock wall" } }, coins = 4, width = 1.3 },
     { rooms = { { "lava pit", "corridor" }, { "corridor", "dam" }, { "climb", "lava pit" } }, coins = 5, width = 1.3 },
@@ -156,6 +158,7 @@ local function storyParams(p, seed, i)
         p.roomPlan = #lesson.rooms > 0 and lesson.rooms[(seed + i) % #lesson.rooms + 1] or {}
         p.startVariant = lesson.start
         p.twinPortals = lesson.twin -- (the tee in the middle, a portal each way: the menu shows it)
+        p.minRows = lesson.rows
         p.greenVariant = "floor" -- (portals in walls and in the air come later)
         p.roomWidth = lesson.width
         p.roomGates = 0

@@ -1219,6 +1219,15 @@ test("run: the first level has the tee in the middle and a portal each way, both
         assertTrue((a.x - r.start.x) * (b.x - r.start.x) < 0, "seed " .. seed .. ": both portals on one side")
         local w = r.grid.w
         assertTrue(math.abs(r.start.x - w / 2) < w * 0.2, "seed " .. seed .. ": the tee at " .. r.start.x .. " of " .. w)
+        -- a high hall round the tee (behind the menu's title), no bars
+        assertTrue(r.grid.h >= 140, "seed " .. seed .. ": only " .. r.grid.h .. " rows")
+        local tall = 0
+        for x = r.start.x - 20, r.start.x + 20, 4 do
+            local air = 0
+            for y = r.start.y, 0, -1 do if r.grid:get(x, y) == T.EMPTY then air = air + 1 elseif r.grid:get(x, y) == T.STONE or r.grid:get(x, y) == T.DIRT then break end end
+            if air >= 45 then tall = tall + 1 end
+        end
+        assertTrue(tall >= 7, "seed " .. seed .. ": a low hall (" .. tall .. " of 11 columns tall)")
         for _, h in ipairs(r.portals) do
             assertTrue(reachable(r.grid, r.start, { x = h.x, y = h.y - 3 }), "seed " .. seed .. ": no way to the portal at " .. h.x)
         end

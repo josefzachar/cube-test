@@ -196,6 +196,8 @@ end
 --   centre (asked for only: the first level of a run) open both ways, the
 --          tee on a low mound in the middle - a portal each way
 Rooms.START_VARIANTS = { "flat", "ledge", "cave", "water", "hill" }
+Rooms.CENTRE_H = 96   -- the centre hall's height in rows (rock included)
+Rooms.CENTRE_AIR = 62 -- air over its floor in the middle
 
 function Rooms.start(rng, variant)
     variant = variant or Rooms.START_VARIANTS[rng:random(1, #Rooms.START_VARIANTS)]
@@ -241,12 +243,25 @@ function Rooms.start(rng, variant)
         ceilAt = function() return ceil end
         room.exit = { y = f }
     elseif variant == "centre" then
-        room = newRoom("start", rng:random(30, 36))
-        local f = rng:random(r(26), r(30))
-        local mid = math.floor(room.w / 2)
-        local ceil = openCeil(f - r(18))
-        floorAt = function(x) return f - math.max(0, 3 - math.floor(math.abs(x - mid) / 3)) end
-        ceilAt = function() return ceil end
+        -- a high domed hall (the menu shows it behind the title: open air
+        -- well above the tee), gentle hills on the floor, a tunnel out each way
+        local w = math.floor(rng:random(110, 130) * Rooms.widthScale + 0.5)
+        room = newRoom("start", w, Rooms.CENTRE_H)
+        local h = room.h
+        local f = h - 18
+        local mid = math.floor(w / 2)
+        local top = f - Rooms.CENTRE_AIR
+        local phase, hills = rng:random() * 6.28, rng:random(2, 4)
+        floorAt = function(x)
+            local mound = math.max(0, 3 - math.floor(math.abs(x - mid) / 4))
+            local roll = math.floor(2.5 * math.sin(phase + x / w * hills * 3.14) + 0.5)
+            if math.abs(x - mid) < 10 then roll = 0 end
+            return f - mound - math.max(0, roll)
+        end
+        ceilAt = function(x)
+            local u = (x - mid) / (w / 2) -- -1..1
+            return math.floor(top + (1 - math.cos(u * math.pi / 2)) * (Rooms.CENTRE_AIR - OPEN - 6) + 0.5)
+        end
         room.entry, room.exit = { y = f }, { y = f }
         carveProfile(room, floorAt, ceilAt)
         room.variant = variant

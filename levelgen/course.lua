@@ -491,6 +491,13 @@ function Course.generate(p)
         maxX, maxY = math.max(maxX, pl.x + pl.room.w), math.max(maxY, pl.y + pl.room.h)
     end
     local w, h = maxX - minX + 2 * PAD, maxY - minY + 2 * PAD
+    -- (p.minRows: at least this tall, rock above and below - the first level
+    -- fills the screen behind the menu with no bars)
+    local padY = PAD
+    if p.minRows and h < p.minRows then
+        padY = PAD + math.ceil((p.minRows - h) / 2)
+        h = maxY - minY + 2 * padY
+    end
 
     -- Paste the rooms into one grid of stone. Air never gets covered by a
     -- neighbour's rock.
@@ -500,7 +507,7 @@ function Course.generate(p)
     local roomCoins = {} -- coins the rooms placed (a vault's)
     for n, pl in ipairs(placed) do
         local room = pl.room
-        local ox, oy = pl.x - minX + PAD, pl.y - minY + PAD
+        local ox, oy = pl.x - minX + PAD, pl.y - minY + padY
         for y = 0, room.h - 1 do
             for x = 0, room.w - 1 do
                 local li = y * room.w + x + 1
