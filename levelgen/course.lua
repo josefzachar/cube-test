@@ -491,12 +491,18 @@ function Course.generate(p)
         maxX, maxY = math.max(maxX, pl.x + pl.room.w), math.max(maxY, pl.y + pl.room.h)
     end
     local w, h = maxX - minX + 2 * PAD, maxY - minY + 2 * PAD
-    -- (p.minRows: at least this tall, rock above and below - the first level
-    -- fills the screen behind the menu with no bars)
+    -- (p.viewRows: at least this many rows of level above and below the tee,
+    -- rock where there are no rooms - the first level fills the screen
+    -- behind the menu, which looks at the tee, with no bars)
     local padY = PAD
-    if p.minRows and h < p.minRows then
-        padY = PAD + math.ceil((p.minRows - h) / 2)
-        h = maxY - minY + 2 * padY
+    if p.viewRows then
+        local tee
+        for _, pl in ipairs(placed) do if pl.room.tee then tee = pl.y + pl.room.tee.y end end
+        if tee then
+            padY = math.max(PAD, p.viewRows - (tee - minY))
+            local below = math.max(PAD, p.viewRows - (maxY - tee))
+            h = maxY - minY + padY + below
+        end
     end
 
     -- Paste the rooms into one grid of stone. Air never gets covered by a

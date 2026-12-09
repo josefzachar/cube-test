@@ -1220,7 +1220,7 @@ test("run: the first level has the tee in the middle and a portal each way, both
         local w = r.grid.w
         assertTrue(math.abs(r.start.x - w / 2) < w * 0.2, "seed " .. seed .. ": the tee at " .. r.start.x .. " of " .. w)
         -- a high hall round the tee (behind the menu's title), no bars
-        assertTrue(r.grid.h >= 140, "seed " .. seed .. ": only " .. r.grid.h .. " rows")
+        assertTrue(r.start.y >= 80 and r.grid.h - r.start.y >= 80, "seed " .. seed .. ": rows over / under the tee " .. r.start.y .. " / " .. (r.grid.h - r.start.y))
         local tall = 0
         for x = r.start.x - 20, r.start.x + 20, 4 do
             local air = 0

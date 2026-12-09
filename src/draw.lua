@@ -121,6 +121,7 @@ function Draw.draw(Game)
     
     -- Reset camera transformation before drawing UI
     love.graphics.pop()
+    Menu.drawDim() -- (just after Play: the menu's dark lifting off the level)
     t = Perf.now()
     
     -- Debug info sidebar (drawn in screen space, after camera transform reset)

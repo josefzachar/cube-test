@@ -57,6 +57,8 @@ Menu.buttonHeight = 40
 Menu.buttonSpacing = 10
 
 -- Background level
+Menu.DIM = 0.45       -- how much darker the level is behind the menu
+Menu.DIM_LIFT = 0.7   -- seconds it takes to lift once Play starts it
 Menu.backgroundLevel = nil
 Menu.backgroundLevelLoaded = false
 
@@ -291,6 +293,10 @@ function Menu.draw()
         
         -- Reset transformation
         love.graphics.pop()
+        -- darker behind the menu, so the buttons read over the rock (on
+        -- Play it lifts as the level starts: Menu.drawDim in src/draw.lua)
+        love.graphics.setColor(0, 0, 0, Menu.DIM)
+        love.graphics.rectangle("fill", 0, 0, width, height)
     else
         -- Fallback background if level not loaded - use same dark navy blue as PLAY mode
         local GameState = require("src.game_state")
@@ -357,10 +363,27 @@ function Menu.drawUI(width, height)
             love.graphics.setColor(1, 1, 1, 1)
         end
         
-        local optionWidth = Menu.optionFont:getWidth(option.text)
+        -- (a dark pixel outline: readable over grass, sand or rock behind)
+        local r, g, b, a = love.graphics.getColor()
+        love.graphics.setColor(0.06, 0.04, 0.12, 0.9)
+        for _, d in ipairs({ { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 }, { -2, -2 }, { 2, 2 }, { -2, 2 }, { 2, -2 } }) do
+            love.graphics.print(option.text, option.x + 30 + d[1], option.y + 8 + d[2])
+        end
+        love.graphics.setColor(r, g, b, a)
         love.graphics.print(option.text, option.x + 30, option.y + 8)
     end
     -- (no zoom label here: it belongs to play - src/draw.lua)
+end
+
+-- The menu's dark over the level, lifting after Play (screen space, over
+-- the level and the ball, under the HUD)
+function Menu.drawDim()
+    if not Menu.dimFrom then return end
+    local k = (love.timer.getTime() - Menu.dimFrom) / Menu.DIM_LIFT
+    if k >= 1 then Menu.dimFrom = nil; return end
+    local w, h = love.graphics.getDimensions()
+    love.graphics.setColor(0, 0, 0, Menu.DIM * (1 - k) * (1 - k))
+    love.graphics.rectangle("fill", 0, 0, w, h)
 end
 
 -- Update the menu
@@ -467,6 +490,7 @@ function Menu.executeOption(optionIndex)
         -- menu shows, a new one)
         Menu.active = false
         Menu.backgroundLevelLoaded = false
+        Menu.dimFrom = love.timer.getTime() -- (the dark lifts off the level as it starts)
         return { action = "run", seed = Menu.runSeed }
     elseif selectedOption.text == "Dev run" then
         Menu.active = false
