@@ -192,6 +192,9 @@ function Materials.traits(body)
     return t
 end
 
+-- A body's numbers as name / value rows (src/balls/stats.lua)
+function Materials.stats(body) return require("src.balls.stats").body(body) end
+
 function Materials.traitLine(body)
     local words = {}
     for _, w in ipairs(Materials.traits(body)) do words[#words + 1] = w[1] end

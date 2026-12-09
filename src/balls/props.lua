@@ -100,6 +100,8 @@ Props.TIERS = {
 for _, id in ipairs({ "ghost", "seeker", "tip", "jump", "anchor" }) do
     for _, p in ipairs(Props.LIST) do if p.id == id then p.tier = "rare" end end
 end
+-- An upgrade's numbers for n copies, as name / value rows (src/balls/stats.lua)
+function Props.stats(id, n) return require("src.balls.stats").prop(id, n) end
 function Props.tier(id) return Props.TIERS[(Props.byId[id] and Props.byId[id].tier) or "common"] end
 -- what the cards say for a trigger (short: a phone's card)
 Props.TRIGGERS = {

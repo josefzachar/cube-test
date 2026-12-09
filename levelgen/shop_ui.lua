@@ -37,9 +37,9 @@ local TRIGGER_COLOR = { flight = C.orange, hit = Kit.hex("#ff8a6a"), rest = C.sk
 function ShopUI.layout(run)
     local L = { cards = {}, balls = {} }
     local n = run and run:ballSlots() or Loadout.SLOTS
-    local step = n > 2 and 52 or 56
+    local step = math.floor(216 / math.max(2, n))
     L.panel = { x = 18, y = 30, w = 210, h = 320 }
-    for i = 1, n do L.balls[i] = { x = 18, y = 74 + (i - 1) * step, w = 210, h = step - 6 } end
+    for i = 1, n do L.balls[i] = { x = 18, y = 70 + (i - 1) * step, w = 210, h = step - 6 } end
     L.fuse = { x = 30, y = 296, w = 186, h = 44 }
     local x0, w = 246, 874 - 18 - 246
     local cw = math.floor((w - 16) / 3)
@@ -153,7 +153,7 @@ ShopUI.kindTag = kindTag
 local function card(run, k, r, o, i, sel, hot, env)
     local price = run:priceOf(o)
     local poor = run.coins < price
-    local a = poor and 0.38 or 1
+    local a = 1 -- (can't pay: only the price says so - red)
     local shake = env.shake and env.shake.i == i and math.sin(env.shake.t * 50) * 6 * (1 - env.shake.t / 0.4) or 0
     local x, y, w, h = r.x + shake, r.y, r.w, r.h
     local cx = x + w / 2
@@ -171,7 +171,7 @@ local function card(run, k, r, o, i, sel, hot, env)
     if o.kind == "slot" then
         k:dashed(cx - 20, y + CARD.iconY - 20, 40, 40, C.purple, a)
     else
-        require("src.balls.icon").draw(offerSpec(o), k:x(cx), k:y(y + CARD.iconY), 2.2 * k.s, poor and { alpha = 0.45 } or nil)
+        require("src.balls.icon").draw(offerSpec(o), k:x(cx), k:y(y + CARD.iconY), 2.2 * k.s)
     end
     -- the name, centred
     local name = o.kind == "body" and Loadout.bodyName(o.id) or o.kind == "slot" and "+1 SLOT"
@@ -226,27 +226,96 @@ local function card(run, k, r, o, i, sel, hot, env)
     k:text(label, gx + 16, y + h - 30 + (30 - CARD.price) / 2 - 1, CARD.price, col)
 end
 
+-- Where a ball box's parts go: the ball (cx, cy, scale), its name, its
+-- upgrade slots as tiles
+local function ballGeom(r, cap)
+    local big = r.h >= 80
+    local g = { cx = r.x + (big and 38 or 30), cy = r.y + r.h / 2, scale = big and 2.2 or 1.6,
+                nameX = r.x + (big and 72 or 58), nameY = r.y + (big and r.h / 2 - 22 or 8), tiles = {} }
+    local ts = big and 24 or 18
+    for s = 1, cap do
+        g.tiles[s] = { x = g.nameX + (s - 1) * (ts + 5), y = g.nameY + (big and 22 or 20), w = ts, h = ts }
+    end
+    return g
+end
+
 local function ballBox(run, k, r, i, target, hot)
     local spec = run.slots[i]
-    if target then k:rect(r.x + 4, r.y, r.w - 8, r.h, { 1, 0.82, 0.25, 0.16 }, 6) end
-    if not spec then
-        k:text("empty", r.x + 14, r.y + 18, 10, target and C.gold or C.muted)
+    if target then k:box(r.x + 4, r.y, r.w - 8, r.h, { 1, 0.82, 0.25, 0.16 }) end
+    if not spec then -- (an empty place: a dashed square)
+        k:dashed(r.x + 14, r.y + r.h / 2 - 16, 32, 32, target and C.gold or C.line)
         return
     end
-    require("src.balls.icon").draw(spec, k:x(r.x + 26), k:y(r.y + 18), 1.1 * k.s)
-    k:text(Loadout.bodyName(spec.body), r.x + 46, r.y + 8, 13, target and C.gold or C.text)
-    -- its slots: small squares, an upgrade's colour or empty
-    local cap = Loadout.cap(spec)
-    for s = 1, cap do
+    local g = ballGeom(r, Loadout.cap(spec))
+    require("src.balls.icon").draw(spec, k:x(g.cx), k:y(g.cy), g.scale * k.s)
+    k:text(Loadout.bodyName(spec.body), g.nameX, g.nameY, 13, target and C.gold or C.text)
+    -- its slots: a tile each, the upgrade's colour (a stack: x2 on its first) - empty: dim
+    local seen = {}
+    for s, t in ipairs(g.tiles) do
         local p = spec.props[s]
-        local sx = r.x + 46 + (s - 1) * 14
-        if p then k:rect(sx, r.y + 28, 10, 10, Props.byId[p].color or C.text)
-        else k:rect(sx, r.y + 28, 10, 10, C.gold, 0, nil, 0.25) end
+        if p then
+            local c = Props.byId[p].color or C.text
+            k:box(t.x, t.y, t.w, t.h, c)
+            local n = Loadout.count(spec, p)
+            if n > 1 and not seen[p] then k:text("x" .. n, t.x, t.y + t.h + 1, 9, C.gold, "center", t.w) end
+            seen[p] = true
+        else
+            k:box(t.x, t.y, t.w, t.h, C.line, 0.7)
+        end
     end
-    local names = {}
-    for _, g in ipairs(Loadout.grouped(spec)) do names[#names + 1] = string.lower(Props.byId[g.id].name) .. (g.n > 1 and (" x" .. g.n) or "") end
-    if #names > 0 then k:text(k:fit(table.concat(names, ", "), 9, r.w - 58 - cap * 14), r.x + 52 + cap * 14, r.y + 29, 9, C.muted) end
-    if target then k:text("<", r.x + r.w - 20, r.y + 14, 14, C.gold) end
+end
+
+-- What the pointer is on (design units): a card's offer, a ball, an upgrade
+-- on a ball - for the numbers table. Returns { key, title, rows } or nil.
+local function inspectAt(run, L, mx, my)
+    local Stats = require("src.balls.stats")
+    for i, r in ipairs(L.cards) do
+        local o = run.offers and run.offers[i]
+        if o and Kit.inside(r, mx, my) then
+            if o.kind == "body" then return { key = "c" .. i, title = Loadout.bodyName(o.id), rows = Stats.body(o.id) } end
+            if o.kind == "prop" then
+                local most = 0
+                for j = 1, run:ballSlots() do if run.slots[j] then most = math.max(most, Loadout.count(run.slots[j], o.id)) end end
+                local n = (Props.byId[o.id].stacks and most > 0) and math.min(Props.MAX_STACK, most + 1) or 1
+                return { key = "c" .. i, title = string.upper(Props.byId[o.id].name), rows = Stats.prop(o.id, n) }
+            end
+            return nil
+        end
+    end
+    for i, r in ipairs(L.balls) do
+        local spec = run.slots[i]
+        if spec and Kit.inside(r, mx, my) then
+            local g = ballGeom(r, Loadout.cap(spec))
+            for s, t in ipairs(g.tiles) do
+                local p = spec.props[s]
+                if p and Kit.inside({ x = t.x - 2, y = t.y - 2, w = t.w + 4, h = t.h + 4 }, mx, my) then
+                    return { key = "b" .. i .. "s" .. s, title = string.upper(Props.byId[p].name), rows = Stats.prop(p, Loadout.count(spec, p)) }
+                end
+            end
+            return { key = "b" .. i, title = Loadout.bodyName(spec.body), rows = Stats.body(spec.body) }
+        end
+    end
+end
+ShopUI.inspectAt = inspectAt
+
+-- The numbers table: a box by the pointer, name / value rows
+local function drawTable(k, it, mx, my)
+    local rows = it.rows
+    if #rows == 0 then return end
+    local lw, vw = 0, 0
+    for _, row in ipairs(rows) do lw = math.max(lw, k:width(row[1], 10)); vw = math.max(vw, k:width(row[2], 10)) end
+    local w = math.max(k:width(it.title, 12), lw + vw + 16) + 20
+    local h = 26 + #rows * 15 + 6
+    local x = math.max(4, math.min(874 - w - 4, mx + 14))
+    local y = my - h - 10
+    if y < 4 then y = math.min(402 - h - 4, my + 18) end
+    k:box(x, y, w, h, C.dark, 0.96)
+    k:text(it.title, x + 10, y + 7, 12, C.gold)
+    for j, row in ipairs(rows) do
+        local ry = y + 26 + (j - 1) * 15
+        k:text(row[1], x + 10, ry, 10, C.muted)
+        k:text(row[2], x + 10, ry, 10, C.text, "right", w - 20)
+    end
 end
 
 local function button(k, r, label, size, fill, textCol, enabled, hot, cost)
@@ -307,6 +376,14 @@ function ShopUI.draw(run, u, w, h, env)
     button(k, L.reroll, "REROLL", 10, nil, C.muted, run.coins >= rerollCost(), Kit.inside(L.reroll, mx, my), rerollCost())
     local pulse = 0.5 + 0.5 * math.sin((env.t or 0) * 3)
     button(k, L.next, run.biomeChoice and "MAP >" or "NEXT >", 14, C.green, C.dark, true, Kit.inside(L.next, mx, my) or pulse > 0.85)
+    -- held (a finger) or hovered (a mouse) a moment on a ball, an upgrade or a
+    -- card: its numbers
+    local it = env.hotX and inspectAt(run, L, mx, my)
+    local now = love.timer.getTime()
+    local down = love.mouse.isDown(1) or (love.touch and #love.touch.getTouches() > 0)
+    if not it or (u.touch and not down) then u.inspect = nil
+    elseif not u.inspect or u.inspect.key ~= it.key then u.inspect = { key = it.key, t = now }
+    elseif now - u.inspect.t > (u.touch and 0.35 or 0.45) then drawTable(k, it, mx, my) end
 end
 
 -- A tap. Returns true if it was the shop's.

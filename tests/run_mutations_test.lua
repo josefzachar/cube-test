@@ -1150,6 +1150,35 @@ test("the shop's NEXT with a card picked: one way it can go - bought and put the
     assertTrue(run.state == "playing" and not Loadout.hasProp(run.slots[1], "fiery"), "bought without the coins / stayed")
 end)
 
+test("numbers tables: every ball body and every upgrade (1 to 3 copies) has name / value rows; the shop finds what the pointer is on", function()
+    local Stats = require("src.balls.stats")
+    local Props = require("src.balls.props")
+    for _, b in ipairs(Loadout.BODIES) do
+        local rows = Stats.body(b)
+        assertTrue(#rows >= 4, "too few rows for " .. b)
+        for _, r in ipairs(rows) do assertTrue(type(r[1]) == "string" and type(r[2]) == "string", "a bad row for " .. b) end
+    end
+    for _, p in ipairs(Props.LIST) do
+        for n = 1, 3 do
+            local rows = Props.stats(p.id, n)
+            assertTrue(#rows >= 1, "no numbers for " .. p.id)
+            for _, r in ipairs(rows) do assertTrue(type(r[1]) == "string" and type(r[2]) == "string", "a bad row for " .. p.id) end
+        end
+    end
+    assertTrue(Props.stats("explosive", 2)[1][2] == "x2", "copies aren't shown")
+    local ShopUI = require("levelgen.shop_ui")
+    local run = Run.new(4)
+    run.slots = { { body = "heavy", props = { "fiery", "fiery" } }, { body = "standard", props = {} } }
+    run.offers = { { kind = "prop", id = "bouncy" }, { kind = "body", id = "wood" } }
+    local L = ShopUI.layout(run)
+    local c = L.cards[2]
+    local it = ShopUI.inspectAt(run, L, c.x + 20, c.y + 20)
+    assertTrue(it and it.title == Loadout.bodyName("wood") and #it.rows > 0, "the card's numbers")
+    local b = L.balls[1]
+    it = ShopUI.inspectAt(run, L, b.x + 30, b.y + b.h / 2)
+    assertTrue(it and it.key == "b1", "the ball's numbers")
+end)
+
 test("a shop card's kind: BALL, NEW BALL for one never had in a run (then BALL), UPGRADE", function()
     local ShopUI = require("levelgen.shop_ui")
     local Unlocks = require("src.unlocks")
@@ -1262,6 +1291,22 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
                 love.graphics.setCanvas()
                 c:newImageData():encode("png", string.format("ui_%s_%dx%d.png", which, size[1], size[2]))
             end
+        end
+        -- a card's numbers (hovered a moment)
+        do
+            local Kit = require("levelgen.screen_kit")
+            local k = Kit.new(874, 402)
+            local L = ShopUI.layout(run)
+            local r = L.cards[2]
+            u.inspect = { key = "c2", t = -10 }
+            local c = love.graphics.newCanvas(874 * 2, 402 * 2)
+            love.graphics.setCanvas({ c, stencil = true })
+            love.graphics.push(); love.graphics.origin(); love.graphics.scale(2)
+            ShopUI.draw(run, u, 874, 402, { hotX = k:x(r.x + r.w / 2), hotY = k:y(r.y + 60) })
+            love.graphics.pop()
+            love.graphics.setCanvas()
+            c:newImageData():encode("png", "ui_shop_table.png")
+            u.inspect = nil
         end
         -- three balls and the 3RD BALL card
         do
