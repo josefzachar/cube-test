@@ -135,26 +135,27 @@ function Draw.draw(Game)
     love.graphics.print("FPS: " .. love.timer.getFPS(), sx, sy)
     love.graphics.pop()
     
-    -- Display zoom level in top center (only when NOT in editor - editor has its own zoom indicator)
+    -- The zoom level: top left under the FPS (and a run's status line); the
+    -- top centre is the money's (levelgen/run_ui.lua)
     if not Editor.active then
         love.graphics.push()
         love.graphics.origin()
-        
-        local zoomText = string.format("%.1f", ZOOM_LEVEL) .. "x"
-        
-        if not Game.zoomFont then
-            Game.zoomFont = love.graphics.newFont("fonts/pixel_font.ttf", 24)
+        if not Game.zoomSmallFont then
+            Game.zoomSmallFont = love.graphics.newFont("fonts/pixel_font.ttf", 14)
         end
-        
         local currentFont = love.graphics.getFont()
-        love.graphics.setFont(Game.zoomFont)
-        local zoomTextWidth = Game.zoomFont:getWidth(zoomText)
-        local screenWidth = love.graphics.getWidth()
-        love.graphics.setColor(Game.WHITE)
-        love.graphics.print(zoomText, (screenWidth - zoomTextWidth) / 2, 10)
+        love.graphics.setFont(Game.zoomSmallFont)
+        local w, h = love.graphics.getDimensions()
+        local s = math.min(1, h / 640, w / 1000) -- (the run UI's scale)
+        local zy = Game.run and (sy + 34 + 28 * s) or (sy + 34)
+        love.graphics.setColor(1, 1, 1, 0.75)
+        love.graphics.print(string.format("ZOOM %.1fx", ZOOM_LEVEL), sx + 6 * s, zy)
         love.graphics.setFont(currentFont)
-        
         love.graphics.pop()
+    end
+    -- (Game.zoomFont: the chest's banner below)
+    if not Game.zoomFont then
+        Game.zoomFont = love.graphics.newFont("fonts/pixel_font.ttf", 24)
     end
     
     -- Display test play indicator when in editor test play mode

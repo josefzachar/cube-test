@@ -613,7 +613,7 @@ test("sand trail: a steady trail that doesn't slow its own ball", function()
     assertTrue(cells >= 12, "trail cells " .. cells)
 end)
 
-test("run: nothing is free - the stand sells the cards, each property dearer; undo a shot for coins", function()
+test("run: nothing is free - the stand sells the cards, each property dearer", function()
     local Scoring = require("src.scoring")
     local run = Run.new(12)
     run.par = 4
@@ -636,29 +636,6 @@ test("run: nothing is free - the stand sells the cards, each property dearer; un
     assertTrue(run:priceOf(run.offers[1]) == p0, "dearer for owning: " .. run:priceOf(run.offers[1]))
     assertTrue(run.hole == 1 and run:continue() and run.hole == 2 and run.state == "playing", "on to the next hole")
 
-    -- undo
-    local Game = require("src.game")
-    local r2 = Run.new(5)
-    r2:startHole()
-    r2.coins = 50
-    local x0, y0 = Game.ball.body:getPosition()
-    r2:update()
-    Game.ball:shoot({ x = 1, y = -0.3 }, 600)
-    Game.attempts = Game.attempts + 1
-    r2:update()
-    for _ = 1, 400 do
-        Game.world:update(1 / 60)
-        if not Game.ball:isMoving() then break end
-        Game.ball:update(1 / 60)
-    end
-    Game.ball.isLaunched = false
-    r2:update()
-    assertTrue(r2:canUndo(), "can undo")
-    assertTrue(r2:undo() and Game.attempts == 0 and r2.coins == 50 - Run.UNDO_COST, "undone")
-    local x1, y1 = Game.ball.body:getPosition()
-    assertTrue(math.abs(x1 - x0) < 1 and math.abs(y1 - y0) < 1, "back where it was")
-    assertTrue(not r2:canUndo(), "one undo per shot")
-    assertTrue(r2:undoCost() == Run.UNDO_COST + Run.UNDO_STEP, "dearer next time")
 end)
 
 test("switching balls works any time: in flight (keeps the speed), a sticky ball on a wall", function()
@@ -1032,6 +1009,25 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
                 c:newImageData():encode("png", string.format("ui_%s_%dx%d.png", which, size[1], size[2]))
             end
         end
+        -- the HUD while playing (the money top centre, the zoom under the status line)
+        run:startHole()
+        run.state = "playing"
+        if run.ui then run.ui.outro = nil end
+        local w, h = love.graphics.getDimensions()
+        local c = love.graphics.newCanvas(w, h)
+        love.graphics.setCanvas({ c, stencil = true })
+        love.graphics.clear(0, 0, 0, 1)
+        -- (the world's renderer puts the screen back as the canvas: here it is ours)
+        local setCanvas = love.graphics.setCanvas
+        love.graphics.setCanvas = function(a, ...)
+            if a == nil then return setCanvas({ c, stencil = true }) end
+            return setCanvas(a, ...)
+        end
+        local ok, err = pcall(function() require("src.draw").draw(Game); run:draw() end)
+        love.graphics.setCanvas = setCanvas
+        assertTrue(ok, tostring(err))
+        love.graphics.setCanvas()
+        c:newImageData():encode("png", "ui_hud.png")
     end
     run.inGame = false
 end)

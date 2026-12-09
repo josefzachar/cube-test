@@ -857,31 +857,6 @@ local function drawEffects(u)
     end
 end
 
--- Ball bar while playing: the slots (and a chest's ball), click or 1/2/3
--- The undo button next to the ball bar (a shot taken, the ball at rest)
-local function undoRect()
-    local Game = require("src.game")
-    local list = Loadout.gameBalls(Game) or {}
-    local rs = slotBarRects(math.max(1, #list))
-    local last = rs[#rs]
-    local L, _, _, B = insets()
-    return { x = (#list > 0 and last.x + last.w + 16 or L + 16), y = vh() - B - 76, w = 170, h = 60 }
-end
-
-local function drawUndo(self, u)
-    local Game = require("src.game")
-    if not (self.beforeShot and (Game.attempts or 0) > 0 and Game.ball and not Game.ball:isMoving()) then return end
-    local r = undoRect()
-    local ok = self:canUndo()
-    love.graphics.setFont(font(16))
-    drawButton(r, nil, { 0.6, 0.85, 1 }, ok and inside(r, u.mx, u.my), ok)
-    love.graphics.setColor(1, 1, 1, ok and 1 or 0.45)
-    love.graphics.print("UNDO SHOT (U)", r.x + 16, midY(r.y, 30) + 2)
-    Coins.drawIcon(r.x + 24, r.y + 43, 3, 0)
-    love.graphics.setColor(ok and 1 or 1, ok and 0.85 or 0.45, ok and 0.2 or 0.4, ok and 1 or 0.7)
-    love.graphics.print(tostring(self:undoCost()), r.x + 36, midY(r.y + 30, 30) - 2)
-end
-
 -- The materials lab on a desktop: the name of what the mouse points at
 local T = require("src.cell_types").TYPES
 local MATERIAL_NAMES = {
@@ -1121,34 +1096,50 @@ local function drawSlotBar(u)
     end
 end
 
--- The status line while playing, with the coin counter the coins fly into
+-- The status line while playing (top left, under the FPS)
 local function drawStatus(self)
     -- (inside the safe area: a phone's corners and island hide the edges)
+    -- (under the FPS and the shot counter: 34 screen px down whatever the scale)
     local L, T = insets()
     love.graphics.push()
-    love.graphics.translate(L, T)
+    love.graphics.translate(L, T + 34 / uiScale() - 34)
     love.graphics.setFont(font(16))
     local f = love.graphics.getFont()
     local text = self.holes == math.huge and string.format("RUN  level %d", self.hole)
         or string.format("RUN  level %d/%d", self.hole, self.holes)
-    local coins = self.coins - Coins.inFlight()
-    local cx = 6 + f:getWidth(text) + 26
-    local tail = "   S: skip"
-    local w = cx + 14 + f:getWidth(tostring(coins)) + f:getWidth(tail) + 10
+    text = text .. "   S: skip"
     love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 34, math.max(420, w), 24)
+    love.graphics.rectangle("fill", 0, 34, f:getWidth(text) + 16, 24)
     love.graphics.setColor(1, 0.85, 0.2, 1)
     love.graphics.print(text, 6, 38)
+    love.graphics.pop()
+end
+
+-- The money: big, top centre, always there while playing - the coins
+-- picked up fly into it. Returns where its coin is (UI units).
+local function drawMoney(self)
+    local _, T = insets()
+    local coins = tostring(math.max(0, self.coins - Coins.inFlight()))
+    love.graphics.setFont(font(36))
+    local f = love.graphics.getFont()
     local since = love.timer.getTime() - Coins.lastArrival
     local s = since < 0.25 and 1 + 0.5 * (1 - since / 0.25) or 1
-    Coins.drawIcon(cx, 46, 3 * s, 0)
+    local w = 44 + f:getWidth(coins) + 20
+    local h = 50
+    local x, y = math.floor(vw() / 2 - w / 2), T + 6
+    love.graphics.setColor(0, 0, 0, 0.6)
+    love.graphics.rectangle("fill", x, y, w, h, 8, 8)
+    love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], since < 0.25 and 1 or 0.55)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", x, y, w, h, 8, 8)
+    love.graphics.setLineWidth(1)
+    local cx, cy = x + 26, y + h / 2
+    Coins.drawIcon(cx, cy, 5 * s, 0)
     if since < 0.25 then love.graphics.setColor(1, 1, 0.8, 1) else love.graphics.setColor(1, 0.85, 0.2, 1) end
-    love.graphics.print(tostring(coins), cx + 14, 38)
-    love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.print(tail, cx + 14 + f:getWidth(tostring(coins)), 38)
-    love.graphics.pop()
-    return cx + L, 46 + T
+    love.graphics.print(coins, x + 48, math.floor(y + h / 2 - f:getHeight() / 2) + 2)
+    return cx, cy
 end
+Run.HUD_MONEY_H = 56 -- (how far down the money reaches below the safe area, UI units)
 
 -- The end of a run: a golf scorecard - every hole, its biome, shots against
 -- coins - and the totals
@@ -1231,14 +1222,16 @@ function Run:draw()
     love.graphics.scale(scale)
     local prev = love.graphics.getFont()
 
-    local tx, ty = drawStatus(self)
+    drawStatus(self)
+    local tx, ty = vw() / 2, 30
+    if self.state == "playing" or self.state == "treasure" then tx, ty = drawMoney(self) end
     love.graphics.push()
     love.graphics.origin()
     Coins.drawFlyers(tx * scale, ty * scale) -- (they fly in screen pixels)
     love.graphics.pop()
 
     local overlay = self.state ~= "playing" or u.outro
-    if self.state == "playing" and not u.outro then drawSlotBar(u); drawUndo(self, u); drawHoverName(); drawLabHint(self); drawBuildButton(self, u) end
+    if self.state == "playing" and not u.outro then drawSlotBar(u); drawHoverName(); drawLabHint(self); drawBuildButton(self, u) end
     if self.state == "build" then
         drawBuild(self, u)
         love.graphics.setFont(prev)
@@ -1544,7 +1537,6 @@ function Run:pressed(x, y)
         if inside(br, x, y) then self:back() end
         return true
     elseif self.state == "playing" then
-        if self.beforeShot and inside(undoRect(), x, y) then self:undo(); return true end
         if self.mode == "lab" and inside(buildRect(), x, y) then self:openBuild(); return true end
         -- the ball bar
         local Game = require("src.game")
@@ -1615,10 +1607,6 @@ function Run:key(key)
     end
     if self.state == "playing" and key == "s" then
         self:skip()
-        return true
-    end
-    if self.state == "playing" and key == "u" then
-        self:undo()
         return true
     end
     if self.state == "playing" and self.mode == "lab" and labKey(self, key) then return true end

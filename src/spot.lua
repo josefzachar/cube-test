@@ -1,5 +1,5 @@
 -- src/spot.lua - Where the ball can be: a place in the open near a wanted
--- one. The ball goes back to its last lie after lava / the void / an undo,
+-- one. The ball goes back to its last lie after lava / the void,
 -- but the level changes meanwhile (glass fused from sand, a fallen piece,
 -- snow): put back into a solid it stuck there and couldn't be shot. And a
 -- ball that ends up inside a solid anyway (pushed in by a fast hit) is moved

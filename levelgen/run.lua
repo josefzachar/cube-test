@@ -94,10 +94,6 @@ function Run.price(kind, level, cap)
     return p
 end
 Run.SLOT_WEIGHT = 0.7 -- (how often it is among the cards, against an upgrade's 1)
--- Undo the last shot while playing (the ball back where it was, the shot
--- doesn't count): costs UNDO_COST, UNDO_STEP more each time in a run
-Run.UNDO_COST = 4
-Run.UNDO_STEP = 3
 
 -- opts (all optional, for the lab: start anywhere in a run):
 --   hole, holes, coins, slots = {specs}
@@ -821,29 +817,6 @@ function Run:back()
     return false
 end
 
--- Undo the last shot (while playing, the ball at rest): back where it was
--- before it, the shot doesn't count. Returns true if done.
-function Run:undoCost() return Run.UNDO_COST + Run.UNDO_STEP * (self.undos or 0) end
-function Run:canUndo()
-    local Game = require("src.game")
-    return self.state == "playing" and self.beforeShot ~= nil and (Game.attempts or 0) > 0
-        and Game.ball and not Game.ball:isMoving() and not Game.ball.hasWon and not Game.ball.voided
-        and self.coins >= self:undoCost()
-end
-function Run:undo()
-    if not self:canUndo() then return false end
-    local Game = require("src.game")
-    self.coins = self.coins - self:undoCost()
-    self.undos = (self.undos or 0) + 1
-    local b = self.beforeShot
-    self.beforeShot = nil
-    local x, y = require("src.spot").place(Game, Game.ball, b.x, b.y)
-    Game.lie = { x = x, y = y }
-    Game.attempts = math.max(0, Game.attempts - 1)
-    self.shotsTaken = Game.attempts
-    return true
-end
-
 -- Fusion: both slots full and enough coins? Returns ok, reason
 function Run:canFuse()
     if not (self.slots[1] and self.slots[2]) then return false, "needs two balls" end
@@ -953,7 +926,6 @@ function Run:startHole()
         Game.level.hoverProbe = true
     end
     self.goldThisHole = 0
-    self.beforeShot, self.restSpot = nil, nil
     love.window.setTitle("Square Golf - " .. data.name)
     if data.theme and data.theme ~= "classic" then
         local Themes = require("levelgen.themes")
@@ -994,12 +966,6 @@ function Run:update()
     if Game.gameWon then
         self:holeWon(Game.attempts, Game.score)
         return
-    end
-    -- where the ball lay before the last shot (undo)
-    if (Game.attempts or 0) > (self.shotsTaken or 0) and self.restSpot then self.beforeShot = self.restSpot end
-    if not Game.ball:isMoving() and Game.ball.body and not Game.ball.voided then
-        local x, y = Game.ball.body:getPosition()
-        self.restSpot = { x = x, y = y }
     end
     self.shotsTaken = Game.attempts
 end

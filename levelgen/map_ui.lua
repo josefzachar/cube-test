@@ -1,7 +1,9 @@
 -- levelgen/map_ui.lua - The way down (design "I1"): where the run forks
 -- into two biomes (Run:offerBiomes - a stretch of Run.HOLES_PER_BIOME
--- levels in the one chosen) it is shown as a map flowing down: you on top,
--- the two branches, each biome's stretch below, the next fork still dark.
+-- levels in the one chosen) it is shown as a map flowing down: the way
+-- come so far along the top (every level played, in its biome, dimmed),
+-- then you, the two branches, each biome's stretch below, the next fork
+-- still dark.
 -- Each stop: its biome, how hard (3 pips, by how deep the level is), what
 -- it holds (hidden upgrade chests: the generator's p.hiddenChests; a golden
 -- level: coins x2; the shop after every level). A side panel tells the
@@ -11,6 +13,7 @@
 -- No new rules: the stops show what the run already has.
 --
 --   MapUI.nodes(run)                 the stops (rows, design units)
+--   MapUI.trail(run)                 the levels played before this one
 --   MapUI.draw(run, u, w, h, env)
 --   MapUI.pressed(run, u, x, y, w, h) -> true
 
@@ -61,22 +64,43 @@ function MapUI.reward(run, i, theme)
     return "shop"
 end
 
+-- The way come so far: the levels before this one, each in the biome it
+-- was played in (the run's scorecard; else its stretch's), left to right
+-- along the top - the last MapUI.TRAIL_MAX of them on a long run
+MapUI.TRAIL_MAX = 16
+MapUI.TRAIL_Y, MapUI.TRAIL_STEP = 30, 30
+function MapUI.trail(run)
+    local played = {}
+    for _, c in ipairs(run.card or {}) do if c.hole and c.theme then played[c.hole] = c.theme end end
+    local list = {}
+    local from = math.max(1, run.hole - MapUI.TRAIL_MAX)
+    for i = from, run.hole - 1 do
+        local theme = played[i]
+        if not theme then
+            local ok, t = pcall(run.themeFor, run, i)
+            theme = ok and t or nil
+        end
+        list[#list + 1] = { level = i, theme = theme, x = 40 + #list * MapUI.TRAIL_STEP, y = MapUI.TRAIL_Y }
+    end
+    return list, from > 1
+end
+
 -- The stops: rows going down from the level just played
 function MapUI.nodes(run)
     local c = run.biomeChoice
     local here = run:themeFor(run.hole)
-    local rows = { { { x = 270, y = 44, theme = here, level = run.hole, you = true } } }
+    local rows = { { { x = 270, y = 92, theme = here, level = run.hole, you = true } } }
     local xs = { 150, 390 }
     local per = require("levelgen.run").HOLES_PER_BIOME
     if c then
         local r1, r2 = {}, {}
         for k, t in ipairs(c.options) do
-            r1[k] = { x = xs[k], y = 144, theme = t, level = run.hole + 1, option = k }
-            if per > 1 then r2[k] = { x = xs[k] + (k == 1 and 10 or -10), y = 244, theme = t, level = run.hole + 2, option = k, stretch = true } end
+            r1[k] = { x = xs[k], y = 172, theme = t, level = run.hole + 1, option = k }
+            if per > 1 then r2[k] = { x = xs[k] + (k == 1 and 10 or -10), y = 252, theme = t, level = run.hole + 2, option = k, stretch = true } end
         end
         rows[2] = r1
         if #r2 > 0 then rows[3] = r2 end
-        rows[#rows + 1] = { { x = 210, y = 330, fog = true, level = run.hole + 1 + per }, { x = 330, y = 330, fog = true, level = run.hole + 1 + per } }
+        rows[#rows + 1] = { { x = 210, y = 332, fog = true, level = run.hole + 1 + per }, { x = 330, y = 332, fog = true, level = run.hole + 1 + per } }
     end
     for _, row in ipairs(rows) do
         for _, n in ipairs(row) do
@@ -202,6 +226,31 @@ function MapUI.draw(run, u, w, h, env)
     local best = math.max(MapUI.best(), run.hole)
     for x = 40, 524, PX * 2 do k:rect(x, 384, PX, PX / 2, C.gold, 0, nil, 0.5) end
     k:text("best run: level " .. best, 44, 370, 9, C.gold, nil, nil, 0.75)
+    -- the way come so far: dimmed stops along the top, the biome's name
+    -- over each stretch, a solid path down to you
+    local trail, cut = MapUI.trail(run)
+    local DIM = 0.45
+    if cut then k:text("...", 14, MapUI.TRAIL_Y - 6, 10, C.muted, nil, nil, DIM) end
+    for i, n in ipairs(trail) do
+        local nx = trail[i + 1]
+        if nx then
+            for x = n.x + 10, nx.x - 10, PX do k:rect(x, n.y - PX / 2, PX, PX, C.gold, 0, nil, DIM) end
+        else
+            path(k, n.x, n.y + 10, rows[1][1].x, rows[1][1].y - 22, true, C.gold, DIM)
+        end
+    end
+    for i, n in ipairs(trail) do
+        local col = biome(n.theme)
+        plaque(k, n.x, n.y, 9, col[1], col[2], DIM)
+        k:text(tostring(n.level), n.x - 10, n.y - 4, 8, C.text, "center", 20, DIM + 0.2)
+        -- (a stretch's first stop: its biome)
+        if i == 1 or trail[i - 1].theme ~= n.theme then
+            local len = 1
+            while trail[i + len] and trail[i + len].theme == n.theme do len = len + 1 end
+            local room = len * MapUI.TRAIL_STEP - 6
+            k:text(k:fit((title(n.theme):gsub("^The ", "")), 8, room), n.x - 10, n.y - 22, 8, col[3], nil, nil, 0.7)
+        end
+    end
     -- the paths
     for r = 1, #rows - 1 do
         for _, a in ipairs(rows[r]) do
