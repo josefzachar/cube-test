@@ -196,8 +196,8 @@ end
 --   centre (asked for only: the first level of a run) open both ways, the
 --          tee on a low mound in the middle - a portal each way
 Rooms.START_VARIANTS = { "flat", "ledge", "cave", "water", "hill" }
-Rooms.CENTRE_H = 96   -- the centre hall's height in rows (rock included)
-Rooms.CENTRE_AIR = 62 -- air over its floor in the middle
+Rooms.CENTRE_H = 116  -- the centre hall's height in rows (rock included)
+Rooms.CENTRE_AIR = 82 -- air over its floor in the middle (the menu's title in open air)
 
 function Rooms.start(rng, variant)
     variant = variant or Rooms.START_VARIANTS[rng:random(1, #Rooms.START_VARIANTS)]
@@ -245,7 +245,7 @@ function Rooms.start(rng, variant)
     elseif variant == "centre" then
         -- a high domed hall (the menu shows it behind the title: open air
         -- well above the tee), gentle hills on the floor, a tunnel out each way
-        local w = math.floor(rng:random(110, 130) * Rooms.widthScale + 0.5)
+        local w = math.floor(rng:random(130, 150) * Rooms.widthScale + 0.5)
         room = newRoom("start", w, Rooms.CENTRE_H)
         local h = room.h
         local f = h - 18
@@ -256,7 +256,9 @@ function Rooms.start(rng, variant)
             local mound = math.max(0, 3 - math.floor(math.abs(x - mid) / 4))
             local roll = math.floor(2.5 * math.sin(phase + x / w * hills * 3.14) + 0.5)
             if math.abs(x - mid) < 10 then roll = 0 end
-            return f - mound - math.max(0, roll)
+            -- (a dip in the mound's top: the ball dropped in from high up stays on the tee)
+            local notch = math.abs(x - mid) <= 3 and (2 - math.floor(math.abs(x - mid) / 2)) or 0
+            return f - mound - math.max(0, roll) + notch
         end
         ceilAt = function(x)
             local u = (x - mid) / (w / 2) -- -1..1
@@ -264,6 +266,31 @@ function Rooms.start(rng, variant)
         end
         room.entry, room.exit = { y = f }, { y = f }
         carveProfile(room, floorAt, ceilAt)
+        -- grassy islands floating in the hall, one each side (land on them,
+        -- bank off them; the coins find them)
+        for _, side in ipairs({ -1, 1 }) do
+            local iw = rng:random(9, 14)
+            local cx = mid + side * rng:random(math.floor(w * 0.2), math.floor(w * 0.32))
+            local iy = f - rng:random(22, 34)
+            for x = cx - math.floor(iw / 2), cx + math.floor(iw / 2) do
+                local u = math.abs(x - cx) / (iw / 2)
+                local thick = u > 0.75 and 1 or (u > 0.4 and 2 or 3)
+                for y = iy, iy + thick - 1 do
+                    if room.grid:get(x, y) == T.EMPTY then
+                        room.grid:set(x, y, T.DIRT)
+                        room.keep[y * w + x + 1] = true
+                    end
+                end
+            end
+        end
+        -- the dip is fairway: the ball lands dead in it
+        for x = mid - 5, mid + 5 do
+            local y = floorAt(x)
+            for k = 0, 1 do
+                room.grid:set(x, y + k, T.TURF)
+                room.keep[(y + k) * w + x + 1] = true
+            end
+        end
         room.variant = variant
         room.tee = { x = mid, y = floorAt(mid) - 2 }
         return room

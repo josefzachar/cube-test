@@ -145,7 +145,8 @@ end
 --   4  lava: jump it or put it out
 -- then generated holes, a room and a bit wider each time, gates from hole 6
 local LESSONS = {
-    { rooms = { { "cavern" }, { "corridor" } }, start = "centre", twin = true, rows = 80, coins = 4, width = 1.5, height = 150, open = 0.9 },
+    { rooms = { { "cavern", "pond" }, { "corridor", "bunker" }, { "pond", "cavern" }, { "bunker", "corridor" } },
+      start = "centre", twin = true, rows = 80, drop = 45, coins = 7, width = 1.5, height = 150, open = 0.9 },
     { rooms = { { "corridor", "pond" }, { "bunker", "corridor" }, { "pond", "corridor" } }, start = "flat", coins = 4, width = 1.4 },
     { rooms = { { "corridor", "rock wall" }, { "drop", "rock wall" } }, coins = 4, width = 1.3 },
     { rooms = { { "lava pit", "corridor" }, { "corridor", "dam" }, { "climb", "lava pit" } }, coins = 5, width = 1.3 },
@@ -159,6 +160,11 @@ local function storyParams(p, seed, i)
         p.startVariant = lesson.start
         p.twinPortals = lesson.twin -- (the tee in the middle, a portal each way: the menu shows it)
         p.viewRows = lesson.rows
+        p.lush = lesson.twin -- (the first level, behind the menu: grass grows thick)
+        p.dropIn = lesson.drop -- (the ball falls in from this many rows over the tee)
+        if lesson.twin then -- (the way left: another pair of rooms)
+            p.wingPlan = lesson.rooms[(seed + i + 1) % #lesson.rooms + 1]
+        end
         p.greenVariant = "floor" -- (portals in walls and in the air come later)
         p.roomWidth = lesson.width
         p.roomGates = 0
@@ -379,6 +385,8 @@ function Run:buildHole()
         session = true, mutations = {}, slots = slots, theme = r.theme, surprise = p.surprise, flavour = p.flavour,
         temperature = require("levelgen.themes").temperature(r.theme),
         depth = Run.depth(self.hole, self.holes), scene = Run.view(self.hole, self.holes), -- (what shows behind: src/backdrop.lua)
+        lush = p.lush, -- (thick grass, flowers, bushes: src/foliage.lua)
+        dropIn = p.dropIn, -- (the ball's first fall: src/game_init.lua)
     })
 end
 

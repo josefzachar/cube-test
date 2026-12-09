@@ -132,9 +132,12 @@ function Camera.update(ballX, ballY, dt)
         Camera.lastBallY = ballY
     end
     
-    -- Smoothly move camera toward target position
-    Camera.x = Camera.x + (Camera.targetX - Camera.x) * Camera.smoothing * (dt * 60) -- Normalize by framerate
-    Camera.y = Camera.y + (Camera.targetY - Camera.y) * Camera.smoothing * (dt * 60)
+    -- Smoothly move camera toward target position (a long frame - the level
+    -- handed over on Play - moves it as a short one: never past the target)
+    dt = math.min(dt, 1 / 30)
+    local k = math.min(1, Camera.smoothing * (dt * 60)) -- Normalize by framerate
+    Camera.x = Camera.x + (Camera.targetX - Camera.x) * k
+    Camera.y = Camera.y + (Camera.targetY - Camera.y) * k
 
     -- Smoothly move aim offset toward its target
     Camera.aimOffsetX = Camera.aimOffsetX + (Camera.aimTargetX - Camera.aimOffsetX) * Camera.aimSmoothing * (dt * 60)

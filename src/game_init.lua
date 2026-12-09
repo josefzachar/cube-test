@@ -78,6 +78,12 @@ function GameInit.init(Game, mode, levelNumber)
         -- Initialize camera with ball position
         local ballX, ballY = Game.ball:getPosition()
         Camera.init(ballX, ballY)
+        -- (from the menu's Play: start where the menu looked, come down to the ball)
+        local handOff = require("src.menu").handOff
+        if handOff then
+            Camera.x, Camera.y = handOff.x, handOff.y
+            require("src.menu").handOff = nil
+        end
 
         -- Create input handler
         Game.input = Input.new()
@@ -249,6 +255,7 @@ function GameInit.init(Game, mode, levelNumber)
             Game.level.dark = levelData.surprise == "dark" -- (src/darkness.lua)
             Game.level.depth = levelData.depth -- (how deep the run is: what shows behind, src/backdrop.lua)
             Game.level.scene = levelData.scene
+            Game.level.lush = levelData.lush -- (src/foliage.lua)
             -- the sunken course: golf carts and old flags (src/golfcourse.lua)
             Game.level.flags = levelData.flags
             Game.level.sprinklers = require("src.golfcourse").loadSprinklers(levelData.sprinklers)
@@ -273,7 +280,16 @@ function GameInit.init(Game, mode, levelNumber)
             end
 
         -- Create the ball at the specified starting position
-        Game.ball = Balls.createBall(Game.world, levelData.startX * Cell.SIZE, levelData.startY * Cell.SIZE, Balls.TYPES.STANDARD)
+        -- (levelData.dropIn: the ball falls in from high over the tee - the
+        -- first level of a run; only as high as the air over it goes)
+        local dropY = levelData.startY
+        if levelData.dropIn then
+            local air = 0
+            while air < levelData.dropIn + 3 and Game.level:getCellType(levelData.startX, levelData.startY - air - 1) == 0 do air = air + 1 end
+            dropY = levelData.startY - math.max(0, math.min(levelData.dropIn, air - 3))
+        end
+        Game.ball = Balls.createBall(Game.world, levelData.startX * Cell.SIZE, dropY * Cell.SIZE, Balls.TYPES.STANDARD)
+        Game.dropTee = dropY < levelData.startY and { x = levelData.startX * Cell.SIZE, y = levelData.startY * Cell.SIZE } or nil
 
         -- Create the win hole using the exact position from the level data
         local WinHoleGenerator = require("src.win_hole_generator") -- Re-require locally
@@ -447,6 +463,12 @@ function GameInit.init(Game, mode, levelNumber)
     if Game.ball then
         local ballX, ballY = Game.ball:getPosition()
         Camera.init(ballX, ballY)
+        -- (from the menu's Play: start where the menu looked, come down to the ball)
+        local handOff = require("src.menu").handOff
+        if handOff then
+            Camera.x, Camera.y = handOff.x, handOff.y
+            require("src.menu").handOff = nil
+        end
     else
         Camera.init(0, 0) -- Fallback camera init
     end

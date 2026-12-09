@@ -46,6 +46,7 @@ end
 function Hint.active(Game)
     local run = Game.run
     if not (run and run.mode == "story" and run.hole == 1 and run.state == "playing") then return false end
+    if Game.dropTee then return false end -- (the ball still falling in: src/game_update.lua catchDrop)
     if (Game.attempts or 0) > 0 or not Game.ball or not Game.ball.body or Game.ball:isMoving() then return false end
     if Game.input and Game.input.isAiming then return false end
     if Game.touchInput and Game.touchInput.isAiming then return false end

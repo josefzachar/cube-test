@@ -577,6 +577,21 @@ test("menu: Play starts the run whose first level is behind the menu (that very 
     Mutations.set({})
 end)
 
+test("run: the first level - the ball falls in from high up and stays on the tee", function()
+    local Game = require("src.game")
+    for _, seed in ipairs({ 31, 32, 33 }) do
+        Run.start(seed, { mode = "story" })
+        local data = require("src.menu").loadLevel(1)
+        local _, y0 = Game.ball.body:getPosition()
+        assertTrue(data.startY * 10 - y0 >= 300, "seed " .. seed .. ": falls only " .. (data.startY * 10 - y0) .. " px")
+        for _ = 1, 300 do Game.update(1 / 60) end
+        local x, y = Game.ball.body:getPosition()
+        assertTrue(math.abs(x - data.startX * 10) < 20 and math.abs(y - data.startY * 10) < 20,
+            "seed " .. seed .. ": rests at " .. x .. "," .. y .. ", the tee is " .. data.startX * 10 .. "," .. data.startY * 10)
+    end
+    Mutations.set({})
+end)
+
 test("run: the first level's two portals both work - the ball drops into the one it reaches", function()
     local Game = require("src.game")
     local Portals = require("src.portals")
@@ -586,6 +601,7 @@ test("run: the first level's two portals both work - the ball drops into the one
         assertTrue(#list == 2, "portals in the game: " .. #list)
         table.sort(list, function(a, b) return a[1] < b[1] end)
         local target = list[side]
+        Game.dropTee = nil -- (not the fall onto the tee: straight to the portal)
         Game.ball.body:setPosition(target[1], target[2])
         Game.ball.body:setLinearVelocity(0, 0)
         for _ = 1, 30 do

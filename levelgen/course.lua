@@ -370,7 +370,11 @@ function Course.generate(p)
     local wing
     if p.twinPortals and p.roomPlan then
         wing = {}
-        for _, step in ipairs(Course.plan(rng, p)) do
+        local q = p
+        if p.wingPlan then -- (its own rooms, else the same names again)
+            q = setmetatable({ roomPlan = p.wingPlan }, { __index = p })
+        end
+        for _, step in ipairs(Course.plan(rng, q)) do
             if step.name ~= "start" then
                 local room = step.build(rng)
                 Rooms.mirror(room)

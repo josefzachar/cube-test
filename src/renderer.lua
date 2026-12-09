@@ -113,6 +113,30 @@ local function stoneColor(level)
     return { c[1] * t[1], c[2] * t[2], c[3] * t[3], c[4] }
 end
 
+-- Darken the level's stone only (the menu: the grass and earth stand out,
+-- the buttons read over the rock): a mask of the stone cells, one texel a
+-- cell, built once per level, drawn black at `alpha` in world space
+local shadeCache = setmetatable({}, { __mode = "k" })
+function Renderer.shadeStone(level, alpha)
+    if alpha <= 0 or not level.cells then return end
+    local img = shadeCache[level]
+    if not img then
+        local data = love.image.newImageData(level.width, level.height)
+        local STONE = CellTypes.TYPES.STONE
+        for y = 0, level.height - 1 do
+            local row = level.cells[y]
+            for x = 0, level.width - 1 do
+                if row[x] and row[x].type == STONE then data:setPixel(x, y, 0, 0, 0, 1) end
+            end
+        end
+        img = love.graphics.newImage(data)
+        img:setFilter("nearest", "nearest")
+        shadeCache[level] = img
+    end
+    love.graphics.setColor(1, 1, 1, alpha)
+    love.graphics.draw(img, 0, 0, 0, CellTypes.SIZE, CellTypes.SIZE)
+end
+
 -- Draw all cells in the level
 -- Static background canvas (STONE + DIRT + ICE, rebuilt only when dirty)
 Renderer.staticCanvas      = nil

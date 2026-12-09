@@ -3,6 +3,7 @@
 local Menu = {}
 local Camera = require("src.camera")
 local Cell = require("cell")
+local Renderer = require("src.renderer")
 
 -- Function to detect if running on a mobile device
 function Menu.isMobileDevice()
@@ -57,7 +58,8 @@ Menu.buttonHeight = 40
 Menu.buttonSpacing = 10
 
 -- Background level
-Menu.DIM = 0.45       -- how much darker the level is behind the menu
+Menu.DIM = 0.55       -- how much darker the rock is behind the menu
+Menu.LOOK_UP = 0.3    -- the menu looks this much of the screen's height over the tee (the ground low on the screen)
 Menu.DIM_LIFT = 0.7   -- seconds it takes to lift once Play starts it
 Menu.backgroundLevel = nil
 Menu.backgroundLevelLoaded = false
@@ -136,6 +138,10 @@ function Menu.loadBackgroundLevel()
             end
         end
         
+        -- as the game will have it (the hand-off on Play shows no change)
+        Menu.backgroundLevel.theme = levelData.theme
+        Menu.backgroundLevel.temperature = levelData.temperature
+        Menu.backgroundLevel.lush = levelData.lush
         -- Initialize grass on top of dirt cells
         Menu.backgroundLevel:initializeGrass()
         
@@ -281,22 +287,22 @@ function Menu.draw()
         local offsetX = (scaledWidth - levelWidth) / 2
         local offsetY = (scaledHeight - levelHeight) / 2
         
-        -- Calculate camera offset to center on ball starting position
-        local cameraOffsetX = levelWidth / 2 - Menu.ballStartX
-        local cameraOffsetY = levelHeight / 2 - Menu.ballStartY
+        -- Calculate camera offset to center on where the menu looks
+        local lookX, lookY = Menu.lookAt()
+        local cameraOffsetX = levelWidth / 2 - lookX
+        local cameraOffsetY = levelHeight / 2 - lookY
         
         -- Apply camera transformation with offsets
         love.graphics.translate(offsetX + cameraOffsetX, offsetY + cameraOffsetY)
         
         -- Draw the level
         Menu.backgroundLevel:draw(false)
+        -- its rock darker, so the grass and the buttons stand out (on Play
+        -- it lifts as the level starts: Menu.drawDim in src/draw.lua)
+        Renderer.shadeStone(Menu.backgroundLevel, Menu.DIM)
         
         -- Reset transformation
         love.graphics.pop()
-        -- darker behind the menu, so the buttons read over the rock (on
-        -- Play it lifts as the level starts: Menu.drawDim in src/draw.lua)
-        love.graphics.setColor(0, 0, 0, Menu.DIM)
-        love.graphics.rectangle("fill", 0, 0, width, height)
     else
         -- Fallback background if level not loaded - use same dark navy blue as PLAY mode
         local GameState = require("src.game_state")
@@ -375,15 +381,21 @@ function Menu.drawUI(width, height)
     -- (no zoom label here: it belongs to play - src/draw.lua)
 end
 
--- The menu's dark over the level, lifting after Play (screen space, over
--- the level and the ball, under the HUD)
-function Menu.drawDim()
+-- The menu's darker rock, lifting after Play (world space, right after
+-- the level is drawn)
+function Menu.drawDim(level)
     if not Menu.dimFrom then return end
+    if Menu.dimFrom == true then Menu.dimFrom = love.timer.getTime() end
     local k = (love.timer.getTime() - Menu.dimFrom) / Menu.DIM_LIFT
     if k >= 1 then Menu.dimFrom = nil; return end
-    local w, h = love.graphics.getDimensions()
-    love.graphics.setColor(0, 0, 0, Menu.DIM * (1 - k) * (1 - k))
-    love.graphics.rectangle("fill", 0, 0, w, h)
+    Renderer.shadeStone(level, Menu.DIM * (1 - k) * (1 - k))
+end
+
+-- Where the menu looks: over the tee, so the ground sits low on the screen
+-- (the game's camera starts there on Play and comes down to the ball)
+function Menu.lookAt()
+    local _, h = love.graphics.getDimensions()
+    return Menu.ballStartX, Menu.ballStartY - h * Menu.LOOK_UP / ZOOM_LEVEL
 end
 
 -- Update the menu
@@ -490,7 +502,9 @@ function Menu.executeOption(optionIndex)
         -- menu shows, a new one)
         Menu.active = false
         Menu.backgroundLevelLoaded = false
-        Menu.dimFrom = love.timer.getTime() -- (the dark lifts off the level as it starts)
+        Menu.dimFrom = true -- (the dark lifts off the level from its first frame)
+        local lx, ly = Menu.lookAt()
+        Menu.handOff = { x = lx, y = ly } -- (the game's camera starts where the menu looked)
         return { action = "run", seed = Menu.runSeed }
     elseif selectedOption.text == "Dev run" then
         Menu.active = false

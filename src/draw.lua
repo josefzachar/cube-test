@@ -80,6 +80,7 @@ function Draw.draw(Game)
     Renderer.setBall(Game.ball)
     -- Draw the level (only if editor is not active)
     Game.level:draw(Game.debug) -- Pass debug flag to level:draw
+    Menu.drawDim(Game.level) -- (just after Play: the menu's darker rock lifting)
     t = Perf.now()
     require("src.ambient").draw()
     
@@ -121,7 +122,6 @@ function Draw.draw(Game)
     
     -- Reset camera transformation before drawing UI
     love.graphics.pop()
-    Menu.drawDim() -- (just after Play: the menu's dark lifting off the level)
     t = Perf.now()
     
     -- Debug info sidebar (drawn in screen space, after camera transform reset)

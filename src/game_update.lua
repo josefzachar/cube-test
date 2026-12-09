@@ -24,6 +24,24 @@ local GameUpdate = {}
 -- lava has flowed over that spot since), one penalty shot
 GameUpdate.MAX_STEP = 1 / 30
 
+-- The ball dropped in from high over the tee (src/game_init.lua, levelData
+-- dropIn): it lands on the tee and stays there - from that height it would
+-- bounce and roll off. Game.dropTee = the tee in pixels, until it lands.
+function GameUpdate.catchDrop(Game)
+    local tee, ball = Game.dropTee, Game.ball
+    if not tee then return end
+    if not (ball and ball.body and not ball.body:isDestroyed()) then Game.dropTee = nil; return end
+    local x, y = ball.body:getPosition()
+    local _, vy = ball.body:getLinearVelocity()
+    if y >= tee.y - 2 and vy >= 0 then
+        ball.body:setPosition(tee.x, math.min(y, tee.y))
+        ball.body:setLinearVelocity(0, 0)
+        ball.body:setAngularVelocity(0)
+        ball.body:setAngle(0)
+        Game.dropTee = nil
+    end
+end
+
 function GameUpdate.burnBall(Game)
     local ball, level = Game.ball, Game.level
     local CS = CellTypes.SIZE
@@ -90,6 +108,7 @@ function GameUpdate.update(Game, dt)
         -- stepped as a short one: in one big step the ball would fall onto
         -- the tee, bounce and settle unseen, the camera never following)
         Game.world:update(math.min(dt, GameUpdate.MAX_STEP))
+        GameUpdate.catchDrop(Game)
         Perf.add("update.box2d", physicsStart)
         if Game.level and Game.level.perfStats then
             Game.level.perfStats.physicsStep = love.timer.getTime() - physicsStart
