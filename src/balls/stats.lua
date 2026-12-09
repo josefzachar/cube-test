@@ -75,7 +75,10 @@ local PROP = {
     recall = function(n) return { { "TAPS", n .. " a shot" }, { "SPEED", require("src.balls.props.tricks").RECALL_SPEED .. " px/s" } } end,
     hop = function(n) return { { "TAPS", n .. " a shot" }, { "JUMP", require("src.balls.props.tricks").HOP_CELLS .. " cells" } } end,
     gravity = function(n) return { { "TAPS", n .. " a shot" }, { "FLIP", num(require("src.balls.props.tricks").FLIP_TIME) .. " s" } } end,
-    split = function(n) return { { "SHARDS", tostring(1 + n) }, { "LAST", require("src.balls.props.tricks").SHARD_TIME .. " s" } } end,
+    split = function(n)
+        local T = require("src.balls.props.tricks")
+        return { { "SHARDS", tostring(1 + n) }, { "LAST", T.SHARD_TIME .. " s" }, { "THEY KEEP", (function() local c = 0; for _ in pairs(T.SHARD_PROPS or {}) do c = c + 1 end; return c end)() .. " kinds of upgrade" } }
+    end,
     heavy_hit = function() local T = require("src.balls.props.tricks"); return { { "WEIGHT", "x" .. T.HEAVY_WEIGHT }, { "FOR", num(T.HEAVY_TIME) .. " s" } } end,
     powder_trail = function() return { { "TRAIL", "gunpowder" }, { "LIT BY", "next shot" } } end,
     wind = function(n) local T = require("src.balls.props.tricks"); return { { "TAPS", n .. " a shot" }, { "RADIUS", T.WIND_RADIUS + 4 * (n - 1) .. " cells" } } end,
