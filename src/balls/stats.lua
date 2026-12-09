@@ -47,7 +47,7 @@ local PROP = {
     ice = function() local Ice = require("src.balls.props.ice"); return { { "SLIDES", "yes" }, { "FREEZES", Ice.FREEZE_RADIUS .. " cells" } } end,
     water = function() return { { "TRAIL", "water" }, { "IN WATER", "swims up" } } end,
     explosive = function(n) return { { "BLAST", math.floor(12 * 1.35 ^ (n - 1) + 0.5) .. " cells" }, { "PER SHOT", "1" } } end,
-    spray = function(n) return { { "TRAIL", "a material" }, { "AMOUNT", "x" .. n } } end,
+    spray = function(n) return { { "TRAIL", "what it last touched" }, { "AMOUNT", "x" .. n } } end,
     bouncy = function(n) return { { "BOUNCE", pct(0.4 + 0.6 * (1 - 0.25 ^ n)) } } end,
     sand_trail = function(n) return { { "GRAINS", math.floor(n / 0.04 + 0.5) .. " /s" } } end,
     blast_impact = function(n) return { { "BLAST", num(math.floor(4 * 1.35 ^ (n - 1) * 10 + 0.5) / 10) .. " cells" } } end,

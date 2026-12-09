@@ -97,6 +97,11 @@ function Collision.beginContact(a, b, coll, level, ball)
                 crack = require("src.glass").crackBudget(ballObject, speed) }
         end
         
+        -- the spray picks up what it touches (src/balls/props/spray.lua)
+        if ballObject and ballObject.props and ballObject.props.spray and type(otherData) == "string" then
+            require("src.balls.props.spray").touched(ballObject, otherData)
+        end
+
         -- Play sound based on the cell type, but only if not in water
         if otherData == "water" and not inWater then
             -- Play water sound only when entering water

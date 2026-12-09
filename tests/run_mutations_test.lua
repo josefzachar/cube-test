@@ -788,6 +788,32 @@ test("split: the shards do what their ball does - a lava trail, a magnet - till 
     assertTrue(a:count(T.LAVA) > lava, "the shards laid no lava")
 end)
 
+test("spray: sprays what it last touched - earth off an earth floor, water out of a pond", function()
+    local Props = require("src.balls.props")
+    local a = Arena.new(160, 80)
+    a:fill(1, 74, 158, 78, T.DIRT)
+    local ball = a:addBall(30, 60)
+    Props.apply(ball, "spray")
+    a:runUntilRest(200)
+    assertTrue(ball.currentMaterial == T.DIRT, "at rest on earth it holds " .. tostring(ball.currentMaterial))
+    local function above(t)
+        local n = 0
+        for y = 1, 70 do for x = 1, 158 do if a.level:getCellType(x, y) == t then n = n + 1 end end end
+        return n
+    end
+    ball:shoot({ x = 0.7, y = -0.7 }, 1400)
+    a:run(40)
+    assertTrue(above(T.DIRT) > 0 and above(T.SAND) == 0, "sprayed earth " .. above(T.DIRT) .. ", sand " .. above(T.SAND))
+    -- out of a pond: water
+    local b = Arena.new(160, 80)
+    b:fill(1, 74, 158, 78, T.STONE)
+    b:fill(20, 66, 50, 73, T.WATER)
+    local wet = b:addBall(35, 60)
+    Props.apply(wet, "spray")
+    b:runUntilRest(300)
+    assertTrue(wet.sprayNext == T.WATER, "in a pond it picks up " .. tostring(wet.sprayNext))
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)

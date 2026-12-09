@@ -40,7 +40,7 @@ Props.LIST = {
       module = "src.balls.props.water", mutation = true },
     { id = "explosive",    name = "Explosive",       text = "one big explosion on a hard hit",                color = { 1.0, 0.4, 0.2 }, trigger = "hit", stacks = true,
       module = "src.balls.props.explosive" },
-    { id = "spray",        name = "Spray",           text = "sprays a material behind it in flight",          color = { 0.9, 0.8, 0.3 }, trigger = "flight", stacks = true,
+    { id = "spray",        name = "Spray",           text = "sprays behind it what it last touched",          color = { 0.9, 0.8, 0.3 }, trigger = "flight", stacks = true,
       module = "src.balls.props.spray" },
     { id = "bouncy",       name = "Bouncy",          text = "bounces much more",                              color = { 0.95, 0.5, 0.9 }, trigger = "hit", stacks = true,
       mutation = true },

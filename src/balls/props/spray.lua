@@ -1,5 +1,8 @@
 -- src/balls/props/spray.lua - Property "spray" (the spraying ball = standard +
--- spray): sprays a chosen material behind it in flight
+-- spray): sprays behind it in flight what it last touched - sand from a
+-- bunker, earth, water from a pond, snow, mud, lava (sand till it touched
+-- any of them); the ball shows the colour of what it will spray. The
+-- sandbox's key still cycles the materials (cycleMaterial).
 
 local BaseBall = require("src.balls.ball_base")
 local CellTypes = require("src.cell_types")
@@ -28,6 +31,16 @@ SprayingBall.MATERIAL_NAMES = {
 
 -- Special mode for random material selection
 SprayingBall.RANDOM_MODE = "RANDOM"
+
+-- What it picks up from what it touches (a fixture's kind: src/collision.lua)
+SprayingBall.PICKS = {
+    sand = CellTypes.TYPES.SAND, dirt = CellTypes.TYPES.DIRT, turf = CellTypes.TYPES.DIRT,
+    snow = CellTypes.TYPES.SNOW, mud = CellTypes.TYPES.MUD, water = CellTypes.TYPES.WATER,
+}
+function SprayingBall.touched(ball, kind)
+    local t = SprayingBall.PICKS[kind]
+    if t then ball.sprayNext = t end
+end
 
 -- Override methods to provide spraying ball behavior
 
@@ -66,6 +79,13 @@ end
 function SprayingBall:update(dt)
     -- Call parent update method first
     local isStopped = self._spray_update(self, dt)
+    -- in water or lava: that is what it picks up
+    if (self.waterFraction or 0) > 0.3 then self.sprayNext = CellTypes.TYPES.WATER end
+    if self.inLava then self.sprayNext = CellTypes.TYPES.LAVA end
+    -- at rest it shows (and will spray) what it last touched
+    if isStopped and self.sprayNext and self.materialMode ~= SprayingBall.RANDOM_MODE then
+        self.currentMaterial = self.sprayNext
+    end
     
     -- If the ball was moving but is now stopped, and we're in random mode, select a new random material
     if isStopped and self.isLaunched and self.materialMode == SprayingBall.RANDOM_MODE then
@@ -182,6 +202,8 @@ end
 
 -- Override shoot method to handle random material selection on shoot
 function SprayingBall:shoot(direction, power)
+    -- what it last touched, for the whole flight
+    if self.sprayNext and self.materialMode ~= SprayingBall.RANDOM_MODE then self.currentMaterial = self.sprayNext end
     -- If in random mode, select a random material for this shot
     if self.materialMode == SprayingBall.RANDOM_MODE then
         self.currentMaterial = self:selectRandomMaterial()
