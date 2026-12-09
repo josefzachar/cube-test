@@ -741,7 +741,10 @@ function Level:setCellType(x, y, type)
         -- Neighbours may now be able to move
         self:wakeRect(x - 1, y - 1, x + 1, y + 1)
         -- A solid cell gone: what hung on it may fall (src/collapse.lua)
-        if SOLID[oldType] and not SOLID[type] then Collapse.note(self, x, y) end
+        if SOLID[oldType] and not SOLID[type] then Collapse.note(self, x, y)
+        -- (sand and nuggets hold ice, glass, ore up too, and they run away:
+        -- a nugget rolling off left a lone ore cell hanging in the air)
+        elseif Collapse.FIRM[oldType] and not Collapse.FIRM[type] and not SOLID[type] then Collapse.note(self, x, y) end
         -- A loose cell that appears in play (settled snow, a grain turned to
         -- glass, frost) must hold on too - it may have come to rest on smoke.
         -- (Not while the level is being built: what it places hangs as designed.)
