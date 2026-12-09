@@ -15,6 +15,8 @@ Fire.steamCells = {}
 
 -- Initialize fire at a specific position
 function Fire.createFire(level, x, y)
+    -- (a portal never burns: a blast's flames go round it)
+    if level:getCellType(x, y) == CellTypes.TYPES.WIN_HOLE then return end
     -- Set the cell type to fire
     level:setCellType(x, y, CellTypes.TYPES.FIRE)
     
@@ -114,6 +116,7 @@ function Fire.createExplosion(level, x, y, radius)
                         Fire.createSteam(level, checkX, checkY)
                     end
                 elseif cellType ~= CellTypes.TYPES.EMPTY and cellType ~= CellTypes.TYPES.LAVA and
+                       cellType ~= CellTypes.TYPES.WIN_HOLE and
                        cellType ~= CellTypes.TYPES.GOLD and cellType ~= CellTypes.TYPES.NUGGET and 
                        cellType ~= CellTypes.TYPES.FIRE and
                        cellType ~= CellTypes.TYPES.SMOKE then
