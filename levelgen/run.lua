@@ -1024,7 +1024,7 @@ function Run.describe(o)
     elseif o.kind == "ballslot" then
         return "3RD BALL", "room for one more ball", { 1, 0.85, 0.2 }
     elseif o.kind == "mystery" then
-        return "?", "", { 0.75, 0.5, 1 }
+        return "", "", { 0.75, 0.5, 1 }
     elseif o.kind == "prop" then
         local p = Props.byId[o.id]
         return string.upper(p.name), p.text, p.color
