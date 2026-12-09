@@ -150,6 +150,8 @@ CellTypes.PROPERTIES = {
         waterBoilRate = 0.8             -- Chance of boiling water per update
     }
 }
+-- the fairway digs out as the earth under it does (a shot knocks it out)
+CellTypes.PROPERTIES[CellTypes.TYPES.TURF] = CellTypes.PROPERTIES[CellTypes.TYPES.DIRT]
 
 -- Cell size (half the size of the ball)
 CellTypes.SIZE = 10
