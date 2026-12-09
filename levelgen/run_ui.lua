@@ -120,6 +120,20 @@ local function treasureLayout()
     return { cards = cards, leave = leave, compact = compact }
 end
 
+-- The trader's screen: its card in the middle, your balls under it (tap
+-- one: swapped for it), LEAVE
+local function tradeLayout(n)
+    local TL = treasureLayout()
+    local card = TL.cards[2]
+    local bw, gap = 96, 16
+    local total = n * bw + (n - 1) * gap
+    local balls = {}
+    local by = card.y + card.h + 14
+    for i = 1, n do balls[i] = { x = vw() / 2 - total / 2 + (i - 1) * (bw + gap), y = by, w = bw, h = 64 } end
+    local leave = { x = vw() / 2 - 130, y = math.min(by + 64 + 14, vh() - 56), w = 260, h = 44 }
+    return { card = card, balls = balls, leave = leave }
+end
+
 -- The way on is the big button; the shop's extras are small, at the sides
 -- under the cards (a six-year-old didn't find which button goes on: three
 -- buttons of the same size and the biome choice under them)
@@ -631,7 +645,13 @@ local function drawCard(w, h, i, o, hot, t)
     local cx, cy = w / 2, 62 - 4 * hot + math.sin(t * 5 + i) * 2 * hot
     love.graphics.setColor(0.06, 0.06, 0.09, 1)
     HudTile.box(w / 2 - 60, 16, 120, 92)
-    BallIcon.draw(offerSpec(o), cx, cy, 3 + 0.4 * hot)
+    if o.kind == "mystery" then -- (the trader's ball: hidden)
+        love.graphics.setFont(font(48))
+        love.graphics.setColor(0.75, 0.5, 1, 1)
+        love.graphics.printf("?", 0, cy - 26, w, "center")
+    else
+        BallIcon.draw(offerSpec(o), cx, cy, 3 + 0.4 * hot)
+    end
     love.graphics.setFont(font(16))
     -- an upgrade: when it acts (in flight / on a hit / when it stops / always)
     local trig = o.kind == "prop" and Props.byId[o.id] and Props.TRIGGERS[Props.byId[o.id].trigger or "always"]
@@ -1223,7 +1243,7 @@ function Run:draw()
 
     if require("src.stats_toggle").shown() then drawStatus(self) end
     local tx, ty = vw() / 2, 30
-    if self.state == "playing" or self.state == "treasure" then tx, ty = drawMoney(self) end
+    if self.state == "playing" or self.state == "treasure" or self.state == "trade" then tx, ty = drawMoney(self) end
     love.graphics.push()
     love.graphics.origin()
     Coins.drawFlyers(tx * scale, ty * scale) -- (they fly in screen pixels)
@@ -1249,7 +1269,7 @@ function Run:draw()
             local t = self.treasure
             love.graphics.setFont(font(28))
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf("TREASURE!", 0, y0 + 10, sw, "center")
+            love.graphics.printf(t.level and "THIS LEVEL" or "TREASURE!", 0, y0 + 10, sw, "center")
             local TL = treasureLayout()
             if not TL.compact then BallIcon.draw(self.slots[t.slot], sw / 2, y0 + 140, 3) end
             for i, r in ipairs(TL.cards) do
@@ -1258,6 +1278,20 @@ function Run:draw()
             end
             love.graphics.setFont(font(16))
             drawButton(TL.leave, "LEAVE", { 0.5, 0.5, 0.55 }, inside(TL.leave, u.mx, u.my), true)
+        elseif self.state == "trade" then
+            -- the trickster trader: your ball for its "?"
+            local TR = tradeLayout(#self.slots)
+            local c = TR.card
+            drawCardAt(1, { kind = "mystery" }, inside(c, u.mx, u.my) and 1 or 0, u.t, c.cx, c.cy, c.s, 0)
+            for i, r in ipairs(TR.balls) do
+                local hot = inside(r, u.mx, u.my)
+                love.graphics.setColor(hot and 0.3 or 0.14, hot and 0.22 or 0.12, hot and 0.4 or 0.2, 0.95)
+                HudTile.box(r.x, r.y, r.w, r.h)
+                if hot then love.graphics.setColor(0.75, 0.5, 1, 1); HudTile.foot(r.x, r.y, r.w, r.h, 4) end
+                BallIcon.draw(self.slots[i], r.x + r.w / 2, r.y + r.h / 2, 2)
+            end
+            love.graphics.setFont(font(16))
+            drawButton(TR.leave, "LEAVE", { 0.5, 0.5, 0.55 }, inside(TR.leave, u.mx, u.my), true)
         elseif self.state == "reward" or self.state == "map" or (u.outro and u.outro.shop) then
             -- (the shop and the map are whole screens: levelgen/shop_ui.lua, map_ui.lua)
         else
@@ -1473,6 +1507,16 @@ function Run:pressed(x, y)
         if inside(TL.leave, x, y) then self:leaveTreasure() end
         return true
     end
+    if self.state == "trade" then
+        local TR = tradeLayout(#self.slots)
+        for i, r in ipairs(TR.balls) do
+            if inside(r, x, y) then self:takeTrade(i); return true end
+        end
+        -- (one ball: the card itself takes it)
+        if #self.slots == 1 and inside(TR.card, x, y) then self:takeTrade(1); return true end
+        if inside(TR.leave, x, y) then self:leaveTrade() end
+        return true
+    end
     if self.state == "reward" then
         return ShopUI.pressed(self, u, x, y, vw(), vh(), {
             commit = function(k, from) self:commitPlace(k, from) end,
@@ -1616,6 +1660,12 @@ function Run:key(key)
             return true
         end
         return false
+    end
+    if self.state == "trade" then
+        local i = tonumber(key)
+        if i then self:takeTrade(i) end
+        if key == "backspace" then self:leaveTrade() end
+        return true
     end
     if self.state == "treasure" then
         local i = tonumber(key)

@@ -1101,4 +1101,21 @@ test("far from the camera the world runs slower, not stopped: sand far off the v
     assertTrue(Updater.FAR_EVERY > 1, "no throttle")
 end)
 
+test("burned in lava, the ball goes back to the last lie clear of lava (not one next to it); banners: no repeats, at most 3, none left at a new level", function()
+    local GU = require("src.game_update")
+    local a = Arena.new(60, 30)
+    a:fill(30, 20, 34, 27, T.LAVA)
+    local CS = CellTypes.SIZE
+    assertTrue(GU.nearLava(a.level, 29 * CS, 19 * CS, 20), "a spot by the lava isn't near it")
+    assertTrue(not GU.nearLava(a.level, 10 * CS, 19 * CS, 20), "a spot far off is near lava")
+    -- the banners
+    Discoveries.clear()
+    for _ = 1, 5 do Discoveries.toast("BURNED IN LAVA!") end
+    assertTrue(#Discoveries.toasts == 1, "the same banner queued " .. #Discoveries.toasts .. " times")
+    for k = 1, 6 do Discoveries.toast("banner " .. k) end
+    assertTrue(#Discoveries.toasts == Discoveries.QUEUE_MAX and Discoveries.toasts[1].text == "BURNED IN LAVA!", "the queue isn't capped")
+    Discoveries.clear()
+    assertTrue(#Discoveries.toasts == 0, "not cleared")
+end)
+
 return tests

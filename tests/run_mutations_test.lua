@@ -1124,7 +1124,7 @@ test("par: a climb shaft costs about a shot a shelf (one every 11 rows)", functi
     assertTrue(up - base == 5, "a 50-row climb shaft adds " .. (up - base))
 end)
 
-test("a run's chests hold upgrades, not balls: a random one - the treasure choice; a gate's (exploding) - its upgrade on every ball for the level", function()
+test("a run's chests hold upgrades, not balls: a random one - the treasure choice; a gate's (exploding) - its upgrade on every ball for the level, once taken", function()
     local Chest = require("src.chest")
     local Game = require("src.game")
     Run.start(5, { mode = "dev" })
@@ -1135,6 +1135,8 @@ test("a run's chests hold upgrades, not balls: a random one - the treasure choic
     r:takeTreasure(1)
     Chest.grant(Chest.new(10, 10, "exploding"))
     assertTrue(not Game.session.chestBall, "the gate's chest gave a ball")
+    assertTrue(r.state == "treasure" and r.treasure.level, "the level's upgrade isn't shown first") -- (TAKE / LEAVE)
+    r:takeTreasure(1)
     assertTrue(Game.ball.props.explosive, "no explosive upgrade on the ball")
     Game.session.slots[2] = Game.session.slots[2] or { body = "heavy", props = {} }
     Loadout.selectSlot(Game, 2, true)
@@ -1276,6 +1278,51 @@ test("the stats button (under the sound button): toggles the top-left numbers, k
     assertTrue(not T.pressed(r.x - 50, r.y + r.h / 2), "a press beside it toggled")
     T.pressed(r.x + 1, r.y + 1)
     assertTrue(T.shown() and Progress.setting("stats", false) == true, "not shown again")
+end)
+
+test("the trickster trader: its mystery ball is a material with 2-4 upgrades (no stack past the max); TAKE swaps the ball you pick, LEAVE keeps yours", function()
+    local Events = require("src.events")
+    local Props = require("src.balls.props")
+    local run = Run.new(21)
+    local three = 0
+    for _ = 1, 200 do
+        local spec = run:mysteryBall()
+        assertTrue(#spec.props >= 2 and #spec.props <= Loadout.MAX_PROPS and Loadout.cap(spec) >= #spec.props, "props: " .. Loadout.toString(spec))
+        for _, g in ipairs(Loadout.grouped(spec)) do assertTrue(g.n <= Props.MAX_STACK, "stacked past the max") end
+        if #spec.props >= 3 then three = three + 1 end
+    end
+    assertTrue(three > 20 and three < 150, "more than two upgrades in " .. three .. " of 200")
+    local Game = require("src.game")
+    Game.run = run
+    run.slots = { { body = "standard", props = {} }, { body = "heavy", props = { "ice" } } }
+    run.state = "playing"
+    Events.emit("trader_met", { trader = {} })
+    assertTrue(run.state == "trade" and run.trade and run.trade.spec, "the trader didn't offer")
+    local spec = run.trade.spec
+    assertTrue(run:takeTrade(2) and run.state == "playing", "can't take it")
+    assertTrue(Loadout.toString(run.slots[2]) == Loadout.toString(spec) and run.slots[1].body == "standard", "not swapped for the ball picked")
+    run.state = "playing"
+    run:offerTrade({})
+    assertTrue(run:leaveTrade() and run.state == "playing" and Loadout.toString(run.slots[2]) == Loadout.toString(spec), "LEAVE changed a ball")
+    Game.run = nil
+end)
+
+test("a chest's upgrade for this level is shown first: TAKE puts it on, LEAVE doesn't", function()
+    local Game = require("src.game")
+    local run = Run.new(22)
+    Game.run = run
+    run.state = "playing"
+    assertTrue(run:offerLevelUpgrade({ "fiery" }) and run.state == "treasure" and run.treasure.level, "not shown")
+    assertTrue(run:leaveTreasure() and run.state == "playing", "can't leave it")
+    run:offerLevelUpgrade({ "fiery" })
+    local got
+    local Chest = require("src.chest")
+    local orig = Chest.levelUpgrade
+    Chest.levelUpgrade = function(id) got = id end
+    run:takeTreasure(1)
+    Chest.levelUpgrade = orig
+    assertTrue(got == "fiery" and run.state == "playing", "TAKE didn't put it on")
+    Game.run = nil
 end)
 
 test("a shop card's kind: BALL, NEW BALL for one never had in a run (then BALL), UPGRADE", function()

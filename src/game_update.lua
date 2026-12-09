@@ -42,6 +42,22 @@ function GameUpdate.catchDrop(Game)
     end
 end
 
+-- Is there lava in or next to the ball's spot (x, y in pixels)? A lie there
+-- is no lie: lava moves, the ball put back would burn again
+GameUpdate.LIE_LAVA_GAP = 3 -- cells clear of lava round the ball
+function GameUpdate.nearLava(level, x, y, size)
+    local CS = CellTypes.SIZE
+    local r = math.ceil((size or 20) / 2 / CS) + GameUpdate.LIE_LAVA_GAP
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local LAVA = CellTypes.TYPES.LAVA
+    for cy = gy - r, gy + r do
+        for cx = gx - r, gx + r do
+            if level:getCellType(cx, cy) == LAVA then return true end
+        end
+    end
+    return false
+end
+
 function GameUpdate.burnBall(Game)
     local ball, level = Game.ball, Game.level
     local CS = CellTypes.SIZE
@@ -53,7 +69,14 @@ function GameUpdate.burnBall(Game)
     end
     require("src.balls.deposit").drop(ball, level)
 
-    local spot = Game.lie or Game.tee
+    -- back to the last lie that is still clear of lava (lava flows: the
+    -- last one may be in it now), else the tee
+    local spot
+    for i = #(Game.lies or {}), 1, -1 do
+        local l = Game.lies[i]
+        if not GameUpdate.nearLava(level, l.x, l.y, ball.size) then spot = l; break end
+    end
+    spot = spot or Game.tee
     if spot then
         local Spot = require("src.spot")
         Spot.place(Game, ball, spot.x, spot.y) -- (the level may have changed there)
@@ -166,8 +189,22 @@ function GameUpdate.update(Game, dt)
                 -- (a ball stuck inside a solid lies nowhere: the last good lie
                 -- stays; nor does one afloat in lava - a heat-proof ball - a
                 -- ball lost there would come back into it, again and again)
-                if not require("src.spot").embedded(Game.level, bx, by) and not Game.ball.inLava then Game.lie = { x = bx, y = by } end
-                Game.tee = Game.tee or Game.lie
+                -- (nor next to lava: put back there, it burns again - lava moves)
+                if not require("src.spot").embedded(Game.level, bx, by) and not Game.ball.inLava then
+                    local lie = { x = bx, y = by }
+                    Game.tee = Game.tee or lie
+                    if not GameUpdate.nearLava(Game.level, bx, by, Game.ball.size) then
+                        Game.lie = lie
+                        Game.lies = Game.lies or {}
+                        local last = Game.lies[#Game.lies]
+                        if not last or math.abs(last.x - bx) + math.abs(last.y - by) > CellTypes.SIZE then
+                            Game.lies[#Game.lies + 1] = lie
+                            if #Game.lies > 8 then table.remove(Game.lies, 1) end
+                        else
+                            Game.lies[#Game.lies] = lie
+                        end
+                    end
+                end
             end
         end
 

@@ -21,6 +21,7 @@ local GameInit = {}
 
 -- Initialize the game
 function GameInit.init(Game, mode, levelNumber)
+    require("src.discoveries").clear() -- (a new level: no banners left over)
     -- Lab / run levels (session) and mutations come from the level data;
     -- everything else starts without them
     Game.session = nil
@@ -102,7 +103,7 @@ function GameInit.init(Game, mode, levelNumber)
         Game.winFadeAlpha = 0
         Game.winMessageTimer = 0
         Game.attempts = 0
-        Game.lie, Game.tee = nil, nil
+        Game.lie, Game.tee, Game.lies = nil, nil, nil
         Game.coinsCollected = 0
 
         -- Initialize editor

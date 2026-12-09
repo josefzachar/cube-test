@@ -64,14 +64,30 @@ function Discoveries.count()
     return n
 end
 
+-- The banners waiting: one showing and at most QUEUE_MAX - 1 after it (a
+-- run of the same thing - burning in lava again and again - doesn't line up
+-- banners for the next minute, nor into the next level)
+Discoveries.QUEUE_MAX = 3
+local function queue(t)
+    local list = Discoveries.toasts
+    for _, q in ipairs(list) do if q.text == t.text then return end end -- (the same one is there already)
+    while #list >= Discoveries.QUEUE_MAX do table.remove(list, 2) end -- (the oldest waiting goes)
+    list[#list + 1] = t
+end
+
+-- A new level: no banners left over from the last one
+function Discoveries.clear()
+    Discoveries.toasts = {}
+end
+
 -- Unlock a discovery; returns true if it is new (and queues its banner)
 function Discoveries.unlock(id)
     local d = byId[id]
     if not d or not Progress.discover(id) then return false end
-    Discoveries.toasts[#Discoveries.toasts + 1] = {
+    queue({
         text = string.format("DISCOVERY %d/%d: %s - %s", Discoveries.count(), Discoveries.total(), d.title, d.text),
         time = 0,
-    }
+    })
     return true
 end
 
@@ -85,7 +101,7 @@ function Discoveries.toast(text, kind)
             if Discoveries.toasts[i].kind == kind then table.remove(Discoveries.toasts, i) end
         end
     end
-    Discoveries.toasts[#Discoveries.toasts + 1] = { text = text, time = 0, kind = kind }
+    queue({ text = text, time = 0, kind = kind })
 end
 
 -- Events that unlock discoveries

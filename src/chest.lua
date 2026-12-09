@@ -146,7 +146,10 @@ function Chest.grantUpgrade(chest)
         if not (Game.ball and Game.ball.props and Game.ball.props[p.id]) then list[#list + 1] = p end
     end
     local p = list[math.random(1, #list)]
-    if p then Chest.levelUpgrade(p.id) end
+    if not p then return end
+    -- (a run: shown first, TAKE or LEAVE)
+    if Game.run and Game.run.offerLevelUpgrade and Game.run:offerLevelUpgrade({ p.id }) then return end
+    Chest.levelUpgrade(p.id)
 end
 
 -- An upgrade on the ball for this level: on the ball in play now and on
@@ -184,8 +187,10 @@ function Chest.grant(chest)
         local spec = Loadout.fromName(chest.ball)
         if spec and spec.body == "standard" and #spec.props > 0 then
             chest.content = chest.ball
-            for _, id in ipairs(spec.props) do Chest.levelUpgrade(id) end
             require("src.sound").playNice()
+            -- (a run: shown first, TAKE or LEAVE)
+            if Game.run and Game.run.offerLevelUpgrade and Game.run:offerLevelUpgrade(spec.props) then return end
+            for _, id in ipairs(spec.props) do Chest.levelUpgrade(id) end
             return
         end
         name = chest.ball

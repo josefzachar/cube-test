@@ -726,10 +726,28 @@ function Run:openTreasure()
     return true
 end
 
--- Take treasure card i (on the ball in play, for the rest of the run)
+-- A chest that holds an upgrade for this level only (a full ball's chest,
+-- a gate's chest): shown first - TAKE it (the card) or LEAVE it. ids: the
+-- upgrades it holds (all of them go on together)
+function Run:offerLevelUpgrade(ids)
+    if self.state ~= "playing" or not ids or #ids == 0 then return false end
+    local offers = {}
+    for _, id in ipairs(ids) do offers[#offers + 1] = { kind = "prop", id = id } end
+    self.treasure = { level = true, ids = ids, offers = offers }
+    self.state = "treasure"
+    return true
+end
+
+-- Take treasure card i (on the ball in play, for the rest of the run; a
+-- level's chest: its upgrades for this level)
 function Run:takeTreasure(i)
     local t = self.treasure
     if self.state ~= "treasure" or not (t and t.offers[i]) then return false end
+    if t.level then
+        self.treasure, self.state = nil, "playing"
+        for _, id in ipairs(t.ids) do require("src.chest").levelUpgrade(id) end
+        return true
+    end
     local Game = require("src.game")
     local spec = Loadout.copy(self.slots[t.slot])
     if #spec.props >= Loadout.cap(spec) then spec.cap = math.min(Loadout.MAX_PROPS, Loadout.cap(spec) + 1) end
@@ -743,6 +761,70 @@ function Run:takeTreasure(i)
     require("src.discoveries").toast("TREASURE: " .. Loadout.name(spec) .. " for the rest of the run")
     return true
 end
+
+-- The trickster trader (a hedgehog in the level, Events "trader_met"):
+-- your ball for its mystery ball - a random material with two or more
+-- random upgrades (sometimes three, now and then four), unseen till taken
+function Run:mysteryBall()
+    local rng = self.rng
+    local Materials = require("src.balls.materials")
+    local Unlocks = require("src.unlocks")
+    local bodies = {}
+    for _, b in ipairs(Loadout.BODIES) do
+        if Unlocks.isUnlocked(b) and not Materials.forBody(b).lab then bodies[#bodies + 1] = b end
+    end
+    local spec = { body = bodies[rng:random(1, #bodies)] or "standard", props = {} }
+    local n = 2
+    if rng:random() < 0.35 then n = n + 1 end
+    if rng:random() < 0.12 then n = n + 1 end
+    n = math.min(n, Loadout.MAX_PROPS)
+    spec.cap = math.max(Loadout.START_CAP, n)
+    for _ = 1, 40 do
+        if #spec.props >= n then break end
+        local p = Props.LIST[rng:random(1, #Props.LIST)]
+        local have = Loadout.count(spec, p.id)
+        if have == 0 or (p.stacks and have < Props.MAX_STACK) then spec = Loadout.withProp(spec, p.id) end
+    end
+    spec.cap = math.max(Loadout.START_CAP, #spec.props)
+    return spec
+end
+
+function Run:offerTrade(trader)
+    if self.state ~= "playing" then return false end
+    self.trade = { spec = self:mysteryBall(), trader = trader }
+    self.state = "trade"
+    return true
+end
+
+-- Swap ball `slot` for the mystery ball
+function Run:takeTrade(slot)
+    local t = self.trade
+    if self.state ~= "trade" or not t or not self.slots[slot] then return false end
+    local Game = require("src.game")
+    self.slots[slot] = Loadout.copy(t.spec)
+    require("src.unlocks").markSeen(t.spec.body)
+    if Game.session and Game.session.slots then
+        Game.session.slots[slot] = Loadout.copy(t.spec)
+        if Game.session.lost then Game.session.lost[slot] = nil end
+        if Game.session.slot == slot then Loadout.selectSlot(Game, slot, true) end
+    end
+    if t.trader then t.trader.leaving = true end -- (it trots off)
+    self.trade, self.state = nil, "playing"
+    require("src.discoveries").toast("SWAPPED: " .. Loadout.name(t.spec))
+    return true
+end
+
+function Run:leaveTrade()
+    if self.state ~= "trade" then return false end
+    if self.trade and self.trade.trader then self.trade.trader.leaving = true end
+    self.trade, self.state = nil, "playing"
+    return true
+end
+
+require("src.events").on("trader_met", function(info)
+    local run = require("src.game").run
+    if run and run.offerTrade then run:offerTrade(info and info.trader) end
+end)
 
 -- Leave a treasure chest without taking anything (back to playing)
 function Run:leaveTreasure()
@@ -873,6 +955,7 @@ end
 function Run:back()
     if self.state == "build" then self.state = "playing"; return true end -- (the lab's builder)
     if self.state == "map" then self.state = "reward"; return true end
+    if self.state == "trade" then return self:leaveTrade() end -- (the trader: leave it)
     if self.state == "treasure" then return self:leaveTreasure() end -- (a chest: leave it) -- (the way down: back to the shop)
     if self.state == "place" or self.state == "fuse" then
         self.state, self.pending = "reward", nil
@@ -938,6 +1021,8 @@ function Run.describe(o)
         return "+1 SLOT", "one more upgrade fits on a ball (up to " .. Loadout.MAX_PROPS .. ")", { 0.9, 0.9, 1 }
     elseif o.kind == "ballslot" then
         return "3RD BALL", "room for one more ball", { 1, 0.85, 0.2 }
+    elseif o.kind == "mystery" then
+        return "?", "", { 0.75, 0.5, 1 }
     elseif o.kind == "prop" then
         local p = Props.byId[o.id]
         return string.upper(p.name), p.text, p.color
@@ -1084,7 +1169,10 @@ function Run.start(seed, opts)
     local mousemoved, touchmoved = love.mousemoved, love.touchmoved
     function love.update(dt)
         -- (the lab's ball builder is open: the lab waits)
-        if update and not (active() and current.state == "build") then update(dt) end
+        -- (the lab's ball builder open, a chest's or the trader's offer open:
+        -- the level waits)
+        local waits = active() and (current.state == "build" or current.state == "treasure" or current.state == "trade")
+        if update and not waits then update(dt) end
         local Perf = require("src.perf")
         local t = Perf.now()
         if active() then
