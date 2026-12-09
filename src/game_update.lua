@@ -22,6 +22,8 @@ local GameUpdate = {}
 
 -- The ball fell into lava: a puff of smoke, back to its last lie (the tee if
 -- lava has flowed over that spot since), one penalty shot
+GameUpdate.MAX_STEP = 1 / 30
+
 function GameUpdate.burnBall(Game)
     local ball, level = Game.ball, Game.level
     local CS = CellTypes.SIZE
@@ -84,7 +86,10 @@ function GameUpdate.update(Game, dt)
     -- Update the physics world
     if Game.world then
         local physicsStart = love.timer.getTime()
-        Game.world:update(dt)
+        -- (one long frame - a level just built, the menu handing over - is
+        -- stepped as a short one: in one big step the ball would fall onto
+        -- the tee, bounce and settle unseen, the camera never following)
+        Game.world:update(math.min(dt, GameUpdate.MAX_STEP))
         Perf.add("update.box2d", physicsStart)
         if Game.level and Game.level.perfStats then
             Game.level.perfStats.physicsStep = love.timer.getTime() - physicsStart
