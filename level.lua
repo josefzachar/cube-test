@@ -1,6 +1,8 @@
 -- level.lua - Level generation and management
 
 local Cell = require("cell")
+local FOLIAGE_STRIP = require("src.foliage").STRIP
+local GROUND = { [require("src.cell_types").TYPES.DIRT] = true, [require("src.cell_types").TYPES.TURF] = true } -- (grass grows on it)
 local CellTypes = require("src.cell_types")
 local LevelGenerator = require("src.level_generator")
 local Renderer = require("src.renderer")
@@ -723,6 +725,16 @@ function Level:setCellType(x, y, type)
             if not bucket then bucket = {}; cellsByType[type] = bucket end
             bucket[cell] = cell
             typeCount[type] = (typeCount[type] or 0) + 1
+        end
+
+        -- the grass and roots of this column are baked: bake them again (src/foliage.lua)
+        -- (only where it grows: earth or fairway changed, or the cell over or
+        -- under one - sand and water running about leave it be)
+        local fd = self.foliageDirty
+        if fd and (GROUND[oldType] or GROUND[type]
+                   or (y > 0 and GROUND[self.cells[y - 1][x].type])
+                   or (y < self.height - 1 and GROUND[self.cells[y + 1][x].type])) then
+            fd[math.floor(x / FOLIAGE_STRIP)] = true
         end
 
         -- Static cells changed: repaint them on the static background canvas

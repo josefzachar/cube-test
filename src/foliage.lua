@@ -2,6 +2,12 @@
 -- earthy ceilings. Decoration only: the ball goes through it (it only leans
 -- away when the ball passes). Drawn in "pixels" of half a cell, like the
 -- rest of the world.
+--
+-- Baked: the level is cut into strips STRIP cells wide (full height), each a
+-- SpriteBatch of its pixels, built once and drawn in one call. A strip is
+-- built again when a cell in it changes (Foliage.touch: dug, burnt, blown
+-- away). Only the top pixel of a blade moves (it sways now and then, it leans
+-- away from the ball): that sprite is moved in place when its lean changes.
 
 local CellTypes = require("src.cell_types")
 
@@ -10,6 +16,8 @@ local Foliage = {}
 local CS = CellTypes.SIZE
 local P = CS / 2 -- one decoration pixel
 local T = CellTypes.TYPES
+local STRIP = 8
+Foliage.STRIP = STRIP
 
 local GREENS = { { 0.18, 0.62, 0.2 }, { 0.25, 0.72, 0.22 }, { 0.32, 0.8, 0.28 }, { 0.15, 0.5, 0.18 } }
 local FLOWERS = { { 1, 0.85, 0.3 }, { 0.95, 0.45, 0.6 }, { 0.6, 0.7, 1 } }
@@ -18,147 +26,179 @@ local ROOTS = { { 0.42, 0.28, 0.14 }, { 0.35, 0.5, 0.22 }, { 0.3, 0.42, 0.2 } }
 local BUSH = { { 0.12, 0.42, 0.16 }, { 0.17, 0.52, 0.2 }, { 0.24, 0.62, 0.24 } }
 local BERRIES = { { 0.85, 0.2, 0.25 }, { 0.95, 0.75, 0.25 }, { 0.6, 0.35, 0.85 } }
 local STALK = { 0.55, 0.62, 0.3 }
+local SEED = { 0.85, 0.75, 0.4 }
 
-local cache = { level = nil, grass = nil, roots = nil, bushes = nil }
+local cache = { level = nil, strips = nil }
+local pixel -- a 1x1 white image every sprite is drawn from
 
 local function hash(x, y, k)
     local h = math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453
     return h - math.floor(h)
 end
 
--- Where foliage grows: dirt with air above (grass), dirt with air below
--- (roots). A lush level (level.lush: the first level of a run, behind the
--- menu) grows it thicker and taller, on the fairway too, with more flowers,
--- tall stalks with seed heads and small bushes with berries.
+-- A lush level (level.lush: the first level of a run, behind the menu) grows
+-- it thicker and taller, on the fairway too, with more flowers, tall stalks
+-- with seed heads and small bushes with berries.
 local function grows(t, lush) return t == T.DIRT or (lush and t == T.TURF) end
-local function build(level)
-    local grass, roots, bushes = {}, {}, {}
+
+-- A cell changed at column x: its strip is built again on the next draw
+-- (level.lua setCellType, src/fire.lua burnGrass)
+function Foliage.touch(level, x)
+    local d = level.foliageDirty
+    if d then d[math.floor(x / STRIP)] = true end
+end
+
+-- Build strip s: the blades (with the sprite ids of their moving top
+-- pixel), roots and bushes in columns s*STRIP .. s*STRIP+STRIP-1
+local function buildStrip(level, s, strip)
     local lush = level.lush
+    local frost = (level.temperature or 15) < 0
     local tuft, blade, tall, bloom = 0.7, 0.75, 3, 0.06
     if lush then tuft, blade, tall, bloom = 1, 0.95, 5, 0.14 end
+    local cells = level.cells
+    local x0, x1 = s * STRIP, math.min(level.width - 1, s * STRIP + STRIP - 1)
+    -- (straight into the batch: it grows as needed)
+    local batch = strip.batch
+    if batch then batch:clear() else batch = love.graphics.newSpriteBatch(pixel, 256, "dynamic") end
+    local movers, n = {}, 0
+    local function put(px, py, c)
+        n = n + 1
+        batch:setColor(c[1], c[2], c[3], 1)
+        return batch:add(px, py, 0, P, P)
+    end
+    local function tint(c)
+        if frost then return { c[1] * 0.35 + 0.55, c[2] * 0.35 + 0.6, c[3] * 0.35 + 0.65 } end
+        return c
+    end
     for y = 1, level.height - 2 do
-        for x = 0, level.width - 1 do
-            local t = level.cells[y][x].type
-            if grows(t, lush) then
-                if level.cells[y - 1][x].type == T.EMPTY and hash(x, y, 1) < tuft then
-                    -- 1-3 blades in the two pixel columns of the cell
-                    local blades = {}
+        local row, above, below = cells[y], cells[y - 1], cells[y + 1]
+        for x = x0, x1 do
+            local cell = row[x]
+            if grows(cell.type, lush) and not cell.burnt then
+                local gy = y * CS
+                if above[x].type == T.EMPTY and hash(x, y, 1) < tuft then
+                    -- 1-3 blades in the two pixel columns of the cell (lush: taller)
                     for col = 0, 1 do
                         if hash(x, y, 2 + col) < blade then
-                            local h = 1 + math.floor(hash(x, y, 4 + col) * tall) -- 1-3 pixels (lush: 1-5)
                             local stalk = lush and hash(x, y, 30 + col) < 0.04
-                            blades[#blades + 1] = {
-                                px = x * CS + col * P,
-                                h = stalk and (6 + math.floor(hash(x, y, 32) * 3)) or h,
-                                color = stalk and STALK or GREENS[1 + math.floor(hash(x, y, 6 + col) * #GREENS)],
-                                flower = (stalk and { 0.85, 0.75, 0.4 })
-                                    or (hash(x, y, 8 + col) < bloom and FLOWERS[1 + math.floor(hash(x, y, 9) * #FLOWERS)]) or nil,
-                            }
+                            local h = stalk and (6 + math.floor(hash(x, y, 32) * 3)) or (1 + math.floor(hash(x, y, 4 + col) * tall))
+                            local color = tint(stalk and STALK or GREENS[1 + math.floor(hash(x, y, 6 + col) * #GREENS)])
+                            local flower = (stalk and SEED)
+                                or (hash(x, y, 8 + col) < bloom and FLOWERS[1 + math.floor(hash(x, y, 9) * #FLOWERS)]) or nil
+                            local px = x * CS + col * P
+                            for k = 1, h - 1 do put(px, gy - k * P, color) end
+                            local top = put(px, gy - h * P, color)
+                            local bloomId = flower and put(px, gy - (h + 1) * P, flower) or nil
+                            if h > 1 or flower then
+                                movers[#movers + 1] = {
+                                    px = px, gy = gy, h = h, top = top, flower = bloomId,
+                                    sway = hash(x, y, 20) < 0.3, phase = x * 0.4, lean = 0,
+                                    color = color, bloom = flower,
+                                }
+                            end
                         end
                     end
-                    if #blades > 0 then grass[#grass + 1] = { x = x, y = y, blades = blades } end
                     -- a bush now and then where the ground runs flat
-                    if lush and hash(x, y, 40) < 0.05 and level.cells[y][x + 1] and grows(level.cells[y][x + 1].type, lush)
-                       and level.cells[y - 1][x + 1].type == T.EMPTY then
+                    if lush and hash(x, y, 40) < 0.05 and row[x + 1] and grows(row[x + 1].type, lush)
+                       and above[x + 1].type == T.EMPTY then
                         local w = 3 + math.floor(hash(x, y, 41) * 3) -- 3-5 pixels
-                        local px = {}
                         local hh = 2 + math.floor(hash(x, y, 42) * 2)
                         for i = 0, w - 1 do
                             local edge = (i == 0 or i == w - 1)
                             for j = 1, edge and hh - 1 or hh do
                                 local c = BUSH[1 + math.floor(hash(x + i, y + j, 43) * #BUSH)]
                                 if j == hh and not edge then c = BUSH[3] end -- (lit from above)
-                                px[#px + 1] = { i, j, c }
+                                put(x * CS + i * P, gy - j * P, tint(c))
                             end
                             if not edge and hash(x + i, y, 44) < 0.3 then
-                                px[#px + 1] = { i, hh - 1, BERRIES[1 + math.floor(hash(x, y, 45) * #BERRIES)] }
+                                put(x * CS + i * P, gy - (hh - 1) * P, BERRIES[1 + math.floor(hash(x, y, 45) * #BERRIES)])
                             end
                         end
-                        bushes[#bushes + 1] = { x = x, y = y, px = px }
                     end
-                elseif level.cells[y + 1][x].type == T.EMPTY and hash(x, y, 11) < 0.25 then
-                    roots[#roots + 1] = {
-                        x = x, y = y, px = x * CS + math.floor(hash(x, y, 12) * 2) * P,
-                        len = 1 + math.floor(hash(x, y, 13) * 4),
-                        color = ROOTS[1 + math.floor(hash(x, y, 14) * #ROOTS)],
-                    }
+                elseif below and below[x].type == T.EMPTY and hash(x, y, 11) < 0.25 then
+                    -- a root hanging from an earthy ceiling, wiggling a pixel halfway down
+                    local c = ROOTS[1 + math.floor(hash(x, y, 14) * #ROOTS)]
+                    local px = x * CS + math.floor(hash(x, y, 12) * 2) * P
+                    local len = 1 + math.floor(hash(x, y, 13) * 4)
+                    for k = 0, len - 1 do
+                        local off = (k >= 2 and hash(x, y, 15) < 0.5) and P or 0
+                        local f = 1 - k * 0.08
+                        put(px + off, (y + 1) * CS + k * P, { c[1] * f, c[2] * f, c[3] * f })
+                    end
                 end
             end
         end
     end
-    return grass, roots, bushes
+    strip.batch = batch
+    strip.empty = n == 0
+    strip.movers = movers
+end
+
+-- Move a blade's top pixel (and its flower) to a lean
+local function setLean(batch, m, lean)
+    m.lean = lean
+    local off = m.h > 1 and lean or 0
+    batch:setColor(m.color[1], m.color[2], m.color[3], 1)
+    batch:set(m.top, m.px + off, m.gy - m.h * P, 0, P, P)
+    if m.flower then
+        batch:setColor(m.bloom[1], m.bloom[2], m.bloom[3], 1)
+        batch:set(m.flower, m.px + off, m.gy - (m.h + 1) * P, 0, P, P)
+    end
 end
 
 -- World space, after the terrain, before the ball
 function Foliage.draw(level, ball)
-    local frost = (level.temperature or 15) < 0
-    if not level then return end
-    if cache.level ~= level then
-        cache.level = level
-        cache.grass, cache.roots, cache.bushes = build(level)
+    if not level or not level.cells then return end
+    if not pixel then
+        local data = love.image.newImageData(1, 1)
+        data:setPixel(0, 0, 1, 1, 1, 1)
+        pixel = love.graphics.newImage(data)
     end
+    if cache.level ~= level then
+        -- (all of it now, while the level starts: no strip built mid-game
+        -- as the camera comes to it)
+        cache.level, cache.strips = level, {}
+        level.foliageDirty = {}
+        for s = 0, math.floor((level.width - 1) / STRIP) do
+            cache.strips[s] = {}
+            buildStrip(level, s, cache.strips[s])
+        end
+    end
+    local strips, dirty = cache.strips, level.foliageDirty
     -- what is on screen
-    local x0, y0 = love.graphics.inverseTransformPoint(0, 0)
-    local x1, y1 = love.graphics.inverseTransformPoint(love.graphics.getWidth(), love.graphics.getHeight())
+    local x0 = love.graphics.inverseTransformPoint(0, 0)
+    local x1 = love.graphics.inverseTransformPoint(love.graphics.getWidth(), love.graphics.getHeight())
+    local s0 = math.max(0, math.floor(x0 / CS / STRIP))
+    local s1 = math.min(math.floor((level.width - 1) / STRIP), math.floor(x1 / CS / STRIP))
     local bx, by
     if ball and ball.body and not ball.body:isDestroyed() then bx, by = ball.body:getPosition() end
     local t = love.timer.getTime()
-    local cells = level.cells
-
-    for _, g in ipairs(cache.grass) do
-        local gx, gy = g.x * CS, g.y * CS
-        if gx > x0 - CS and gx < x1 and gy > y0 and gy < y1 + CS
-           and grows(cells[g.y][g.x].type, level.lush) and cells[g.y - 1][g.x].type == T.EMPTY
-           and not cells[g.y][g.x].burnt then
-            for _, b in ipairs(g.blades) do
-                -- the top pixel leans away from a ball close by, and sways now and then
+    love.graphics.setColor(1, 1, 1, 1)
+    for s = s0, s1 do
+        local strip = strips[s]
+        if not strip or dirty[s] then
+            strip = strip or {}
+            strips[s] = strip
+            dirty[s] = nil
+            local Perf = require("src.perf"); local t0 = Perf.now()
+            buildStrip(level, s, strip)
+            Perf.add("draw.foliageBuild", t0)
+            Perf.count("foliageBuilt", 1)
+        end
+        local batch = strip.batch
+        if batch and not strip.empty then
+            -- the top pixel leans away from a ball close by, and sways now and then
+            local near = bx and math.abs(bx - (s + 0.5) * STRIP * CS) < STRIP * CS
+            for _, m in ipairs(strip.movers) do
                 local lean = 0
-                if bx and math.abs(bx - b.px) < 18 and by < gy and gy - by < 30 then
-                    lean = bx < b.px + P / 2 and P or -P
-                elseif hash(g.x, g.y, 20) < 0.3 and math.sin(t * 1.3 + g.x * 0.4) > 0.85 then
+                if near and math.abs(bx - m.px) < 18 and by < m.gy and m.gy - by < 30 then
+                    lean = bx < m.px + P / 2 and P or -P
+                elseif m.sway and math.sin(t * 1.3 + m.phase) > 0.85 then
                     lean = P
                 end
-                local c = b.color
-                if frost then -- (below zero: rimed, pale)
-                    love.graphics.setColor(c[1] * 0.35 + 0.55, c[2] * 0.35 + 0.6, c[3] * 0.35 + 0.65, 1)
-                else
-                    love.graphics.setColor(c[1], c[2], c[3], 1)
-                end
-                for k = 1, b.h do
-                    local off = (k == b.h and b.h > 1) and lean or 0
-                    love.graphics.rectangle("fill", b.px + off, gy - k * P, P, P)
-                end
-                if b.flower then
-                    local f = b.flower
-                    love.graphics.setColor(f[1], f[2], f[3], 1)
-                    love.graphics.rectangle("fill", b.px + (b.h > 1 and lean or 0), gy - (b.h + 1) * P, P, P)
-                end
+                if lean ~= m.lean then setLean(batch, m, lean) end
             end
-        end
-    end
-
-    for _, b in ipairs(cache.bushes) do
-        local gx, gy = b.x * CS, b.y * CS
-        if gx > x0 - CS * 3 and gx < x1 and gy > y0 and gy < y1 + CS
-           and grows(cells[b.y][b.x].type, true) and cells[b.y - 1][b.x].type == T.EMPTY then
-            for _, q in ipairs(b.px) do
-                love.graphics.setColor(q[3][1], q[3][2], q[3][3], 1)
-                love.graphics.rectangle("fill", gx + q[1] * P, gy - q[2] * P, P, P)
-            end
-        end
-    end
-
-    for _, r in ipairs(cache.roots) do
-        local ry = (r.y + 1) * CS
-        if r.px > x0 - CS and r.px < x1 and ry > y0 - CS * 3 and ry < y1
-           and cells[r.y][r.x].type == T.DIRT and cells[r.y + 1][r.x].type == T.EMPTY then
-            local c = r.color
-            for k = 0, r.len - 1 do
-                -- a root wiggles one pixel sideways halfway down
-                local off = (k >= 2 and hash(r.x, r.y, 15) < 0.5) and P or 0
-                love.graphics.setColor(c[1] * (1 - k * 0.08), c[2] * (1 - k * 0.08), c[3] * (1 - k * 0.08), 1)
-                love.graphics.rectangle("fill", r.px + off, ry + k * P, P, P)
-            end
+            love.graphics.draw(batch)
         end
     end
 end
