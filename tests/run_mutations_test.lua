@@ -819,6 +819,21 @@ test("spray: sprays what it last touched - earth off an earth floor, water out o
     assertTrue(wet.sprayNext == T.WATER, "in a pond it picks up " .. tostring(wet.sprayNext))
 end)
 
+test("a portal outlasts any blast: a barrel, a small blast, the explosion's fire", function()
+    local Props = require("src.balls.props")
+    local Fire = require("src.fire")
+    local a = Arena.new(80, 60)
+    a:fill(1, 54, 78, 57, T.STONE)
+    for dy = -2, 2 do for dx = -2, 2 do
+        if math.abs(dx) + math.abs(dy) <= 2 then a.level:setCellType(40 + dx, 30 + dy, T.WIN_HOLE) end
+    end end
+    local before = a:count(T.WIN_HOLE)
+    Fire.createExplosion(a.level, 40, 30, 6)
+    Props.smallBlast(a.level, 40 * 10, 30 * 10, 6)
+    a:run(30)
+    assertTrue(a:count(T.WIN_HOLE) == before, "the portal lost " .. (before - a:count(T.WIN_HOLE)) .. " cells")
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)
