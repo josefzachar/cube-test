@@ -32,6 +32,21 @@ function Unlocks.isUnlocked(body)
     return Unlocks.START[body] == true or Progress.materials()[body] == true
 end
 
+-- Balls the player has had in a run (the shop's card says NEW BALL for one
+-- not had yet): progress.json's setting "ballsHad"
+function Unlocks.seen(body)
+    if body == "standard" then return true end
+    local had = Progress.setting("ballsHad", {})
+    return type(had) == "table" and had[body] == true
+end
+function Unlocks.markSeen(body)
+    if not body or Unlocks.seen(body) then return end
+    local had = Progress.setting("ballsHad", {})
+    if type(had) ~= "table" then had = {} end
+    had[body] = true
+    Progress.setSetting("ballsHad", had)
+end
+
 -- The first task not done yet (or nil: all unlocked)
 function Unlocks.next()
     for _, t in ipairs(Unlocks.TASKS) do

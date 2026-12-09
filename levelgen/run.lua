@@ -850,6 +850,7 @@ function Run:place(i)
     if opt.spec then
         if opt.grow then self.maxBalls = opt.slot end -- (room for one more ball)
         self.slots[opt.slot] = opt.spec
+        require("src.unlocks").markSeen(opt.spec.body) -- (a ball had: no longer NEW on a card)
         self.coins = self.coins - self.pendingPrice
         table.remove(self.offers, self.pendingIndex)
         self.bought = true

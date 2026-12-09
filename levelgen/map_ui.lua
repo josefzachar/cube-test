@@ -276,8 +276,6 @@ function MapUI.draw(run, u, w, h, env)
     end
     -- the side panel: the picked stop, light
     k:rect(540, 0, 334, 402, C.side)
-    require("src.coins").drawIcon(math.floor(k:x(570)), math.floor(k:y(44)), math.max(1, math.floor(3 * k.s)), 0)
-    k:text(tostring(math.floor(run.coins)), 584, 34, 18, C.gold)
     if c then
         local t = c.options[chosen]
         local col = biome(t)

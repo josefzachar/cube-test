@@ -365,7 +365,9 @@ function Run:animate(dt)
     -- coins: spent ones go at once (with a "-n"), won ones fly in
     if self.coins < u.lastCoins then
         local b = coinBadge()
-        float(u, "-" .. (u.lastCoins - self.coins), b.x + b.w / 2, b.y + b.h + 6, { 1, 0.45, 0.4 })
+        local fx, fy = b.x + b.w / 2, b.y + b.h + 6
+        if u.moneyAt then fx, fy = u.moneyAt[1] + 30, u.moneyAt[2] + 34 end
+        float(u, "-" .. (u.lastCoins - self.coins), fx, fy, { 1, 0.45, 0.4 })
         u.coinShown = u.coinShown - (u.lastCoins - self.coins)
     end
     u.lastCoins = self.coins
@@ -816,6 +818,7 @@ end
 local function drawEffects(u)
     local b = coinBadge()
     local tx, ty = b.x + 28, b.y + b.h / 2
+    if u.moneyAt then tx, ty = u.moneyAt[1], u.moneyAt[2] end -- (the shop: the money, top centre)
     for i, f in ipairs(u.flyers) do
         if f.t >= 0 then
             local p = clamp01(f.t / FLY)
@@ -1109,14 +1112,16 @@ local function drawStatus(self)
     love.graphics.pop()
 end
 
--- The money: big, top centre, always there while playing - the coins
--- picked up fly into it. Returns where its coin is (UI units).
-local function drawMoney(self)
+-- The money: big, top centre, always there while playing and in the shop /
+-- on the way down - the coins picked up (won) fly into it. Returns where
+-- its coin is (UI units). value, since: the number shown and how long ago a
+-- coin arrived (default: the level's own flyers, src/coins.lua)
+local function drawMoney(self, value, since)
     local _, T = insets()
-    local coins = tostring(math.max(0, self.coins - Coins.inFlight()))
+    local coins = tostring(math.floor(math.max(0, value or (self.coins - Coins.inFlight())) + 0.5))
     love.graphics.setFont(font(36))
     local f = love.graphics.getFont()
-    local since = love.timer.getTime() - Coins.lastArrival
+    since = since or (love.timer.getTime() - Coins.lastArrival)
     local s = since < 0.25 and 1 + 0.5 * (1 - since / 0.25) or 1
     local w = 44 + f:getWidth(coins) + 20
     local h = 50
@@ -1412,6 +1417,11 @@ function Run:draw()
             br.x = sw / 2 - br.w / 2
             drawButton(br, "BACK", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
         end
+    end
+    -- the shop and the way down: the money where it is while playing
+    u.moneyAt = nil
+    if (self.state == "reward" or self.state == "map") and not (u.outro and not u.outro.shop) then
+        u.moneyAt = { drawMoney(self, u.coinShown, u.coinPulse) }
     end
     drawEffects(u)
     -- back to the menu (phones have no Esc)

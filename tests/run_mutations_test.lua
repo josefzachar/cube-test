@@ -1150,6 +1150,24 @@ test("the shop's NEXT with a card picked: one way it can go - bought and put the
     assertTrue(run.state == "playing" and not Loadout.hasProp(run.slots[1], "fiery"), "bought without the coins / stayed")
 end)
 
+test("a shop card's kind: BALL, NEW BALL for one never had in a run (then BALL), UPGRADE", function()
+    local ShopUI = require("levelgen.shop_ui")
+    local Unlocks = require("src.unlocks")
+    assertTrue((ShopUI.kindTag({ kind = "body", id = "standard" })) == "BALL", "the basic ball is new")
+    local fresh = not Unlocks.seen("pumice")
+    if fresh then
+        assertTrue((ShopUI.kindTag({ kind = "body", id = "pumice" })) == "NEW BALL", "a ball never had isn't NEW")
+    end
+    local run = Run.new(5)
+    run.slots = { { body = "standard", props = {} } }
+    run.coins, run.state = 999, "reward"
+    run.offers = { { kind = "body", id = "pumice" } }
+    assertTrue(run:choose(1), "can't buy it")
+    for kk, o in ipairs(run:placeOptions()) do if o.kind == "new" then run:place(kk) break end end
+    assertTrue(Unlocks.seen("pumice") and (ShopUI.kindTag({ kind = "body", id = "pumice" })) == "BALL", "had, still NEW")
+    assertTrue((ShopUI.kindTag({ kind = "prop", id = "fiery" })) == "UPGRADE", "an upgrade's tag")
+end)
+
 test("the shop (A1) and the way down (I1): laid out for a phone and a desktop with nothing overlapping; a card then a ball buys it; the map picks a branch and descends", function()
     local Game = require("src.game")
     local ShopUI = require("levelgen.shop_ui")
@@ -1166,7 +1184,7 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
     assertTrue(tonumber(Progress.setting("bestLevel", 0)) >= 3, "the best level isn't kept")
     -- the layout: nothing overlaps, every tap target is >= 44 design px
     local L = ShopUI.layout()
-    local rects = { L.coins, L.fuse, L.reroll, L.next, L.nextText }
+    local rects = { L.fuse, L.reroll, L.next, L.nextText }
     for _, r in ipairs(L.cards) do rects[#rects + 1] = r end
     for _, r in ipairs(L.balls) do rects[#rects + 1] = r end
     for a = 1, #rects do
@@ -1184,7 +1202,7 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
         for i, o in ipairs(run.offers) do
             local w = L.cards[i].w - 20
             local text = o.kind == "prop" and require("src.balls.props").byId[o.id].text or "x"
-            assertTrue(k:lines(text, 11, w) <= 5, "a card's text runs over: " .. text)
+            assertTrue(k:lines(text, ShopUI.CARD.text, w) <= 3, "a card's text runs over: " .. text)
         end
     end
     -- buy: a card, then a ball (an upgrade onto the basic ball)
