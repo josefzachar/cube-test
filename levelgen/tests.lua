@@ -1207,6 +1207,22 @@ test("rooms: a timber shelf now and then - hanging on its timber alone, clear of
     Rooms.setHeight(40)
 end)
 
+test("run: the menu's level is the run's first - built ahead (Run.prepare), the same as built at the start", function()
+    local Run = require("levelgen.run")
+    for _, seed in ipairs({ 11, 1765000000 }) do
+        local data = Run.prepare(seed, { mode = "story" })
+        assertTrue(Run.pending and Run.pending.prebuilt == data, "kept for Run.start")
+        local again = Run.new(seed, { mode = "story" }):buildHole()
+        assertTrue(data.startX == again.startX and data.startY == again.startY, "seed " .. seed .. ": another tee")
+        for y, row in pairs(data.cells) do
+            for x, t in pairs(row) do
+                assertTrue(again.cells[y] and again.cells[y][x] == t, "seed " .. seed .. ": another cell at " .. x .. "," .. y)
+            end
+        end
+        Run.pending = nil
+    end
+end)
+
 test("run: every level from the third has a flavour, never the same twice in a row, and it changes the rooms", function()
     local Run = require("levelgen.run")
     local Course = require("levelgen.course")

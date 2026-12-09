@@ -909,7 +909,8 @@ function Run:startHole()
     local Game = require("src.game")
     if self.mode ~= "lab" and self.hole >= Run.SPONGE_LEVEL then require("src.events").emit("run_level_10") end
     local Menu = require("src.menu")
-    local data = self:buildHole()
+    local data = self.prebuilt or self:buildHole()
+    self.prebuilt = nil
     self.data = data
     self.inGame = true
     if current and current ~= self then current.inGame = false end
@@ -986,11 +987,28 @@ function Run.startLab()
     require("src.discoveries").toast("MATERIALS LAB")
 end
 
+-- The first level of a run, built but not started: the menu shows it behind
+-- its buttons (src/menu.lua) and Run.start with the same seed and mode plays
+-- that very level - the ball comes in where the menu was looking
+function Run.prepare(seed, opts)
+    local run = Run.new(seed, opts)
+    run.prebuilt = run:buildHole()
+    Run.pending = run
+    return run.prebuilt
+end
+
 -- Start a run inside the game (main.lua `--run`). Wraps the love callbacks so
 -- the run's screens are drawn on top and take the input while shown.
 function Run.start(seed, opts)
     local first = current == nil
-    current = Run.new(seed, opts)
+    -- (the menu built this one to show behind it: play it as it is)
+    local pending = Run.pending
+    Run.pending = nil
+    if pending and pending.seed == seed and pending.mode == ((opts or {}).mode or "dev") then
+        current = pending
+    else
+        current = Run.new(seed, opts)
+    end
     current:startHole()
     print("run: seed " .. current.seed)
     if not first then return end

@@ -553,6 +553,30 @@ test("run: hole 1 starts with a feature room; the menu gets its levels back afte
     Mutations.set({})
 end)
 
+test("menu: Play starts the run whose first level is behind the menu (that very level, the ball where the menu looks)", function()
+    local Menu = require("src.menu")
+    Menu.backgroundLevelLoaded, Menu.backgroundFailed = false, nil
+    Menu.loadBackgroundLevel()
+    assertTrue(Menu.backgroundLevelLoaded and Menu.runSeed, "no run level behind the menu")
+    local shown = Run.pending and Run.pending.prebuilt
+    assertTrue(shown ~= nil, "nothing kept for Play")
+    local play
+    for i, o in ipairs(Menu.options) do if o.text == "Play" then play = i end end
+    assertTrue(play == 1, "Play is first")
+    local result = Menu.executeOption(play)
+    assertTrue(result.action == "run" and result.seed == Menu.runSeed, "Play doesn't start the menu's run")
+    assertTrue(not Menu.backgroundLevelLoaded, "the next menu should get a new run")
+    Run.start(result.seed, { mode = "story" })
+    assertTrue(Menu.loadLevel(1) == shown, "another level than the menu showed")
+    assertTrue(shown.startX * 10 == Menu.ballStartX and shown.startY * 10 == Menu.ballStartY, "the menu looked elsewhere")
+    assertTrue(Run.pending == nil, "kept after use")
+    -- the hand-made levels are under Levels
+    local levels
+    for _, o in ipairs(Menu.options) do if o.text == "Levels" then levels = o end end
+    assertTrue(levels ~= nil, "no Levels")
+    Mutations.set({})
+end)
+
 test("chaos: a chain of barrels pays a bonus once it calms down, capped per level", function()
     local Chaos = require("src.chaos")
     local Events = require("src.events")
