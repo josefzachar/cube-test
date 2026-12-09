@@ -205,6 +205,7 @@ function Course.placeCoins(grid, rng, groups, tee)
 end
 
 Course.PORTAL_FAR = 60 -- cells along the way from the tee, at least, to an extra portal
+Course.PORTALS_MIN_ROOMS = 4 -- plain rooms on the way, at least, for a second portal
 
 -- Which rooms, in order. Returns a list of {name, build}
 function Course.plan(rng, p)
@@ -378,6 +379,8 @@ function Course.generate(p)
     -- the air of rooms on the way, the bigger rooms first (levelgen/rooms.lua
     -- Rooms.addPortal); the first level's way left has its own green
     local extra = (p.portals or 1) - 1 - (p.twinPortals and 1 or 0)
+    -- (a short level has the one: rooms on the way, at least Course.PORTALS_MIN_ROOMS)
+    if #plain < Course.PORTALS_MIN_ROOMS then extra = 0 end
     if extra > 0 then
         local order = {}
         -- (only in the second half of the way: never near the tee)
@@ -615,7 +618,12 @@ function Course.generate(p)
         local kept = {}
         for _, h in ipairs(result.portals) do
             local d = far(h)
-            if (h.x == result.hole.x and h.y == result.hole.y) or (d and d >= math.max(Course.PORTAL_FAR, main * 0.5)) then
+            -- (and not by another portal: 50 cells from the green's and each kept)
+            local apart = true
+            for _, k in ipairs({ result.hole, unpack(kept) }) do
+                if k ~= h and (k.x - h.x) ^ 2 + (k.y - h.y) ^ 2 < 50 * 50 then apart = false end
+            end
+            if (h.x == result.hole.x and h.y == result.hole.y) or (apart and d and d >= math.max(Course.PORTAL_FAR, main * 0.5)) then
                 kept[#kept + 1] = h
             else
                 -- (the portal and its glass bowl back to air)

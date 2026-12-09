@@ -1266,6 +1266,7 @@ test("run: two portals in a level (one up in a room on the way), now and then th
                 if h.x ~= r.hole.x or h.y ~= r.hole.y then
                     local d = dist[h.y * r.grid.w + h.x + 1]
                     assertTrue(d and d >= 60 and d >= main * 0.5, "seed " .. seed .. " level " .. i .. ": a portal " .. tostring(d) .. " cells from the tee (the green " .. main .. ")")
+                    assertTrue((h.x - r.hole.x) ^ 2 + (h.y - r.hole.y) ^ 2 >= 50 * 50, "seed " .. seed .. " level " .. i .. ": two portals close together")
                 end
             end
             for k, h in ipairs(r.portals or { r.hole }) do
@@ -1290,7 +1291,7 @@ test("run: two portals in a level (one up in a room on the way), now and then th
             end
         end
     end
-    assertTrue((count[2] or 0) >= levels * 0.5, "two portals in only " .. tostring(count[2]) .. " of " .. levels)
+    assertTrue((count[2] or 0) >= levels * 0.4, "two portals in only " .. tostring(count[2]) .. " of " .. levels)
 end)
 
 test("run: the first level has the tee in the middle and a portal each way, both in reach", function()

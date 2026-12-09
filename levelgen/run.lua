@@ -157,9 +157,13 @@ end
 local LESSONS = {
     { rooms = { { "cavern", "pond" }, { "corridor", "bunker" }, { "pond", "cavern" }, { "bunker", "corridor" } },
       start = "centre", twin = true, green = "air", rows = 110, drop = 45, coins = 7, width = 1.5, height = 150, open = 0.9 },
-    { rooms = { { "corridor", "pond" }, { "bunker", "corridor" }, { "pond", "corridor" } }, start = "flat", coins = 4, width = 1.4 },
-    { rooms = { { "corridor", "rock wall" }, { "drop", "rock wall" } }, green = "wall", coins = 4, width = 1.3 },
-    { rooms = { { "lava pit", "corridor" }, { "corridor", "dam" }, { "climb", "lava pit" } }, green = "ceiling", coins = 5, width = 1.3 },
+    -- (no small levels: four rooms on the way at least; one portal - two
+    -- would sit close together in a level this size)
+    { rooms = { { "corridor", "pond", "cavern", "bunker" }, { "bunker", "corridor", "pond", "cavern" }, { "cavern", "pond", "corridor", "bunker" } },
+      start = "flat", portals = 1, coins = 6, width = 1.4 },
+    { rooms = { { "corridor", "rock wall", "cavern", "pond" }, { "cavern", "drop", "rock wall", "corridor" } }, green = "wall", portals = 1, coins = 6, width = 1.3 },
+    { rooms = { { "lava pit", "corridor", "cavern", "pond" }, { "corridor", "dam", "cavern", "lava pit" }, { "climb", "lava pit", "corridor", "bunker" } },
+      green = "ceiling", portals = 1, coins = 7, width = 1.3 },
 }
 Run.LESSONS = LESSONS
 
@@ -170,6 +174,7 @@ local function storyParams(p, seed, i)
         p.startVariant = lesson.start
         p.twinPortals = lesson.twin -- (the tee in the middle, a portal each way: the menu shows it)
         p.viewRows = lesson.rows
+        p.portals = lesson.portals or p.portals
         p.lush = lesson.twin -- (the first level, behind the menu: grass grows thick)
         p.dropIn = lesson.drop -- (the ball falls in from this many rows over the tee)
         if lesson.twin then -- (the way left: another pair of rooms)
