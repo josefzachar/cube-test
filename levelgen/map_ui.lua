@@ -6,9 +6,9 @@
 -- still dark.
 -- Each stop: its biome, how hard (3 pips, by how deep the level is), what
 -- it holds (hidden upgrade chests: the generator's p.hiddenChests; a golden
--- level: coins x2; the shop after every level). A side panel tells the
--- picked stop; DESCEND goes. "best run: level N" is the deepest level
--- reached (progress.json).
+-- level: coins x2; the shop after every level). A side panel shows the
+-- picked stop in a word or two; DESCEND goes. "BEST N" is the deepest level
+-- reached (progress.json). Few words: the pictures say it.
 --
 -- No new rules: the stops show what the run already has.
 --
@@ -106,7 +106,6 @@ function MapUI.nodes(run)
         for _, n in ipairs(row) do
             if not n.fog and not n.you then
                 n.reward, n.chests = MapUI.reward(run, n.level, n.theme)
-                n.flavour = MapUI.flavour(run, n.level, n.theme)
             end
             -- (a tap target: the node and its label)
             n.hit = { x = n.x - 26, y = n.y - 26, w = 150, h = 52 }
@@ -189,11 +188,7 @@ local function pips(k, n, x, y, alpha)
     for i = 1, 3 do k:rect(x + (i - 1) * 10, y, 8, 8, i <= n and col or C.line, 0, nil, alpha) end
 end
 
-local REWARD_TEXT = {
-    shop = "the shop after the level",
-    chest = "an upgrade chest, hidden off the route",
-    gold = "a golden level: coins count twice",
-}
+local REWARD_TEXT = { shop = "shop", chest = "chest", gold = "coins x2" }
 
 function MapUI.layout()
     return { descend = { x = 874 - 18 - 170, y = 330, w = 170, h = 52 }, back = { x = 562, y = 334, w = 104, h = 44 } }
@@ -225,9 +220,9 @@ function MapUI.draw(run, u, w, h, env)
     for _, row in ipairs(rows) do k:text(tostring(row[1].level), 10, row[1].y - 5, 10, C.muted, nil, nil, 0.6) end
     local best = math.max(MapUI.best(), run.hole)
     for x = 40, 524, PX * 2 do k:rect(x, 384, PX, PX / 2, C.gold, 0, nil, 0.5) end
-    k:text("best run: level " .. best, 44, 370, 9, C.gold, nil, nil, 0.75)
-    -- the way come so far: dimmed stops along the top, the biome's name
-    -- over each stretch, a solid path down to you
+    k:text("BEST " .. best, 44, 370, 9, C.gold, nil, nil, 0.75)
+    -- the way come so far: dimmed stops along the top (the biome's
+    -- colour), a solid path down to you
     local trail, cut = MapUI.trail(run)
     local DIM = 0.45
     if cut then k:text("...", 14, MapUI.TRAIL_Y - 6, 10, C.muted, nil, nil, DIM) end
@@ -243,13 +238,6 @@ function MapUI.draw(run, u, w, h, env)
         local col = biome(n.theme)
         plaque(k, n.x, n.y, 9, col[1], col[2], DIM)
         k:text(tostring(n.level), n.x - 10, n.y - 4, 8, C.text, "center", 20, DIM + 0.2)
-        -- (a stretch's first stop: its biome)
-        if i == 1 or trail[i - 1].theme ~= n.theme then
-            local len = 1
-            while trail[i + len] and trail[i + len].theme == n.theme do len = len + 1 end
-            local room = len * MapUI.TRAIL_STEP - 6
-            k:text(k:fit((title(n.theme):gsub("^The ", "")), 8, room), n.x - 10, n.y - 22, 8, col[3], nil, nil, 0.7)
-        end
     end
     -- the paths
     for r = 1, #rows - 1 do
@@ -273,7 +261,6 @@ function MapUI.draw(run, u, w, h, env)
                 plaque(k, n.x, n.y, 20, C.bg, C.gold)
                 local spec = run.slots and run.slots[1]
                 if spec then require("src.balls.icon").draw(spec, k:x(n.x), k:y(n.y), 0.8 * k.s) end
-                k:text("you", n.x + 30, n.y - 6, 11, C.gold)
             else
                 local sel = n.option == chosen
                 local a = n.stretch and 0.6 or 1
@@ -281,18 +268,15 @@ function MapUI.draw(run, u, w, h, env)
                 plaque(k, n.x, n.y, half, col[1], (sel and not n.stretch) and C.gold or col[2], a)
                 icon(k, n.reward, n.x, n.y, a)
                 if not n.stretch then
-                    k:text(title(n.theme), n.x + half + 10, n.y - 10, 11, sel and col[3] or C.text, nil, nil, a)
-                    if n.flavour then k:text(n.flavour, n.x + half + 10, n.y + 4, 9, C.muted, nil, nil, a) end
-                elseif n.flavour then
-                    k:text(n.flavour, n.x + half + 10, n.y - 4, 9, C.muted, nil, nil, a)
+                    k:text(title(n.theme), n.x + half + 10, n.y - 5, 11, sel and col[3] or C.text, nil, nil, a)
                 end
             end
         end
     end
     -- the side panel: the picked stop, light
     k:rect(540, 0, 334, 402, C.side)
-    k:text("THE WAY DOWN", 562, 34, 14, C.gold)
-    k:text(tostring(math.floor(run.coins)) .. " coins", 562, 54, 10, C.muted)
+    require("src.coins").drawIcon(math.floor(k:x(570)), math.floor(k:y(44)), math.max(1, math.floor(3 * k.s)), 0)
+    k:text(tostring(math.floor(run.coins)), 584, 34, 18, C.gold)
     if c then
         local t = c.options[chosen]
         local col = biome(t)
@@ -300,23 +284,12 @@ function MapUI.draw(run, u, w, h, env)
         plaque(k, 574, 110, 12, col[1], col[2])
         icon(k, MapUI.reward(run, lvl, t), 574, 110)
         k:text(title(t), 596, 96, 16, col[3])
-        local per = require("levelgen.run").HOLES_PER_BIOME
-        k:text((per > 1 and ("levels " .. lvl .. "-" .. (lvl + per - 1)) or ("level " .. lvl)), 596, 116, 9, C.muted)
-        -- what each level of the stretch is like
-        local fl = {}
-        for i = lvl, lvl + per - 1 do
-            local f = MapUI.flavour(run, i, t)
-            if f then fl[#fl + 1] = f end
-        end
-        if #fl > 0 then k:text(table.concat(fl, ", then "), 562, 132, 9, C.legend, "left", 290) end
-        local blurb = Themes.BLURB[t] or ""
-        k:text(blurb:sub(1, 1):upper() .. blurb:sub(2) .. ".", 562, 152, 11, C.text, "left", 290)
         local d = DIFF[MapUI.difficulty(lvl)]
-        pips(k, MapUI.difficulty(lvl), 562, 190, 1)
-        k:text(d[1], 598, 188, 11, d[2])
+        pips(k, MapUI.difficulty(lvl), 562, 150, 1)
+        k:text(d[1], 598, 148, 11, d[2])
         local reward = MapUI.reward(run, lvl, t)
-        icon(k, reward, 570, 224)
-        k:text(REWARD_TEXT[reward], 584, 218, 10, C.gold, "left", 270)
+        icon(k, reward, 570, 184)
+        k:text(REWARD_TEXT[reward], 584, 178, 10, C.gold, "left", 270)
     end
     local hotB, hotD = Kit.inside(L.back, mx, my), Kit.inside(L.descend, mx, my)
     k:rect(L.back.x, L.back.y + 6, L.back.w, L.back.h - 12, hotB and C.line or Kit.hex("#2a1d44"), 4)

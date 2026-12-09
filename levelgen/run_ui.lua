@@ -561,7 +561,6 @@ local function drawSlotBoxes(self, u, opts)
     local sw = vw()
     love.graphics.setFont(font(16))
     love.graphics.setColor(0.7, 0.7, 0.75, 1)
-    if opts.dragging then love.graphics.printf("DROP IT ON A BALL", 0, top() + 74, sw, "center") end
     local targets = opts.offer and slotTargets(self, opts.offer)
     local pulse = 0.5 + 0.5 * math.sin(u.t * 7)
     for i, r in ipairs(slotBoxes()) do
@@ -649,7 +648,7 @@ local function drawCard(w, h, i, o, hot, t)
     if o.goodFor then -- helps in the next hole's biome
         local title = require("levelgen.themes").TITLE[o.goodFor] or ""
         love.graphics.setColor(0.45, 1, 0.55, 1)
-        love.graphics.printf("GOOD FOR " .. title, 10, h - 26, w - 20, "center")
+        love.graphics.printf((title:gsub("^THE ", "")), 10, h - 26, w - 20, "center")
     end
     if o.price then -- a shop card: its price
         local label = tostring(o.price)
@@ -728,7 +727,7 @@ local function drawPlacePanel(self, u, i, r, targets, opts)
 
     love.graphics.setFont(font(16))
     love.graphics.setColor(0.75, 0.75, 0.8, 1)
-    love.graphics.print((t.main and (t.main .. ".  ") or "") .. "BALL " .. i, r.x + 12, ry + 10)
+    love.graphics.print(tostring(i), r.x + 12, ry + 10)
     if opt then drawTag(opt.kind, r.x + r.w - 10, ry + 8, enabled and (0.6 + 0.4 * hp) or 0.4) end
 
     -- the ball: alone, or (hovered) slid aside with what it becomes next to it
@@ -753,15 +752,11 @@ local function drawPlacePanel(self, u, i, r, targets, opts)
     love.graphics.setColor(1, 1, 1, enabled and 1 or 0.5)
     local name = (hot and opt and opt.spec) and Loadout.name(opt.spec) or (cur and Loadout.name(cur) or "")
     centredText(name, r.x + 10, ry + 140, r.w - 20)
-    if not enabled then
-        love.graphics.setColor(0.7, 0.5, 0.5, 1)
-        centredText("can't take it", r.x + 10, ry + 166, r.w - 20)
-    end
     if t.alt then
         local ar = altRect({ x = r.x, y = ry, w = r.w, h = r.h })
         local ah = hot and u.hot.alt
         local ao = opts[t.alt]
-        drawButton(ar, t.alt .. ".  OR " .. (ao and ao.short or "THROW IT AWAY"), TAGS[ao and ao.kind or "replace"][2], ah, true)
+        drawButton(ar, "OR " .. (ao and ao.short or "THROW AWAY"), TAGS[ao and ao.kind or "replace"][2], ah, true)
     end
 end
 
@@ -779,7 +774,7 @@ local function drawFusePanel(self, u, k, r, o)
     love.graphics.setLineWidth(1)
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, o.spec and 1 or 0.5)
-    centredText(k .. ".  " .. o.short, r.x + 10, ry + 10, r.w - 20)
+    centredText(o.short, r.x + 10, ry + 10, r.w - 20)
     -- the two balls come together into one
     local cx, cy = r.x + r.w / 2, ry + 100
     local q = outCubic(hp)
@@ -1187,12 +1182,12 @@ drawScorecard = function(self, u, sw, sh)
         if nextTask then
             local name = string.upper(require("src.balls.materials").forBody(nextTask.body).name)
             love.graphics.setColor(0.75, 0.9, 1, 1)
-            love.graphics.printf("NEXT MATERIAL: " .. name .. " - " .. nextTask.text, x0, y, w, "center")
+            love.graphics.printf(name .. ": " .. nextTask.text, x0, y, w, "center")
             y = y + 30
         end
         y = y + 10
         u.newRunRect = { x = sw / 2 - 110, y = y, w = 220, h = 44 }
-        drawButton(u.newRunRect, "NEW RUN  (N)", GOLD, inside(u.newRunRect, u.mx, u.my), true, u.newRunRect.x + 46)
+        drawButton(u.newRunRect, "NEW RUN", GOLD, inside(u.newRunRect, u.mx, u.my), true, u.newRunRect.x + 46)
     end
 end
 
@@ -1209,8 +1204,7 @@ local function drawHeader(self, u, y0, sw)
     love.graphics.pop()
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, 1)
-    local sub = string.format("%s   +%d coins", l.term or (l.shots or 0) .. " shots", (l.coins or 0) + (l.found or 0))
-    love.graphics.printf(sub, 20, y0 + 40, sw - 40, "center")
+    if l.term then love.graphics.printf(l.term, 20, y0 + 40, sw - 40, "center") end
 end
 
 function Run:draw()
@@ -1251,10 +1245,6 @@ function Run:draw()
             love.graphics.setFont(font(28))
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.printf("TREASURE!", 0, y0 + 10, sw, "center")
-            love.graphics.setFont(font(16))
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.printf("PICK AN UPGRADE FOR " .. Loadout.name(self.slots[t.slot]) .. " - FOR THE REST OF THE RUN",
-                20, y0 + 54, sw - 40, "center")
             local TL = treasureLayout()
             if not TL.compact then BallIcon.draw(self.slots[t.slot], sw / 2, y0 + 140, 3) end
             for i, r in ipairs(TL.cards) do
@@ -1262,7 +1252,7 @@ function Run:draw()
                 if o then drawCardAt(i, o, inside(r, u.mx, u.my) and 1 or 0, u.t, r.cx, r.cy, r.s, 0) end
             end
             love.graphics.setFont(font(16))
-            drawButton(TL.leave, "LEAVE IT (Esc)", { 0.5, 0.5, 0.55 }, inside(TL.leave, u.mx, u.my), true)
+            drawButton(TL.leave, "LEAVE", { 0.5, 0.5, 0.55 }, inside(TL.leave, u.mx, u.my), true)
         elseif self.state == "reward" or self.state == "map" or (u.outro and u.outro.shop) then
             -- (the shop and the map are whole screens: levelgen/shop_ui.lua, map_ui.lua)
         else
@@ -1395,11 +1385,10 @@ function Run:draw()
             local targets, opts, skip = slotTargets(self)
             love.graphics.setFont(font(16))
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf("WHERE DOES IT GO?  Drop the card on a ball or click one.  (Esc: back)", 20, y0 + 68, sw - 40, "center")
             for i, r in ipairs(panelRects(Loadout.SLOTS)) do drawPlacePanel(self, u, i, r, targets, opts) end
             local lr, br = leaveRect(), backRect()
-            drawButton(lr, (skip and (skip .. ".  ") or "") .. "LEAVE IT", { 0.5, 0.5, 0.55 }, inside(lr, u.mx, u.my), true)
-            drawButton(br, "BACK TO THE OFFERS", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
+            drawButton(lr, "LEAVE", { 0.5, 0.5, 0.55 }, inside(lr, u.mx, u.my), true)
+            drawButton(br, "BACK", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
             -- the card: flown in from the offers, bobbing, or dragged
             local cx, cy, s = pendingCard()
             local d = u.drag
@@ -1422,12 +1411,11 @@ function Run:draw()
             love.graphics.setFont(font(16))
             drawSlotBoxes(self, u, {})
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.printf(string.format("FUSE YOUR BALLS (%d coins): KEEP WHICH BODY?   (Esc: back)", Loadout.FUSE_COST), 20, y0 + 192, sw - 40, "center")
             local opts = self:fuseOptions()
             for k, r in ipairs(panelRects(2)) do drawFusePanel(self, u, k, r, opts[k]) end
             local br = backRect()
             br.x = sw / 2 - br.w / 2
-            drawButton(br, "3.  BACK", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
+            drawButton(br, "BACK", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
         end
     end
     drawEffects(u)
@@ -1490,7 +1478,7 @@ function Run:pressed(x, y)
                 local price = self:priceOf(self.offers[i])
                 if self.coins < price then -- can't pay: the price shakes
                     u.cards[i].bx = 14
-                    float(u, "NEEDS " .. price .. " COINS", r.x + r.w / 2, r.y - 10, { 1, 0.45, 0.4 })
+                    float(u, "-" .. (price - self.coins), r.x + r.w / 2, r.y - 10, { 1, 0.45, 0.4 })
                     return true
                 end
                 local cx, cy = center(r)

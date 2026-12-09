@@ -2,7 +2,8 @@
 -- table where the cards say it all). Left: the level's coins and your balls,
 -- each with its upgrade slots; right: the cards - what kind (new ball /
 -- upgrade / slot), what it does, when it acts, which ball it fits, its price
--- (dimmed with "need N" when you can't pay). Tap a card, then a ball; tap a
+-- (red when you can't pay). Few words: no instructions - a picked card's
+-- balls pulse, numbers go with a coin. Tap a card, then a ball; tap a
 -- picked card again for every way it can go (levelgen/run_ui.lua's place
 -- screen). Reroll, fuse, next level. The economy is levelgen/run.lua's.
 --
@@ -56,18 +57,18 @@ local function warning(run, o)
         end
         for i = 1, Loadout.SLOTS do
             local sp = run.slots[i]
-            if sp and not Loadout.hasProp(sp, o.id) and #sp.props > 0 then return "balls full: swaps an upgrade" end
+            if sp and not Loadout.hasProp(sp, o.id) and #sp.props > 0 then return "swap" end
         end
-        return "no ball can take it"
+        return "no room"
     elseif o.kind == "body" then
         for i = 1, Loadout.SLOTS do if not run.slots[i] then return nil end end
-        return "replaces one of your balls"
+        return "replaces a ball"
     else
         for i = 1, Loadout.SLOTS do
             local sp = run.slots[i]
             if sp and Loadout.cap(sp) < Loadout.MAX_PROPS then return nil end
         end
-        return "no ball can grow"
+        return "no room"
     end
 end
 ShopUI.warning = warning
@@ -155,9 +156,9 @@ local function card(run, k, r, o, i, sel, hot, env)
     -- what it does
     local does
     if o.kind == "body" then
-        does = Materials.traitLine(o.id) .. ". " .. (o.cap or Loadout.START_CAP) .. " upgrade slots."
+        does = Materials.traitLine(o.id)
     elseif o.kind == "slot" then
-        does = "One ball holds one more upgrade."
+        does = ""
     else
         does = Props.byId[o.id].text
         does = does:sub(1, 1):upper() .. does:sub(2) .. "."
@@ -172,26 +173,26 @@ local function card(run, k, r, o, i, sel, hot, env)
         chipCol = TRIGGER_COLOR[trig] or C.purple
     elseif o.kind == "body" and o.goodFor then
         local Themes = require("levelgen.themes")
-        chip = "good in " .. string.lower(Themes.TITLE[o.goodFor] or o.goodFor)
+        chip = string.lower((Themes.TITLE[o.goodFor] or o.goodFor):gsub("^THE ", ""))
         chipCol = C.green
     end
-    if chip then k:text("> " .. chip, x + 12, ty, 10, chipCol, "left", w - 24, a) end
+    if chip then k:text(chip, x + 12, ty, 10, chipCol, "left", w - 24, a) end
     if o.kind == "prop" then -- (a ball has it already: this makes it stronger)
         local most = 0
         for j = 1, Loadout.SLOTS do if run.slots[j] then most = math.max(most, Loadout.count(run.slots[j], o.id)) end end
         if most > 0 and Props.byId[o.id].stacks and most < Props.MAX_STACK then
-            k:text("> stacks: x" .. (most + 1) .. " on your ball", x + 12, ty + 16, 10, C.gold, "left", w - 24, a)
+            k:text("x" .. (most + 1), x + 12, ty + 16, 10, C.gold, "left", w - 24, a)
         end
     end
     -- a warning, if any
     local warn = warning(run, o)
-    if warn then k:text("! " .. warn, x + 12, y + h - 30 - 18, 9, C.poorText, "left", w - 24, a) end
+    if warn then k:text(warn, x + 12, y + h - 30 - 18, 9, C.poorText, "left", w - 24, a) end
     -- the price: a coin and the number, centred together
     local Coins = require("src.coins")
     local label, size, col = tostring(price), 16, C.dark
     if poor then
         k:rect(x, y + h - 30, w, 30, C.poorBg, 0)
-        label, size, col = price .. "  need " .. (price - run.coins), 13, C.poorText
+        label, size, col = tostring(price), 16, C.poorText
     else
         k:rect(x, y + h - 30, w, 30, C.gold, 0)
     end
@@ -205,7 +206,7 @@ local function ballBox(run, k, r, i, target, hot)
     local spec = run.slots[i]
     if target then k:rect(r.x + 4, r.y, r.w - 8, r.h, { 1, 0.82, 0.25, 0.16 }, 6) end
     if not spec then
-        k:text("empty place", r.x + 14, r.y + 18, 10, target and C.gold or C.muted)
+        k:text("empty", r.x + 14, r.y + 18, 10, target and C.gold or C.muted)
         return
     end
     require("src.balls.icon").draw(spec, k:x(r.x + 26), k:y(r.y + 18), 1.1 * k.s)
@@ -224,13 +225,24 @@ local function ballBox(run, k, r, i, target, hot)
     if target then k:text("<", r.x + r.w - 20, r.y + 14, 14, C.gold) end
 end
 
-local function button(k, r, label, size, fill, textCol, enabled, hot)
+local function button(k, r, label, size, fill, textCol, enabled, hot, cost)
     local a = enabled and 1 or 0.4
     if fill then
         k:rect(r.x, r.y, r.w, r.h, fill, 6, nil, a)
         if hot and enabled then k:rect(r.x, r.y, r.w, r.h, C.text, 6, 2) end
     else -- (secondary: a quiet block)
         k:rect(r.x, r.y + 6, r.w, r.h - 12, hot and enabled and C.line or C.panelSel, 4, nil, a)
+    end
+    if cost then -- (the label, a coin and the number, centred together)
+        local num = tostring(cost)
+        local tw = k:width(label, size) + 8 + 10 + 4 + k:width(num, size)
+        local x = r.x + (r.w - tw) / 2
+        local ty = r.y + r.h / 2 - size * 0.55
+        k:text(label, x, ty, size, textCol, nil, nil, a)
+        x = x + k:width(label, size) + 8
+        require("src.coins").drawIcon(math.floor(k:x(x + 5)), math.floor(k:y(r.y + r.h / 2)), math.max(1, math.floor(2 * k.s)), 0)
+        k:text(num, x + 14, ty, size, C.gold, nil, nil, a)
+        return
     end
     k:text(label, r.x, r.y + r.h / 2 - size * 0.55, size, textCol, "center", r.w, a)
 end
@@ -245,26 +257,22 @@ function ShopUI.draw(run, u, w, h, env)
     -- left: one panel - the level, the coins, your balls
     local P = L.panel
     k:rect(P.x, P.y, P.w, P.h, C.panel, 6)
-    local last = run.last or {}
-    k:text("LEVEL " .. (env.hole or run.hole) .. " CLEARED", P.x + 12, P.y + 10, 14, C.gold)
-    local sub = "+" .. (last.coins or 0) .. " portal"
-    if (last.found or 0) > 0 then sub = sub .. " · +" .. last.found .. " found" end
-    k:text(sub, P.x + 12, P.y + 28, 9, C.muted)
+    k:text("LEVEL " .. (env.hole or run.hole), P.x + 12, P.y + 10, 14, C.gold)
     local cr = L.coins
     require("src.coins").drawIcon(math.floor(k:x(cr.x + 22)), math.floor(k:y(cr.y + cr.h / 2)), math.max(1, math.floor(3 * k.s)), 0)
     local shown = math.floor((env.coinShown or run.coins) + 0.5)
     k:text(tostring(shown), cr.x + 38, cr.y + 8, 24, C.gold)
-    k:text("coins", cr.x + 46 + k:width(tostring(shown), 24), cr.y + 16, 10, C.muted)
-    k:text("YOUR BALLS", P.x + 12, 122, 9, C.muted)
     local selOffer = u.shopSel and run.offers and run.offers[u.shopSel]
     local targets = targetsOf(run, selOffer)
-    for i, r in ipairs(L.balls) do ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my)) end
+    -- (a card picked: the balls it can go on pulse - no words needed)
+    local glow = 0.5 + 0.5 * math.sin((env.t or 0) * 6)
+    for i, r in ipairs(L.balls) do
+        ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my))
+        if targets[i] then k:rect(r.x + 4, r.y, r.w - 8, r.h, C.gold, 6, 1 + glow, 0.4 + 0.6 * glow) end
+    end
     local okF = run:canFuse()
-    button(k, L.fuse, "FUSE  " .. Loadout.FUSE_COST, 10, nil, C.muted, okF, Kit.inside(L.fuse, mx, my))
+    button(k, L.fuse, "FUSE", 10, nil, C.muted, okF, Kit.inside(L.fuse, mx, my), Loadout.FUSE_COST)
     -- right: the cards
-    k:text("SHOP", 246, 34, 13, C.text)
-    local hint = selOffer and "now tap a ball  (the card again: every way)" or "tap a card, then a ball"
-    k:text(hint, 300, 37, 9, C.muted)
     for i, r in ipairs(L.cards) do
         local o = run.offers and run.offers[i]
         if o then
@@ -274,18 +282,9 @@ function ShopUI.draw(run, u, w, h, env)
         end
     end
     -- under them: reroll (small), where next, NEXT (big)
-    button(k, L.reroll, "REROLL  " .. rerollCost(), 10, nil, C.muted, run.coins >= rerollCost(), Kit.inside(L.reroll, mx, my))
-    local Themes = require("levelgen.themes")
-    local nextText
-    if run.biomeChoice then
-        nextText = "next: choose the way down"
-    else
-        local t = run:nextTheme()
-        nextText = t and ("next: " .. string.lower(Themes.TITLE[t] or t)) or "next: the last level"
-    end
-    k:text(k:fit(nextText, 10, L.nextText.w), L.nextText.x, L.nextText.y + 17, 10, C.muted)
+    button(k, L.reroll, "REROLL", 10, nil, C.muted, run.coins >= rerollCost(), Kit.inside(L.reroll, mx, my), rerollCost())
     local pulse = 0.5 + 0.5 * math.sin((env.t or 0) * 3)
-    button(k, L.next, run.biomeChoice and "THE WAY DOWN >" or "NEXT LEVEL >", 14, C.green, C.dark, true, Kit.inside(L.next, mx, my) or pulse > 0.85)
+    button(k, L.next, run.biomeChoice and "MAP >" or "NEXT >", 14, C.green, C.dark, true, Kit.inside(L.next, mx, my) or pulse > 0.85)
 end
 
 -- A tap. Returns true if it was the shop's.
@@ -298,7 +297,7 @@ function ShopUI.pressed(run, u, x, y, w, h, env)
         if o and Kit.inside(r, dx, dy) then
             if run.coins < run:priceOf(o) then
                 u.shopShake = { i = i, t = 0 }
-                if env.float then env.float("NEEDS " .. run:priceOf(o) .. " COINS", k:x(r.x + r.w / 2), k:y(r.y - 6)) end
+                if env.float then env.float("-" .. (run:priceOf(o) - run.coins), k:x(r.x + r.w / 2), k:y(r.y - 6)) end
             elseif u.shopSel == i then
                 u.shopSel = nil
                 run:choose(i) -- (every way it can go: the place screen)

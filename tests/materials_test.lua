@@ -558,7 +558,7 @@ test("stacking upgrades: each copy is stronger (explosive, bouncy, jump, ghost, 
     local run = Run.new(3)
     run.slots = { { body = "standard", props = { "explosive" } } }
     local opts = run:placeOptions({ kind = "prop", id = "explosive" })
-    assertTrue(opts[1].kind == "add" and opts[1].short == "STRENGTHEN x2" and Loadout.count(opts[1].spec, "explosive") == 2, "no STRENGTHEN")
+    assertTrue(opts[1].kind == "add" and opts[1].short == "x2" and Loadout.count(opts[1].spec, "explosive") == 2, "no STRENGTHEN")
 end)
 
 test("trick upgrades: recall, portal hop, gravity flip, wind (taps); split, heavy hit, lucky (hits); powder trail; rare ones seldom, no card twice in a row", function()

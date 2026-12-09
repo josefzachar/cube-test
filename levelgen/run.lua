@@ -727,12 +727,12 @@ function Run:placeOptions(o)
             if spec and Loadout.cap(spec) < Loadout.MAX_PROPS then
                 local s = Loadout.copy(spec)
                 s.cap = Loadout.cap(spec) + 1
-                list[#list + 1] = { kind = "add", slot = i, spec = s, short = "+1 SLOT ON BALL " .. i,
+                list[#list + 1] = { kind = "add", slot = i, spec = s, short = "+1 SLOT",
                                     icons = { { spec = spec }, "->", { spec = s } },
                                     label = string.format("+1 SLOT ON BALL %d:  %d -> %d upgrades", i, Loadout.cap(spec), s.cap) }
             end
         end
-        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
+        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE" }
         return list
     end
     -- an upgrade goes ON a ball - onto a free place, or in place of one of
@@ -748,7 +748,7 @@ function Run:placeOptions(o)
                 -- (one it has: another copy - stronger)
                 local s = Loadout.withProp(spec, o.id)
                 list[#list + 1] = { kind = "add", slot = i, spec = s,
-                                    short = n > 0 and ("STRENGTHEN x" .. (n + 1)) or ("ADD TO BALL " .. i),
+                                    short = n > 0 and ("x" .. (n + 1)) or "ADD",
                                     icons = { { spec = spec }, "->", { spec = s } },
                                     label = n > 0 and string.format("BALL %d: %s x%d", i, name, n + 1)
                                         or string.format("ADD TO BALL %d:  %s  ->  %s", i, Loadout.name(spec), Loadout.name(s)) }
@@ -770,24 +770,24 @@ function Run:placeOptions(o)
                 end
             end
         end
-        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
+        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE" }
         return list
     end
     local new = { body = o.id, props = {}, cap = o.cap }
     local free
     for i = 1, Loadout.SLOTS do if not self.slots[i] then free = free or i end end
     if free then
-        list[#list + 1] = { kind = "new", slot = free, spec = new, short = "NEW BALL " .. free,
+        list[#list + 1] = { kind = "new", slot = free, spec = new, short = "NEW BALL",
                             icons = { { spec = new } },
                             label = string.format("NEW BALL %d:  %s", free, Loadout.name(new)) }
     else
         for i = 1, Loadout.SLOTS do
-            list[#list + 1] = { kind = "replace", slot = i, spec = new, short = "THROW AWAY BALL " .. i,
+            list[#list + 1] = { kind = "replace", slot = i, spec = new, short = "THROW AWAY",
                                 icons = { { spec = self.slots[i], dim = true }, "->", { spec = new } },
                                 label = string.format("THROW AWAY BALL %d (%s) FOR %s", i, Loadout.name(self.slots[i]), Loadout.name(new)) }
         end
     end
-    list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE IT" }
+    list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE" }
     return list
 end
 
@@ -842,7 +842,7 @@ function Run:fuseOptions()
         local spec, why = Loadout.fuse(keep, other)
         local icons = { { spec = keep }, "+", { spec = other } }
         if spec then icons[4], icons[5] = "->", { spec = spec } end
-        list[k] = { spec = spec, keep = k, icons = icons, short = "KEEP THE BODY OF BALL " .. k, why = why,
+        list[k] = { spec = spec, keep = k, icons = icons, short = "KEEP", why = why,
                     label = spec and string.format("BODY OF BALL %d:  %s", k, Loadout.name(spec))
                         or string.format("BODY OF BALL %d: %s", k, why) }
     end
