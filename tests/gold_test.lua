@@ -129,7 +129,14 @@ test("generator: gold veins in the rock by the chambers, never in designed cells
         local gold = 0
         for _, t in ipairs(r.grid.cells) do if t == T.GOLD then gold = gold + 1 end end
         assertTrue(gold >= 6, "seed " .. seed .. ": only " .. gold .. " ore")
-        for _, i in ipairs(r.gateCells or {}) do assertTrue(r.grid.cells[i] ~= T.GOLD, "gold in a gate") end
+        -- (a gate may be built of ore - levelgen/rooms.lua Rooms.trapMaterial -
+        -- but no vein changes it: the same level without veins has it the same)
+        local q = Run.holeParams(seed, 3)
+        q.goldVeins = 0
+        local plain = Generator.generate(q)
+        for _, i in ipairs(r.gateCells or {}) do
+            assertTrue(r.grid.cells[i] == plain.grid.cells[i], "a vein in a gate")
+        end
     end
 end)
 

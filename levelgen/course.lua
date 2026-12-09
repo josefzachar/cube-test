@@ -276,6 +276,11 @@ local function buildUnits(rng, p, gateBalls, givenBalls)
             local name = p.flavourMod and rng:random() < 0.6 and p.flavourMod or nil
             if not (name and Rooms.modify(room, rng, p.theme, name)) then Rooms.modify(room, rng, p.theme) end
         end
+        -- its stonework in what the biome has (timber, ice, salt, glass, earth)
+        if not room.tee and not room.hole and room.name ~= "treasure" and (p.structures or 1) > 0 then
+            room.structMaterial = Rooms.structMaterial(rng)
+            Rooms.dressStructure(room, rng, room.structMaterial)
+        end
         local unit = {}
         if room.gate and room.gate.required then
             local special = {}
@@ -506,7 +511,7 @@ function Course.generate(p)
         end
         if room.tee then result.start = { x = room.tee.x + ox, y = room.tee.y + oy } end
         if room.hole then result.hole = { x = room.hole.x + ox, y = room.hole.y + oy } end
-        result.rooms[n] = { name = room.name, variant = room.variant, modifier = room.modifier, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
+        result.rooms[n] = { name = room.name, variant = room.variant, modifier = room.modifier, structure = room.structure, material = room.structMaterial, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }
     end
 

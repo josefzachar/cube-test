@@ -538,6 +538,93 @@ function Rooms.trapMaterial(rng)
     end
     return T.STONE
 end
+-- What a room's stonework is built of (ledges, steps, platforms, bridges,
+-- free-standing pillars): one material for the whole room, stone some of the
+-- time, else what the biome has - timber props in a mine, ice in the ice
+-- caves, rock salt in the salt mine, glass in the glassworks. Each keeps its
+-- own colour and its own way of breaking (timber burns, glass shatters, salt
+-- dissolves, ice melts, earth is dug). Nothing that holds a liquid or a loose
+-- fill, no gate, nothing by the openings.
+Rooms.STRUCT_MATERIALS = {
+    default  = { [T.DIRT] = 2, [T.BEAM] = 2, [T.GLASS] = 1, [T.ICE] = 1, [T.SALT] = 1 },
+    classic  = { [T.DIRT] = 2, [T.BEAM] = 2, [T.GLASS] = 1, [T.ICE] = 1, [T.SALT] = 1 },
+    course   = { [T.BEAM] = 3, [T.DIRT] = 2 },
+    desert   = { [T.BEAM] = 2, [T.GLASS] = 2, [T.DIRT] = 1 },
+    glass    = { [T.GLASS] = 5, [T.BEAM] = 1 },
+    salt     = { [T.SALT] = 5, [T.BEAM] = 2, [T.GLASS] = 1 },
+    ice      = { [T.ICE] = 5, [T.GLASS] = 1, [T.BEAM] = 1 },
+    volcanic = { [T.GLASS] = 3, [T.DIRT] = 1 },
+    bog      = { [T.BEAM] = 3, [T.DIRT] = 3 },
+}
+Rooms.STRUCT_STONE = 0.35
+local STRUCT_ORDER = { T.DIRT, T.BEAM, T.GLASS, T.ICE, T.SALT }
+function Rooms.structMaterial(rng)
+    if rng:random() < Rooms.STRUCT_STONE then return T.STONE end
+    local list = Rooms.STRUCT_MATERIALS[Rooms.theme or "default"] or Rooms.STRUCT_MATERIALS.default
+    local total = 0
+    for _, t in ipairs(STRUCT_ORDER) do total = total + (list[t] or 0) end
+    local roll = rng:random() * total
+    for _, t in ipairs(STRUCT_ORDER) do
+        roll = roll - (list[t] or 0)
+        if roll <= 0 and (list[t] or 0) > 0 then return t end
+    end
+    return T.STONE
+end
+
+-- next to these a piece of stonework stays stone (it holds them in / up)
+local HOLDS = { [T.WATER] = true, [T.LAVA] = true, [T.SAND] = true, [T.MUD] = true, [T.SNOW] = true,
+                [T.POWDER] = true, [T.GAS] = true, [T.WIN_HOLE] = true, [T.SPRAY_WATER] = true }
+Rooms.STRUCT_EDGE = 8 -- (columns by either opening left alone)
+
+-- Rebuild a room's stonework in another material (room.structure = it, or
+-- nil when it stays stone). A piece is a 4-connected group of designed stone
+-- cells, thin (a third of it or more out in the air), clear of the openings,
+-- the gate and anything it holds.
+function Rooms.dressStructure(room, rng, material)
+    material = material or Rooms.structMaterial(rng)
+    if material == T.STONE then return nil end
+    local g, w, h, keep = room.grid, room.w, room.h, room.keep
+    local gate = {}
+    if room.gate then for _, li in ipairs(room.gate.cells) do gate[li] = true end end
+    local seen, changed = {}, 0
+    for y = 0, h - 1 do
+        for x = 0, w - 1 do
+            local i = y * w + x + 1
+            if keep[i] and not seen[i] and g.cells[i] == T.STONE and not gate[i] then
+                local piece, stack, ok, exposed = {}, { i }, true, 0
+                seen[i] = true
+                while #stack > 0 do
+                    local c = table.remove(stack)
+                    piece[#piece + 1] = c
+                    local cx, cy = (c - 1) % w, math.floor((c - 1) / w)
+                    if cx < Rooms.STRUCT_EDGE or cx >= w - Rooms.STRUCT_EDGE or cy <= 1 or cy >= h - 2 or gate[c] then ok = false end
+                    local air = false
+                    for dy = -1, 1 do
+                        for dx = -1, 1 do
+                            local t = g:get(cx + dx, cy + dy)
+                            if t and HOLDS[t] then ok = false end
+                            if t == T.EMPTY and (dx == 0 or dy == 0) then air = true end
+                            local n = (cy + dy) * w + cx + dx + 1
+                            if (dx == 0 or dy == 0) and t == T.STONE and keep[n] and not seen[n] then
+                                seen[n] = true
+                                stack[#stack + 1] = n
+                            end
+                        end
+                    end
+                    if air then exposed = exposed + 1 end
+                end
+                if ok and #piece >= 3 and #piece <= 600 and exposed * 3 >= #piece then
+                    for _, c in ipairs(piece) do g.cells[c] = material end
+                    changed = changed + #piece
+                end
+            end
+        end
+    end
+    if changed == 0 then return nil end
+    room.structure = material
+    return material
+end
+
 -- the barrel that opens a pillar of this material (water eats salt)
 local function barrelFor(t) return t == T.SALT and "water" or "explosive" end
 

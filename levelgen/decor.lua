@@ -284,7 +284,7 @@ function Decor.apply(grid, keep, rng, p, result)
         end
     end
 
-    -- Ledges: a stone shelf 6-10 wide in open air, with room all around
+    -- Ledges: a shelf 6-10 wide in open air, with room all around
     local want = math.floor(amount * #(result.rooms or {}) * 0.8 + 0.5)
     tries = 0
     while stats.ledges < want and tries < 400 do
@@ -299,10 +299,18 @@ function Decor.apply(grid, keep, rng, p, result)
             if not ok then break end
         end
         if ok then
-            for x = x0, x0 + lw - 1 do
-                set(x, y0, T.STONE)
-                if x > x0 and x < x0 + lw - 1 then set(x, y0 + 1, T.STONE) end
+            -- (built of what the room's stonework is: levelgen/rooms.lua
+            -- Rooms.dressStructure)
+            local mat, home = T.STONE, nil
+            for _, r in ipairs(result.rooms or {}) do
+                if x0 >= r.x and x0 < r.x + r.w and y0 >= r.y and y0 < r.y + r.h then home = r; break end
             end
+            if home and home.material then mat = home.material end
+            for x = x0, x0 + lw - 1 do
+                set(x, y0, mat)
+                if x > x0 and x < x0 + lw - 1 then set(x, y0 + 1, mat) end
+            end
+            if home and mat ~= T.STONE then home.structure = mat end
             stats.ledges = stats.ledges + 1
         end
     end

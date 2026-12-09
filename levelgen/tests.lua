@@ -1281,6 +1281,52 @@ test("rooms: the great hall - twice as tall, two or three rooms wide, ledges in 
     assertTrue(halls >= levels * 0.3 and halls <= levels * 0.8, halls .. " great halls in " .. levels .. " levels")
 end)
 
+test("rooms: stonework in what the biome has (one material a room, stone some of the time), the way still open", function()
+    local Course = require("levelgen.course")
+    local allowed = { salt = { [T.SALT] = true, [T.BEAM] = true, [T.GLASS] = true },
+                      ice = { [T.ICE] = true, [T.GLASS] = true, [T.BEAM] = true },
+                      bog = { [T.BEAM] = true, [T.DIRT] = true } }
+    local dressed, total, kinds = 0, 0, {}
+    for theme, set in pairs(allowed) do
+        for seed = 1, 6 do
+            local r = Course.generate(params({ archetype = "rooms", seed = seed, theme = theme, roomCount = 8, roomGates = 0, width = 120 }))
+            for _, room in ipairs(r.rooms) do
+                -- (of the rooms not left in stone: some have no stonework to rebuild)
+                if room.material and room.material ~= T.STONE then total = total + 1 end
+                if room.structure then
+                    dressed = dressed + 1
+                    kinds[room.structure] = true
+                    assertTrue(set[room.structure], theme .. ": " .. room.name .. " dressed in " .. room.structure)
+                end
+            end
+            assertTrue(reachable(r.grid, r.start, { x = r.hole.x, y = r.hole.y - 3 }), theme .. " seed " .. seed .. ": no way to the hole")
+        end
+    end
+    Rooms.setTheme(nil)
+    assertTrue(dressed >= total * 0.3, "dressed only " .. dressed .. " of " .. total)
+    local n = 0
+    for _ in pairs(kinds) do n = n + 1 end
+    assertTrue(n >= 4, "materials used: " .. n)
+    -- nothing that holds water in or a fill up changes
+    Rooms.setTheme("ice")
+    local rng = love.math.newRandomGenerator(3)
+    for _ = 1, 10 do
+        local room = Rooms.ALL["great hall"](rng)
+        if Rooms.dressStructure(room, rng, T.ICE) then
+            local g = room.grid
+            for y = 0, room.h - 1 do for x = 0, room.w - 1 do
+                if g:get(x, y) == T.ICE then
+                    for dy = -1, 1 do for dx = -1, 1 do
+                        local t = g:get(x + dx, y + dy)
+                        assertTrue(t ~= T.WATER and t ~= T.LAVA and t ~= T.SAND, "ice next to " .. tostring(t) .. " at " .. x .. "," .. y)
+                    end end
+                end
+            end end
+        end
+    end
+    Rooms.setTheme(nil)
+end)
+
 test("traps: pillar walls of what the biome has (stone a quarter of the time); each opens to its barrel", function()
     local CS = require("src.cell_types").SIZE
     local Barrel = require("src.barrel")

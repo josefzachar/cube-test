@@ -165,3 +165,20 @@ The rock wall's and the barrel chain's pillar are stone only about a quarter of 
 Each also opens its own way: glass breaks, salt dissolves in water, ice melts, earth is dug, and gold ore cracks into nuggets (a reward). Every one opens to its barrel.
 
 The flooded chamber (formerly the rising chamber: nothing rises any more) comes from level 4. With water, the pit stands full above the curtain's foot: dive under it. With lava (the hot biomes, only from level 8) there are two rows of lava with stepping stones over them and plenty of air.
+
+## Stonework in the biome's material
+
+Each room (not the tee, the green or a treasure room) picks one material for its stonework (`Rooms.structMaterial`): stone 35 % of the time, otherwise what the biome has (`Rooms.STRUCT_MATERIALS`). The salt mine uses rock salt and timber, the ice caves ice, the glassworks glass, the bog timber and earth, and the classic caves a mix.
+
+`Rooms.dressStructure` rebuilds the designed stone pieces in that material: ledges, steps, platforms, bridges and pillars. A piece is rebuilt only if all of these hold:
+
+- it is thin, with at least a third of it facing air;
+- it is at least 8 columns from the openings;
+- it is not part of the gate;
+- nothing liquid or loose touches it (water, lava, sand, mud, snow, powder, gas, the portal). Linings of basins and tanks therefore stay stone.
+
+The ledges `levelgen/decor.lua` adds in open chambers take the material of the room they are in.
+
+Materials are never recoloured: every material keeps its own look, so the player can tell what it is and how it breaks. Timber burns, glass shatters, salt dissolves, ice melts and earth can be dug.
+
+`result.rooms[n].material` is the room's pick, and `.structure` is set when something was actually rebuilt.
