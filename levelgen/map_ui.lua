@@ -1,9 +1,9 @@
 -- levelgen/map_ui.lua - The way down (design "I1"): where the run forks
 -- into two biomes (Run:offerBiomes - a stretch of Run.HOLES_PER_BIOME
--- levels in the one chosen) it is shown as a map flowing down: the way
--- come so far along the top (every level played, in its biome, dimmed),
--- then you, the two branches, each biome's stretch below, the next fork
--- still dark.
+-- levels in the one chosen) it is shown as a map flowing left to right: the
+-- way come so far on the left (every level played, in its biome, dimmed),
+-- then you, the two branches to the right as lanes - each biome's stretch
+-- one stop after another - the next fork still dark.
 -- Each stop: its biome, how hard (3 pips, by how deep the level is), what
 -- it holds (hidden upgrade chests: the generator's p.hiddenChests; a golden
 -- level: coins x2; the shop after every level). A side panel shows the
@@ -66,9 +66,9 @@ end
 
 -- The way come so far: the levels before this one, each in the biome it
 -- was played in (the run's scorecard; else its stretch's), left to right
--- along the top - the last MapUI.TRAIL_MAX of them on a long run
-MapUI.TRAIL_MAX = 16
-MapUI.TRAIL_Y, MapUI.TRAIL_STEP = 30, 30
+-- on the left, up to you - the last MapUI.TRAIL_MAX of them on a long run
+MapUI.TRAIL_MAX = 8 -- (as many as fit left of you, "..." before them)
+MapUI.MID_Y, MapUI.TRAIL_STEP, MapUI.YOU_X = 196, 30, 300
 function MapUI.trail(run)
     local played = {}
     for _, c in ipairs(run.card or {}) do if c.hole and c.theme then played[c.hole] = c.theme end end
@@ -80,35 +80,43 @@ function MapUI.trail(run)
             local ok, t = pcall(run.themeFor, run, i)
             theme = ok and t or nil
         end
-        list[#list + 1] = { level = i, theme = theme, x = 40 + #list * MapUI.TRAIL_STEP, y = MapUI.TRAIL_Y }
+        list[#list + 1] = { level = i, theme = theme, y = MapUI.MID_Y }
     end
+    -- (right-aligned: the last one next to you)
+    for j, n in ipairs(list) do n.x = MapUI.YOU_X - 44 - (#list - j) * MapUI.TRAIL_STEP end
     return list, from > 1
 end
 
--- The stops: rows going down from the level just played
+-- The stops: columns going right from the level just played (rows[1]: you;
+-- rows[2]: each branch's first level; then the rest of its stretch; then the
+-- next fork, still dark) - each branch a lane of its own
+MapUI.LANES = { 132, 260 }
+MapUI.COL0, MapUI.COL_STEP = 430, 110
 function MapUI.nodes(run)
     local c = run.biomeChoice
     local here = run:themeFor(run.hole)
-    local rows = { { { x = 270, y = 92, theme = here, level = run.hole, you = true } } }
-    local xs = { 150, 390 }
+    local rows = { { { x = MapUI.YOU_X, y = MapUI.MID_Y, theme = here, level = run.hole, you = true } } }
     local per = require("levelgen.run").HOLES_PER_BIOME
     if c then
-        local r1, r2 = {}, {}
-        for k, t in ipairs(c.options) do
-            r1[k] = { x = xs[k], y = 172, theme = t, level = run.hole + 1, option = k }
-            if per > 1 then r2[k] = { x = xs[k] + (k == 1 and 10 or -10), y = 252, theme = t, level = run.hole + 2, option = k, stretch = true } end
+        for j = 1, per do
+            local row = {}
+            for k, t in ipairs(c.options) do
+                row[k] = { x = MapUI.COL0 + (j - 1) * MapUI.COL_STEP, y = MapUI.LANES[k] or MapUI.LANES[1], theme = t,
+                           level = run.hole + j, option = k, stretch = j > 1 }
+            end
+            rows[#rows + 1] = row
         end
-        rows[2] = r1
-        if #r2 > 0 then rows[3] = r2 end
-        rows[#rows + 1] = { { x = 210, y = 332, fog = true, level = run.hole + 1 + per }, { x = 330, y = 332, fog = true, level = run.hole + 1 + per } }
+        local fogX = MapUI.COL0 + per * MapUI.COL_STEP
+        rows[#rows + 1] = { { x = fogX, y = MapUI.LANES[1], fog = true, level = run.hole + 1 + per },
+                            { x = fogX, y = MapUI.LANES[2], fog = true, level = run.hole + 1 + per } }
     end
     for _, row in ipairs(rows) do
         for _, n in ipairs(row) do
             if not n.fog and not n.you then
                 n.reward, n.chests = MapUI.reward(run, n.level, n.theme)
             end
-            -- (a tap target: the node and its label)
-            n.hit = { x = n.x - 26, y = n.y - 26, w = 150, h = 52 }
+            -- (a tap target: the stop and its label over it)
+            n.hit = { x = n.x - 40, y = n.y - 52, w = 80, h = 80 }
         end
     end
     return rows
@@ -134,18 +142,18 @@ end
 local PX = 4
 local function snap(v) return math.floor(v / PX + 0.5) * PX end
 
--- A path from (x1, y1) down to (x2, y2): an S of square pixels; dotted
+-- A path from (x1, y1) right to (x2, y2): an S of square pixels; dotted
 -- (every other pixel) when it isn't the way picked
 local function path(k, x1, y1, x2, y2, solid, col, alpha)
     local seen, n = {}, 0
-    local my = (y1 + y2) / 2
+    local mx = (x1 + x2) / 2
     local steps = math.ceil((math.abs(x2 - x1) + math.abs(y2 - y1)) / 2)
     Kit.setColor(col, alpha)
     for i = 0, steps do
         local t = i / steps
         local a, b, c2, d = (1 - t) ^ 3, 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t * t, t ^ 3
-        local x = snap(a * x1 + b * x1 + c2 * x2 + d * x2)
-        local y = snap(a * y1 + b * my + c2 * my + d * y2)
+        local x = snap(a * x1 + b * mx + c2 * mx + d * x2)
+        local y = snap(a * y1 + b * y1 + c2 * y2 + d * y2)
         local key = x * 4096 + y
         if not seen[key] then
             seen[key] = true
@@ -192,7 +200,7 @@ end
 local REWARD_TEXT = { shop = "shop", chest = "chest", gold = "coins x2" }
 
 function MapUI.layout()
-    return { descend = { x = 874 - 18 - 170, y = 330, w = 170, h = 52 }, back = { x = 562, y = 334, w = 104, h = 44 } }
+    return { descend = { x = 874 - 18 - 170, y = 334, w = 170, h = 52 }, back = { x = 562, y = 338, w = 104, h = 44 } }
 end
 
 -- A faint rock texture (pixels a shade lighter, the same every frame)
@@ -213,40 +221,40 @@ function MapUI.draw(run, u, w, h, env)
     local mx, my = k:toDesign(env.hotX, env.hotY)
     love.graphics.setColor(C.bg)
     love.graphics.rectangle("fill", 0, 0, w, h)
-    rock(k, 0, 0, 540, 402)
+    rock(k, 0, 0, 874, 320)
     local rows = MapUI.nodes(run)
     local c = run.biomeChoice
     local chosen = c and c.chosen or 1
-    -- the levels down the side
-    for _, row in ipairs(rows) do k:text(tostring(row[1].level), 10, row[1].y - 5, 10, C.muted, nil, nil, 0.6) end
     local best = math.max(MapUI.best(), run.hole)
-    for x = 40, 524, PX * 2 do k:rect(x, 384, PX, PX / 2, C.gold, 0, nil, 0.5) end
-    k:text("BEST " .. best, 44, 370, 9, C.gold, nil, nil, 0.75)
-    -- the way come so far: dimmed stops along the top (the biome's
-    -- colour), a solid path down to you
+    k:text("BEST " .. best, 18, 14, 9, C.gold, nil, nil, 0.75)
+    -- the levels along the top, over their column
+    local seenCol = {}
+    for _, row in ipairs(rows) do
+        local n = row[1]
+        if not seenCol[n.x] then seenCol[n.x] = true; k:text(tostring(n.level), n.x - 20, 70, 10, C.muted, "center", 40, 0.6) end
+    end
+    -- the way come so far: dimmed stops on the left (the biome's colour), a
+    -- solid line to you
     local trail, cut = MapUI.trail(run)
     local DIM = 0.45
-    if cut then k:text("...", 14, MapUI.TRAIL_Y - 6, 10, C.muted, nil, nil, DIM) end
+    local you = rows[1][1]
+    if cut and trail[1] then k:text("...", trail[1].x - 32, MapUI.MID_Y - 6, 10, C.muted, nil, nil, DIM) end
     for i, n in ipairs(trail) do
-        local nx = trail[i + 1]
-        if nx then
-            for x = n.x + 10, nx.x - 10, PX do k:rect(x, n.y - PX / 2, PX, PX, C.gold, 0, nil, DIM) end
-        else
-            path(k, n.x, n.y + 10, rows[1][1].x, rows[1][1].y - 22, true, C.gold, DIM)
-        end
+        local nx = trail[i + 1] or you
+        for x = n.x + 10, nx.x - (nx == you and 22 or 10), PX do k:rect(x, n.y - PX / 2, PX, PX, C.gold, 0, nil, DIM) end
     end
-    for i, n in ipairs(trail) do
+    for _, n in ipairs(trail) do
         local col = biome(n.theme)
-        plaque(k, n.x, n.y, 9, col[1], nil, DIM)
+        plaque(k, n.x, n.y, 10, col[1], nil, DIM)
         k:text(tostring(n.level), n.x - 10, n.y - 4, 8, C.text, "center", 20, DIM + 0.2)
     end
-    -- the paths
+    -- the paths: you to each branch, along each lane, on to the next fork
     for r = 1, #rows - 1 do
         for _, a in ipairs(rows[r]) do
             for _, b in ipairs(rows[r + 1]) do
-                if a.you or b.fog or a.option == b.option then
-                    local on = (a.you or a.option == chosen) and b.option == chosen
-                    path(k, a.x, a.y + 22, b.x, b.y - 22, on, on and C.gold or C.muted, on and 1 or (b.fog and 0.25 or 0.45))
+                if a.you or (a.option and (b.option == a.option or (b.fog and b.y == a.y))) then
+                    local on = (a.you or a.option == chosen) and (b.option == chosen or (b.fog and a.option == chosen))
+                    path(k, a.x + 22, a.y, b.x - 22, b.y, on, on and C.gold or C.muted, on and 1 or (b.fog and 0.25 or 0.45))
                 end
             end
         end
@@ -264,31 +272,31 @@ function MapUI.draw(run, u, w, h, env)
                 if spec then require("src.balls.icon").draw(spec, k:x(n.x), k:y(n.y), 0.8 * k.s) end
             else
                 local sel = n.option == chosen
-                local a = n.stretch and 0.6 or 1
+                local a = (n.stretch and 0.6 or 1) * (sel and 1 or 0.75)
                 local half = (sel and not n.stretch) and 20 or 16
                 plaque(k, n.x, n.y, half, col[1], (sel and not n.stretch) and C.gold or nil, a)
                 icon(k, n.reward, n.x, n.y, a)
-                if not n.stretch then
-                    k:text(title(n.theme), n.x + half + 10, n.y - 5, 11, sel and col[3] or C.text, nil, nil, a)
+                if not n.stretch then -- (the biome's name over its lane's first stop)
+                    k:text(title(n.theme), n.x - 70, n.y - half - 20, 11, sel and col[3] or C.text, "center", 140, a)
                 end
             end
         end
     end
-    -- the side panel: the picked stop, light
-    k:rect(540, 0, 334, 402, C.side)
+    -- the strip at the foot: the picked branch in a word or two
+    k:rect(0, 320, 874, 82, C.side)
     if c then
         local t = c.options[chosen]
         local col = biome(t)
         local lvl = run.hole + 1
-        plaque(k, 574, 110, 12, col[1])
-        icon(k, MapUI.reward(run, lvl, t), 574, 110)
-        k:text(title(t), 596, 96, 16, col[3])
+        plaque(k, 34, 360, 12, col[1])
+        icon(k, MapUI.reward(run, lvl, t), 34, 360)
+        k:text(title(t), 56, 340, 15, col[3])
         local d = DIFF[MapUI.difficulty(lvl)]
-        pips(k, MapUI.difficulty(lvl), 562, 150, 1)
-        k:text(d[1], 598, 148, 11, d[2])
+        pips(k, MapUI.difficulty(lvl), 56, 366, 1)
+        k:text(d[1], 92, 364, 11, d[2])
         local reward = MapUI.reward(run, lvl, t)
-        icon(k, reward, 570, 184)
-        k:text(REWARD_TEXT[reward], 584, 178, 10, C.gold, "left", 270)
+        icon(k, reward, 170, 370)
+        k:text(REWARD_TEXT[reward], 184, 364, 10, C.gold, "left", 200)
     end
     local hotB, hotD = Kit.inside(L.back, mx, my), Kit.inside(L.descend, mx, my)
     k:rect(L.back.x, L.back.y + 6, L.back.w, L.back.h - 12, hotB and C.line or Kit.hex("#2a1d44"), 4)

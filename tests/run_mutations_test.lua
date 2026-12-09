@@ -1316,6 +1316,18 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
         if hits[a].option ~= hits[b].option then assertTrue(not Kit.overlap(hits[a].hit, hits[b].hit), "map nodes overlap") end
     end end
     for _, size in ipairs({ { 874, 402 }, { 1280, 800 } }) do MapUI.draw(run, u, size[1], size[2], {}) end
+    -- left to right: the way come so far left of you, the branches to the right, all on the screen
+    for _, row in ipairs(rows) do for _, n in ipairs(row) do
+        assertTrue(n.x - 22 >= 0 and n.x + 22 <= Kit.W and n.y - 22 >= 60 and n.y + 22 <= 320, "a stop off the map: " .. n.x .. "," .. n.y)
+        if not n.you then assertTrue(n.x > rows[1][1].x, "a stop isn't right of you") end
+    end end
+    do
+        local keep = run.hole
+        run.hole = 30
+        local trail, cut = MapUI.trail(run)
+        assertTrue(cut and #trail == MapUI.TRAIL_MAX and trail[1].x - 32 >= 0 and trail[#trail].x < rows[1][1].x, "the long way come doesn't fit on the left")
+        run.hole = keep
+    end
     local two = rows[2][2]
     MapUI.pressed(run, u, k:x(two.x), k:y(two.y), W, H)
     assertTrue(run.biomeChoice.chosen == 2, "the branch wasn't picked")
