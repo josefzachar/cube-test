@@ -30,14 +30,17 @@ ShopUI.COLORS = C
 
 local KIND = {
     body = { "NEW BALL", C.green }, prop = { "UPGRADE", C.orange }, slot = { "SLOT", C.purple },
+    ballslot = { "RARE", C.gold },
 }
 local TRIGGER_COLOR = { flight = C.orange, hit = Kit.hex("#ff8a6a"), rest = C.sky, always = C.purple, tap = Kit.hex("#c0a0ff") }
 
-function ShopUI.layout()
+function ShopUI.layout(run)
     local L = { cards = {}, balls = {} }
+    local n = run and run:ballSlots() or Loadout.SLOTS
+    local step = n > 2 and 52 or 56
     L.panel = { x = 18, y = 30, w = 210, h = 320 }
     L.coins = { x = 18, y = 72, w = 210, h = 40 }
-    for i = 1, Loadout.SLOTS do L.balls[i] = { x = 18, y = 138 + (i - 1) * 56, w = 210, h = 50 } end
+    for i = 1, n do L.balls[i] = { x = 18, y = 138 + (i - 1) * step, w = 210, h = step - 6 } end
     L.fuse = { x = 30, y = 296, w = 186, h = 44 }
     local x0, w = 246, 874 - 18 - 246
     local cw = math.floor((w - 16) / 3)
@@ -50,21 +53,22 @@ end
 
 -- (shown on the card only when it is a warning)
 local function warning(run, o)
+    if o.kind == "ballslot" then return nil end
     if o.kind == "prop" then
-        for i = 1, Loadout.SLOTS do
+        for i = 1, run:ballSlots() do
             local sp = run.slots[i]
             if sp and Loadout.canAddProp(sp, o.id) then return nil end
         end
-        for i = 1, Loadout.SLOTS do
+        for i = 1, run:ballSlots() do
             local sp = run.slots[i]
             if sp and not Loadout.hasProp(sp, o.id) and #sp.props > 0 then return "swap" end
         end
         return "no room"
     elseif o.kind == "body" then
-        for i = 1, Loadout.SLOTS do if not run.slots[i] then return nil end end
+        for i = 1, run:ballSlots() do if not run.slots[i] then return nil end end
         return "replaces a ball"
     else
-        for i = 1, Loadout.SLOTS do
+        for i = 1, run:ballSlots() do
             local sp = run.slots[i]
             if sp and Loadout.cap(sp) < Loadout.MAX_PROPS then return nil end
         end
@@ -75,8 +79,9 @@ ShopUI.warning = warning
 
 local function fits(run, o)
     local names, free = {}, 0
+    if o.kind == "ballslot" then return "a third ball" end
     if o.kind == "prop" then
-        for i = 1, Loadout.SLOTS do
+        for i = 1, run:ballSlots() do
             local s = run.slots[i]
             if s and Loadout.canAddProp(s, o.id) then
                 names[#names + 1] = Loadout.bodyName(s.body)
@@ -84,7 +89,7 @@ local function fits(run, o)
             end
         end
         if #names == 0 then
-            for i = 1, Loadout.SLOTS do
+            for i = 1, run:ballSlots() do
                 local s = run.slots[i]
                 if s and not Loadout.hasProp(s, o.id) and #s.props > 0 then return "swap it onto a full ball" end
             end
@@ -92,11 +97,11 @@ local function fits(run, o)
         end
         return "fits " .. table.concat(names, ", ") .. " · " .. free .. " free slot" .. (free == 1 and "" or "s")
     elseif o.kind == "body" then
-        for i = 1, Loadout.SLOTS do if not run.slots[i] then return "a new ball in an empty place" end end
+        for i = 1, run:ballSlots() do if not run.slots[i] then return "a new ball in an empty place" end end
         return "takes the place of a ball"
     else
         local all, n = true, 0
-        for i = 1, Loadout.SLOTS do
+        for i = 1, run:ballSlots() do
             local s = run.slots[i]
             if s and Loadout.cap(s) < Loadout.MAX_PROPS then names[#names + 1] = Loadout.bodyName(s.body); n = n + 1
             elseif s then all = false end
@@ -117,11 +122,11 @@ end
 
 local function offerSpec(o)
     if o.kind == "body" then return { body = o.id, props = {}, cap = o.cap } end
-    if o.kind == "slot" then return { body = "standard", props = {} } end
+    if o.kind == "slot" or o.kind == "ballslot" then return { body = "standard", props = {} } end
     return { body = "standard", props = { o.id } }
 end
 
-local CARD_BG = { body = Kit.hex("#1f2e26"), prop = Kit.hex("#2e2418"), slot = Kit.hex("#262040") }
+local CARD_BG = { body = Kit.hex("#1f2e26"), prop = Kit.hex("#2e2418"), slot = Kit.hex("#262040"), ballslot = Kit.hex("#3a2c10") }
 
 local function card(run, k, r, o, i, sel, hot, env)
     local price = run:priceOf(o)
@@ -150,14 +155,15 @@ local function card(run, k, r, o, i, sel, hot, env)
     if tier and tier.label ~= "COMMON" then
         k:text(tier.label, x + 50 + k:width(kind[1], 9) + 8, y + 12, 9, tier.color, nil, nil, a)
     end
-    local name = o.kind == "body" and Loadout.bodyName(o.id) or o.kind == "slot" and "+1 SLOT" or string.upper(Props.byId[o.id].name)
+    local name = o.kind == "body" and Loadout.bodyName(o.id) or o.kind == "slot" and "+1 SLOT"
+        or o.kind == "ballslot" and "3RD BALL" or string.upper(Props.byId[o.id].name)
     local nameSize = k:width(name, 15) > w - 60 and 12 or 15
     k:text(k:fit(name, nameSize, w - 58), x + 50, y + 25, nameSize, C.text, nil, nil, a)
     -- what it does
     local does
     if o.kind == "body" then
         does = Materials.traitLine(o.id)
-    elseif o.kind == "slot" then
+    elseif o.kind == "slot" or o.kind == "ballslot" then
         does = ""
     else
         does = Props.byId[o.id].text
@@ -179,7 +185,7 @@ local function card(run, k, r, o, i, sel, hot, env)
     if chip then k:text(chip, x + 12, ty, 10, chipCol, "left", w - 24, a) end
     if o.kind == "prop" then -- (a ball has it already: this makes it stronger)
         local most = 0
-        for j = 1, Loadout.SLOTS do if run.slots[j] then most = math.max(most, Loadout.count(run.slots[j], o.id)) end end
+        for j = 1, run:ballSlots() do if run.slots[j] then most = math.max(most, Loadout.count(run.slots[j], o.id)) end end
         if most > 0 and Props.byId[o.id].stacks and most < Props.MAX_STACK then
             k:text("x" .. (most + 1), x + 12, ty + 16, 10, C.gold, "left", w - 24, a)
         end
@@ -250,7 +256,7 @@ end
 function ShopUI.draw(run, u, w, h, env)
     env = env or {}
     local k = Kit.new(w, h)
-    local L = ShopUI.layout()
+    local L = ShopUI.layout(run)
     local mx, my = k:toDesign(env.hotX, env.hotY)
     love.graphics.setColor(C.bg)
     love.graphics.rectangle("fill", 0, 0, w, h)
@@ -290,7 +296,7 @@ end
 -- A tap. Returns true if it was the shop's.
 function ShopUI.pressed(run, u, x, y, w, h, env)
     local k = Kit.new(w, h)
-    local L = ShopUI.layout()
+    local L = ShopUI.layout(run)
     local dx, dy = k:toDesign(x, y)
     for i, r in ipairs(L.cards) do
         local o = run.offers and run.offers[i]

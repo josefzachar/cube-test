@@ -18,6 +18,16 @@ local Props = require("src.balls.props")
 local BallIcon = require("src.balls.icon")
 local Coins = require("src.coins")
 local HudTile = require("src.hud_tile")
+
+-- How many ball places the screens show: the run's (a "3RD BALL" card being
+-- placed: the new one too)
+local function nSlots()
+    local run = require("src.game").run
+    if not run or not run.ballSlots then return Loadout.SLOTS end
+    local n = run:ballSlots()
+    if run.pending and run.pending.kind == "ballslot" then n = n + 1 end
+    return n
+end
 local ShopUI = require("levelgen.shop_ui") -- (the shop: design A1)
 local MapUI = require("levelgen.map_ui")   -- (the way down: design I1)
 
@@ -131,10 +141,10 @@ end
 local function slotBoxes()
     local sw = vw()
     local gap = 20
-    local w = math.min(300, (sw - 40 - gap) / Loadout.SLOTS)
-    local x0 = (sw - (Loadout.SLOTS * w + (Loadout.SLOTS - 1) * gap)) / 2
+    local w = math.min(300, (sw - 40 - gap) / nSlots())
+    local x0 = (sw - (nSlots() * w + (nSlots() - 1) * gap)) / 2
     local rects = {}
-    for i = 1, Loadout.SLOTS do rects[i] = { x = x0 + (i - 1) * (w + gap), y = top() + 96, w = w, h = 64 } end
+    for i = 1, nSlots() do rects[i] = { x = x0 + (i - 1) * (w + gap), y = top() + 96, w = w, h = 64 } end
     return rects
 end
 
@@ -188,7 +198,7 @@ local function slotBarRects(n)
     local rects = {}
     for i = 1, n do
         local row, col = math.floor((i - 1) / per), (i - 1) % per
-        rects[i] = { x = L + 16 + col * (size + BAR_GAP), y = sh - 16 - (rows - row) * (size + BAR_GAP) + BAR_GAP, w = size, h = size }
+        rects[i] = { x = L + 6 + col * (size + BAR_GAP), y = sh - 16 - (rows - row) * (size + BAR_GAP) + BAR_GAP, w = size, h = size }
     end
     return rects
 end
@@ -210,7 +220,7 @@ local TAGS = {
 local function slotTargets(self, offer)
     local opts = self:placeOptions(offer)
     local t, skip = {}, nil
-    for i = 1, Loadout.SLOTS do t[i] = {} end
+    for i = 1, nSlots() do t[i] = {} end
     for k, o in ipairs(opts) do
         if o.slot and t[o.slot] then
             if t[o.slot].main then t[o.slot].alt = k else t[o.slot].main = k end
@@ -223,7 +233,7 @@ end
 
 local function offerSpec(o)
     if o.kind == "body" then return { body = o.id, props = {}, cap = o.cap } end
-    if o.kind == "slot" then return { body = "standard", props = {} } end
+    if o.kind == "slot" or o.kind == "ballslot" then return { body = "standard", props = {} } end
     return { body = "standard", props = { o.id } }
 end
 
@@ -311,7 +321,7 @@ local function hotTarget(self, u)
     if self.state == "reward" and u.drag then
         for i, r in ipairs(slotBoxes()) do if inside(r, x, y) then return { slot = i } end end
     elseif self.state == "place" then
-        for i, r in ipairs(panelRects(Loadout.SLOTS)) do
+        for i, r in ipairs(panelRects(nSlots())) do
             if inside(r, x, y) then
                 local targets = slotTargets(self)
                 if targets[i].alt and inside(altRect(r), x, y) and not u.drag then return { slot = i, alt = true } end
@@ -392,7 +402,7 @@ function Run:animate(dt)
     if key ~= u.hotKey then u.hotKey, u.hotSince = key, 0 end
     u.hot = hot
     u.hotSince = (u.hotSince or 0) + dt
-    for i = 1, Loadout.SLOTS do u.hp[i] = approach(u.hp[i] or 0, (hot and hot.slot == i) and 1 or 0, 12, dt) end
+    for i = 1, nSlots() do u.hp[i] = approach(u.hp[i] or 0, (hot and hot.slot == i) and 1 or 0, 12, dt) end
 
     -- effects
     for i = #u.particles, 1, -1 do
@@ -446,13 +456,14 @@ function Run:commitPlace(k, from)
     elseif from and from.small then
         rect = slotBoxes()[opt.slot]
     else
-        rect = panelRects(Loadout.SLOTS)[opt.slot]
+        rect = panelRects(nSlots())[opt.slot]
     end
     local fx, fy, fs = pendingCard()
     from = from or { x = fx, y = fy, s = fs }
     -- (the +1 SLOT card has no upgrade: offer.kind "slot", no id)
     local prop = offer and offer.kind == "prop" and Props.byId[offer.id]
     local text = offer and offer.kind == "slot" and "+1 SLOT!"
+        or offer and offer.kind == "ballslot" and "3RD BALL!"
         or opt.kind == "add" and prop and ("+ " .. string.upper(prop.name))
         or opt.kind == "new" and "NEW BALL!" or "SWAPPED!"
     u.outro = { stay = self.state ~= "playing", t = 0, hitAt = 0.26, dur = 1.15, slot = opt.slot, kind = opt.kind, spec = opt.spec, offer = offer,
@@ -549,7 +560,7 @@ end
 -- Your balls, as text (tests, the console)
 function Run:slotsText()
     local parts = {}
-    for i = 1, Loadout.SLOTS do
+    for i = 1, nSlots() do
         parts[#parts + 1] = i .. ": " .. (self.slots[i] and Loadout.name(self.slots[i]) or "(empty)")
     end
     return "YOUR BALLS   " .. table.concat(parts, "     ")
@@ -1040,9 +1051,20 @@ local function drawLostIcon(why, x, y)
     require("src.pixelart").draw(icon.rows, x - 10, y - 10, icon.pal, 5)
 end
 
+-- The balls the bar shows: none when there's only one ball to play (nothing
+-- to switch to)
+local function barBalls(Game)
+    local list = Loadout.gameBalls(Game)
+    if not list then return nil end
+    local usable = 0
+    for _, item in ipairs(list) do if not item.lost then usable = usable + 1 end end
+    if usable <= 1 then return nil end
+    return list
+end
+
 local function drawSlotBar(u)
     local Game = require("src.game")
-    local list = Loadout.gameBalls(Game)
+    local list = barBalls(Game)
     if not list then return end
     local mx, my = (u and u.mx) or 0, (u and u.my) or 0
     local rects = slotBarRects(#list)
@@ -1051,7 +1073,7 @@ local function drawSlotBar(u)
         local item = list[i]
         local sel = Game.session.slot == item.index
         HudTile.draw(r, inside(r, mx, my) and not item.lost, sel and not item.lost)
-        BallIcon.draw(item.spec, r.x + r.w / 2 + 3, r.y + r.h / 2, r.w / 34)
+        BallIcon.draw(item.spec, r.x + r.w / 2, r.y + r.h / 2, r.w / 34)
         if item.lost then -- (lost for this level: greyed, why on it - src/balls/status.lua)
             love.graphics.setColor(0.08, 0.08, 0.1, 0.65)
             HudTile.notched(r.x, r.y, r.w, r.h, 4)
@@ -1283,7 +1305,7 @@ function Run:draw()
                 drawSlotBoxes(self, u, { popSlot = o.slot, popScale = popScale, popSpec = popSpec })
             else
                 love.graphics.setFont(font(16))
-                for i, r in ipairs(panelRects(Loadout.SLOTS)) do
+                for i, r in ipairs(panelRects(nSlots())) do
                     local show = self.slots[i]
                     if i == o.slot then show = o.hit and o.spec or o.old end
                     love.graphics.setColor(0.11, 0.11, 0.17, 0.97)
@@ -1381,7 +1403,7 @@ function Run:draw()
             local targets, opts, skip = slotTargets(self)
             love.graphics.setFont(font(16))
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            for i, r in ipairs(panelRects(Loadout.SLOTS)) do drawPlacePanel(self, u, i, r, targets, opts) end
+            for i, r in ipairs(panelRects(nSlots())) do drawPlacePanel(self, u, i, r, targets, opts) end
             local lr, br = leaveRect(), backRect()
             drawButton(lr, "LEAVE", { 0.5, 0.5, 0.55 }, inside(lr, u.mx, u.my), true)
             drawButton(br, "BACK", { 0.5, 0.5, 0.55 }, inside(br, u.mx, u.my), true)
@@ -1503,7 +1525,7 @@ function Run:pressed(x, y)
             return true
         end
         local targets, _, skip = slotTargets(self)
-        for i, pr in ipairs(panelRects(Loadout.SLOTS)) do
+        for i, pr in ipairs(panelRects(nSlots())) do
             if inside(pr, x, y) then
                 local k = (targets[i].alt and inside(altRect(pr), x, y)) and targets[i].alt or targets[i].main
                 if k then self:commitPlace(k) end
@@ -1528,7 +1550,7 @@ function Run:pressed(x, y)
         if self.mode == "lab" and inside(buildRect(), x, y) then self:openBuild(); return true end
         -- the ball bar
         local Game = require("src.game")
-        local list = Loadout.gameBalls(Game)
+        local list = barBalls(Game)
         if list then
             for i, r in ipairs(slotBarRects(#list)) do
                 if inside(r, x, y) then
@@ -1576,7 +1598,7 @@ function Run:released(x, y)
         u.cards[d.i].bx, u.cards[d.i].by = from.x - cx, from.y - cy
     elseif d.kind == "pending" and d.moved then
         local targets = slotTargets(self)
-        for i, r in ipairs(panelRects(Loadout.SLOTS)) do
+        for i, r in ipairs(panelRects(nSlots())) do
             if inside(r, x, y) and targets[i].main then
                 self:commitPlace(targets[i].main, from)
                 return true

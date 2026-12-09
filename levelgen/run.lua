@@ -91,9 +91,18 @@ function Run.price(kind, level, cap)
         + Run.PRICE_LATE * math.max(0, level - Run.PRICE_KNEE)
     if kind == "body" then return math.floor(p * Run.BODY_FACTOR + 0.5) + ((cap or Loadout.START_CAP) - Loadout.START_CAP) * 10 end
     if kind == "slot" then return math.floor(p * Run.SLOT_FACTOR + 0.5) end
+    if kind == "ballslot" then return math.floor(p * Run.BALLSLOT_FACTOR + 0.5) end
     return p
 end
 Run.SLOT_WEIGHT = 0.7 -- (how often it is among the cards, against an upgrade's 1)
+-- "3RD BALL": room for one more ball (a plain one comes in it). Rare and
+-- dear: from level BALLSLOT_FROM a shop has it BALLSLOT_CHANCE of the time,
+-- at BALLSLOT_FACTOR x an upgrade. tools/economy_sim.py (third_ball): a
+-- player who saves for it once it shows gets it by level 15 in ~12 / 25 /
+-- 32 % of runs (weak / average / good), giving up ~1.5 upgrades; one who
+-- doesn't save hardly ever can pay for it.
+Run.BALLSLOT_FACTOR, Run.BALLSLOT_CHANCE, Run.BALLSLOT_FROM = 2.0, 0.15, 5
+Run.MAX_BALLS = 3
 
 -- opts (all optional, for the lab: start anywhere in a run):
 --   hole, holes, coins, slots = {specs}
@@ -111,6 +120,7 @@ function Run.new(seed, opts)
     self.holes = opts.holes or Run.ENDLESS
     self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
     self.coins = opts.coins or 0
+    self.maxBalls = opts.maxBalls -- (nil: Loadout.SLOTS; a "3RD BALL" card makes it 3)
     self.slots = {}
     for i, spec in ipairs(opts.slots or {}) do
         if i <= (opts.maxSlots or Loadout.SLOTS) then self.slots[i] = Loadout.copy(spec) end
@@ -498,6 +508,9 @@ function Run:holeWon(shots, score)
 end
 
 -- What offer o costs now
+-- How many balls you can have
+function Run:ballSlots() return self.maxBalls or Loadout.SLOTS end
+
 function Run:priceOf(o)
     -- (by how deep the run is - nothing you own changes it)
     return Run.price(o.kind, self.hole, o.cap)
@@ -650,6 +663,10 @@ function Run:makeOffers()
         offers[#offers + 1] = { kind = o.kind, id = o.id, goodFor = fav and theme or nil,
                                 cap = o.kind == "body" and self:bodyCap() or nil }
     end
+    -- now and then, deep enough: room for a third ball (in place of the last card)
+    if self:ballSlots() < Run.MAX_BALLS and self.hole >= Run.BALLSLOT_FROM and self.rng:random() < Run.BALLSLOT_CHANCE then
+        offers[math.min(3, #offers + 1)] = { kind = "ballslot", id = "ballslot" }
+    end
     self.lastOffered = {}
     for _, o in ipairs(offers) do if o.kind == "prop" then self.lastOffered[o.id] = true end end
     return offers
@@ -743,8 +760,16 @@ function Run:placeOptions(o)
     o = o or self.pending
     if not o then return {} end
     local list = {}
+    local n = self:ballSlots()
+    if o.kind == "ballslot" then -- room for one more ball: a plain one comes in it
+        local new = { body = "standard", props = {} }
+        list[#list + 1] = { kind = "new", slot = n + 1, spec = new, grow = true, short = "NEW BALL",
+                            icons = { { spec = new } }, label = string.format("BALL %d:  %s", n + 1, Loadout.name(new)) }
+        list[#list + 1] = { kind = "skip", label = "LEAVE IT", short = "LEAVE" }
+        return list
+    end
     if o.kind == "slot" then -- one more upgrade slot on a ball
-        for i = 1, Loadout.SLOTS do
+        for i = 1, n do
             local spec = self.slots[i]
             if spec and Loadout.cap(spec) < Loadout.MAX_PROPS then
                 local s = Loadout.copy(spec)
@@ -762,7 +787,7 @@ function Run:placeOptions(o)
     -- its own (a ball is a material: only a material card makes one)
     if o.kind == "prop" then
         local def = Props.byId[o.id]
-        for i = 1, Loadout.SLOTS do
+        for i = 1, n do
             local spec = self.slots[i]
             local n = spec and Loadout.count(spec, o.id) or 0
             local name = string.upper(def.name)
@@ -797,13 +822,13 @@ function Run:placeOptions(o)
     end
     local new = { body = o.id, props = {}, cap = o.cap }
     local free
-    for i = 1, Loadout.SLOTS do if not self.slots[i] then free = free or i end end
+    for i = 1, n do if not self.slots[i] then free = free or i end end
     if free then
         list[#list + 1] = { kind = "new", slot = free, spec = new, short = "NEW BALL",
                             icons = { { spec = new } },
                             label = string.format("NEW BALL %d:  %s", free, Loadout.name(new)) }
     else
-        for i = 1, Loadout.SLOTS do
+        for i = 1, n do
             list[#list + 1] = { kind = "replace", slot = i, spec = new, short = "THROW AWAY",
                                 icons = { { spec = self.slots[i], dim = true }, "->", { spec = new } },
                                 label = string.format("THROW AWAY BALL %d (%s) FOR %s", i, Loadout.name(self.slots[i]), Loadout.name(new)) }
@@ -818,6 +843,7 @@ function Run:place(i)
     local opt = self:placeOptions()[i]
     if not opt then return false end
     if opt.spec then
+        if opt.grow then self.maxBalls = opt.slot end -- (room for one more ball)
         self.slots[opt.slot] = opt.spec
         self.coins = self.coins - self.pendingPrice
         table.remove(self.offers, self.pendingIndex)
@@ -894,6 +920,8 @@ function Run.describe(o)
             Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
     elseif o.kind == "slot" then
         return "+1 SLOT", "one more upgrade fits on a ball (up to " .. Loadout.MAX_PROPS .. ")", { 0.9, 0.9, 1 }
+    elseif o.kind == "ballslot" then
+        return "3RD BALL", "room for one more ball", { 1, 0.85, 0.2 }
     elseif o.kind == "prop" then
         local p = Props.byId[o.id]
         return string.upper(p.name), p.text, p.color

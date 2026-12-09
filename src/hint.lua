@@ -2,7 +2,8 @@
 -- story run, until the first shot, a hand presses next to the ball, pulls
 -- back away from the hole (the aim line grows the other way, as in the game)
 -- and lets go; the ball's way is dotted towards the hole. Gone while the
--- player aims.
+-- player aims; it comes only after the ball has rested QUIET seconds with no
+-- touch or press (a player who is about to shoot isn't shown how).
 
 local Hint = {}
 
@@ -43,7 +44,10 @@ local function dots(x0, y0, x1, y1, step, size, alpha, col)
     end
 end
 
-function Hint.active(Game)
+Hint.QUIET = 3
+local quietSince -- (when the ball came to rest, or the last touch / press)
+
+local function ready(Game)
     local run = Game.run
     if not (run and run.mode == "story" and run.hole == 1 and run.state == "playing") then return false end
     if Game.dropTee then return false end -- (the ball still falling in: src/game_update.lua catchDrop)
@@ -51,6 +55,14 @@ function Hint.active(Game)
     if Game.input and Game.input.isAiming then return false end
     if Game.touchInput and Game.touchInput.isAiming then return false end
     return true
+end
+
+function Hint.active(Game)
+    local now = love.timer.getTime()
+    local touched = love.mouse.isDown(1, 2) or (love.touch and #love.touch.getTouches() > 0)
+    if not ready(Game) or touched then quietSince = nil; return false end
+    quietSince = quietSince or now
+    return now - quietSince >= Hint.QUIET
 end
 
 -- World space, after the ball
@@ -64,7 +76,7 @@ function Hint.draw(Game)
     dx, dy = dx / len, dy / len
 
     local T = 2.6
-    local t = love.timer.getTime() % T
+    local t = (love.timer.getTime() - quietSince - Hint.QUIET) % T -- (from the start of the motion)
     local pull = 0      -- 0..1 how far the hand has pulled back
     local alpha, pressed = 1, false
     if t < 0.35 then alpha = t / 0.35

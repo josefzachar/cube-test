@@ -874,6 +874,44 @@ test("upgrade slots: a ball starts with 2, the strings keep the count, fusion ke
     assertTrue(l3 > e3 * 2 and l3 > 60, "bigger balls: early " .. e3 .. ", late " .. l3)
 end)
 
+test("3RD BALL: rare, from level 5, dear; bought, a plain third ball comes and new balls can go in a third place", function()
+    local L = require("src.loadout")
+    -- how often a shop has it
+    local early, late, n = 0, 0, 400
+    for i = 1, n do
+        local r = Run.new(100 + i)
+        r.slots = { { body = "standard", props = {} }, { body = "heavy", props = {} } }
+        r.hole = 3
+        for _, o in ipairs(r:makeOffers()) do if o.kind == "ballslot" then early = early + 1 end end
+        r.hole = 8
+        for _, o in ipairs(r:makeOffers()) do if o.kind == "ballslot" then late = late + 1 end end
+    end
+    assertTrue(early == 0, "offered before level " .. Run.BALLSLOT_FROM .. ": " .. early)
+    assertTrue(late > n * 0.08 and late < n * 0.25, "offered in " .. late .. " of " .. n .. " shops")
+    assertTrue(Run.price("ballslot", 8) >= 2 * Run.price("prop", 8), "not dear: " .. Run.price("ballslot", 8))
+    -- bought and placed
+    local run = Run.new(3)
+    run.hole = 6
+    run.slots = { { body = "standard", props = {} }, { body = "heavy", props = {} } }
+    run.coins, run.state = 999, "reward"
+    run.offers = { { kind = "ballslot", id = "ballslot" } }
+    assertTrue(run:choose(1), "can't buy it")
+    local opts = run:placeOptions()
+    assertTrue(opts[1].kind == "new" and opts[1].slot == 3, "no third place offered")
+    run:place(1)
+    assertTrue(run:ballSlots() == 3 and run.slots[3] and run.slots[3].body == "standard", "no third ball")
+    assertTrue(run.coins == 999 - Run.price("ballslot", 6), "not paid")
+    -- a new ball now: it can replace any of the three
+    local reps = 0
+    for _, o in ipairs(run:placeOptions({ kind = "body", id = "ice" })) do if o.kind == "replace" then reps = reps + 1 end end
+    assertTrue(reps == 3, "a new ball can replace " .. reps .. " balls")
+    -- never offered again
+    for i = 1, 50 do
+        run.rng = love.math.newRandomGenerator(i)
+        for _, o in ipairs(run:makeOffers()) do assertTrue(o.kind ~= "ballslot", "offered again") end
+    end
+end)
+
 test("a treasure chest (content upgrade): in a run 1 of 3 upgrades for the ball in play, kept for the run; a full ball gets a slot more", function()
     local Chest = require("src.chest")
     local Game = require("src.game")
@@ -1069,6 +1107,21 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
                 love.graphics.setCanvas()
                 c:newImageData():encode("png", string.format("ui_%s_%dx%d.png", which, size[1], size[2]))
             end
+        end
+        -- three balls and the 3RD BALL card
+        do
+            local keep = { run.maxBalls, run.slots[3], run.offers }
+            run.maxBalls, run.slots[3] = 3, { body = "ice", props = {} }
+            run.offers = { { kind = "ballslot", id = "ballslot" }, { kind = "prop", id = "fiery" } }
+            run.coins = 200
+            local c = love.graphics.newCanvas(874 * 2, 402 * 2)
+            love.graphics.setCanvas({ c, stencil = true })
+            love.graphics.push(); love.graphics.origin(); love.graphics.scale(2)
+            ShopUI.draw(run, u, 874, 402, {})
+            love.graphics.pop()
+            love.graphics.setCanvas()
+            c:newImageData():encode("png", "ui_shop_3balls.png")
+            run.maxBalls, run.slots[3], run.offers = keep[1], keep[2], keep[3]
         end
         -- the HUD while playing (the money top centre, the zoom under the status line)
         run:startHole()
