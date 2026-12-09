@@ -399,12 +399,23 @@ function Tricks.drawAim(ball, dir, power)
     local pts, stop = Tricks.predict(ball, dir, power, level)
     local t = love.timer.getTime()
     local n = math.floor(Tricks.AIM_TIME * 60)
-    -- a dot every few steps, marching along the flight, fading out
+    -- a dot every GAP pixels along the flight (by distance, not by step: a
+    -- fast shot's steps are long - the first dots would start far from the
+    -- ball), marching outwards, fading out
+    local GAP = 14
+    local bx, by = ball.body:getPosition()
+    local px, py, along = bx, by, 0
+    local nextDot = (t * 40) % GAP -- (the march)
     for k, p in ipairs(pts) do
-        if (k + math.floor(t * 20)) % 4 == 0 then
+        local dx, dy = p[1] - px, p[2] - py
+        local seg = math.sqrt(dx * dx + dy * dy)
+        while seg > 0 and nextDot <= along + seg do
+            local f = (nextDot - along) / seg
             love.graphics.setColor(1, 0.95, 0.7, 0.85 * (1 - k / n))
-            love.graphics.rectangle("fill", math.floor(p[1] / 4) * 4 - 2, math.floor(p[2] / 4) * 4 - 2, 4, 4)
+            love.graphics.rectangle("fill", math.floor((px + dx * f) / 4) * 4 - 2, math.floor((py + dy * f) / 4) * 4 - 2, 4, 4)
+            nextDot = nextDot + GAP
         end
+        along, px, py = along + seg, p[1], p[2]
     end
     if stop then -- (where it lands: a small cross)
         local x, y = math.floor(stop[1] / 4) * 4, math.floor(stop[2] / 4) * 4
