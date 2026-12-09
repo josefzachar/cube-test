@@ -686,7 +686,7 @@ function Level:initCellsByType()
     self.staticCanvasDirty = true
 end
 
-Level.BEDROCK = 2
+Level.BEDROCK = 0 -- rows of unbreakable floor at the bottom (none: the user wants the floor breakable too; what falls out is lost)
 function Level:setCellType(x, y, type)
     -- Set cell type if within bounds
     if x >= 0 and x < self.width and y >= 0 and y < self.height then

@@ -37,39 +37,18 @@ test("the world's bottom is open: nuggets, sand and water that fall into a pit d
     assertTrue(a:count(T.DIRT) == dirt, "the earth on the bottom row went")
 end)
 
-test("bedrock: the bottom two rows of stone and earth stay - the bullet, the steel tip, a barrel's blast, a digger's crater don't open the world's floor", function()
-    local Barrel = require("src.barrel")
+test("no bedrock: the level's bottom rows break like any rock (Level.BEDROCK = 0); with bedrock they hold", function()
+    local Level = require("level")
     local a = Arena.new(40, 40)
-    a:fill(1, 30, 38, 37, T.SAND)            -- (sand down to the bedrock)
-    a:fill(1, 38, 19, 39, T.STONE); a:fill(20, 38, 38, 39, T.DIRT)
-    local function floor()
-        local n = 0
-        for y = 38, 39 do for x = 0, 39 do local t = a.level:getCellType(x, y); if t == T.STONE or t == T.DIRT then n = n + 1 end end end
-        return n
-    end
-    local n0 = floor()
-    -- the bullet straight down, hard, three times
-    local b = Balls.createSpec(a.world, 10.5 * CS, 20 * CS, { body = "bullet", props = {} })
-    b.body:setUserData(b); a.ball = b
-    for _ = 1, 3 do
-        b.body:setPosition(10.5 * CS, 20 * CS); b.body:setLinearVelocity(0, 2500); b.isLaunched = true
-        a:run(30)
-    end
-    -- a digger ball slammed into the earth
-    local d = Balls.createSpec(a.world, 28.5 * CS, 20 * CS, { body = "heavy", props = { "digger" } })
-    d.body:setUserData(d); a.ball = d
-    for _ = 1, 3 do
-        d.body:setPosition(28.5 * CS, 20 * CS); d.body:setLinearVelocity(0, 1500); d.isLaunched = true
-        a:run(30)
-    end
-    -- a barrel blast on the floor
-    local barrel = Barrel.new(a.world, 20 * CS, 36 * CS)
-    a.level.barrels[#a.level.barrels + 1] = barrel
-    barrel.pendingExplosion = true
-    a:run(30)
-    -- and directly, as any of them would
-    for x = 0, 39 do a.level:setCellType(x, 39, T.EMPTY); a.level:setCellType(x, 38, T.EMPTY) end
-    assertTrue(floor() == n0, "the world's floor opened: " .. floor() .. " of " .. n0)
+    a:fill(1, 38, 38, 39, T.STONE)
+    a.level.building = false
+    a.level:setCellType(10, 39, T.EMPTY)
+    assertTrue(a.level:getCellType(10, 39) == T.EMPTY, "the bottom row held")
+    local keep = Level.BEDROCK
+    Level.BEDROCK = 2
+    a.level:setCellType(11, 39, T.EMPTY)
+    assertTrue(a.level:getCellType(11, 39) == T.STONE, "bedrock didn't hold")
+    Level.BEDROCK = keep
 end)
 
 test("gold ore is hard: a hard shot doesn't break it, a barrel's blast makes nuggets that fall", function()
