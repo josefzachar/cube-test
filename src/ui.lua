@@ -309,7 +309,7 @@ function UI.init(ballTypes)
         ballButtonY + 5 * (buttonHeight + buttonMargin) + 20, 
         buttonWidth, 
         buttonHeight, 
-        "WIN HOLE", 
+        "PORTAL", 
         function()
             -- This function will be called when the button is pressed
             -- It will be defined in main.lua to add a win hole at the ball position

@@ -50,7 +50,7 @@ end
 test("a level's result: no par - the same coins however many shots, a hole in one pays more", function()
     local r4, r1 = Scoring.result(4), Scoring.result(1)
     assertTrue(r4.term == nil and r4.par == nil and r4.coins == Scoring.LEVEL_COINS, "4 shots: " .. tostring(r4.term))
-    assertTrue(r1.term == "HOLE IN ONE" and r1.coins == Scoring.LEVEL_COINS + 10, "hole in one")
+    assertTrue(r1.term == "ONE SHOT" and r1.coins == Scoring.LEVEL_COINS + 10, "hole in one")
     assertTrue(Scoring.result(30).coins == Scoring.LEVEL_COINS, "many shots pay the same")
 end)
 

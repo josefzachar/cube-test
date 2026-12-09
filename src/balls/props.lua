@@ -62,7 +62,7 @@ Props.LIST = {
       mutation = true },
     { id = "ghost",        name = "Ghost",           text = "once a shot it flies through a thin wall",       color = { 0.78, 0.72, 1.0 }, trigger = "flight", stacks = true,
       module = "src.balls.props.ghost", mutation = true },
-    { id = "seeker",       name = "Seeker",          text = "curves towards the hole when it flies near it",  color = { 0.3, 1.0, 0.85 }, trigger = "flight", stacks = true,
+    { id = "seeker",       name = "Seeker",          text = "curves towards the portal, gold, coins and chests near it",  color = { 0.3, 1.0, 0.85 }, trigger = "flight", stacks = true,
       mutation = true },
     { id = "grip",         name = "Grip",            text = "the first hit stops it: stays where it lands",   color = { 0.5, 0.5, 0.56 }, trigger = "hit", stacks = true,
       module = "src.balls.props.grip", mutation = true },
@@ -520,9 +520,44 @@ function Props.holeCenter(level, px, py)
     return require("src.portals").nearest(level, px, py)
 end
 
+-- What the seeker homes on: the nearest of the portals, gold (nuggets and
+-- ore), coins and closed chests within SEEK_RANGE - looked for a few times a
+-- second (ball.seekTarget), the portal a little preferred
+Props.SEEK_LOOK = 0.15 -- s between looks
+local function seekTarget(ball, level, x, y)
+    local R = Props.SEEK_RANGE
+    local best, bd
+    local function consider(tx, ty, bias)
+        local d = math.sqrt((tx - x) ^ 2 + (ty - y) ^ 2)
+        if d <= R and d >= 4 then
+            d = d * bias
+            if not bd or d < bd then best, bd = { tx, ty }, d end
+        end
+    end
+    for _, p in ipairs(require("src.portals").list(level)) do consider(p[1], p[2], 0.8) end
+    for _, c in ipairs(level.coins or {}) do if not c.taken then consider(c.x, c.y, 1) end end
+    for _, c in ipairs(level.chests or {}) do if not c.opened then consider(c.x, c.y, 1) end end
+    -- gold: the nearest nugget or ore cell (every other cell: cheap enough)
+    local gx, gy, r = math.floor(x / CS), math.floor(y / CS), math.floor(R / CS)
+    for cy = gy - r, gy + r, 2 do
+        local row = level.cells[cy]
+        if row then
+            for cx = gx - r, gx + r, 2 do
+                local cell = row[cx]
+                if cell and (cell.type == T.NUGGET or cell.type == T.GOLD) then consider((cx + 0.5) * CS, (cy + 0.5) * CS, 1) end
+            end
+        end
+    end
+    return best
+end
+
 function Props.seek(ball, level)
     local x, y = ball.body:getPosition()
-    local h = Props.holeCenter(level, x, y)
+    local now = love.timer.getTime()
+    if not ball.seekAt or now - ball.seekAt >= Props.SEEK_LOOK then
+        ball.seekAt, ball.seekTarget = now, seekTarget(ball, level, x, y)
+    end
+    local h = ball.seekTarget
     if not h then return end
     local dx, dy = h[1] - x, h[2] - y
     local d = math.sqrt(dx * dx + dy * dy)

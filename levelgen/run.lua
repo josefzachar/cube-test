@@ -224,7 +224,7 @@ end
 --   dark      the cave is dark: light only around the ball and the hole
 --             (src/darkness.lua)
 Run.SURPRISES = {
-    { id = "golden", chance = 0.07, title = "GOLDEN HOLE: it pays double" },
+    { id = "golden", chance = 0.07, title = "GOLDEN LEVEL: it pays double" },
     { id = "hoard", chance = 0.08, title = "A HOARD: coins everywhere" },
     { id = "powder", chance = 0.07, title = "POWDER CAVE: barrels everywhere" },
     { id = "treasure", chance = 0.06, title = "TREASURE: one more chest" },

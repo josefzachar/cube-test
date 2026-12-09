@@ -262,7 +262,7 @@ function Debug.drawDebugInfo(level, ball, attempts, debug)
         "T - DIRT-WATER TEST",
         "G - GENERATE NEW LEVEL",
         "F - ADD FIRE",
-        "H - ADD WIN HOLE",
+        "H - ADD PORTAL",
         "Q - ADD WATER POOL"
     }
     
