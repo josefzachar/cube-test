@@ -947,7 +947,7 @@ function Run:startHole()
         for _, f in ipairs(Run.FLAVOURS) do if f.id == data.flavour then fl = f.title end end
         require("src.discoveries").toast(string.format("LEVEL %d: %s%s%s", self.hole, Themes.TITLE[data.theme],
             fl and (" - " .. fl) or "",
-            (blurb and self:actOf(self.hole) ~= self:actOf(self.hole - 1)) and (" - " .. blurb) or ""))
+            (blurb and self:actOf(self.hole) ~= self:actOf(self.hole - 1)) and (" - " .. blurb) or ""), "level")
     end
     self.surprise = data.surprise
     for _, s in ipairs(Run.SURPRISES) do

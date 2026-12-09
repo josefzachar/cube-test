@@ -17,6 +17,7 @@ local Loadout = require("src.loadout")
 local Props = require("src.balls.props")
 local BallIcon = require("src.balls.icon")
 local Coins = require("src.coins")
+local HudTile = require("src.hud_tile")
 local ShopUI = require("levelgen.shop_ui") -- (the shop: design A1)
 local MapUI = require("levelgen.map_ui")   -- (the way down: design I1)
 
@@ -1049,22 +1050,16 @@ local function drawSlotBar(u)
     for i, r in ipairs(rects) do
         local item = list[i]
         local sel = Game.session.slot == item.index
-        drawButton(r, nil, item.lost and { 0.4, 0.4, 0.42 } or Loadout.color(item.spec), (sel or inside(r, mx, my)) and not item.lost, not item.lost)
+        HudTile.draw(r, inside(r, mx, my) and not item.lost, sel and not item.lost)
         BallIcon.draw(item.spec, r.x + r.w / 2 + 3, r.y + r.h / 2, r.w / 34)
         if item.lost then -- (lost for this level: greyed, why on it - src/balls/status.lua)
             love.graphics.setColor(0.08, 0.08, 0.1, 0.65)
-            love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+            HudTile.notched(r.x, r.y, r.w, r.h, 4)
             drawLostIcon(item.lost, r.x + r.w / 2, r.y + r.h / 2)
         end
         if item.index == "chest" then -- (the chest's ball: this level only - a small chest mark)
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.rectangle("fill", r.x + r.w - 14, r.y + 6, 8, 6)
-        end
-        if sel then
-            love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.setLineWidth(3)
-            love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-            love.graphics.setLineWidth(1)
         end
         -- what it is: held down (a finger) or hovered (a mouse) a moment
         local hold = u and u.barHold
@@ -1122,16 +1117,17 @@ local function drawMoney(self)
     local w = 44 + f:getWidth(coins) + 20
     local h = 50
     local x, y = math.floor(vw() / 2 - w / 2), T + 6
-    love.graphics.setColor(0, 0, 0, 0.6)
-    love.graphics.rectangle("fill", x, y, w, h, 8, 8)
-    love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], since < 0.25 and 1 or 0.55)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", x, y, w, h, 8, 8)
-    love.graphics.setLineWidth(1)
+    -- (no box: the coin and the number, with a dark pixel outline to read
+    -- over the level)
     local cx, cy = x + 26, y + h / 2
     Coins.drawIcon(cx, cy, 5 * s, 0)
+    local tx, ty = x + 48, math.floor(y + h / 2 - f:getHeight() / 2) + 2
+    love.graphics.setColor(0.06, 0.04, 0.12, 0.9)
+    for _, d in ipairs({ { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 }, { -2, -2 }, { 2, 2 }, { -2, 2 }, { 2, -2 } }) do
+        love.graphics.print(coins, tx + d[1], ty + d[2])
+    end
     if since < 0.25 then love.graphics.setColor(1, 1, 0.8, 1) else love.graphics.setColor(1, 0.85, 0.2, 1) end
-    love.graphics.print(coins, x + 48, math.floor(y + h / 2 - f:getHeight() / 2) + 2)
+    love.graphics.print(coins, tx, ty)
     return cx, cy
 end
 Run.HUD_MONEY_H = 56 -- (how far down the money reaches below the safe area, UI units)
@@ -1422,7 +1418,9 @@ function Run:draw()
     -- back to the menu (phones have no Esc)
     local mr = menuRect()
     love.graphics.setFont(font(16))
-    drawButton(mr, "MENU", { 0.6, 0.6, 0.65 }, inside(mr, u.mx, u.my), true, mr.x + 18)
+    HudTile.draw(mr, inside(mr, u.mx, u.my))
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.printf("MENU", mr.x, midY(mr.y, mr.h), mr.w, "center")
     love.graphics.setFont(prev)
     love.graphics.pop()
 end
@@ -1433,6 +1431,8 @@ function Run:toMenu()
     local Menu = require("src.menu")
     self.inGame = false
     if self.ui then self.ui.outro, self.ui.drag = nil, nil end
+    local toasts = require("src.discoveries").toasts -- (the level's name goes with it)
+    for i = #toasts, 1, -1 do if toasts[i].kind == "level" then table.remove(toasts, i) end end
     Game.currentMode = Game.MODES.MENU
     Menu.active = true
     if Menu.refreshLevelCount then Menu.refreshLevelCount() end

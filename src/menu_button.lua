@@ -61,11 +61,7 @@ function MenuButton.draw(label, force)
     local g = love.graphics
     g.push("all")
     g.origin()
-    g.setColor(0.08, 0.08, 0.11, 0.85)
-    g.rectangle("fill", r.x, r.y, r.w, r.h, 6 * s, 6 * s)
-    g.setColor(0.6, 0.6, 0.65, 1)
-    g.setLineWidth(2 * s)
-    g.rectangle("line", r.x, r.y, r.w, r.h, 6 * s, 6 * s)
+    require("src.hud_tile").draw(r, false, false, math.max(2, math.floor(4 * s)))
     MenuButton.font = MenuButton.font or {}
     local size = math.max(8, math.floor(16 * s))
     if not MenuButton.font[size] then

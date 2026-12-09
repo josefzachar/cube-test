@@ -75,8 +75,16 @@ function Discoveries.unlock(id)
 end
 
 -- A banner that is not a discovery (e.g. "burned in lava, +1 shot")
-function Discoveries.toast(text)
-    Discoveries.toasts[#Discoveries.toasts + 1] = { text = text, time = 0 }
+-- kind: a toast that replaces any of the same kind still queued or showing
+-- (the level's name: a level skipped or a new run started before its banner
+-- went - the old one never shows over the new level)
+function Discoveries.toast(text, kind)
+    if kind then
+        for i = #Discoveries.toasts, 1, -1 do
+            if Discoveries.toasts[i].kind == kind then table.remove(Discoveries.toasts, i) end
+        end
+    end
+    Discoveries.toasts[#Discoveries.toasts + 1] = { text = text, time = 0, kind = kind }
 end
 
 -- Events that unlock discoveries
