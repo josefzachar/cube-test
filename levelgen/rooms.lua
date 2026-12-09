@@ -2016,6 +2016,61 @@ function Rooms.transition(rng, depth, used)
     return room
 end
 
+-- Another portal in a room on the way (a level has more than one: the
+-- green's at the end and this one, levelgen/course.lua p.portals): up in
+-- the open air of the room, well off the floor and the walls - a third of
+-- the time in a glass bowl open on top. Returns it ({x, y}) or nil when the
+-- room has no such air. room.holes lists them.
+function Rooms.addPortal(room, rng)
+    local g, w, h = room.grid, room.w, room.h
+    local function clear(cx, cy)
+        for y = cy - 5, cy + 8 do
+            for x = cx - 5, cx + 5 do
+                if g:get(x, y) ~= T.EMPTY then return false end -- (air all round, and under it)
+            end
+        end
+        return true
+    end
+    local spots = {}
+    for y = 6, h - 10, 2 do
+        for x = 9, w - 10, 2 do
+            if clear(x, y) then spots[#spots + 1] = { x = x, y = y } end
+        end
+    end
+    if #spots == 0 then return nil end
+    -- (up high rather than low: among the upper half of the spots)
+    table.sort(spots, function(a, b) return a.y < b.y end)
+    local spot = spots[rng:random(1, math.max(1, math.ceil(#spots / 2)))]
+    local hx, hy = spot.x, spot.y
+    for dy = -2, 2 do
+        for dx = -2, 2 do
+            if math.abs(dx) + math.abs(dy) <= 2 then
+                g:set(hx + dx, hy + dy, T.WIN_HOLE)
+                room.keep[(hy + dy) * w + hx + dx + 1] = true
+            end
+        end
+    end
+    if rng:random() < 0.33 then
+        for dy = -3, 3 do
+            for dx = -3, 3 do
+                if math.abs(dx) + math.abs(dy) == 3 and dy > -2 then
+                    g:set(hx + dx, hy + dy, T.GLASS)
+                    room.keep[(hy + dy) * w + hx + dx + 1] = true
+                end
+            end
+        end
+    end
+    -- keep the air around it clear (decor must not grow rock into it)
+    for y = hy - 5, hy + 5 do
+        for x = hx - 5, hx + 5 do
+            if g:get(x, y) == T.EMPTY then room.keep[y * w + x + 1] = true end
+        end
+    end
+    room.holes = room.holes or {}
+    room.holes[#room.holes + 1] = { x = hx, y = hy }
+    return room.holes[#room.holes]
+end
+
 -- Flip a room left-right (for a course that runs right to left)
 function Rooms.mirror(room)
     local w, h = room.w, room.h
@@ -2090,6 +2145,7 @@ function Rooms.mirror(room)
     end
     if room.tee then room.tee.x = w - 1 - room.tee.x end
     if room.hole then room.hole.x = w - 1 - room.hole.x end
+    for _, h in ipairs(room.holes or {}) do h.x = w - 1 - h.x end
     local function other(side) return side == "left" and "right" or "left" end
     if room.entry then room.entry.side = other(room.entry.side or "left") end
     if room.exit then room.exit.side = other(room.exit.side or "right") end

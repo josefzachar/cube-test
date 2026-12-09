@@ -255,6 +255,16 @@ function Course.plan(rng, p)
         used[def.name] = true
         plan[#plan + 1] = { name = def.name, build = def.build }
     end
+    -- (p.forceFork: one portal and two ways to it - a fork on the way)
+    if p.forceFork and #plan >= 2 then
+        local has = false
+        for _, s in ipairs(plan) do if s.name == "fork" then has = true end end
+        if not has then
+            local slots = {}
+            for k = 2, #plan do if not isGate[k - 1] then slots[#slots + 1] = k end end
+            if #slots > 0 then plan[slots[rng:random(1, #slots)]] = { name = "fork", build = Rooms.fork } end
+        end
+    end
     -- a great hall somewhere in the middle (p.bigRoom: chance a level; room to fly)
     if p.bigRoom and rng:random() < p.bigRoom and #plan >= 2 then
         table.insert(plan, rng:random(2, #plan), { name = "great hall", build = Rooms.greatHall })
@@ -360,6 +370,19 @@ function Course.generate(p)
                 room.barrels[#room.barrels + 1] = { x = spot.x, y = spot.y, kind = Generator.barrelKind(rng, p.barrelKinds) }
                 break
             end
+        end
+    end
+    -- More than one portal (p.portals, the green's counted): the others up in
+    -- the air of rooms on the way, the bigger rooms first (levelgen/rooms.lua
+    -- Rooms.addPortal); the first level's way left has its own green
+    local extra = (p.portals or 1) - 1 - (p.twinPortals and 1 or 0)
+    if extra > 0 then
+        local order = {}
+        for _, room in ipairs(plain) do order[#order + 1] = { room = room, k = rng:random() * room.w * room.h } end
+        table.sort(order, function(a, b) return a.k > b.k end)
+        for _, o in ipairs(order) do
+            if extra <= 0 then break end
+            if Rooms.addPortal(o.room, rng) then extra = extra - 1 end
         end
     end
     local rows = splitRows(units, math.max(60, p.width or 200))
@@ -561,6 +584,10 @@ function Course.generate(p)
             result.hole = result.hole or hole
             result.portals = result.portals or {}
             result.portals[#result.portals + 1] = hole
+        end
+        for _, hh in ipairs(room.holes or {}) do
+            result.portals = result.portals or {}
+            result.portals[#result.portals + 1] = { x = hh.x + ox, y = hh.y + oy }
         end
         result.rooms[n] = { name = room.name, variant = room.variant, modifier = room.modifier, structure = room.structure, material = room.structMaterial, x = ox, y = oy, w = room.w, h = room.h, mirrored = room.mirrored,
                             gate = room.gate and { solvers = room.gate.solvers, required = room.gate.required } or nil }

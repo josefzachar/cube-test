@@ -334,6 +334,16 @@ function Run.holeParams(seed, i, mode, theme)
     p.featureFirst = i == 1
     -- coins hanging around the hole (src/coins.lua)
     p.coins = 2 + math.min(i, 8)
+    -- portals: two in a level (one at the end, one up in a room on the way);
+    -- in the big late levels now and then three; now and then just one, with
+    -- two ways to it (a fork)
+    local roll = love.math.newRandomGenerator(seed * 7717 + i * 31 + 5):random()
+    p.portals = 2
+    if i >= 8 and roll < 0.15 then
+        p.portals = 3
+    elseif i >= 4 and roll > 0.9 then
+        p.portals, p.forceFork = 1, true
+    end
     if mode == "story" then
         p.featureFirst = false
         p.theme = theme or require("levelgen.themes").pick(seed, i, #LESSONS + 1, Run.HOLES_PER_BIOME)
