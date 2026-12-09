@@ -37,6 +37,7 @@ Tricks.LUCKY_CHANCE = 0.25
 Tricks.BOMB_FIRST = 0.3   -- s after the shot, the first bomb
 Tricks.BOMB_EVERY = 0.4   -- s between bombs
 Tricks.BOMB_BLAST = 4     -- cells
+Tricks.BOMB_AWAY = 8      -- cells from where it was shot before the first bomb
 Tricks.AIM_TIME = 2.5     -- s of the flight the aim shows
 
 local function Props() return require("src.balls.props") end
@@ -239,9 +240,16 @@ function Tricks.update(ball, dt, level)
     -- bomber: a bomb now and then while it flies
     if ball.isLaunched and (ball.bombsLeft or 0) > 0 then
         ball.bombTimer = ball.bombTimer - dt
-        if ball.bombTimer <= 0 then
+        -- (not by the tee: only once it is well away from where it was shot
+        -- and there is air under it - its bombs mustn't crater its own lie)
+        local x, y = ball.body:getPosition()
+        local from = ball.shotFrom or { x, y }
+        local away = (x - from[1]) ^ 2 + (y - from[2]) ^ 2 >= (Tricks.BOMB_AWAY * CS) ^ 2
+        local gx, gy = math.floor(x / CS), math.floor(y / CS)
+        local air = true
+        for k = 1, 3 do if level:getCellType(gx, gy + k) ~= T.EMPTY then air = false end end
+        if ball.bombTimer <= 0 and away and air then
             ball.bombTimer, ball.bombsLeft = Tricks.BOMB_EVERY, ball.bombsLeft - 1
-            local x, y = ball.body:getPosition()
             local vx, vy = ball.body:getLinearVelocity()
             level.bombs = level.bombs or {}
             level.bombs[#level.bombs + 1] = { x = x, y = y + 6, vx = vx * 0.5, vy = math.max(vy * 0.5, 0), t = 0 }

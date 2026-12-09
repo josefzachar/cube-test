@@ -725,6 +725,8 @@ test("aim: the dots follow the flight the shot takes; bomber: bombs drop and go 
     local stone = b:count(T.STONE)
     bomber:shoot({ x = 0.6, y = -0.8 }, 1400)
     b:run(240)
+    -- (nothing broken by the tee: the ground round where it was shot)
+    for x = 14, 26 do assertTrue(b.level:getCellType(x, 74) == T.STONE, "a bomb cratered the tee at " .. x) end
     assertTrue(blasts >= 2, "bombs went off: " .. blasts)
     assertTrue(b:count(T.STONE) < stone, "the bombs broke nothing")
 end)
