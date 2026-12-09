@@ -12,6 +12,19 @@ local Collision = {}
 -- Tables to track sand cells
 Collision.sandToConvert = {} -- Table to store sand cells that need to be converted to flying sand
 Collision.ICE_BREAK_WEIGHT = 3 -- a ball this much heavier than the basic one breaks ice it hits
+Collision.THIN_ICE = 2         -- cells: ice this thin (a crust, a pane) any ball breaks through...
+Collision.THIN_ICE_SPEED = 320 -- ... hitting it this hard (px/s)
+
+-- How thick the ice is at (gx, gy): the shorter of its run across and its run up and down
+function Collision.iceThickness(level, gx, gy)
+    local ICE = CellTypes.TYPES.ICE
+    local function run(dx, dy)
+        local n = 0
+        while n < 8 and level:getCellType(gx + dx * (n + 1), gy + dy * (n + 1)) == ICE do n = n + 1 end
+        return n
+    end
+    return math.min(1 + run(0, 1) + run(0, -1), 1 + run(1, 0) + run(-1, 0))
+end
 
 -- What a boring ball (the bullet, the steel tip) flies through (it bores it)
 Collision.BORED = { sand = true, dirt = true, water = true, ice = true, gold = true, glass = true,
@@ -294,6 +307,13 @@ function Collision.beginContact(a, b, coll, level, ball)
                 -- Only sand, dirt and ice can be displaced on direct hit (stone is never affected)
                 -- ICE breaks only under a heavy ball (weight)
                 local isHeavyBall = ballObject and Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT
+                -- (thin ice - a crust on a pond, a pane - breaks under any ball hitting it hard)
+                if ballObject then ballObject.thinIceBreak = nil end
+                if ballObject and cellType == CellTypes.TYPES.ICE and not isHeavyBall and speed > Collision.THIN_ICE_SPEED
+                   and Collision.iceThickness(level, gridX, gridY) <= Collision.THIN_ICE then
+                    isHeavyBall = true
+                    ballObject.thinIceBreak = true
+                end
                 local canDirectHit = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT or cellType == CellTypes.TYPES.TURF
                                       or (cellType == CellTypes.TYPES.ICE and isHeavyBall))
                 
@@ -407,7 +427,7 @@ function Collision.beginContact(a, b, coll, level, ball)
                             
                             -- Only sand and dirt are displaced by crater physics (stone is never blasted)
                             -- Ice in crater radius also shatters to water, but only for heavy ball
-                            local isHeavyBall = ballObject and Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT
+                            local isHeavyBall = ballObject and (Materials.weight(ballObject) >= Collision.ICE_BREAK_WEIGHT or ballObject.thinIceBreak)
                             local canAffectCell = (cellType == CellTypes.TYPES.SAND or cellType == CellTypes.TYPES.DIRT or cellType == CellTypes.TYPES.TURF
                                                    or (cellType == CellTypes.TYPES.ICE and isHeavyBall))
                             

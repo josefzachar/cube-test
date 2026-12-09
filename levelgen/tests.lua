@@ -535,7 +535,7 @@ end)
 test("decor: icicles of what breaks under the high ceilings, by the biome - held by their root", function()
     local Run = require("levelgen.run")
     local with, levels, kinds = 0, 0, {}
-    for _, theme in ipairs({ "ice", "glass", "salt", "classic" }) do
+    for _, theme in ipairs({ "ice", "glass", "salt" }) do
         for seed = 1, 3 do
             local p = Run.holeParams(seed, 6, "dev", theme)
             p.theme = theme
@@ -551,6 +551,9 @@ test("decor: icicles of what breaks under the high ceilings, by the biome - held
     end
     assertTrue(with >= levels * 0.6, "icicles in " .. with .. " of " .. levels .. " levels")
     assertTrue(kinds[T.ICE] and kinds[T.GLASS] and kinds[T.SALT], "not every material")
+    -- none in the plain caves
+    local p = Run.holeParams(1, 6, "dev", "classic"); p.theme = "classic"
+    assertTrue((Generator.generate(p).decor.icicles or 0) == 0, "icicles in a plain cave")
 end)
 
 test("decor: stalactites, ledges and sealed sand/water pockets; the way stays open", function()

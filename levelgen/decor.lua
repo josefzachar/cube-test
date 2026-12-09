@@ -20,14 +20,14 @@ local Decor = {}
 
 Decor.ICICLES = 0.7 -- clusters of icicles a room (times the decor amount)
 Decor.ICICLE_ROOM = 22 -- rows of air under a ceiling, at least, for icicles
--- what icicles are made of, by the biome (now and then gold ore anywhere)
-Decor.ICICLE_MATERIALS = {
-    ice = { T.ICE }, glass = { T.GLASS }, volcanic = { T.GLASS }, salt = { T.SALT }, desert = { T.GLASS },
-    bog = { T.ICE, T.GLASS }, course = { T.ICE, T.GLASS }, classic = { T.ICE, T.GLASS, T.SALT },
-}
+-- what icicles are made of, only where they belong (now and then gold ore):
+-- ice in the ice caves, glass in the glassworks, rock salt in the salt mine
+-- - none in the plain caves (glass or ice hanging there looks wrong)
+Decor.ICICLE_MATERIALS = { ice = { T.ICE }, glass = { T.GLASS }, salt = { T.SALT } }
 function Decor.icicleMaterial(theme, rng)
+    local list = Decor.ICICLE_MATERIALS[theme or ""]
+    if not list then return nil end
     if rng:random() < 0.1 then return T.GOLD end
-    local list = Decor.ICICLE_MATERIALS[theme or "classic"] or Decor.ICICLE_MATERIALS.classic
     return list[rng:random(1, #list)]
 end
 
@@ -337,7 +337,7 @@ function Decor.apply(grid, keep, rng, p, result)
     -- (their own random numbers: the rest of the decor stays as it was)
     local rng = love.math.newRandomGenerator((p.seed or 1) * 7349 + 11)
     Decor.lastIcicles = {} -- (their cells: levelgen/course.lua takes them away if they closed a way)
-    local wantIcicles = math.floor(amount * #(result.rooms or {}) * Decor.ICICLES + 0.5)
+    local wantIcicles = Decor.ICICLE_MATERIALS[p.theme or ""] and math.floor(amount * #(result.rooms or {}) * Decor.ICICLES + 0.5) or 0
     -- (the ceiling cells with room under them, a few picked at random)
     local roots = {}
     for y = 3, h - 24 do

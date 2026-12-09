@@ -867,6 +867,22 @@ test("the trader: a hedgehog on the ground well away from the tee; the ball reac
     assertTrue(met == 1 and a.level.traders[1].used, "met " .. met .. " times")
 end)
 
+test("thin ice: the basic ball breaks through a crust hit hard; thick ice holds it", function()
+    local function broke(thick)
+        local a = Arena.new(80, 70)
+        a:fill(1, 64, 78, 67, T.STONE)
+        a:fill(20, 50, 60, 63, T.WATER)
+        a:fill(20, 50 - thick + 1, 60, 50, T.ICE)
+        local ball = a:addBall(40, 20)
+        local ice = a:count(T.ICE)
+        ball.body:setLinearVelocity(0, 700)
+        a:run(60)
+        return ice - a:count(T.ICE)
+    end
+    assertTrue(broke(1) > 0, "a crust of one held the basic ball")
+    assertTrue(broke(6) == 0, "thick ice broke under the basic ball")
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)
