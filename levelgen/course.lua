@@ -659,6 +659,25 @@ function Course.generate(p)
 
     -- Stalactites, rocks, sand piles, ledges (levelgen/decor.lua)
     result.decor = require("levelgen.decor").apply(grid, keep, rng, p, result)
+    -- (icicles hang where a way stays open: if one closed the way to a
+    -- portal, they all go - rare)
+    local Decor = require("levelgen.decor")
+    if #(Decor.lastIcicles or {}) > 0 and result.start then
+        local saved = {}
+        for _, i in ipairs(gateCells) do saved[i] = grid.cells[i]; grid.cells[i] = T.EMPTY end
+        local dist = grid:distanceField({ { x = result.start.x, y = result.start.y } },
+            function(t) return Grid.PASSABLE[t] or t == T.SAND or t == T.WIN_HOLE end)
+        for i, t in pairs(saved) do grid.cells[i] = t end
+        local open = true
+        for _, h in ipairs(result.portals or { result.hole }) do
+            if h and not dist[(h.y - 3) * w + h.x + 1] then open = false end
+        end
+        if not open then
+            for _, c in ipairs(Decor.lastIcicles) do grid:set(c[1], c[2], T.EMPTY) end
+            result.decor.icicles = 0
+            warnings[#warnings + 1] = "icicles closed a way: taken away"
+        end
+    end
 
     -- Rock near the chambers becomes dirt (2-5 cells deep),
     -- sealed crevices (some with a coin); designed cells stay

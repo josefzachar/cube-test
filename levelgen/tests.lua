@@ -532,6 +532,27 @@ test("rooms: shafts straight-cut or organic (dented walls, lumpy ledges) - the w
     assertTrue((kinds.organic or 0) > 20 and (kinds.cut or 0) > 10, "organic " .. tostring(kinds.organic) .. ", cut " .. tostring(kinds.cut))
 end)
 
+test("decor: icicles of what breaks under the high ceilings, by the biome - held by their root", function()
+    local Run = require("levelgen.run")
+    local with, levels, kinds = 0, 0, {}
+    for _, theme in ipairs({ "ice", "glass", "salt", "classic" }) do
+        for seed = 1, 3 do
+            local p = Run.holeParams(seed, 6, "dev", theme)
+            p.theme = theme
+            local r = Generator.generate(p)
+            levels = levels + 1
+            if (r.decor.icicles or 0) > 0 then with = with + 1 end
+            -- (what's there: count the hanging loose cells under rock)
+            for i = 1, #r.grid.cells do
+                local t = r.grid.cells[i]
+                if t == T.ICE or t == T.GLASS or t == T.SALT then kinds[t] = true end
+            end
+        end
+    end
+    assertTrue(with >= levels * 0.6, "icicles in " .. with .. " of " .. levels .. " levels")
+    assertTrue(kinds[T.ICE] and kinds[T.GLASS] and kinds[T.SALT], "not every material")
+end)
+
 test("decor: stalactites, ledges and sealed sand/water pockets; the way stays open", function()
     local total = { stalactites = 0, ledges = 0, pockets = 0 }
     for seed = 1, 6 do

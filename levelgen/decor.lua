@@ -18,6 +18,19 @@ local T = CellTypes.TYPES
 
 local Decor = {}
 
+Decor.ICICLES = 0.7 -- clusters of icicles a room (times the decor amount)
+Decor.ICICLE_ROOM = 22 -- rows of air under a ceiling, at least, for icicles
+-- what icicles are made of, by the biome (now and then gold ore anywhere)
+Decor.ICICLE_MATERIALS = {
+    ice = { T.ICE }, glass = { T.GLASS }, volcanic = { T.GLASS }, salt = { T.SALT }, desert = { T.GLASS },
+    bog = { T.ICE, T.GLASS }, course = { T.ICE, T.GLASS }, classic = { T.ICE, T.GLASS, T.SALT },
+}
+function Decor.icicleMaterial(theme, rng)
+    if rng:random() < 0.1 then return T.GOLD end
+    local list = Decor.ICICLE_MATERIALS[theme or "classic"] or Decor.ICICLE_MATERIALS.classic
+    return list[rng:random(1, #list)]
+end
+
 local function isOpen(t) return t == T.EMPTY end
 
 -- Free cells straight down / up from (x, y), counting (x, y)
@@ -314,6 +327,70 @@ function Decor.apply(grid, keep, rng, p, result)
             stats.ledges = stats.ledges + 1
         end
     end
+    -- Icicles: big tapered ones of what breaks, under the high ceilings -
+    -- ice, glass, rock salt by the biome, now and then gold ore. They hold
+    -- on by their root (src/collapse.lua): break the root (a fast or heavy
+    -- ball through glass, heat on ice, water on salt, a blast) and the rest
+    -- comes down as a body - glass shatters as it lands, ore cracks into
+    -- nuggets. Room enough under them to fly by.
+    stats.icicles = 0
+    -- (their own random numbers: the rest of the decor stays as it was)
+    local rng = love.math.newRandomGenerator((p.seed or 1) * 7349 + 11)
+    Decor.lastIcicles = {} -- (their cells: levelgen/course.lua takes them away if they closed a way)
+    local wantIcicles = math.floor(amount * #(result.rooms or {}) * Decor.ICICLES + 0.5)
+    -- (the ceiling cells with room under them, a few picked at random)
+    local roots = {}
+    for y = 3, h - 24 do
+        for x = 4, w - 12 do
+            local up = grid:get(x, y - 1)
+            if (up == T.STONE or up == T.DIRT) and isOpen(grid:get(x, y)) and free(x, y) then roots[#roots + 1] = { x, y } end
+        end
+    end
+    tries = 0
+    while stats.icicles < wantIcicles and tries < 300 and #roots > 0 do
+        tries = tries + 1
+        local pick = roots[rng:random(1, #roots)]
+        local x, y = pick[1], pick[2]
+        if free(x, y) then
+            local space = runDown(grid, x, y, 60)
+            if space >= Decor.ICICLE_ROOM then
+                local mat = Decor.icicleMaterial(p.theme, rng)
+                -- one to three side by side, each its own width and length
+                local n, cx = rng:random(1, 3), x
+                local ok = false
+                for _ = 1, n do
+                    local root = rng:random(3, 7)
+                    local len = math.min(rng:random(6, 16), space - 12)
+                    -- (its root under rock all along, nothing designed in the way)
+                    local fits = len >= 4
+                    for k = 0, root - 1 do
+                        local c = cx + k
+                        local up = grid:get(c, y - 1)
+                        if not (up == T.STONE or up == T.DIRT) or not isOpen(grid:get(c, y)) or not free(c, y) then fits = false end
+                    end
+                    if fits then
+                        for r = 0, len - 1 do
+                            local half = (root / 2) * (1 - r / len)
+                            local mid = cx + (root - 1) / 2
+                            for c = math.floor(mid - half + 0.5), math.floor(mid + half - 0.5) do
+                                if isOpen(grid:get(c, y + r)) and not keep[(y + r) * w + c + 1] then
+                                    set(c, y + r, mat); Decor.lastIcicles[#Decor.lastIcicles + 1] = { c, y + r }
+                                end
+                            end
+                            local mc = math.floor(mid + 0.5)
+                            if half < 0.5 and isOpen(grid:get(mc, y + r)) and not keep[(y + r) * w + mc + 1] then
+                                set(mc, y + r, mat); Decor.lastIcicles[#Decor.lastIcicles + 1] = { mc, y + r }
+                            end
+                        end
+                        ok = true
+                    end
+                    cx = cx + root + rng:random(1, 2)
+                end
+                if ok then stats.icicles = stats.icicles + 1 end
+            end
+        end
+    end
+
     return stats
 end
 
