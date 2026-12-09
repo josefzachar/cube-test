@@ -193,8 +193,12 @@ end
 function MobileUI.draw(game)
     -- Set font size for mobile
     local originalFont = love.graphics.getFont()
+    -- (one font per size, kept: a new one each frame was a new glyph texture
+    -- every frame - ~170 Images a second piling up until a garbage collection)
     local fontSize = 24 * MobileUI.fontScale
-    local font = love.graphics.newFont(fontSize)
+    MobileUI.fonts = MobileUI.fonts or {}
+    local font = MobileUI.fonts[fontSize]
+    if not font then font = love.graphics.newFont(fontSize); MobileUI.fonts[fontSize] = font end
     love.graphics.setFont(font)
     
     -- Draw reset button

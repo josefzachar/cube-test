@@ -16,46 +16,39 @@ Cell.TYPES = CellTypes.TYPES
 Cell.SIZE = CellTypes.SIZE
 local COLORS = CellTypes.COLORS
 
+-- Fields most cells never change live on the prototype (a level has 100k+
+-- cells, ~3/4 of them inert rock: each one its own table of ~15 fields and
+-- its own colour table was ~620 bytes, 74 MB on the first level; now ~170).
+-- A cell gets its own value the first time one is set.
+Cell.velocityX, Cell.velocityY = 0, 0
+Cell.lifetime = 0
+Cell.maxLifetime = 6.0 -- (visual sand has enough time to arc and land)
+Cell.alpha = 1.0       -- (visual sand fading out)
+Cell.hasGrass = false
+Cell.hasPhysicsBody = false
+
+-- Brightness variation, the same for r, g and b (the hue stays): one of a
+-- few shared read-only tables, picked by a hash of the coordinates (the
+-- same cell always gets the same one)
+local VARIATIONS = {}
+local NVAR = 64
+for i = 0, NVAR - 1 do
+    local v = 0.95 + 0.2 * (i + 0.5) / NVAR
+    VARIATIONS[i] = { r = v, g = v, b = v }
+end
+
 function Cell.new(world, x, y, type)
-    local self = setmetatable({}, Cell)
-    
-    self.x = x
-    self.y = y
-    self.type = type or Cell.TYPES.EMPTY
-    
-    -- Visual sand properties
-    self.visualX = x * Cell.SIZE  -- Actual pixel position for visual sand
-    self.visualY = y * Cell.SIZE
-    self.velocityX = 0
-    self.velocityY = 0
-    self.lifetime = 0
-    self.maxLifetime = 6.0  -- Visual sand has enough time to arc and land
-    self.alpha = 1.0        -- For fade out effect
-    
-    -- Flag to indicate if this dirt cell should be rendered as grass
-    -- This will be set when the level is loaded
-    self.hasGrass = false
-    
-    -- Color variation (unique to each cell)
-    -- Deterministic pseudo-random value from the coordinates, so the same cell
-    -- always gets the same brightness. Computed from a hash instead of reseeding
-    -- math.random, which was slow and reset the global RNG on every new cell.
     local h = math.sin(x * 12.9898 + y * 78.233) * 43758.5453
-    local brightnessVariation = 0.95 + 0.2 * (h - math.floor(h))
-    
-    self.colorVariation = {
-        -- Same variation for all RGB components to maintain the same hue
-        r = brightnessVariation,
-        g = brightnessVariation,
-        b = brightnessVariation
-    }
-    
-    -- Physics body for stone and temp_stone only
-    self.body = nil
-    self.shape = nil
-    self.fixture = nil
-    self.hasPhysicsBody = false
-    
+    local self = setmetatable({
+        x = x, y = y, type = type or Cell.TYPES.EMPTY,
+        colorVariation = VARIATIONS[math.floor((h - math.floor(h)) * NVAR)],
+    }, Cell)
+
+    -- a flying particle: where it is drawn (pixels)
+    if self.type == Cell.TYPES.VISUAL_SAND or self.type == Cell.TYPES.VISUAL_DIRT then
+        self.visualX, self.visualY = x * Cell.SIZE, y * Cell.SIZE
+    end
+
     -- Create physics bodies for stone and dirt (always need bodies)
     -- Sand and water bodies are created dynamically based on surface detection
     if self.type == Cell.TYPES.STONE or self.type == Cell.TYPES.DIRT or self.type == Cell.TYPES.ICE
