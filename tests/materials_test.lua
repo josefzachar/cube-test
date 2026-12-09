@@ -1028,7 +1028,7 @@ test("materials in the run: new balls among the cards (glass, ice rarer; the bio
     local seen, n = {}, 0
     local function count(theme)
         local c = {}
-        for seed = 1, 300 do
+        for seed = 1, 900 do -- (a big sample: the upgrade list grows, the draws shift)
             local run = Run.new(seed)
             run.slots = { { body = "standard", props = {} } }
             run.nextTheme = function() return theme end

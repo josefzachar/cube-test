@@ -1,7 +1,13 @@
 -- src/chaos.lua - A bonus for making a mess: coins for a chain of barrels,
 -- for blowing up a lot of rock, for drowning lava in water, for smashing
 -- glass and ice, setting gas and grass alight, bringing a roof down,
--- bursting a pipe.
+-- bursting a pipe, burning timber away, cracking gold ore, dissolving rock
+-- salt, a powder fuse.
+--
+-- Only what the player brought about: what happens within SHOT_WINDOW s of a
+-- shot, or in a combo already going (a chain reaction of it). A roof only
+-- pays when a big piece comes down (CAVE_MIN cells), and the popup shows
+-- where it fell.
 --
 -- What happens close together in time is one "combo": it stays open while
 -- things keep happening and is paid out WINDOW seconds after the last one.
@@ -17,14 +23,23 @@ local Chaos = {}
 
 Chaos.WINDOW = 1.2
 Chaos.CAP = 30
+Chaos.SHOT_WINDOW = 6 -- s after a shot: what happens is the player's doing
+Chaos.CAVE_MIN = 40   -- cells: a piece this big coming down is a cave-in
 Chaos.popups = {}
 
 local combo   -- {barrels, cells, cooled, x, y, quiet}
 local paid = 0  -- coins paid in this level
 local level     -- the level they were paid in
+local sinceShot = math.huge -- s since the player's last shot
+local lastAttempts
+
+-- the player's doing: just after a shot, or part of a combo already going
+local function caused() return sinceShot < Chaos.SHOT_WINDOW or combo ~= nil end
+Chaos.caused = caused
 
 local function open()
-    combo = combo or { barrels = 0, cells = 0, cooled = 0, glass = 0, ice = 0, gas = 0, grass = 0, caveIns = 0, pipes = 0, quiet = 0 }
+    combo = combo or { barrels = 0, cells = 0, cooled = 0, glass = 0, ice = 0, gas = 0, grass = 0, caveIns = 0, pipes = 0,
+                       timber = 0, ore = 0, salt = 0, powder = 0, quiet = 0 }
     combo.quiet = 0
     return combo
 end
@@ -44,13 +59,26 @@ Events.on("lava_cooled", function(e)
 end)
 
 -- the rest: counted (they say no place: the popup goes over the ball)
-local function count(field, n) local c = open(); c[field] = c[field] + (n or 1) end
+local function count(field, n)
+    if not caused() then return end
+    local c = open(); c[field] = c[field] + (n or 1)
+end
 Events.on("glass_shattered", function(n) count("glass", type(n) == "number" and n or 1) end)
 Events.on("ice_shattered", function() count("ice") end)
 Events.on("gas_burned", function() count("gas") end)
 Events.on("grass_burned", function() count("grass") end)
-Events.on("cave_in", function() count("caveIns") end)
+Events.on("cave_in", function(e)
+    -- (a big piece only, the player's doing; the popup goes where it fell)
+    if not (e and (e.cells or 0) >= Chaos.CAVE_MIN and caused()) then return end
+    local c = open()
+    c.caveIns = c.caveIns + 1
+    c.x, c.y = e.x, e.y
+end)
 Events.on("pipe_burst", function() count("pipes") end)
+Events.on("beam_burned", function() count("timber") end)
+Events.on("ore_cracked", function(n) count("ore", type(n) == "number" and n or 1) end)
+Events.on("salt_dissolved", function() count("salt") end)
+Events.on("powder_burned", function() count("powder") end)
 
 -- What a finished combo is worth: list of {text, coins}
 function Chaos.score(c)
@@ -69,11 +97,22 @@ function Chaos.score(c)
     elseif c.grass >= 20 then list[#list + 1] = { "WILDFIRE", 2 } end
     if c.caveIns > 0 then list[#list + 1] = { c.caveIns > 1 and ("CAVE-IN x" .. c.caveIns) or "CAVE-IN", 3 * math.min(2, c.caveIns) } end
     if c.pipes > 0 then list[#list + 1] = { "BURST PIPE", 2 } end
+    if c.timber >= 15 then list[#list + 1] = { "TIMBER!", 2 } end
+    if c.ore >= 8 then list[#list + 1] = { "GOLD RUSH", 2 } end
+    if c.salt >= 25 then list[#list + 1] = { "MELTDOWN", 2 } end
+    if c.powder >= 25 then list[#list + 1] = { "FUSE", 2 } end
     return list
 end
 
 function Chaos.update(dt, Game)
-    if Game.level ~= level then level, paid, combo, Chaos.popups = Game.level, 0, nil, {} end
+    if Game.level ~= level then
+        level, paid, combo, Chaos.popups = Game.level, 0, nil, {}
+        sinceShot, lastAttempts = math.huge, nil
+    end
+    -- (a shot: Game.attempts goes up)
+    sinceShot = sinceShot + dt
+    if lastAttempts and (Game.attempts or 0) > lastAttempts then sinceShot = 0 end
+    lastAttempts = Game.attempts or 0
     for i = #Chaos.popups, 1, -1 do
         local p = Chaos.popups[i]
         p.t = p.t + dt

@@ -188,6 +188,9 @@ function TouchInput:draw(ball, attempts)
             cellSpacing
         )
 
+        -- the aim upgrade: where the shot will fly (src/balls/props/tricks.lua)
+        require("src.balls.props.tricks").drawAim(ball, { x = -self.aimDirection.x, y = -self.aimDirection.y }, self.aimPower)
+
         -- White arrow: FROM same touch-start origin, going in the shot direction (opposite of drag)
         local shotEndX = originX - self.aimDirection.x * lineLength
         local shotEndY = originY - self.aimDirection.y * lineLength

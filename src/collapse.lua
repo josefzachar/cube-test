@@ -94,7 +94,10 @@ local function drop(level, list)
         local b = Boulder.fromCells(level, rigid)
         level.boulders[#level.boulders + 1] = b
     end
-    require("src.events").emit("cave_in")
+    -- (how big and where: src/chaos.lua pays a big one the player brought down)
+    local sx, sy = 0, 0
+    for _, c in ipairs(list) do sx, sy = sx + c[1], sy + c[2] end
+    require("src.events").emit("cave_in", { cells = #list, x = (sx / #list + 0.5) * CellTypes.SIZE, y = (sy / #list + 0.5) * CellTypes.SIZE })
 end
 
 -- Level:setCellType: the solid cell at (x, y) is gone - check its neighbours

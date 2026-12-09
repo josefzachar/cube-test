@@ -87,6 +87,8 @@ Props.LIST = {
     { id = "powder_trail", name = "Powder trail",    text = "lays a gunpowder fuse; the next shot lights it", color = { 0.45, 0.4, 0.38 }, trigger = "flight", stacks = false, tier = "common" },
     { id = "wind",         name = "Wind",            text = "tap in flight: a gust blows sand, water and gas away", color = { 0.8, 0.95, 0.9 }, trigger = "tap", stacks = true, tier = "rare" },
     { id = "lucky",        name = "Lucky",           text = "a hard hit may knock out a few gold nuggets", color = { 0.4, 1.0, 0.5 }, trigger = "hit", stacks = true, tier = "common" },
+    { id = "aim",          name = "Aim",             text = "shows where the shot flies", color = { 0.95, 0.95, 0.7 }, trigger = "always", stacks = false, tier = "rare" },
+    { id = "bomber",       name = "Bomber",          text = "drops bombs as it flies", color = { 0.5, 0.45, 0.4 }, trigger = "flight", stacks = true, tier = "rare" },
 }
 -- How rare an upgrade is (LIST tier, default common): how often it is on a
 -- card, and the card's colour

@@ -614,6 +614,42 @@ test("run: the first level's two portals both work - the ball drops into the one
     Mutations.set({})
 end)
 
+test("chaos: a cave-in pays only when big and the player's doing - shown where it fell", function()
+    local Chaos = require("src.chaos")
+    local Events = require("src.events")
+    local Game = { level = {}, coinsCollected = 0, attempts = 0, ball = { body = { getPosition = function() return 50, 50 end } } }
+    Chaos.update(0, Game)
+    -- by itself (no shot lately): nothing
+    Events.emit("cave_in", { cells = 200, x = 100, y = 100 })
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == 0, "paid a cave-in nobody caused")
+    -- a shot, then a small bit falls: nothing
+    Game.attempts = 1
+    Chaos.update(0.1, Game)
+    Events.emit("cave_in", { cells = 10, x = 100, y = 100 })
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == 0, "paid a crumb")
+    -- a big piece just after a shot: paid, the popup where it fell
+    Events.emit("cave_in", { cells = 120, x = 300, y = 400 })
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == 3, "cave-in paid " .. Game.coinsCollected)
+    local p = Chaos.popups[#Chaos.popups]
+    assertTrue(p and p.x == 300 and p.text == "CAVE-IN", "popup " .. tostring(p and p.text))
+    -- long after the shot: nothing
+    Chaos.update(10, Game)
+    Events.emit("cave_in", { cells = 120, x = 300, y = 400 })
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == 3, "paid long after the shot")
+    -- timber burning away just after a shot: TIMBER!
+    Game.attempts = 2
+    Chaos.update(0.1, Game)
+    for _ = 1, 20 do Events.emit("beam_burned") end
+    Chaos.update(2, Game)
+    assertTrue(Game.coinsCollected == 5, "timber " .. Game.coinsCollected)
+    Game.level = {}
+    Chaos.update(0, Game)
+end)
+
 test("chaos: a chain of barrels pays a bonus once it calms down, capped per level", function()
     local Chaos = require("src.chaos")
     local Events = require("src.events")
@@ -646,13 +682,51 @@ test("chaos: a chain of barrels pays a bonus once it calms down, capped per leve
     -- smashing glass, a gas fire, a cave-in: bonuses too (over the ball: they say no place)
     Game.level, Game.coinsCollected = {}, 0
     Game.ball = { body = { getPosition = function() return 50, 50 end } }
+    Game.attempts = 0
+    Chaos.update(0, Game)
+    Game.attempts = 1 -- (a shot: what follows is the player's doing)
     Chaos.update(0, Game)
     Events.emit("glass_shattered", 70)
     for _ = 1, 40 do Events.emit("gas_burned") end
-    Events.emit("cave_in")
+    Events.emit("cave_in", { cells = 100, x = 50, y = 50 })
     Chaos.update(2, Game)
     -- shattered (4) + fireball (2) + cave-in (3) + combo (2)
     assertTrue(Game.coinsCollected == 11, "glass/gas/cave-in bonus " .. Game.coinsCollected)
+end)
+
+test("aim: the dots follow the flight the shot takes; bomber: bombs drop and go off", function()
+    local Props = require("src.balls.props")
+    local Tricks = require("src.balls.props.tricks")
+    local a = Arena.new(200, 80)
+    a:fill(1, 74, 198, 78, T.STONE)
+    local ball = a:addBall(20, 72)
+    Props.apply(ball, "aim")
+    a:runUntilRest(200)
+    local dir = { x = 0.6, y = -0.8 }
+    local pts, stop = Tricks.predict(ball, dir, 1400, a.level)
+    assertTrue(#pts > 40 and stop, "a flight of " .. #pts .. " steps")
+    ball:shoot(dir, 1400)
+    local worst = 0
+    for k = 1, 40 do
+        a:step()
+        local x, y = ball.body:getPosition()
+        worst = math.max(worst, math.abs(x - pts[k][1]) + math.abs(y - pts[k][2]))
+    end
+    assertTrue(worst < 25, "the aim is off by " .. worst .. " px")
+    -- bomber
+    local Events = require("src.events")
+    local blasts = 0
+    Events.on("bomb_blast", function() blasts = blasts + 1 end)
+    local b = Arena.new(200, 80)
+    b:fill(1, 74, 198, 78, T.STONE)
+    local bomber = b:addBall(20, 72)
+    Props.apply(bomber, "bomber")
+    b:runUntilRest(200)
+    local stone = b:count(T.STONE)
+    bomber:shoot({ x = 0.6, y = -0.8 }, 1400)
+    b:run(240)
+    assertTrue(blasts >= 2, "bombs went off: " .. blasts)
+    assertTrue(b:count(T.STONE) < stone, "the bombs broke nothing")
 end)
 
 test("sand trail: a steady trail that doesn't slow its own ball", function()
