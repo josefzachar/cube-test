@@ -59,6 +59,7 @@ Menu.buttonSpacing = 10
 
 -- Background level
 Menu.DIM = 0.55       -- how much darker the rock is behind the menu
+Menu.REST_LIFT = 0.15 -- after Play, until the first shot, the camera looks this much over the ball
 Menu.LOOK_UP = 0.3    -- the menu looks this much of the screen's height over the tee (the ground low on the screen)
 Menu.DIM_LIFT = 0.7   -- seconds it takes to lift once Play starts it
 Menu.backgroundLevel = nil

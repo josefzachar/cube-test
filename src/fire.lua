@@ -142,7 +142,7 @@ function Fire.burnGrass(level, x, y)
     if cell.type == CellTypes.TYPES.TURF then level:setCellType(x, y, CellTypes.TYPES.DIRT) end
     cell = level.cells[y][x]
     cell.hasGrass, cell.burnt = false, true
-    require("src.foliage").touch(level, x)
+    require("src.foliage").touch(level, x, y)
     if not level.staticCanvasDirty and level.staticCanvasChanged then
         level.staticCanvasChanged[#level.staticCanvasChanged + 1] = cell
     end

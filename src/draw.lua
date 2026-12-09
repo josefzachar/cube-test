@@ -47,6 +47,19 @@ function Draw.draw(Game)
     -- Update camera position if we have a ball
     if Game.ball then
         local ballX, ballY = Game.ball:getPosition()
+        -- (the first level, come from the menu: until the first shot the
+        -- camera looks a little over the ball - the cave over it, not the
+        -- rock under it - and while the ball falls in it never climbs above
+        -- where the menu looked: no rise and fall)
+        local intro = Game.introView
+        if intro then
+            if Game.ball.isLaunched then
+                Game.introView = nil
+            else
+                ballY = math.max(ballY - intro.lift, intro.y)
+                if not Game.dropTee then intro.y = -math.huge end
+            end
+        end
         Camera.update(ballX, ballY, love.timer.getDelta())
         Camera.updateZoom(Game.level, Game.ball, love.timer.getDelta()) -- (tall rooms: ease out)
     end

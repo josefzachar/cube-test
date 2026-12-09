@@ -3,11 +3,13 @@
 -- away when the ball passes). Drawn in "pixels" of half a cell, like the
 -- rest of the world.
 --
--- Baked: the level is cut into strips STRIP cells wide (full height), each a
--- SpriteBatch of its pixels, built once and drawn in one call. A strip is
--- built again when a cell in it changes (Foliage.touch: dug, burnt, blown
--- away). Only the top pixel of a blade moves (it sways now and then, it leans
--- away from the ball): that sprite is moved in place when its lean changes.
+-- Baked: the level is cut into tiles TW x TH cells, each a SpriteBatch of
+-- its pixels, built when it first comes on screen and drawn in one call. A
+-- tile is built again only when something grass cares about changes in it
+-- (Foliage.cellChanged: earth dug or laid, the air over it filled or opened;
+-- Foliage.touch: burnt) - water or sand running over the grass doesn't. Only
+-- the top pixel of a blade moves (it sways now and then, it leans away from
+-- the ball): that sprite is moved in place when its lean changes.
 
 local CellTypes = require("src.cell_types")
 
@@ -16,8 +18,7 @@ local Foliage = {}
 local CS = CellTypes.SIZE
 local P = CS / 2 -- one decoration pixel
 local T = CellTypes.TYPES
-local STRIP = 8
-Foliage.STRIP = STRIP
+local TW, TH = 8, 16 -- a tile, in cells
 
 local GREENS = { { 0.18, 0.62, 0.2 }, { 0.25, 0.72, 0.22 }, { 0.32, 0.8, 0.28 }, { 0.15, 0.5, 0.18 } }
 local FLOWERS = { { 1, 0.85, 0.3 }, { 0.95, 0.45, 0.6 }, { 0.6, 0.7, 1 } }
@@ -28,7 +29,7 @@ local BERRIES = { { 0.85, 0.2, 0.25 }, { 0.95, 0.75, 0.25 }, { 0.6, 0.35, 0.85 }
 local STALK = { 0.55, 0.62, 0.3 }
 local SEED = { 0.85, 0.75, 0.4 }
 
-local cache = { level = nil, strips = nil }
+local cache = { level = nil, tiles = nil }
 local pixel -- a 1x1 white image every sprite is drawn from
 
 local function hash(x, y, k)
@@ -40,25 +41,45 @@ end
 -- it thicker and taller, on the fairway too, with more flowers, tall stalks
 -- with seed heads and small bushes with berries.
 local function grows(t, lush) return t == T.DIRT or (lush and t == T.TURF) end
+local GROUND = { [T.DIRT] = true, [T.TURF] = true }
+-- what grass grows up into and roots hang down into (under water it still shows)
+local OPEN = { [T.EMPTY] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.SMOKE] = true, [T.FIRE] = true,
+               [T.GAS] = true, [T.VISUAL_SAND] = true, [T.VISUAL_DIRT] = true }
 
--- A cell changed at column x: its strip is built again on the next draw
--- (level.lua setCellType, src/fire.lua burnGrass)
-function Foliage.touch(level, x)
-    local d = level.foliageDirty
-    if d then d[math.floor(x / STRIP)] = true end
+local function key(level, tx, ty) return ty * 4096 + tx end
+local function mark(level, x, y)
+    if y < 0 or y >= level.height then return end
+    level.foliageDirty[key(level, math.floor(x / TW), math.floor(y / TH))] = true
 end
 
--- Build strip s: the blades (with the sprite ids of their moving top
--- pixel), roots and bushes in columns s*STRIP .. s*STRIP+STRIP-1
-local function buildStrip(level, s, strip)
+-- A cell changed (level.lua setCellType): the tiles whose grass or roots
+-- it touches are built again on the next draw - only if it was or became
+-- earth, or the open space over / under earth was filled or opened
+function Foliage.cellChanged(level, x, y, old, new)
+    if not level.foliageDirty then return end
+    if GROUND[old] == GROUND[new] and OPEN[old] == OPEN[new] then return end
+    mark(level, x, y)
+    mark(level, x, y - 1)
+    mark(level, x, y + 1)
+end
+
+-- The grass on (x, y) burnt (src/fire.lua burnGrass)
+function Foliage.touch(level, x, y)
+    if level.foliageDirty then mark(level, x, y or 0) end
+end
+
+-- Build a tile: the blades (with the sprite ids of their moving top pixel),
+-- roots and bushes growing from its cells
+local function buildTile(level, tx, ty, tile)
     local lush = level.lush
     local frost = (level.temperature or 15) < 0
     local tuft, blade, tall, bloom = 0.7, 0.75, 3, 0.06
     if lush then tuft, blade, tall, bloom = 1, 0.95, 5, 0.14 end
     local cells = level.cells
-    local x0, x1 = s * STRIP, math.min(level.width - 1, s * STRIP + STRIP - 1)
+    local x0, x1 = tx * TW, math.min(level.width - 1, tx * TW + TW - 1)
+    local y0, y1 = math.max(1, ty * TH), math.min(level.height - 2, ty * TH + TH - 1)
     -- (straight into the batch: it grows as needed)
-    local batch = strip.batch
+    local batch = tile.batch
     if batch then batch:clear() else batch = love.graphics.newSpriteBatch(pixel, 256, "dynamic") end
     local movers, n = {}, 0
     local function put(px, py, c)
@@ -70,13 +91,13 @@ local function buildStrip(level, s, strip)
         if frost then return { c[1] * 0.35 + 0.55, c[2] * 0.35 + 0.6, c[3] * 0.35 + 0.65 } end
         return c
     end
-    for y = 1, level.height - 2 do
+    for y = y0, y1 do
         local row, above, below = cells[y], cells[y - 1], cells[y + 1]
         for x = x0, x1 do
             local cell = row[x]
             if grows(cell.type, lush) and not cell.burnt then
                 local gy = y * CS
-                if above[x].type == T.EMPTY and hash(x, y, 1) < tuft then
+                if OPEN[above[x].type] and hash(x, y, 1) < tuft then
                     -- 1-3 blades in the two pixel columns of the cell (lush: taller)
                     for col = 0, 1 do
                         if hash(x, y, 2 + col) < blade then
@@ -100,7 +121,7 @@ local function buildStrip(level, s, strip)
                     end
                     -- a bush now and then where the ground runs flat
                     if lush and hash(x, y, 40) < 0.05 and row[x + 1] and grows(row[x + 1].type, lush)
-                       and above[x + 1].type == T.EMPTY then
+                       and OPEN[above[x + 1].type] then
                         local w = 3 + math.floor(hash(x, y, 41) * 3) -- 3-5 pixels
                         local hh = 2 + math.floor(hash(x, y, 42) * 2)
                         for i = 0, w - 1 do
@@ -115,7 +136,7 @@ local function buildStrip(level, s, strip)
                             end
                         end
                     end
-                elseif below and below[x].type == T.EMPTY and hash(x, y, 11) < 0.25 then
+                elseif below and OPEN[below[x].type] and hash(x, y, 11) < 0.25 then
                     -- a root hanging from an earthy ceiling, wiggling a pixel halfway down
                     local c = ROOTS[1 + math.floor(hash(x, y, 14) * #ROOTS)]
                     local px = x * CS + math.floor(hash(x, y, 12) * 2) * P
@@ -129,9 +150,9 @@ local function buildStrip(level, s, strip)
             end
         end
     end
-    strip.batch = batch
-    strip.empty = n == 0
-    strip.movers = movers
+    tile.batch = batch
+    tile.empty = n == 0
+    tile.movers = movers
 end
 
 -- Move a blade's top pixel (and its flower) to a lean
@@ -155,50 +176,51 @@ function Foliage.draw(level, ball)
         pixel = love.graphics.newImage(data)
     end
     if cache.level ~= level then
-        -- (all of it now, while the level starts: no strip built mid-game
-        -- as the camera comes to it)
-        cache.level, cache.strips = level, {}
+        cache.level, cache.tiles = level, {}
         level.foliageDirty = {}
-        for s = 0, math.floor((level.width - 1) / STRIP) do
-            cache.strips[s] = {}
-            buildStrip(level, s, cache.strips[s])
-        end
     end
-    local strips, dirty = cache.strips, level.foliageDirty
-    -- what is on screen
-    local x0 = love.graphics.inverseTransformPoint(0, 0)
-    local x1 = love.graphics.inverseTransformPoint(love.graphics.getWidth(), love.graphics.getHeight())
-    local s0 = math.max(0, math.floor(x0 / CS / STRIP))
-    local s1 = math.min(math.floor((level.width - 1) / STRIP), math.floor(x1 / CS / STRIP))
+    local tiles, dirty = cache.tiles, level.foliageDirty
+    -- the tiles on screen (a tile row more above: blades and stalks grow up
+    -- out of their tile, roots hang down out of it)
+    local x0, y0 = love.graphics.inverseTransformPoint(0, 0)
+    local x1, y1 = love.graphics.inverseTransformPoint(love.graphics.getWidth(), love.graphics.getHeight())
+    local tx0 = math.max(0, math.floor(x0 / CS / TW))
+    local tx1 = math.min(math.floor((level.width - 1) / TW), math.floor(x1 / CS / TW))
+    local ty0 = math.max(0, math.floor(y0 / CS / TH) - 1)
+    local ty1 = math.min(math.floor((level.height - 1) / TH), math.floor(y1 / CS / TH) + 1)
     local bx, by
     if ball and ball.body and not ball.body:isDestroyed() then bx, by = ball.body:getPosition() end
     local t = love.timer.getTime()
+    local Perf = require("src.perf")
     love.graphics.setColor(1, 1, 1, 1)
-    for s = s0, s1 do
-        local strip = strips[s]
-        if not strip or dirty[s] then
-            strip = strip or {}
-            strips[s] = strip
-            dirty[s] = nil
-            local Perf = require("src.perf"); local t0 = Perf.now()
-            buildStrip(level, s, strip)
-            Perf.add("draw.foliageBuild", t0)
-            Perf.count("foliageBuilt", 1)
-        end
-        local batch = strip.batch
-        if batch and not strip.empty then
-            -- the top pixel leans away from a ball close by, and sways now and then
-            local near = bx and math.abs(bx - (s + 0.5) * STRIP * CS) < STRIP * CS
-            for _, m in ipairs(strip.movers) do
-                local lean = 0
-                if near and math.abs(bx - m.px) < 18 and by < m.gy and m.gy - by < 30 then
-                    lean = bx < m.px + P / 2 and P or -P
-                elseif m.sway and math.sin(t * 1.3 + m.phase) > 0.85 then
-                    lean = P
-                end
-                if lean ~= m.lean then setLean(batch, m, lean) end
+    for ty = ty0, ty1 do
+        for tx = tx0, tx1 do
+            local k = key(level, tx, ty)
+            local tile = tiles[k]
+            if not tile or dirty[k] then
+                tile = tile or {}
+                tiles[k] = tile
+                dirty[k] = nil
+                local t0 = Perf.now()
+                buildTile(level, tx, ty, tile)
+                Perf.add("draw.foliageBuild", t0)
+                Perf.count("foliageBuilt", 1)
             end
-            love.graphics.draw(batch)
+            local batch = tile.batch
+            if batch and not tile.empty then
+                -- the top pixel leans away from a ball close by, and sways now and then
+                local near = bx and math.abs(bx - (tx + 0.5) * TW * CS) < TW * CS and math.abs(by - (ty + 0.5) * TH * CS) < TH * CS
+                for _, m in ipairs(tile.movers) do
+                    local lean = 0
+                    if near and math.abs(bx - m.px) < 18 and by < m.gy and m.gy - by < 30 then
+                        lean = bx < m.px + P / 2 and P or -P
+                    elseif m.sway and math.sin(t * 1.3 + m.phase) > 0.85 then
+                        lean = P
+                    end
+                    if lean ~= m.lean then setLean(batch, m, lean) end
+                end
+                love.graphics.draw(batch)
+            end
         end
     end
 end

@@ -80,12 +80,17 @@ function GameInit.init(Game, mode, levelNumber)
         Camera.init(ballX, ballY)
         -- (from the menu's Play: start where the menu looked, come down to the ball)
         local handOff = require("src.menu").handOff
+        Game.introView = nil
         if handOff then
             Camera.x, Camera.y = handOff.x, handOff.y
             require("src.menu").handOff = nil
             -- (no easing out for a tall room as the ball comes in: the zoom
             -- stays the menu's until the first shot)
             Camera.autoFactor, Camera.manual = 1, true
+            -- (the view while the ball comes in and rests before the first
+            -- shot: src/draw.lua)
+            local _, sh = love.graphics.getDimensions()
+            Game.introView = { y = handOff.y, lift = sh * require("src.menu").REST_LIFT / (ZOOM_LEVEL or 1) }
         end
 
         -- Create input handler
@@ -468,12 +473,17 @@ function GameInit.init(Game, mode, levelNumber)
         Camera.init(ballX, ballY)
         -- (from the menu's Play: start where the menu looked, come down to the ball)
         local handOff = require("src.menu").handOff
+        Game.introView = nil
         if handOff then
             Camera.x, Camera.y = handOff.x, handOff.y
             require("src.menu").handOff = nil
             -- (no easing out for a tall room as the ball comes in: the zoom
             -- stays the menu's until the first shot)
             Camera.autoFactor, Camera.manual = 1, true
+            -- (the view while the ball comes in and rests before the first
+            -- shot: src/draw.lua)
+            local _, sh = love.graphics.getDimensions()
+            Game.introView = { y = handOff.y, lift = sh * require("src.menu").REST_LIFT / (ZOOM_LEVEL or 1) }
         end
     else
         Camera.init(0, 0) -- Fallback camera init
