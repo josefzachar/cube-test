@@ -370,7 +370,7 @@ function Decor.apply(grid, keep, rng, p, result)
                     end
                     if fits then
                         for r = 0, len - 1 do
-                            local half = (root / 2) * (1 - r / len)
+                            local half = (root / 2) * (1 - r / len) ^ 0.7 -- (blunt: a cone, not a thin column)
                             local mid = cx + (root - 1) / 2
                             for c = math.floor(mid - half + 0.5), math.floor(mid + half - 0.5) do
                                 if isOpen(grid:get(c, y + r)) and not keep[(y + r) * w + c + 1] then
