@@ -2021,24 +2021,50 @@ end
 -- the open air of the room, well off the floor and the walls - a third of
 -- the time in a glass bowl open on top. Returns it ({x, y}) or nil when the
 -- room has no such air. room.holes lists them.
+Rooms.PORTAL_CLEAR = 7 -- cells of air at least, all round an extra portal
 function Rooms.addPortal(room, rng)
     local g, w, h = room.grid, room.w, room.h
-    local function clear(cx, cy)
-        for y = cy - 5, cy + 8 do
-            for x = cx - 5, cx + 5 do
-                if g:get(x, y) ~= T.EMPTY then return false end -- (air all round, and under it)
+    -- how far each air cell is from rock (any solid or liquid; in cells,
+    -- 8-way): the portal goes where there is the most air round it - its
+    -- vortex is ~8 cells across, it must float clear of walls and ceiling
+    local clear = {}
+    local INF = 999
+    for y = 0, h - 1 do
+        for x = 0, w - 1 do
+            clear[y * w + x + 1] = (g:get(x, y) == T.EMPTY) and INF or 0
+        end
+    end
+    local function relax(x, y, nx, ny)
+        local n = g:get(nx, ny) and clear[ny * w + nx + 1] or 0
+        local i = y * w + x + 1
+        if n + 1 < clear[i] then clear[i] = n + 1 end
+    end
+    for y = 0, h - 1 do
+        for x = 0, w - 1 do
+            if clear[y * w + x + 1] > 0 then
+                relax(x, y, x - 1, y); relax(x, y, x, y - 1); relax(x, y, x - 1, y - 1); relax(x, y, x + 1, y - 1)
             end
         end
-        return true
     end
-    local spots = {}
-    for y = 6, h - 10, 2 do
-        for x = 9, w - 10, 2 do
-            if clear(x, y) then spots[#spots + 1] = { x = x, y = y } end
+    for y = h - 1, 0, -1 do
+        for x = w - 1, 0, -1 do
+            if clear[y * w + x + 1] > 0 then
+                relax(x, y, x + 1, y); relax(x, y, x, y + 1); relax(x, y, x + 1, y + 1); relax(x, y, x - 1, y + 1)
+            end
         end
     end
-    if #spots == 0 then return nil end
-    -- (up high rather than low: among the upper half of the spots)
+    local best = 0
+    for y = 4, h - 5 do
+        for x = 8, w - 9 do best = math.max(best, clear[y * w + x + 1]) end
+    end
+    if best < Rooms.PORTAL_CLEAR then return nil end
+    -- (the clearest spots, then up high rather than low among them)
+    local spots = {}
+    for y = 4, h - 5 do
+        for x = 8, w - 9 do
+            if clear[y * w + x + 1] >= math.max(Rooms.PORTAL_CLEAR, best - 1) then spots[#spots + 1] = { x = x, y = y } end
+        end
+    end
     table.sort(spots, function(a, b) return a.y < b.y end)
     local spot = spots[rng:random(1, math.max(1, math.ceil(#spots / 2)))]
     local hx, hy = spot.x, spot.y
@@ -2061,8 +2087,8 @@ function Rooms.addPortal(room, rng)
         end
     end
     -- keep the air around it clear (decor must not grow rock into it)
-    for y = hy - 5, hy + 5 do
-        for x = hx - 5, hx + 5 do
+    for y = hy - Rooms.PORTAL_CLEAR, hy + Rooms.PORTAL_CLEAR do
+        for x = hx - Rooms.PORTAL_CLEAR, hx + Rooms.PORTAL_CLEAR do
             if g:get(x, y) == T.EMPTY then room.keep[y * w + x + 1] = true end
         end
     end
