@@ -1125,4 +1125,22 @@ test("rising steam lifts a light ball (wood), not the basic one", function()
     assertTrue(basic < 1, "steam lifted the basic ball: " .. basic)
 end)
 
+test("a basic ball keeps a pond's water: dropped and shot into a pond on sand and earth, the water (sprayed or not) is all still there", function()
+    for _, floor in ipairs({ T.SAND, T.DIRT }) do
+        local A = Arena.new(70, 44)
+        A:fill(1, 30, 68, 41, floor)
+        A:fill(12, 18, 57, 29, T.WATER)
+        local function water() return A:count(T.WATER) + A:count(T.SPRAY_WATER) end
+        local w0 = water()
+        local ball = A:addBall(30, 6)
+        ball.body:setLinearVelocity(300, 1400)
+        for f = 1, 700 do
+            A:step()
+            if f == 250 or f == 450 then ball.body:setLinearVelocity(f == 250 and -900 or 700, 1200) end
+        end
+        local w = water()
+        assertTrue(w == w0, string.format("%s floor: the pond had %d water cells, now %d", floor == T.SAND and "sand" or "earth", w0, w))
+    end
+end)
+
 return tests

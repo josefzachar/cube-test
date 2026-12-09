@@ -53,10 +53,12 @@ function Effects.processSandConversion(sandToConvert, level)
             if level.cells[cell.y] and level.cells[cell.y][cell.x] then
                 -- Debug output removed
                 
-                -- The cell should already be set to EMPTY in collision.lua
-                -- But let's make sure it is
-                if level:getCellType(cell.x, cell.y) ~= CellTypes.TYPES.EMPTY then
-                    -- Debug output removed
+                -- The material knocked out leaves its cell (collision.lua
+                -- empties it at once; snow and others are emptied here).
+                -- Something else that has moved in since - water running
+                -- into the crater - stays: clearing it deleted that water, a
+                -- pond on sand or earth drained at every hard shot into it
+                if level:getCellType(cell.x, cell.y) == cellType and cellType ~= CellTypes.TYPES.EMPTY then
                     level:setCellType(cell.x, cell.y, CellTypes.TYPES.EMPTY)
                 end
                 
