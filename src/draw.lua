@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- draw.lua - Drawing and rendering functions
 
 local Debug = require("src.debug")
@@ -250,17 +251,7 @@ function Draw.drawWinScreen(Game)
     
     -- Window background
     love.graphics.setColor(0.05, 0.05, 0.15, 0.95)
-    love.graphics.rectangle("fill", windowX, windowY, windowWidth, windowHeight, 0, 0) -- No rounded corners
-    
-    -- Window border
-    love.graphics.setColor(0, 0.8, 0.8, 1) -- Cyan border
-    love.graphics.setLineWidth(3)
-    love.graphics.rectangle("line", windowX, windowY, windowWidth, windowHeight, 0, 0)
-    love.graphics.setLineWidth(1)
-    
-    -- Window header
-    love.graphics.setColor(0.2, 0.2, 0.4, 1)
-    love.graphics.rectangle("fill", windowX, windowY, windowWidth, 40, 0, 0)
+    HudTile.box(windowX, windowY, windowWidth, windowHeight, HudTile.px())
     
     -- Header text
     love.graphics.setFont(Game.winFont)
@@ -339,18 +330,7 @@ function Draw.drawWinScreen(Game)
     if Game.testPlayMode then
         -- Draw "RETURN TO EDITOR" button
         love.graphics.setColor(0.2, 0.2, 0.4, 1) -- Button background
-        love.graphics.rectangle("fill", buttonX, buttonY, buttonWidth, buttonHeight, 0, 0)
-        
-        -- Button border
-        love.graphics.setColor(0, 0.8, 0.8, 1) -- Cyan border
-        love.graphics.setLineWidth(2)
-        love.graphics.rectangle("line", buttonX, buttonY, buttonWidth, buttonHeight, 0, 0)
-        love.graphics.setLineWidth(1)
-        
-        -- Button highlight
-        love.graphics.setColor(0, 1, 1, 0.3) -- Cyan highlight
-        love.graphics.rectangle("fill", buttonX, buttonY, buttonWidth, 2)
-        love.graphics.rectangle("fill", buttonX, buttonY, 2, buttonHeight)
+        HudTile.box(buttonX, buttonY, buttonWidth, buttonHeight, HudTile.px())
         
         -- Button text
         love.graphics.setColor(0, 1, 1, 1) -- Cyan text
@@ -360,18 +340,7 @@ function Draw.drawWinScreen(Game)
     else
         -- Draw "CONTINUE" button
         love.graphics.setColor(0.2, 0.2, 0.4, 1) -- Button background
-        love.graphics.rectangle("fill", buttonX, buttonY, buttonWidth, buttonHeight, 0, 0)
-        
-        -- Button border
-        love.graphics.setColor(0, 0.8, 0.8, 1) -- Cyan border
-        love.graphics.setLineWidth(2)
-        love.graphics.rectangle("line", buttonX, buttonY, buttonWidth, buttonHeight, 0, 0)
-        love.graphics.setLineWidth(1)
-        
-        -- Button highlight
-        love.graphics.setColor(0, 1, 1, 0.3) -- Cyan highlight
-        love.graphics.rectangle("fill", buttonX, buttonY, buttonWidth, 2)
-        love.graphics.rectangle("fill", buttonX, buttonY, 2, buttonHeight)
+        HudTile.box(buttonX, buttonY, buttonWidth, buttonHeight, HudTile.px())
         
         -- Button text
         love.graphics.setColor(0, 1, 1, 1) -- Cyan text

@@ -176,11 +176,12 @@ local function icon(k, kind, cx, cy, alpha)
 end
 MapUI.icon = icon
 
--- A stop: a square plaque, its biome's colour, a pixel rim
-local function plaque(k, cx, cy, half, fill, rim, alpha)
+-- A stop: a box in its biome's colour (notched corners, src/hud_tile.lua);
+-- mark: a strip along its foot (the one picked, where you are)
+local function plaque(k, cx, cy, half, fill, mark, alpha)
     local x, y, s = snap(cx - half), snap(cy - half), snap(half * 2)
-    k:rect(x - PX / 2, y - PX / 2, s + PX, s + PX, rim, 0, nil, alpha)
-    k:rect(x + PX / 2, y + PX / 2, s - PX, s - PX, fill, 0, nil, alpha)
+    k:box(x, y, s, s, fill, alpha)
+    if mark then k:foot(x, y, s, s, mark, PX, alpha) end
 end
 
 local function pips(k, n, x, y, alpha)
@@ -236,7 +237,7 @@ function MapUI.draw(run, u, w, h, env)
     end
     for i, n in ipairs(trail) do
         local col = biome(n.theme)
-        plaque(k, n.x, n.y, 9, col[1], col[2], DIM)
+        plaque(k, n.x, n.y, 9, col[1], nil, DIM)
         k:text(tostring(n.level), n.x - 10, n.y - 4, 8, C.text, "center", 20, DIM + 0.2)
     end
     -- the paths
@@ -255,7 +256,7 @@ function MapUI.draw(run, u, w, h, env)
         for _, n in ipairs(row) do
             local col = biome(n.theme)
             if n.fog then
-                plaque(k, n.x, n.y, 14, Kit.hex("#1a1230"), C.line, 0.6)
+                plaque(k, n.x, n.y, 14, Kit.hex("#1a1230"), nil, 0.6)
                 icon(k, "fog", n.x, n.y, 0.6)
             elseif n.you then
                 plaque(k, n.x, n.y, 20, C.bg, C.gold)
@@ -265,7 +266,7 @@ function MapUI.draw(run, u, w, h, env)
                 local sel = n.option == chosen
                 local a = n.stretch and 0.6 or 1
                 local half = (sel and not n.stretch) and 20 or 16
-                plaque(k, n.x, n.y, half, col[1], (sel and not n.stretch) and C.gold or col[2], a)
+                plaque(k, n.x, n.y, half, col[1], (sel and not n.stretch) and C.gold or nil, a)
                 icon(k, n.reward, n.x, n.y, a)
                 if not n.stretch then
                     k:text(title(n.theme), n.x + half + 10, n.y - 5, 11, sel and col[3] or C.text, nil, nil, a)
@@ -281,7 +282,7 @@ function MapUI.draw(run, u, w, h, env)
         local t = c.options[chosen]
         local col = biome(t)
         local lvl = run.hole + 1
-        plaque(k, 574, 110, 12, col[1], col[2])
+        plaque(k, 574, 110, 12, col[1])
         icon(k, MapUI.reward(run, lvl, t), 574, 110)
         k:text(title(t), 596, 96, 16, col[3])
         local d = DIFF[MapUI.difficulty(lvl)]
@@ -295,7 +296,7 @@ function MapUI.draw(run, u, w, h, env)
     k:rect(L.back.x, L.back.y + 6, L.back.w, L.back.h - 12, hotB and C.line or Kit.hex("#2a1d44"), 4)
     k:text("< SHOP", L.back.x, L.back.y + 16, 10, C.muted, "center", L.back.w)
     k:rect(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.green, 6)
-    if hotD then k:rect(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.text, 6, 2) end
+    if hotD then k:box(L.descend.x, L.descend.y, L.descend.w, L.descend.h, C.text, 0.18) end
     k:text("DESCEND >", L.descend.x, L.descend.y + 17, 15, C.dark, "center", L.descend.w)
 end
 

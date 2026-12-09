@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- levelgen/lab.lua - Test lab: a gallery of test levels, click one to play it
 --
 --   love . --lab
@@ -223,12 +224,10 @@ local function drawRunTab()
         local sel = i == R.hole
         local past = i < R.hole
         love.graphics.setColor(sel and { 0.22, 0.22, 0.30 } or (hot and { 0.2, 0.2, 0.24 } or { 0.15, 0.15, 0.18 }))
-        love.graphics.rectangle("fill", cx, cy, cw, ch, 6, 6)
+        HudTile.box(cx, cy, cw, ch)
         if sel then
             love.graphics.setColor(0.95, 0.75, 0.25)
-            love.graphics.setLineWidth(2)
-            love.graphics.rectangle("line", cx, cy, cw, ch, 6, 6)
-            love.graphics.setLineWidth(1)
+            HudTile.foot(cx, cy, cw, ch, 4)
         end
         if pv and pv.image then
             UI.text(string.format("Hole %d   par %d   gates %d", i, pv.par, pv.gates), cx + 8, cy + 6,
@@ -242,7 +241,7 @@ local function drawRunTab()
             Preview.draw(pv.image, pv.result, cx + 8 + (iw - g.w * sc) / 2, iy + (ih - g.h * sc) / 2, sc)
             if past then
                 love.graphics.setColor(0.09, 0.09, 0.10, 0.55)
-                love.graphics.rectangle("fill", cx, cy, cw, ch, 6, 6)
+                HudTile.box(cx, cy, cw, ch)
             end
         elseif pv and pv.error then
             UI.text("Hole " .. i .. ": " .. pv.error, cx + 8, cy + 8, { 1, 0.4, 0.3 })
@@ -265,10 +264,10 @@ local function drawCard(card)
     local x, y = card.x, card.y
     local hot = S.input.mx >= x and S.input.mx < x + CARD_W and S.input.my >= y and S.input.my < y + CARD_H
     love.graphics.setColor(hot and { 0.22, 0.22, 0.27 } or { 0.15, 0.15, 0.18 })
-    love.graphics.rectangle("fill", x, y, CARD_W, CARD_H, 6, 6)
+    HudTile.box(x, y, CARD_W, CARD_H)
     if hot then
         love.graphics.setColor(0.95, 0.75, 0.25)
-        love.graphics.rectangle("line", x, y, CARD_W, CARD_H, 6, 6)
+        HudTile.foot(x, y, CARD_W, CARD_H, 4)
     end
     UI.text(card.index .. ". " .. card.def.name, x + 10, y + 8, UI.COL.header)
     UI.text(card.def.text, x + 10, y + 26, UI.COL.dim)

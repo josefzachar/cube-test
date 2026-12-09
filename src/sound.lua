@@ -313,7 +313,7 @@ function Sound.drawButton()
     g.push("all")
     g.origin()
     g.setColor(0.06, 0.06, 0.09, 0.7)
-    g.rectangle("fill", r.x, r.y, r.w, r.h, 6 * s, 6 * s)
+    require("src.hud_tile").box(r.x, r.y, r.w, r.h, math.max(2, math.floor(require("src.hud_tile").NOTCH * s)))
     local on = not Sound.isMuted()
     g.setColor(1, 1, 1, on and 0.9 or 0.45)
     -- a speaker: a box and a cone

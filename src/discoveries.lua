@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- src/discoveries.lua - Journal of things the player found out by experimenting
 --
 -- Each discovery is unlocked the first time its event happens (src/events.lua),
@@ -117,9 +118,8 @@ function Discoveries.draw(font)
     local w = math.min(sw - 20, f:getWidth(t.text) + 40)
     local x, y = (sw - w) / 2, 120
     love.graphics.setColor(0.05, 0.05, 0.15, 0.85 * alpha)
-    love.graphics.rectangle("fill", x, y, w, f:getHeight() + 20)
+    HudTile.box(x, y, w, f:getHeight() + 20, HudTile.px())
     love.graphics.setColor(1, 0.85, 0.2, alpha)
-    love.graphics.rectangle("line", x, y, w, f:getHeight() + 20)
     love.graphics.printf(t.text, x + 20, y + 10, w - 40, "center")
     love.graphics.setFont(prevFont)
 end

@@ -141,14 +141,14 @@ local function card(run, k, r, o, i, sel, hot, env)
     if o.kind == "prop" and (Props.byId[o.id].tier == "legendary") then bg = Kit.hex("#3a2c10") end -- (legendary: gold)
     if o.kind == "prop" and (Props.byId[o.id].tier == "rare") then bg = Kit.hex("#1c2a3e") end
     k:rect(x, y, w, h, hot and not poor and C.panelSel or bg, 6, nil, a)
-    if sel then k:rect(x, y, w, h, C.gold, 6, 2) end
+    if sel then k:box(x, y, w, h, C.gold, 0.12) end -- (picked: lifted, lit gold)
     -- the icon, the kind, the name
     local BallIcon = require("src.balls.icon")
     if o.kind == "slot" then
         k:dashed(x + 12, y + 14, 28, 28, C.purple, a)
     else
         BallIcon.draw(offerSpec(o), k:x(x + 26), k:y(y + 28), 1.4 * k.s)
-        if poor then k:rect(x + 8, y + 8, 36, 40, CARD_BG[o.kind] or C.panel, 0, nil, 0.6) end -- (dimmed)
+        if poor then k:box(x + 8, y + 8, 36, 40, CARD_BG[o.kind] or C.panel, 0.6) end -- (dimmed)
     end
     local tier = o.kind == "prop" and Props.tier(o.id)
     k:text(kind[1], x + 50, y + 12, 9, kind[2], nil, nil, a)
@@ -197,10 +197,10 @@ local function card(run, k, r, o, i, sel, hot, env)
     local Coins = require("src.coins")
     local label, size, col = tostring(price), 16, C.dark
     if poor then
-        k:rect(x, y + h - 30, w, 30, C.poorBg, 0)
+        k:box(x, y + h - 30, w, 30, C.poorBg)
         label, size, col = tostring(price), 16, C.poorText
     else
-        k:rect(x, y + h - 30, w, 30, C.gold, 0)
+        k:box(x, y + h - 30, w, 30, C.gold)
     end
     local tw = k:width(label, size)
     local gx = x + (w - (10 + 6 + tw)) / 2
@@ -223,7 +223,7 @@ local function ballBox(run, k, r, i, target, hot)
         local p = spec.props[s]
         local sx = r.x + 46 + (s - 1) * 14
         if p then k:rect(sx, r.y + 28, 10, 10, Props.byId[p].color or C.text)
-        else k:rect(sx, r.y + 28, 10, 10, C.gold, 0, 1) end
+        else k:rect(sx, r.y + 28, 10, 10, C.gold, 0, nil, 0.25) end
     end
     local names = {}
     for _, g in ipairs(Loadout.grouped(spec)) do names[#names + 1] = string.lower(Props.byId[g.id].name) .. (g.n > 1 and (" x" .. g.n) or "") end
@@ -234,8 +234,8 @@ end
 local function button(k, r, label, size, fill, textCol, enabled, hot, cost)
     local a = enabled and 1 or 0.4
     if fill then
-        k:rect(r.x, r.y, r.w, r.h, fill, 6, nil, a)
-        if hot and enabled then k:rect(r.x, r.y, r.w, r.h, C.text, 6, 2) end
+        k:box(r.x, r.y, r.w, r.h, fill, a)
+        if hot and enabled then k:box(r.x, r.y, r.w, r.h, C.text, 0.18) end
     else -- (secondary: a quiet block)
         k:rect(r.x, r.y + 6, r.w, r.h - 12, hot and enabled and C.line or C.panelSel, 4, nil, a)
     end
@@ -275,7 +275,7 @@ function ShopUI.draw(run, u, w, h, env)
     local glow = 0.5 + 0.5 * math.sin((env.t or 0) * (selOffer and u.nextWarned == selOffer and 14 or 6))
     for i, r in ipairs(L.balls) do
         ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my))
-        if targets[i] then k:rect(r.x + 4, r.y, r.w - 8, r.h, C.gold, 6, 1 + glow, 0.4 + 0.6 * glow) end
+        if targets[i] then k:box(r.x + 4, r.y, r.w - 8, r.h, C.gold, 0.06 + 0.16 * glow) end
     end
     local okF = run:canFuse()
     button(k, L.fuse, "FUSE", 10, nil, C.muted, okF, Kit.inside(L.fuse, mx, my), Loadout.FUSE_COST)

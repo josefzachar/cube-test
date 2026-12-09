@@ -257,7 +257,7 @@ function Chest.drawPopup(font)
     local w = f:getWidth(p.text) + 40
     local x, y = (sw - w) / 2, 70
     love.graphics.setColor(0, 0, 0, 0.7 * alpha)
-    love.graphics.rectangle("fill", x, y, w, f:getHeight() + 20)
+    require("src.hud_tile").box(x, y, w, f:getHeight() + 20, require("src.hud_tile").px())
     love.graphics.setColor(p.color[1], p.color[2], p.color[3], alpha)
     love.graphics.print(p.text, x + 20, y + 10)
     love.graphics.setFont(prevFont)

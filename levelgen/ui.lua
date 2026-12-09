@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- levelgen/ui.lua - Minimal immediate-mode widgets for the generator tool
 
 local UI = {}
@@ -53,7 +54,7 @@ function UI.button(label, x, y, w, h, opts)
     local hot = hovered(x, y, w, h)
     local bg = opts.active and COL.fill or (hot and COL.hover or COL.button)
     love.graphics.setColor(bg)
-    love.graphics.rectangle("fill", x, y, w, h, 4, 4)
+    HudTile.box(x, y, w, h)
     local fw = UI.font:getWidth(label)
     text(label, x + (w - fw) / 2, y + (h - UI.font:getHeight()) / 2, opts.disabled and COL.dim or COL.text)
     if hot and opts.hint then state.hoverHint = opts.hint end
@@ -81,10 +82,10 @@ function UI.slider(id, def, value, x, y, w)
     local valStr = string.format(fmt, value)
     text(valStr, x + w - UI.font:getWidth(valStr), y + 2, state.active == id and COL.accent or COL.dim)
     love.graphics.setColor(COL.track)
-    love.graphics.rectangle("fill", x, trackY, w, 6, 3, 3)
+    HudTile.box(x, trackY, w, 6)
     local t = (value - def.min) / (def.max - def.min)
     love.graphics.setColor(COL.fill)
-    love.graphics.rectangle("fill", x, trackY, w * t, 6, 3, 3)
+    HudTile.box(x, trackY, w * t, 6)
     love.graphics.setColor(hot and COL.accent or COL.text)
     love.graphics.circle("fill", x + w * t, trackY + 3, 6)
     return value, changed, committed, h
@@ -106,7 +107,7 @@ function UI.select(def, value, x, y, w)
     end
     text(def.label, x, y + 2)
     love.graphics.setColor(hot and COL.hover or COL.button)
-    love.graphics.rectangle("fill", x, y + 18, w, 24, 4, 4)
+    HudTile.box(x, y + 18, w, 24)
     text("<", x + 8, y + 22, COL.dim)
     text(">", x + w - 16, y + 22, COL.dim)
     local fw = UI.font:getWidth(value)
@@ -121,7 +122,7 @@ function UI.toggle(def, value, x, y, w)
     local changed = false
     if hot and state.pressed then value = not value; changed = true end
     love.graphics.setColor(value and COL.fill or COL.track)
-    love.graphics.rectangle("fill", x, y + 4, 34, 18, 9, 9)
+    HudTile.box(x, y + 4, 34, 18)
     love.graphics.setColor(COL.text)
     love.graphics.circle("fill", value and x + 25 or x + 9, y + 13, 7)
     text(def.label, x + 44, y + 6)

@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- levelgen/lab_build.lua - The materials lab's ball builder: any material
 -- with any upgrades (as many as you like - the lab has no slot limit), put
 -- on a slot of the ball bar or added as a new one. The BUILD button opens
@@ -162,10 +163,8 @@ function LabBuild.draw(b, L, env)
         local body = Loadout.BODIES[i]
         local sel = body == b.body
         g.setColor(sel and 0.25 or 0.12, sel and 0.3 or 0.12, sel and 0.42 or 0.17, 0.95)
-        g.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-        g.setColor(sel and 1 or 0.4, sel and 0.85 or 0.45, sel and 0.3 or 0.5, 1)
-        g.setLineWidth(sel and 3 or 1)
-        g.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+        HudTile.box(r.x, r.y, r.w, r.h)
+        if sel then g.setColor(1, 0.85, 0.3, 1); HudTile.foot(r.x, r.y, r.w, r.h, 4) end
         BallIcon.draw({ body = body, props = {} }, r.x + 22, r.y + 24, 1.1)
         g.setFont(env.font(14))
         g.setColor(1, 1, 1, 1)
@@ -183,10 +182,8 @@ function LabBuild.draw(b, L, env)
         local on = b.on[p.id]
         local c = p.color or { 1, 1, 1 }
         g.setColor(on and c[1] * 0.45 or 0.12, on and c[2] * 0.45 or 0.12, on and c[3] * 0.45 or 0.17, 0.95)
-        g.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-        g.setColor(c[1], c[2], c[3], on and 1 or 0.5)
-        g.setLineWidth(on and 3 or 1)
-        g.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+        HudTile.box(r.x, r.y, r.w, r.h)
+        if on then g.setColor(c[1], c[2], c[3], 1); HudTile.foot(r.x, r.y, r.w, r.h, 4) end
         g.setFont(env.font(14))
         g.setColor(1, 1, 1, on and 1 or 0.75)
         g.print(string.upper(p.name) .. (on and (" x" .. on) or ""), r.x + 8, r.y + 5)
@@ -201,7 +198,7 @@ function LabBuild.draw(b, L, env)
     local spec = LabBuild.spec(b)
     local pr = L.preview
     g.setColor(0.1, 0.1, 0.14, 0.95)
-    g.rectangle("fill", pr.x, pr.y, pr.w, pr.h, 6, 6)
+    HudTile.box(pr.x, pr.y, pr.w, pr.h)
     BallIcon.draw(spec, pr.x + 34, pr.y + pr.h / 2, 1.6)
     g.setFont(env.font(16))
     g.setColor(1, 1, 1, 1)

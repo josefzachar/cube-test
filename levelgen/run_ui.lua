@@ -247,8 +247,8 @@ local function drawPips(spec, x, y)
             love.graphics.setColor(1, 0.85, 0.2, 1)
             love.graphics.rectangle("fill", px, y, 8, 8)
         else
-            love.graphics.setColor(0.7, 0.7, 0.8, 0.8)
-            love.graphics.rectangle("line", px + 0.5, y + 0.5, 7, 7)
+            love.graphics.setColor(0.7, 0.7, 0.8, 0.3)
+            love.graphics.rectangle("fill", px, y, 8, 8)
         end
     end
 end
@@ -522,15 +522,12 @@ end
 
 local function drawButton(r, label, col, hot, enabled, textX)
     if enabled == nil then enabled = true end
-    love.graphics.setColor(hot and enabled and 0.24 or 0.13, hot and enabled and 0.24 or 0.13, hot and enabled and 0.32 or 0.18, 0.95)
-    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-    col = col or { 1, 1, 1 }
+    -- (a box tinted by its colour; hot: lighter)
+    col = col or { 0.5, 0.5, 0.55 }
     local a = enabled and 1 or 0.4
-    love.graphics.setColor(col[1], col[2], col[3], a)
-    love.graphics.rectangle("fill", r.x, r.y, 6, r.h, 6, 6)
-    love.graphics.setLineWidth(hot and enabled and 2 or 1)
-    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-    love.graphics.setLineWidth(1)
+    local lift = hot and enabled and 0.1 or 0
+    love.graphics.setColor(0.1 + col[1] * 0.18 + lift, 0.1 + col[2] * 0.18 + lift, 0.14 + col[3] * 0.18 + lift, 0.95)
+    HudTile.box(r.x, r.y, r.w, r.h)
     if label then
         love.graphics.setColor(1, 1, 1, a)
         local tx = textX or (r.x + 14)
@@ -552,9 +549,8 @@ local function drawTag(kind, x, y, alpha)
     local f = love.graphics.getFont()
     local w = f:getWidth(tag[1]) + 14
     love.graphics.setColor(tag[2][1] * 0.3, tag[2][2] * 0.3, tag[2][3] * 0.3, 0.95 * (alpha or 1))
-    love.graphics.rectangle("fill", x - w, y, w, 22, 4, 4)
+    HudTile.box(x - w, y, w, 22)
     love.graphics.setColor(tag[2][1], tag[2][2], tag[2][3], alpha or 1)
-    love.graphics.rectangle("line", x - w, y, w, 22, 4, 4)
     love.graphics.print(tag[1], x - w + 7, y + 3)
 end
 
@@ -581,16 +577,12 @@ local function drawSlotBoxes(self, u, opts)
         local opt = targets and targets[i].main and self:placeOptions(opts.offer)[targets[i].main]
         local hot = opt and u.hot and u.hot.slot == i
         love.graphics.setColor(hot and 0.2 or 0.12, hot and 0.2 or 0.12, hot and 0.28 or 0.17, 0.95)
-        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-        if opt then
+        HudTile.box(r.x, r.y, r.w, r.h)
+        if opt then -- (it can go here: a strip along its foot, pulsing)
             local c = TAGS[opt.kind][2]
             love.graphics.setColor(c[1], c[2], c[3], hot and 1 or 0.35 + 0.45 * pulse)
-            love.graphics.setLineWidth(hot and 3 or 2)
-        else
-            love.graphics.setColor(0.35, 0.35, 0.45, 1)
+            HudTile.foot(r.x, r.y, r.w, r.h, hot and 6 or 4)
         end
-        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-        love.graphics.setLineWidth(1)
 
         local show, scale = spec, 2
         if hot then show, scale = opt.spec, 2 * pop(u.hotSince) end
@@ -606,8 +598,9 @@ local function drawSlotBoxes(self, u, opts)
             love.graphics.printf(name, r.x + 96, ty, r.w - 104, "left")
             drawPips(show, r.x + 96, r.y + r.h - 12)
         else
+            love.graphics.setColor(0.4, 0.4, 0.45, 0.35)
+            HudTile.box(r.x + 20, r.y + 12, 40, 40)
             love.graphics.setColor(0.4, 0.4, 0.45, 1)
-            love.graphics.rectangle("line", r.x + 20, r.y + 12, 40, 40)
             love.graphics.print(i .. ".  (empty)", r.x + 76, r.y + 22)
         end
         if opt then drawTag(opt.kind, r.x + r.w - 6, r.y - 11, hot and 1 or 0.7) end
@@ -627,20 +620,15 @@ local function drawCard(w, h, i, o, hot, t)
     -- glow behind a hovered card
     if hot > 0.01 then
         love.graphics.setColor(col[1], col[2], col[3], 0.25 * hot)
-        love.graphics.rectangle("fill", -8, -8, w + 16, h + 16, 12, 12)
+        HudTile.box(-8, -8, w + 16, h + 16)
     end
-    local b = 0.12 + 0.1 * hot
-    love.graphics.setColor(b, b, b + 0.06 + 0.02 * hot, 1)
-    love.graphics.rectangle("fill", 0, 0, w, h, 8, 8)
-    love.graphics.setColor(col[1], col[2], col[3], 1)
-    love.graphics.rectangle("fill", 0, 0, w, 8, 8, 8)
-    love.graphics.setLineWidth(1 + 2 * hot)
-    love.graphics.rectangle("line", 0, 0, w, h, 8, 8)
-    love.graphics.setLineWidth(1)
+    local b = 0.1 + 0.1 * hot -- (tinted by its kind's colour)
+    love.graphics.setColor(b + col[1] * 0.06, b + col[2] * 0.06, b + 0.06 + col[3] * 0.06, 1)
+    HudTile.box(0, 0, w, h)
     -- the ball on a little backdrop (a property is shown on a plain ball)
     local cx, cy = w / 2, 62 - 4 * hot + math.sin(t * 5 + i) * 2 * hot
     love.graphics.setColor(0.06, 0.06, 0.09, 1)
-    love.graphics.rectangle("fill", w / 2 - 60, 16, 120, 92, 6, 6)
+    HudTile.box(w / 2 - 60, 16, 120, 92)
     BallIcon.draw(offerSpec(o), cx, cy, 3 + 0.4 * hot)
     love.graphics.setFont(font(16))
     -- an upgrade: when it acts (in flight / on a hit / when it stops / always)
@@ -649,9 +637,8 @@ local function drawCard(w, h, i, o, hot, t)
         local f = love.graphics.getFont()
         local tw = f:getWidth(trig.label) + 12
         love.graphics.setColor(0.04, 0.04, 0.06, 0.92)
-        love.graphics.rectangle("fill", w / 2 - tw / 2, 96, tw, 20, 4, 4)
+        HudTile.box(w / 2 - tw / 2, 96, tw, 20)
         love.graphics.setColor(trig.color[1], trig.color[2], trig.color[3], 1)
-        love.graphics.rectangle("line", w / 2 - tw / 2, 96, tw, 20, 4, 4)
         love.graphics.printf(trig.label, 0, midY(96, 20), w, "center")
     end
     love.graphics.setColor(1, 1, 1, 1)
@@ -668,10 +655,8 @@ local function drawCard(w, h, i, o, hot, t)
         local f = love.graphics.getFont()
         local bw = f:getWidth(label) + 40
         love.graphics.setColor(0.08, 0.08, 0.1, 0.95)
-        love.graphics.rectangle("fill", w - bw - 6, 14, bw, 28, 6, 6)
+        HudTile.box(w - bw - 6, 14, bw, 28)
         local ok = o.afford ~= false
-        love.graphics.setColor(ok and GOLD[1] or 1, ok and GOLD[2] or 0.4, ok and GOLD[3] or 0.35, 1)
-        love.graphics.rectangle("line", w - bw - 6, 14, bw, 28, 6, 6)
         Coins.drawIcon(w - bw + 12, 28, 3, i)
         love.graphics.setColor(ok and 1 or 1, ok and 0.9 or 0.45, ok and 0.5 or 0.4, 1)
         love.graphics.print(label, w - bw + 26, midY(14, 28))
@@ -730,13 +715,13 @@ local function drawPlacePanel(self, u, i, r, targets, opts)
 
     local b = 0.11 + 0.08 * hp
     love.graphics.setColor(b, b, b + 0.06, 0.97)
-    love.graphics.rectangle("fill", r.x, r.y - 6 * hp, r.w, r.h, 8, 8)
+    HudTile.box(r.x, r.y - 6 * hp, r.w, r.h)
     local ry = r.y - 6 * hp
-    local c = opt and TAGS[opt.kind][2] or { 0.4, 0.4, 0.45 }
-    love.graphics.setColor(c[1], c[2], c[3], enabled and (0.4 + 0.3 * pulse + 0.3 * hp) or 0.3)
-    love.graphics.setLineWidth(1 + 2 * hp)
-    love.graphics.rectangle("line", r.x, ry, r.w, r.h, 8, 8)
-    love.graphics.setLineWidth(1)
+    if opt and enabled then -- (its kind's colour: a strip along its foot)
+        local c = TAGS[opt.kind][2]
+        love.graphics.setColor(c[1], c[2], c[3], 0.4 + 0.3 * pulse + 0.3 * hp)
+        HudTile.foot(r.x, ry, r.w, r.h, 4 + 2 * hp)
+    end
 
     love.graphics.setFont(font(16))
     love.graphics.setColor(0.75, 0.75, 0.8, 1)
@@ -756,8 +741,9 @@ local function drawPlacePanel(self, u, i, r, targets, opts)
     elseif cur then
         BallIcon.draw(cur, cx, cy + math.sin(u.t * 3 + i) * 2 * (enabled and 1 or 0), 3)
     else
+        love.graphics.setColor(0.4, 0.4, 0.5, 0.2 + 0.15 * pulse)
+        HudTile.box(cx - 30, cy - 30, 60, 60)
         love.graphics.setColor(0.4, 0.4, 0.5, 0.6 + 0.4 * pulse)
-        love.graphics.rectangle("line", cx - 30, cy - 30, 60, 60, 4, 4)
         love.graphics.printf("EMPTY", r.x, cy - 9, r.w, "center")
     end
 
@@ -780,11 +766,11 @@ local function drawFusePanel(self, u, k, r, o)
     local ry = r.y - 6 * hp
     local b = 0.11 + 0.08 * hp
     love.graphics.setColor(b, b, b + 0.06, 0.97)
-    love.graphics.rectangle("fill", r.x, ry, r.w, r.h, 8, 8)
-    love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], o.spec and (0.4 + 0.6 * hp) or 0.25)
-    love.graphics.setLineWidth(1 + 2 * hp)
-    love.graphics.rectangle("line", r.x, ry, r.w, r.h, 8, 8)
-    love.graphics.setLineWidth(1)
+    HudTile.box(r.x, ry, r.w, r.h)
+    if o.spec then
+        love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 0.4 + 0.6 * hp)
+        HudTile.foot(r.x, ry, r.w, r.h, 4 + 2 * hp)
+    end
     love.graphics.setFont(font(16))
     love.graphics.setColor(1, 1, 1, o.spec and 1 or 0.5)
     centredText(o.short, r.x + 10, ry + 10, r.w - 20)
@@ -814,12 +800,9 @@ local function drawCoinBadge(u, value)
     local r = coinBadge()
     local p = clamp01(u.coinPulse / 0.25)
     local s = 1 + 0.25 * (1 - p)
-    love.graphics.setColor(0.1, 0.1, 0.14, 0.95)
-    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
-    love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], 0.5 + 0.5 * (1 - p))
-    love.graphics.setLineWidth(1 + 2 * (1 - p))
-    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
-    love.graphics.setLineWidth(1)
+    local glow = 0.12 * (1 - p) -- (coins coming in: it lights up)
+    love.graphics.setColor(0.1 + glow, 0.1 + glow * 0.8, 0.14, 0.95)
+    HudTile.box(r.x, r.y, r.w, r.h)
     Coins.drawIcon(r.x + 28, r.y + r.h / 2, 4 * s, 0)
     love.graphics.setFont(font(28))
     love.graphics.setColor(1, 1 - 0.15 * p, 0.6 - 0.4 * p, 1)
@@ -918,7 +901,7 @@ local function drawHoverName()
     if x + w > vw() then x = mx - w - 16 end
     if y < 0 then y = my + 20 end
     love.graphics.setColor(0, 0, 0, 0.75)
-    love.graphics.rectangle("fill", x, y, w, h, 4, 4)
+    HudTile.box(x, y, w, h)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.print(name, x + 8, midY(y, h))
 end
@@ -1033,7 +1016,7 @@ local function drawLabHint(self)
     local f = love.graphics.getFont()
     love.graphics.setColor(0, 0, 0, 0.55)
     local L, T = insets()
-    love.graphics.rectangle("fill", L, T + 194, f:getWidth(text) + 16, 22)
+    HudTile.box(L, T + 194, f:getWidth(text) + 16, 22)
     love.graphics.setColor(0.8, 0.9, 1, 1)
     love.graphics.print(text, L + 8, T + 197)
 end
@@ -1101,9 +1084,7 @@ local function drawSlotBar(u)
         local x = math.max(16, math.min(vw() - 16 - w, tip.r.x + tip.r.w / 2 - w / 2))
         local y = tip.r.y - 46
         love.graphics.setColor(0.08, 0.07, 0.12, 0.95)
-        love.graphics.rectangle("fill", x, y, w, 36, 6, 6)
-        love.graphics.setColor(1, 0.85, 0.2, 1)
-        love.graphics.rectangle("line", x, y, w, 36, 6, 6)
+        HudTile.box(x, y, w, 36)
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.printf(tip.text, x + 12, y + 9, w - 24, "center")
     end
@@ -1122,7 +1103,7 @@ local function drawStatus(self)
         or string.format("RUN  level %d/%d", self.hole, self.holes)
     text = text .. "   S: skip"
     love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 0, 34, f:getWidth(text) + 16, 24)
+    HudTile.box(0, 34, f:getWidth(text) + 16, 24)
     love.graphics.setColor(1, 0.85, 0.2, 1)
     love.graphics.print(text, 6, 38)
     love.graphics.pop()
@@ -1288,7 +1269,7 @@ function Run:draw()
             if o.hit then
                 local a = 1 - clamp01((o.t - o.hitAt) / 0.3)
                 love.graphics.setColor(1, 1, 1, 0.6 * a)
-                love.graphics.rectangle("fill", o.rect.x, o.rect.y, o.rect.w, o.rect.h, 8, 8)
+                HudTile.box(o.rect.x, o.rect.y, o.rect.w, o.rect.h)
             else
                 local p = outCubic(clamp01(o.t / o.hitAt))
                 local x, y = center(o.rect)
@@ -1310,12 +1291,12 @@ function Run:draw()
                     local show = self.slots[i]
                     if i == o.slot then show = o.hit and o.spec or o.old end
                     love.graphics.setColor(0.11, 0.11, 0.17, 0.97)
-                    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
-                    local c = i == o.slot and TAGS[o.kind][2] or { 0.35, 0.35, 0.45 }
-                    love.graphics.setColor(c[1], c[2], c[3], 1)
-                    love.graphics.setLineWidth(i == o.slot and 3 or 1)
-                    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 8, 8)
-                    love.graphics.setLineWidth(1)
+                    HudTile.box(r.x, r.y, r.w, r.h)
+                    if i == o.slot then
+                        local c = TAGS[o.kind][2]
+                        love.graphics.setColor(c[1], c[2], c[3], 1)
+                        HudTile.foot(r.x, r.y, r.w, r.h, 6)
+                    end
                     if show then
                         BallIcon.draw(show, r.x + r.w / 2, r.y + 92, 3.2 * (i == o.slot and popScale or 1))
                         love.graphics.setColor(1, 1, 1, 1)
@@ -1326,7 +1307,7 @@ function Run:draw()
             if o.hit then -- a flash where it landed
                 local a = 1 - clamp01((o.t - o.hitAt) / 0.3)
                 love.graphics.setColor(1, 1, 1, 0.5 * a)
-                love.graphics.rectangle("fill", o.rect.x, o.rect.y, o.rect.w, o.rect.h, 8, 8)
+                HudTile.box(o.rect.x, o.rect.y, o.rect.w, o.rect.h)
             else
                 local p = outCubic(clamp01(o.t / o.hitAt))
                 local x, y = center(o.rect)
@@ -1351,11 +1332,8 @@ function Run:draw()
             local hot = inside(nr, u.mx, u.my)
             local pulse = 0.5 + 0.5 * math.sin(u.t * 3)
             love.graphics.setColor(0.15, 0.55 + 0.1 * pulse, 0.25, 0.95)
-            love.graphics.rectangle("fill", nr.x, nr.y, nr.w, nr.h, 10, 10)
-            love.graphics.setColor(0.55, 1, 0.6, 0.6 + 0.4 * (hot and 1 or pulse))
-            love.graphics.setLineWidth(hot and 4 or 3)
-            love.graphics.rectangle("line", nr.x, nr.y, nr.w, nr.h, 10, 10)
-            love.graphics.setLineWidth(1)
+            HudTile.box(nr.x, nr.y, nr.w, nr.h)
+            if hot then love.graphics.setColor(1, 1, 1, 0.12); HudTile.box(nr.x, nr.y, nr.w, nr.h) end
             love.graphics.setFont(font(24))
             love.graphics.setColor(1, 1, 1, 1)
             local ax = nr.x + nr.w - 46 + pulse * 6 -- (the arrow nudges on)
@@ -1385,9 +1363,7 @@ function Run:draw()
                     drawButton(r, nil, c, chosen or inside(r, u.mx, u.my), true)
                     if chosen then
                         love.graphics.setColor(c[1], c[2], c[3], 1)
-                        love.graphics.setLineWidth(3)
-                        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
-                        love.graphics.setLineWidth(1)
+                        HudTile.foot(r.x, r.y, r.w, r.h, 6)
                     end
                     love.graphics.setColor(1, 1, 1, chosen and 1 or 0.75)
                     love.graphics.printf(Themes.TITLE[t] or t, r.x, midY(r.y, r.h), r.w, "center")
@@ -1397,7 +1373,7 @@ function Run:draw()
                 local r = slotBoxes()[1]
                 local a = 1 - clamp01(u.fused.t / 0.4)
                 love.graphics.setColor(1, 1, 1, 0.5 * a)
-                love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+                HudTile.box(r.x, r.y, r.w, r.h)
             end
             drawCards(self, u)
         elseif self.state == "place" then

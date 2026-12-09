@@ -5,7 +5,8 @@
 -- stretched bitmap).
 --
 --   local k = Kit.new(w, h)            w, h: the screen in the run UI's units
---   k:rect(x, y, w, h, col, radius, line)   design units
+--   k:rect(x, y, w, h, col, radius)   design units (radius > 0: a notched box)
+--   k:box(x, y, w, h, col, alpha), k:foot(x, y, w, h, col, t, alpha)
 --   k:text(str, x, y, size, col, align, width)
 --   k:width(str, size)                 in design units
 --   k:toDesign(x, y)                   a pointer (run UI units) -> design units
@@ -56,16 +57,26 @@ local function setColor(col, alpha)
 end
 Kit.setColor = setColor
 
-function Kit:rect(x, y, w, h, col, radius, line, alpha)
+-- A plain rectangle (radius 0) or a box (radius > 0: the game's one box
+-- shape - notched pixel corners, src/hud_tile.lua; the notch is the same
+-- for every box). No outlines.
+function Kit:rect(x, y, w, h, col, radius, _, alpha)
     setColor(col, alpha)
-    local r = (radius or 0) * self.s
-    if line then
-        love.graphics.setLineWidth(math.max(1, line * self.s))
-        love.graphics.rectangle("line", self:x(x), self:y(y), w * self.s, h * self.s, r, r)
-        love.graphics.setLineWidth(1)
+    if radius and radius > 0 then
+        require("src.hud_tile").notched(self:x(x), self:y(y), w * self.s, h * self.s, require("src.hud_tile").NOTCH * self.s)
     else
-        love.graphics.rectangle("fill", self:x(x), self:y(y), w * self.s, h * self.s, r, r)
+        love.graphics.rectangle("fill", self:x(x), self:y(y), w * self.s, h * self.s)
     end
+end
+
+-- A box (notched corners)
+function Kit:box(x, y, w, h, col, alpha) self:rect(x, y, w, h, col, 1, nil, alpha) end
+
+-- The mark of a picked box: a strip t units tall along its foot
+function Kit:foot(x, y, w, h, col, t, alpha)
+    setColor(col, alpha)
+    local p = require("src.hud_tile").NOTCH
+    love.graphics.rectangle("fill", self:x(x + p), self:y(y + h - t), (w - 2 * p) * self.s, t * self.s)
 end
 
 -- A dashed outline (a free slot)

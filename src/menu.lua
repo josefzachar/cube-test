@@ -237,10 +237,10 @@ function Menu.drawBalls()
         local cy = y0 + math.floor((i - 1) / cols) * ch
         local open = Unlocks.isUnlocked(b)
         love.graphics.setColor(0.15, 0.15, 0.2, 0.95)
-        love.graphics.rectangle("fill", cx + 3, cy + 3, cw - 6, ch - 6, 6, 6)
-        if b == (nextTask and nextTask.body) then
+        require("src.hud_tile").box(cx + 3, cy + 3, cw - 6, ch - 6, require("src.hud_tile").px())
+        if b == (nextTask and nextTask.body) then -- (the next one to unlock: a gold strip along its foot)
             love.graphics.setColor(1, 0.85, 0.2, 1)
-            love.graphics.rectangle("line", cx + 3, cy + 3, cw - 6, ch - 6, 6, 6)
+            require("src.hud_tile").foot(cx + 3, cy + 3, cw - 6, ch - 6, require("src.hud_tile").px(), require("src.hud_tile").px())
         end
         if open then
             BallIcon.draw({ body = b, props = {} }, cx + 34, cy + ch / 2, 2, { still = true })

@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- mobile_ui.lua - Mobile-friendly UI components and scaling
 
 local UI = require("src.ui")
@@ -228,18 +229,11 @@ function MobileUI.drawBallButton(button, visible, isSelected, color)
     else
         love.graphics.setColor(0.2, 0.2, 0.2, 0.8)
     end
-    love.graphics.rectangle("fill", button.x, button.y, button.width, button.height)
-    
-    -- Draw button border (thicker for selected button)
-    if isSelected then
-        love.graphics.setLineWidth(3)
-        love.graphics.setColor(1, 1, 1, 1)
-    else
-        love.graphics.setLineWidth(1)
-        love.graphics.setColor(1, 1, 1, 0.8)
+    HudTile.box(button.x, button.y, button.width, button.height, HudTile.px())
+    if isSelected then -- (the ball in play: a gold strip along its foot)
+        love.graphics.setColor(1, 0.85, 0.2, 1)
+        HudTile.foot(button.x, button.y, button.width, button.height, HudTile.px(), HudTile.px())
     end
-    love.graphics.rectangle("line", button.x, button.y, button.width, button.height)
-    love.graphics.setLineWidth(1)
     
     -- Draw ball representation (colored square)
     love.graphics.setColor(color)
@@ -261,11 +255,7 @@ function MobileUI.drawButton(button, visible)
     
     -- Draw button background
     love.graphics.setColor(0.2, 0.2, 0.2, 0.8)
-    love.graphics.rectangle("fill", button.x, button.y, button.width, button.height)
-    
-    -- Draw button border
-    love.graphics.setColor(1, 1, 1, 0.8)
-    love.graphics.rectangle("line", button.x, button.y, button.width, button.height)
+    HudTile.box(button.x, button.y, button.width, button.height, HudTile.px())
     
     -- Check if this is the reset button (no text)
     if button == MobileUI.resetButton then

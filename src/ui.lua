@@ -1,3 +1,4 @@
+local HudTile = require("src.hud_tile")
 -- ui.lua - User interface elements for the game
 
 local UI = {}
@@ -59,10 +60,6 @@ end
 function Button:draw()
     -- Draw button with retro 80s computer aesthetic (squared, pixelated)
     
-    -- Button shadow (offset slightly)
-    love.graphics.setColor(0, 0, 0, 0.5)
-    love.graphics.rectangle("fill", self.x + 3, self.y + 3, self.width, self.height, 0, 0) -- No rounded corners
-    
     -- Main button fill with retro colors
     if self.isHovered then
         -- For colored buttons (like ball buttons), brighten the custom color
@@ -79,27 +76,7 @@ function Button:draw()
             love.graphics.setColor(retroColors.buttonNormal)
         end
     end
-    love.graphics.rectangle("fill", self.x, self.y, self.width, self.height, 0, 0) -- No rounded corners
-    
-    -- Add a grid pattern for retro computer look
-    love.graphics.setColor(0, 0, 0, 0.1)
-    for i = 0, self.width, 4 do
-        love.graphics.line(self.x + i, self.y, self.x + i, self.y + self.height)
-    end
-    for i = 0, self.height, 4 do
-        love.graphics.line(self.x, self.y + i, self.x + self.width, self.y + i)
-    end
-    
-    -- Add a highlight at the top for retro 3D effect
-    love.graphics.setColor(retroColors.buttonHighlight)
-    love.graphics.rectangle("fill", self.x, self.y, self.width, 2)
-    love.graphics.rectangle("fill", self.x, self.y, 2, self.height)
-    
-    -- Draw button border with thicker line
-    love.graphics.setColor(retroColors.buttonBorder)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", self.x, self.y, self.width, self.height)
-    love.graphics.setLineWidth(1) -- Reset line width
+    HudTile.box(self.x, self.y, self.width, self.height, HudTile.px())
     
     -- Check if this is the reset button (no text)
     if self == UI.resetButton then
@@ -484,29 +461,7 @@ function UI.draw()
         
         -- Draw a small panel for the ball buttons
         love.graphics.setColor(retroColors.panel)
-        love.graphics.rectangle("fill", panelX - buttonMargin, panelY - buttonMargin, 
-                               panelWidth, panelHeight, 0, 0)
-        
-        -- Draw grid pattern for retro computer look
-        love.graphics.setColor(0, 0, 0, 0.05)
-        for i = 0, panelWidth, 8 do
-            love.graphics.line(panelX - buttonMargin + i, panelY - buttonMargin, 
-                              panelX - buttonMargin + i, panelY - buttonMargin + panelHeight)
-        end
-        for i = 0, panelHeight, 8 do
-            love.graphics.line(panelX - buttonMargin, panelY - buttonMargin + i, 
-                              panelX - buttonMargin + panelWidth, panelY - buttonMargin + i)
-        end
-        
-        -- Draw panel border
-        love.graphics.setColor(retroColors.panelBorder)
-        love.graphics.setLineWidth(2)
-        love.graphics.rectangle("line", panelX - buttonMargin, panelY - buttonMargin, 
-                               panelWidth, panelHeight)
-        love.graphics.setLineWidth(1)
-        
-        -- Draw scanlines for CRT effect
-        drawScanlines(panelX - buttonMargin, panelY - buttonMargin, panelWidth, panelHeight, 0.05)
+        HudTile.box(panelX - buttonMargin, panelY - buttonMargin, panelWidth, panelHeight, HudTile.px())
         
         -- Draw the ball buttons
         for i, button in ipairs(ballButtons) do
@@ -529,23 +484,7 @@ function UI.draw()
         
         -- Draw panel background
         love.graphics.setColor(retroColors.panel)
-        love.graphics.rectangle("fill", panelX, 0, panelWidth, panelHeight, 0, 0) -- No rounded corners for retro look
-        
-        -- Draw grid pattern for retro computer look
-        love.graphics.setColor(0, 0, 0, 0.05)
-        for i = 0, panelWidth, 8 do
-            love.graphics.line(panelX + i, 0, panelX + i, panelHeight)
-        end
-        for i = 0, panelHeight, 8 do
-            love.graphics.line(panelX, i, panelX + panelWidth, i)
-        end
-        
-        -- Draw panel border
-        love.graphics.setColor(retroColors.panelBorder)
-        love.graphics.setLineWidth(2)
-        love.graphics.rectangle("line", panelX, 0, panelWidth, panelHeight)
-        love.graphics.line(panelX, 0, panelX, panelHeight) -- Left edge line
-        love.graphics.setLineWidth(1)
+        HudTile.box(panelX, 0, panelWidth, panelHeight, HudTile.px())
         
         -- Draw scanlines for CRT effect
         drawScanlines(panelX, 0, panelWidth, panelHeight, 0.05)
