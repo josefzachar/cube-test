@@ -115,12 +115,14 @@ function Fire.createExplosion(level, x, y, radius)
                         -- Create steam where water was
                         Fire.createSteam(level, checkX, checkY)
                     end
-                elseif cellType ~= CellTypes.TYPES.EMPTY and cellType ~= CellTypes.TYPES.LAVA and
-                       cellType ~= CellTypes.TYPES.WIN_HOLE and
-                       cellType ~= CellTypes.TYPES.GOLD and cellType ~= CellTypes.TYPES.NUGGET and 
-                       cellType ~= CellTypes.TYPES.FIRE and
-                       cellType ~= CellTypes.TYPES.SMOKE then
-                    -- Create fire at the center and edge of the explosion
+                elseif cellType == CellTypes.TYPES.BEAM then
+                    -- timber catches (src/beam.lua: it burns away)
+                    require("src.beam").ignite(level, checkX, checkY)
+                elseif cellType == CellTypes.TYPES.EMPTY then
+                    -- flames in the air at the centre and the edge of the blast
+                    -- (only in the air: a flame put in a rock cell took the
+                    -- cell - a small blast left the rock round it eaten in a
+                    -- chequer, every other cell, and the rest hard to blow)
                     if distance <= radius * 0.3 or (distance > radius * 0.7 and distance <= radius) then
                         Fire.createFire(level, checkX, checkY)
                     end
