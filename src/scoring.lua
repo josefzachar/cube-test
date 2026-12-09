@@ -8,7 +8,7 @@ local Scoring = {}
 -- the bot's par as a developer's number)
 function Scoring.result(strokes)
     local r = { strokes = strokes, holeInOne = strokes == 1 }
-    if r.holeInOne then r.term = "HOLE IN ONE" end
+    if r.holeInOne then r.term = "ONE SHOT" end
     r.coins = Scoring.coins(r)
     return r
 end

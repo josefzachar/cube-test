@@ -199,7 +199,7 @@ function Chest.grant(chest)
         chest.content = name
         Game.session.chestBall = Loadout.fromName(name)
         Game.session.owned[name] = true
-        Chest.popup = { text = "BALL FOR THIS HOLE: " .. Loadout.name(Game.session.chestBall) .. "  (key 3)",
+        Chest.popup = { text = "BALL FOR THIS LEVEL: " .. Loadout.name(Game.session.chestBall) .. "  (key 3)",
                         color = Chest.BALL_COLORS[name] or { 1, 1, 1 }, time = 0 }
         require("src.sound").playNice()
         return

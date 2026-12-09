@@ -44,7 +44,7 @@ Discoveries.LIST = {
     { id = "beetle_squashed",   title = "SQUASHED",         text = "hit a spark beetle before it reaches a barrel: +1 coin" },
     { id = "beetle_lit_barrel", title = "FUSE BUG",         text = "a spark beetle got to the barrel" },
     { id = "ball_voided",       title = "INTO THE VOID",    text = "out of the level: back on the last spot with a plaster" },
-    { id = "hole_in_one",       title = "HOLE IN ONE",      text = "one shot!" },
+    { id = "hole_in_one",       title = "ONE SHOT",         text = "into the portal at the first shot" },
 }
 
 local byId = {}

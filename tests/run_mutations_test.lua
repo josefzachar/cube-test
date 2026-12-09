@@ -193,7 +193,7 @@ test("ghost: through a thin wall once a shot, not through a thick one", function
     assertTrue(shootAt(12, 1) == 0, "a 12-cell wall should stop it")
 end)
 
-test("grip stops the ball near its first hit; seeker pulls towards the hole", function()
+test("grip stops the ball near its first hit; seeker pulls towards the portal, and gold", function()
     local Props = require("src.balls.props")
     local rest = {}
     for _, grip in ipairs({ false, true }) do
@@ -220,6 +220,20 @@ test("grip stops the ball near its first hit; seeker pulls towards the hole", fu
         near[#near + 1] = ball.body:getX()
     end
     assertTrue(near[2] > near[1] + 10, string.format("seeker moved to %d vs %d", near[2], near[1]))
+    -- and towards gold (no portal near): nuggets to the left pull it left
+    local gold = {}
+    for _, seek in ipairs({ false, true }) do
+        local a = Arena.new(80, 50)
+        a:fill(1, 46, 78, 48, T.STONE)
+        a:fill(12, 44, 14, 45, T.NUGGET)
+        local ball = a:addBall(30, 30)
+        if seek then Props.apply(ball, "seeker") end
+        ball.isLaunched = true
+        ball.body:setLinearVelocity(0, 0)
+        a:run(20)
+        gold[#gold + 1] = ball.body:getX()
+    end
+    assertTrue(gold[2] < gold[1] - 10, string.format("seeker towards gold %d vs %d", gold[2], gold[1]))
 end)
 
 test("fiery melts ice, boils water and is safe in lava; greedy coins count twice", function()
