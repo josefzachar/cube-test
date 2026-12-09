@@ -8,9 +8,15 @@
 --   there, the barrel goes off (that can open the way... or not where you
 --   wanted). Hit one with the ball to squash it (+1 coin); water drowns it,
 --   lava burns it.
+-- * the trader: a hedgehog in a little top hat sitting on the ground now and
+--   then (from the third level). When the ball reaches it, it offers to swap
+--   one of your balls for its mystery ball (Events "trader_met" { trader };
+--   the offer's screen: levelgen/run_ui.lua). Once it has made its offer
+--   (trader.used) it stays put; trader.leaving: it walks off and is gone.
 --
 -- Level data: bats = { {x, y} } cells under a ceiling, beetles = { {x, y} }
--- cells on the ground (levelgen/course.lua places them).
+-- cells on the ground, traders = { {x, y} } the cell it sits in
+-- (levelgen/course.lua places them).
 
 local CellTypes = require("src.cell_types")
 local Events = require("src.events")
@@ -23,6 +29,7 @@ Creatures.BAT_WAKE = 150        -- px: a ball flying this close wakes a bat
 Creatures.BEETLE_STEP = 45      -- px a beetle walks per shot taken
 Creatures.BEETLE_SPEED = 28     -- px/s while it walks
 Creatures.BEETLE_SMELL = 500    -- px: barrels further away it doesn't head for
+Creatures.TRADER_REACH = 22     -- px: the ball this close meets the trader
 
 local function solid(level, x, y)
     local t = level:getCellType(x, y)
@@ -31,7 +38,10 @@ local function solid(level, x, y)
 end
 
 function Creatures.load(level, data)
-    level.bats, level.beetles = {}, {}
+    level.bats, level.beetles, level.traders = {}, {}, {}
+    for i, t in ipairs(data.traders or {}) do
+        level.traders[#level.traders + 1] = { x = (t.x + 0.5) * CS, y = (t.y + 1) * CS, dir = (i % 2 == 0) and -1 or 1, phase = i * 1.3 }
+    end
     for i, b in ipairs(data.bats or {}) do
         level.bats[#level.bats + 1] = { x = (b.x + 0.5) * CS, y = b.y * CS + 2, state = "hang", phase = i * 0.7 }
     end
@@ -192,9 +202,30 @@ end
 
 ---------------------------------------------------------------------------
 
+local function updateTrader(tr, level, Game, dt)
+    if tr.gone then return end
+    if tr.leaving then
+        -- off it trots, and is gone
+        tr.t = (tr.t or 0) + dt
+        tr.x = tr.x + tr.dir * 40 * dt
+        if tr.t > 1.6 then tr.gone = true end
+        return
+    end
+    local ball = Game.ball
+    if not (ball and ball.body and not ball.body:isDestroyed()) then return end
+    local bx, by = ball.body:getPosition()
+    tr.near = (bx - tr.x) ^ 2 + (by - (tr.y - 8)) ^ 2 < 90 ^ 2
+    if tr.near then tr.dir = bx < tr.x and -1 or 1 end -- (it turns to look at the ball)
+    if not tr.used and (bx - tr.x) ^ 2 + (by - (tr.y - 8)) ^ 2 < Creatures.TRADER_REACH ^ 2 then
+        tr.used = true
+        Events.emit("trader_met", { trader = tr })
+    end
+end
+
 function Creatures.update(Game, dt)
     local level = Game.level
     if not level then return end
+    for _, tr in ipairs(level.traders or {}) do updateTrader(tr, level, Game, dt) end
     for _, bat in ipairs(level.bats or {}) do updateBat(bat, level, Game.ball, dt) end
     for _, b in ipairs(level.beetles or {}) do updateBeetle(b, level, Game, dt) end
 end
@@ -211,8 +242,61 @@ end)
 
 local P = 3 -- creature pixel (px)
 
+-- The trader: a hedgehog in a top hat, 3-px pixels, facing tr.dir (the
+-- sprite faces right; its bottom row stands on the ground)
+local HOG = {
+    "........HH...",
+    "........RR...",
+    "..s.s.sHHHH..",
+    ".sbsbsbs.....",
+    "sbbsbbsbs....",
+    "sbbbbbbbbff..",
+    "bsbbbsbbffef.",
+    "bbbbbbbbffffn",
+    ".bbbbbbbfff..",
+    "..k...k..k...",
+}
+local HOG_COL = {
+    s = { 0.26, 0.17, 0.11 }, b = { 0.5, 0.35, 0.21 }, f = { 0.88, 0.74, 0.54 }, e = { 0.06, 0.05, 0.05 },
+    n = { 0.06, 0.05, 0.05 }, k = { 0.2, 0.13, 0.08 }, H = { 0.3, 0.26, 0.36 }, R = { 0.85, 0.22, 0.28 },
+}
+local function drawTrader(tr, t)
+    if tr.gone then return end
+    local a = tr.leaving and math.max(0, 1 - (tr.t or 0) / 1.6) or 1
+    local x, y = math.floor(tr.x / P) * P, math.floor(tr.y / P) * P
+    if tr.leaving then y = y - (math.floor(t * 10) % 2) * P end -- (a trot)
+    local d = tr.dir
+    local blink = math.floor(t * 0.7 + tr.phase) % 4 == 0 and (t * 0.7 + tr.phase) % 1 < 0.12
+    local sniff = math.sin(t * 7 + tr.phase) > 0.6 -- (the nose twitches)
+    local rows, w = #HOG, #HOG[1]
+    for r, line in ipairs(HOG) do
+        for c = 1, w do
+            local ch = line:sub(c, c)
+            if ch == "e" and blink then ch = "f" end
+            local col = HOG_COL[ch]
+            if col then
+                local cx = c - math.ceil(w / 2)
+                local cy = r - rows
+                if ch == "n" and sniff then cy = cy - 1 end
+                love.graphics.setColor(col[1], col[2], col[3], a)
+                love.graphics.rectangle("fill", x + (d > 0 and cx or -cx) * P, y + cy * P, P, P)
+            end
+        end
+    end
+    -- the ball near and no offer made yet: a "?" over it, bobbing
+    if tr.near and not tr.used and not tr.leaving then
+        local bob = math.floor(math.sin(t * 4) * 1.5 + 0.5) * P
+        local qx, qy = x - P, y - (rows + 7) * P + bob
+        love.graphics.setColor(1, 0.85, 0.3, 1)
+        for _, c in ipairs({ { 0, 0 }, { 1, 0 }, { 2, 0 }, { 2, 1 }, { 1, 2 }, { 1, 4 } }) do
+            love.graphics.rectangle("fill", qx + c[1] * P, qy + c[2] * P, P, P)
+        end
+    end
+end
+
 function Creatures.draw(level)
     local t = love.timer.getTime()
+    for _, tr in ipairs(level.traders or {}) do drawTrader(tr, t) end
     for _, bat in ipairs(level.bats or {}) do
         local x, y = math.floor(bat.x / P) * P, math.floor(bat.y / P) * P
         love.graphics.setColor(0.32, 0.26, 0.36, 1)

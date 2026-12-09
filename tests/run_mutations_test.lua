@@ -829,6 +829,39 @@ test("a portal outlasts any blast: a barrel, a small blast, the explosion's fire
     assertTrue(a:count(T.WIN_HOLE) == before, "the portal lost " .. (before - a:count(T.WIN_HOLE)) .. " cells")
 end)
 
+test("the trader: a hedgehog on the ground well away from the tee; the ball reaching it makes its offer once", function()
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    local placed = 0
+    for seed = 1, 6 do
+        local p = Run.holeParams(seed, 5, "dev")
+        p.trader = 1
+        local r = Generator.generate(p)
+        local tr = r.traders and r.traders[1]
+        if tr then
+            placed = placed + 1
+            assertTrue(math.abs(tr.x - r.start.x) + math.abs(tr.y - r.start.y) > 45, "seed " .. seed .. ": by the tee")
+            assertTrue(r.grid:get(tr.x, tr.y) == T.EMPTY and r.grid:get(tr.x, tr.y + 1) ~= T.EMPTY, "seed " .. seed .. ": not on the ground")
+        end
+    end
+    assertTrue(placed >= 5, "a trader placed in " .. placed .. " of 6")
+    -- the offer: once, when the ball reaches it
+    local Creatures = require("src.creatures")
+    local Events = require("src.events")
+    local met = 0
+    Events.on("trader_met", function(e) if e and e.trader then met = met + 1 end end)
+    local a = Arena.new(80, 40)
+    a:fill(1, 34, 78, 37, T.STONE)
+    Creatures.load(a.level, { traders = { { x = 50, y = 33 } } })
+    local ball = a:addBall(20, 32)
+    local Game = { level = a.level, ball = ball }
+    Creatures.update(Game, 1 / 60)
+    assertTrue(met == 0, "met from afar")
+    ball.body:setPosition(50.5 * 10, 33 * 10)
+    for _ = 1, 5 do Creatures.update(Game, 1 / 60) end
+    assertTrue(met == 1 and a.level.traders[1].used, "met " .. met .. " times")
+end)
+
 test("sand trail: a steady trail that doesn't slow its own ball", function()
     local Props = require("src.balls.props")
     local function flight(withSand)
