@@ -82,7 +82,7 @@ Props.LIST = {
     { id = "recall",       name = "Recall",          text = "tap in flight: it flies back to where you shot it from", color = { 0.55, 0.95, 1.0 }, trigger = "tap", stacks = true, tier = "rare" },
     { id = "hop",          name = "Portal hop",      text = "tap in flight: it jumps ahead along its flight - through anything", color = { 0.75, 0.35, 1.0 }, trigger = "tap", stacks = true, tier = "legendary" },
     { id = "gravity",      name = "Gravity flip",    text = "tap in flight: it falls upward for a second", color = { 0.45, 0.6, 1.0 }, trigger = "tap", stacks = true, tier = "legendary" },
-    { id = "split",        name = "Split",           text = "the first hit throws off shards that pick up coins and gold", color = { 1.0, 0.75, 0.4 }, trigger = "hit", stacks = true, tier = "legendary" },
+    { id = "split",        name = "Split",           text = "the first hit throws off shards that do what the ball does", color = { 1.0, 0.75, 0.4 }, trigger = "hit", stacks = true, tier = "legendary" },
     { id = "heavy_hit",    name = "Heavy hit",       text = "a hit lands like metal: breaks glass, ice, sand", color = { 0.6, 0.62, 0.75 }, trigger = "hit", stacks = false, tier = "rare" },
     { id = "powder_trail", name = "Powder trail",    text = "lays a gunpowder fuse; the next shot lights it", color = { 0.45, 0.4, 0.38 }, trigger = "flight", stacks = false, tier = "common" },
     { id = "wind",         name = "Wind",            text = "tap in flight: a gust blows sand, water and gas away", color = { 0.8, 0.95, 0.9 }, trigger = "tap", stacks = true, tier = "rare" },
@@ -359,6 +359,12 @@ function Props.update(ball, dt, level)
 
     ball.seeking = false
     if not ball.isLaunched then return end
+    Props.flying(ball, dt, level, ticks)
+end
+
+-- What it does to the world while it flies: the trails, acid, the drill,
+-- the seeker's pull, the fiery heat (a split's shards do the same, src/balls/props/tricks.lua)
+function Props.flying(ball, dt, level, ticks)
     local trail = (ball.props.sand_trail and T.SAND) or (ball.props.lava_trail and T.LAVA)
     if trail then
         ball.trailTimer = (ball.trailTimer or 0) - dt
@@ -383,6 +389,7 @@ function Props.update(ball, dt, level)
     if ball.props.acid then for _ = 1, ticks * Props.count(ball, "acid") do Props.dissolve(ball, level) end end
     if ball.props.digger then Props.drill(ball, level) end
     if ball.props.seeker then Props.seek(ball, level) end
+    if ball.shard and ball.props.fiery then Props.heat(ball, level) end -- (a ball's heat: src/balls/status.lua)
 end
 
 ---------------------------------------------------------------------------
