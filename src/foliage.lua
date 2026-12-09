@@ -46,6 +46,10 @@ local GROUND = { [T.DIRT] = true, [T.TURF] = true }
 local OPEN = { [T.EMPTY] = true, [T.WATER] = true, [T.SPRAY_WATER] = true, [T.SMOKE] = true, [T.FIRE] = true,
                [T.GAS] = true, [T.VISUAL_SAND] = true, [T.VISUAL_DIRT] = true }
 
+local WET = { [T.WATER] = true, [T.SPRAY_WATER] = true }
+local UNDERWATER = { 0.12, 0.38, 0.48 } -- (grass under water: towards the water's blue-green)
+Foliage.WET_REBUILD = 0.5 -- s: water coming or going over grass rebuilds its tile at most this often
+
 local function key(level, tx, ty) return ty * 4096 + tx end
 local function mark(level, x, y)
     if y < 0 or y >= level.height then return end
@@ -57,7 +61,14 @@ end
 -- earth, or the open space over / under earth was filled or opened
 function Foliage.cellChanged(level, x, y, old, new)
     if not level.foliageDirty then return end
-    if GROUND[old] == GROUND[new] and OPEN[old] == OPEN[new] then return end
+    if GROUND[old] == GROUND[new] and OPEN[old] == OPEN[new] then
+        -- water came or went right over grass: its colour changes (not at once:
+        -- water running over it would rebuild the tile every frame)
+        if WET[old] ~= WET[new] and y + 1 < level.height and GROUND[level.cells[y + 1][x].type] then
+            level.foliageWet[key(level, math.floor(x / TW), math.floor((y + 1) / TH))] = true
+        end
+        return
+    end
     mark(level, x, y)
     mark(level, x, y - 1)
     mark(level, x, y + 1)
@@ -74,7 +85,7 @@ local function buildTile(level, tx, ty, tile)
     local lush = level.lush
     local frost = (level.temperature or 15) < 0
     local tuft, blade, tall, bloom = 0.7, 0.75, 3, 0.06
-    if lush then tuft, blade, tall, bloom = 1, 0.95, 5, 0.14 end
+    if lush then tuft, blade, tall, bloom = 0.8, 0.8, 4, 0.1 end
     local cells = level.cells
     local x0, x1 = tx * TW, math.min(level.width - 1, tx * TW + TW - 1)
     local y0, y1 = math.max(1, ty * TH), math.min(level.height - 2, ty * TH + TH - 1)
@@ -106,6 +117,12 @@ local function buildTile(level, tx, ty, tile)
                             local color = tint(stalk and STALK or GREENS[1 + math.floor(hash(x, y, 6 + col) * #GREENS)])
                             local flower = (stalk and SEED)
                                 or (hash(x, y, 8 + col) < bloom and FLOWERS[1 + math.floor(hash(x, y, 9) * #FLOWERS)]) or nil
+                            if WET[above[x].type] then
+                                -- under water: darker, blue-green, no flowers
+                                color = { color[1] * 0.45 + UNDERWATER[1] * 0.55, color[2] * 0.45 + UNDERWATER[2] * 0.55,
+                                          color[3] * 0.45 + UNDERWATER[3] * 0.55 }
+                                flower = nil
+                            end
                             local px = x * CS + col * P
                             for k = 1, h - 1 do put(px, gy - k * P, color) end
                             local top = put(px, gy - h * P, color)
@@ -120,7 +137,7 @@ local function buildTile(level, tx, ty, tile)
                         end
                     end
                     -- a bush now and then where the ground runs flat
-                    if lush and hash(x, y, 40) < 0.05 and row[x + 1] and grows(row[x + 1].type, lush)
+                    if lush and hash(x, y, 40) < 0.03 and row[x + 1] and grows(row[x + 1].type, lush)
                        and OPEN[above[x + 1].type] then
                         local w = 3 + math.floor(hash(x, y, 41) * 3) -- 3-5 pixels
                         local hh = 2 + math.floor(hash(x, y, 42) * 2)
@@ -177,9 +194,9 @@ function Foliage.draw(level, ball)
     end
     if cache.level ~= level then
         cache.level, cache.tiles = level, {}
-        level.foliageDirty = {}
+        level.foliageDirty, level.foliageWet = {}, {}
     end
-    local tiles, dirty = cache.tiles, level.foliageDirty
+    local tiles, dirty, wet = cache.tiles, level.foliageDirty, level.foliageWet
     -- the tiles on screen (a tile row more above: blades and stalks grow up
     -- out of their tile, roots hang down out of it)
     local x0, y0 = love.graphics.inverseTransformPoint(0, 0)
@@ -197,10 +214,14 @@ function Foliage.draw(level, ball)
         for tx = tx0, tx1 do
             local k = key(level, tx, ty)
             local tile = tiles[k]
+            if wet[k] and tile and not dirty[k] and t - (tile.builtAt or 0) >= Foliage.WET_REBUILD then
+                dirty[k], wet[k] = true, nil
+            end
             if not tile or dirty[k] then
                 tile = tile or {}
                 tiles[k] = tile
-                dirty[k] = nil
+                dirty[k], wet[k] = nil, nil
+                tile.builtAt = t
                 local t0 = Perf.now()
                 buildTile(level, tx, ty, tile)
                 Perf.add("draw.foliageBuild", t0)

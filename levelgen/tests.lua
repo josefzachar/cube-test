@@ -518,6 +518,20 @@ test("lab: every test level builds with a tee and a hole; hand-built ones load i
     love.filesystem.remove("lab_test.json")
 end)
 
+test("rooms: shafts straight-cut or organic (dented walls, lumpy ledges) - the way down / up always open", function()
+    local kinds = {}
+    for seed = 1, 40 do
+        for _, make in ipairs({ { "shaft", Rooms.shaft }, { "climb shaft", Rooms.climbShaft } }) do
+            local d = 20 + (seed * 7) % 60
+            local room = make[2](love.math.newRandomGenerator(seed), d)
+            kinds[room.variant] = (kinds[room.variant] or 0) + 1
+            assertTrue(reachable(room.grid, { x = 1, y = room.entry.y - 2 }, { x = 1, y = room.exit.y - 2 }),
+                make[1] .. " seed " .. seed .. " (" .. room.variant .. "): closed")
+        end
+    end
+    assertTrue((kinds.organic or 0) > 20 and (kinds.cut or 0) > 10, "organic " .. tostring(kinds.organic) .. ", cut " .. tostring(kinds.cut))
+end)
+
 test("decor: stalactites, ledges and sealed sand/water pockets; the way stays open", function()
     local total = { stalactites = 0, ledges = 0, pockets = 0 }
     for seed = 1, 6 do

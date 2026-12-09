@@ -1760,6 +1760,70 @@ end
 -- Turns: a shaft that takes the course down to the next row
 ---------------------------------------------------------------------------
 
+-- Shafts come straight-cut or ORGANIC (Rooms.ORGANIC of the time): walls
+-- dented along noise, the ledges lumps of rock - thick at the wall, tapering
+-- off, uneven - some with earth on top (grass grows there)
+Rooms.ORGANIC = 0.6
+
+-- Dent a shaft's walls (rows y0..y1, air between columns 3 and w-4) in by
+-- 0-2 cells along smooth noise; the left wall stays straight by the openings
+local function dentWalls(room, rng, y0, y1)
+    local w, g = room.w, room.grid
+    local seed = rng:random() * 100
+    local function nearOpening(y)
+        for _, o in ipairs({ room.entry, room.exit }) do
+            if o and y >= o.y - OPEN - 1 and y <= o.y + 1 then return true end
+        end
+    end
+    for y = y0, y1 do
+        local l = math.floor(love.math.noise(seed, y * 0.13) * 2.6)
+        local rr = math.floor(love.math.noise(seed + 7, y * 0.13) * 2.6)
+        if not nearOpening(y) then
+            for x = 3, 2 + l do g:set(x, y, T.STONE) end
+        end
+        for x = w - 3 - rr, w - 4 do g:set(x, y, T.STONE) end
+    end
+end
+
+-- A ledge on a shaft's wall at row y (side 1: the right wall, -1: the left),
+-- len cells out from the wall. Organic: a lump, thick at the wall and
+-- tapering, its edge uneven, earth on top now and then
+local function shaftLedge(room, rng, side, y, len, organic, thick)
+    local w, g = room.w, room.grid
+    -- the wall at this row (dented walls: the first air from that side)
+    local wall = side == 1 and (w - 4) or 3
+    for _ = 1, 4 do
+        if g:get(wall, y) == T.EMPTY then break end
+        wall = wall - side
+    end
+    if g:get(wall, y) ~= T.EMPTY then return end
+    local function put(x, y2, t)
+        if g:get(x, y2) == T.EMPTY then g:set(x, y2, t); room.keep[y2 * w + x + 1] = true end
+    end
+    -- (never closer than 5 cells to the other wall, over every row it takes)
+    for dy = -1, (thick or 1) + 2 do
+        local air = 0
+        while g:get(wall - side * air, y + dy) == T.EMPTY do air = air + 1 end
+        if g:get(wall, y + dy) == T.EMPTY then len = math.min(len, air - 5) end
+    end
+    if len < 1 then return end
+    if not organic then
+        for k = 0, len - 1 do for dy = 0, (thick or 1) - 1 do put(wall - side * k, y + dy, T.STONE) end end
+        return
+    end
+    local earth = rng:random() < 0.5
+    local rows = (thick or 1) + rng:random(1, 2)
+    for dy = 0, rows - 1 do
+        local reach = len - math.floor(dy * len / rows + rng:random(0, 1)) -- (tapering under)
+        if dy == 0 then reach = len + rng:random(-1, 1) end
+        for k = 0, math.max(1, reach) - 1 do
+            put(wall - side * k, y + dy, (dy == 0 and earth) and T.DIRT or T.STONE)
+        end
+    end
+    -- a pebble of rock over the wall end now and then (uneven top)
+    if rng:random() < 0.4 then put(wall, y - 1, T.STONE) end
+end
+
 -- Entry high on the left, exit `depth` rows lower, also on the left: the
 -- course comes in, drops down the shaft and goes back the way it came, one
 -- row lower. Ledges on the walls break the fall.
@@ -1781,15 +1845,16 @@ function Rooms.shaft(rng, depth)
             for x = 0, 2 do g:set(x, y, T.EMPTY) end
         end
     end
+    local organic = rng:random() < Rooms.ORGANIC
+    room.variant = organic and "organic" or "cut"
+    if organic then dentWalls(room, rng, 3, room.exit.y - 1) end
     -- floor under the entry opening reaches into the shaft a little
     for x = 3, 5 do g:set(x, room.entry.y, T.STONE); room.keep[room.entry.y * w + x + 1] = true end
-    -- small ledges, alternating sides
+    -- small ledges, alternating sides (organic: uneven lumps, spaced unevenly)
     local y, side = room.entry.y + rng:random(6, 9), 1
     while y < room.exit.y - OPEN - 2 do
-        local x0 = side == 1 and (w - 4 - rng:random(2, 4)) or 3
-        local x1 = side == 1 and (w - 4) or (3 + rng:random(2, 4))
-        fillRect(room, x0, y, x1, y, T.STONE, true)
-        y, side = y + rng:random(7, 10), -side
+        shaftLedge(room, rng, side, y, rng:random(3, 5), organic)
+        y, side = y + (organic and rng:random(6, 12) or rng:random(7, 10)), -side
     end
     return room
 end
@@ -1813,6 +1878,9 @@ function Rooms.climbShaft(rng, rise)
             for x = 0, 2 do g:set(x, y, T.EMPTY) end
         end
     end
+    local organic = rng:random() < Rooms.ORGANIC
+    room.variant = organic and "organic" or "cut"
+    if organic then dentWalls(room, rng, 3, room.entry.y - 1) end
     -- the exit's floor reaches into the shaft: the last shelf
     for x = 3, 6 do g:set(x, room.exit.y, T.STONE); room.keep[room.exit.y * w + x + 1] = true end
     -- shelves, evenly from the bottom to the exit's floor, the last one
@@ -1821,9 +1889,7 @@ function Rooms.climbShaft(rng, rise)
     local side = (steps % 2 == 0) and -1 or 1
     for k = 1, steps - 1 do
         local y = math.floor(room.entry.y - k * rise / steps + 0.5)
-        local sw = rng:random(5, 7)
-        local x0 = side == 1 and (w - 3 - sw) or 3
-        fillRect(room, x0, y, x0 + sw - 1, y + 1, T.STONE, true)
+        shaftLedge(room, rng, side, y, rng:random(5, 7), organic, 2)
         side = -side
     end
     return room
