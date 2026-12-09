@@ -398,52 +398,91 @@ function Menu.lookAt()
     return Menu.ballStartX, Menu.ballStartY - h * Menu.LOOK_UP / ZOOM_LEVEL
 end
 
--- The title's letters: the outline as it is, the fill's gradient alive - a
--- slow wave of light running down through it, and now and then a glint
--- sweeping across the word (whole pixels, the logo's own colours lifted)
-Menu.GLINT_EVERY = 4.5 -- s
-local lightCache
+-- The title's letters: the outline as it is, the fill boiling like a lava
+-- lamp - bubbles of lighter pixels rise up through the letters (small quick
+-- ones, now and then a slow fat blob), each from the bottom of its letter's
+-- column till it reaches the top of the fill and is gone
+Menu.BUBBLES = 22
+local fillMask, fillColumns
+local bubbles = {}
+local lastT
 local function lightOf(c) return c[1] * 0.3 + c[2] * 0.55 + c[3] * 0.15 end
-function Menu.drawLogoFill(art, lx, ly, p)
-    local t = love.timer.getTime()
-    lightCache = lightCache or {}
-    local cols = 0
-    for _, line in ipairs(art.rows) do cols = math.max(cols, #line) end
-    -- the glint: a band slanting across, over in 0.9 s, then a pause
-    local cycle = t % Menu.GLINT_EVERY
-    local band = cycle < 0.9 and (cycle / 0.9) * (cols + 40) - 20 or nil
+
+local function buildMask(art)
+    fillMask, fillColumns = {}, {}
     for r, line in ipairs(art.rows) do
-        -- the wave: brighter / darker by row, moving down
-        local wave = 1 + 0.09 * math.sin(t * 1.6 - r * 0.32)
+        fillMask[r] = {}
+        for c = 1, #line do
+            local col = art.palette[line:sub(c, c)]
+            if col and lightOf(col) > 0.45 then
+                fillMask[r][c] = true
+                fillColumns[#fillColumns + 1] = c -- (a column more often the more fill it has)
+            end
+        end
+    end
+end
+
+-- a new bubble at the bottom of the fill in a random column
+local function spawn(b)
+    local c = fillColumns[math.random(1, #fillColumns)]
+    local bottom
+    for r = #fillMask, 1, -1 do if fillMask[r][c] then bottom = r; break end end
+    b.c, b.y = c, (bottom or 1) + math.random() * 2
+    b.big = math.random() < 0.18
+    b.speed = b.big and (1.2 + math.random() * 1.2) or (3 + math.random() * 4) -- rows per second
+    b.drift = (math.random() < 0.5 and -1 or 1) * (b.big and 0 or 1)
+end
+
+function Menu.drawLogoFill(art, lx, ly, p)
+    if not fillMask then buildMask(art) end
+    local t = love.timer.getTime()
+    local dt = math.min(0.1, lastT and (t - lastT) or 0)
+    lastT = t
+    -- the letters as they are
+    for r, line in ipairs(art.rows) do
         local c, n = 1, #line
         while c <= n do
             local ch = line:sub(c, c)
             local col = art.palette[ch]
             if col then
-                local light = lightCache[ch]
-                if light == nil then light = lightOf(col) > 0.45; lightCache[ch] = light end
                 local run = 1
                 while c + run <= n and line:sub(c + run, c + run) == ch do run = run + 1 end
-                if light then
-                    -- (the fill, pixel by pixel: the glint lights each it passes)
-                    for k = 0, run - 1 do
-                        local x = c + k
-                        local g = 0
-                        if band then
-                            local d = math.abs((x + r * 0.7) - band)
-                            if d < 3 then g = (1 - d / 3) * 0.55 end
-                        end
-                        love.graphics.setColor(math.min(1, col[1] * wave + g * 0.7), math.min(1, col[2] * wave + g),
-                                               math.min(1, col[3] * wave + g * 0.95), 1)
-                        love.graphics.rectangle("fill", lx + (x - 1) * p, ly + (r - 1) * p, p, p)
-                    end
-                else
-                    love.graphics.setColor(col[1], col[2], col[3], col[4] or 1)
-                    love.graphics.rectangle("fill", lx + (c - 1) * p, ly + (r - 1) * p, run * p, p)
-                end
+                love.graphics.setColor(col[1], col[2], col[3], col[4] or 1)
+                love.graphics.rectangle("fill", lx + (c - 1) * p, ly + (r - 1) * p, run * p, p)
                 c = c + run
             else
                 c = c + 1
+            end
+        end
+    end
+    -- the bubbles: they rise, wobble a pixel now and then, pop at the top
+    for k = 1, Menu.BUBBLES do
+        local b = bubbles[k]
+        if not b then b = {}; bubbles[k] = b; spawn(b); b.y = b.y - math.random() * 20 end
+        b.y = b.y - b.speed * dt
+        local r = math.floor(b.y)
+        local c = b.c
+        if b.drift ~= 0 and math.random() < dt * 1.5 then
+            local nc = c + b.drift
+            if fillMask[r] and fillMask[r][nc] then b.c = nc; c = nc end
+            b.drift = -b.drift
+        end
+        if r < 1 or not (fillMask[r] and fillMask[r][c]) then
+            -- (above the bottom of the fill: up through the gap - only fill shows)
+            if r < 1 or (fillMask[r + 1] and fillMask[r + 1][c] and not (fillMask[r] and fillMask[r][c])) then spawn(b) end
+        else
+            local line = art.rows[r]
+            local base = art.palette[line:sub(c, c)]
+            local lift = b.big and 0.16 or 0.22
+            local cells = b.big and { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } or { { 0, 0 } }
+            for _, d in ipairs(cells) do
+                local rr, cc = r + d[2], c + d[1]
+                if fillMask[rr] and fillMask[rr][cc] then
+                    local bc = art.palette[art.rows[rr]:sub(cc, cc)] or base
+                    love.graphics.setColor(math.min(1, bc[1] * 1.15 + lift * 0.6), math.min(1, bc[2] * 1.12 + lift),
+                                           math.min(1, bc[3] * 1.12 + lift * 0.9), 1)
+                    love.graphics.rectangle("fill", lx + (cc - 1) * p, ly + (rr - 1) * p, p, p)
+                end
             end
         end
     end
