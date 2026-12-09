@@ -13,6 +13,17 @@ local PinchZoom = require("src.pinch_zoom")
 local Perf = require("src.perf")
 require("src.unlocks") -- (materials unlocked between runs: listens to the game's events)
 
+-- Started by tools/love_bg.sh (tests, perf, level sheets - nobody watching):
+-- an error is printed and LÖVE quits, no blue error screen left open
+if os.getenv("LOVE_BG") == "1" then
+    function love.errorhandler(msg)
+        print("Error: " .. tostring(msg))
+        print(debug.traceback("", 2))
+        io.stdout:flush()
+        return nil -- (quit at once)
+    end
+end
+
 -- love's loop with every part of the frame timed: spikes are found, logged
 -- and shown with F3 (src/perf.lua)
 love.run = Perf.run

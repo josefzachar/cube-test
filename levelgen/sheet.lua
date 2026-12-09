@@ -81,6 +81,7 @@ function Sheet.run(args)
         love.graphics.setCanvas()
     end
 
+    os.execute(string.format("mkdir -p %q", outDir)) -- (a folder that isn't there yet)
     local path = string.format("%s/levelgen_%s_%d-%d.png", outDir, arch, seed0, seed0 + count - 1)
     local f = assert(io.open(path, "wb"))
     f:write(canvas:newImageData():encode("png"):getString())
