@@ -147,12 +147,12 @@ function Draw.draw(Game)
     love.graphics.setColor(Game.WHITE)
     local sx, sy = 0, 0 -- (inside a phone's safe area)
     if love.window and love.window.getSafeArea then sx, sy = love.window.getSafeArea() end
-    love.graphics.print("FPS: " .. love.timer.getFPS(), sx, sy)
+    if require("src.stats_toggle").shown() then love.graphics.print("FPS: " .. love.timer.getFPS(), sx, sy) end
     love.graphics.pop()
     
     -- The zoom level: top left under the FPS (and a run's status line); the
     -- top centre is the money's (levelgen/run_ui.lua)
-    if not Editor.active then
+    if not Editor.active and require("src.stats_toggle").shown() then
         love.graphics.push()
         love.graphics.origin()
         if not Game.zoomSmallFont then

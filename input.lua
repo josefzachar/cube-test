@@ -206,7 +206,7 @@ function Input:draw(ball, attempts)
     love.graphics.setColor(1, 1, 1, 1) -- White
     local sx, sy = 0, 0 -- (under the FPS, inside a phone's safe area)
     if love.window and love.window.getSafeArea then sx, sy = love.window.getSafeArea() end
-    love.graphics.print("Shots: " .. attempts, sx, sy + 16)
+    if require("src.stats_toggle").shown() then love.graphics.print("Shots: " .. attempts, sx, sy + 16) end
     love.graphics.pop()
     
     -- Draw aim line if ball is not moving and user is aiming

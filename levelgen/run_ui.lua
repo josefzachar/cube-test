@@ -1221,7 +1221,7 @@ function Run:draw()
     love.graphics.scale(scale)
     local prev = love.graphics.getFont()
 
-    drawStatus(self)
+    if require("src.stats_toggle").shown() then drawStatus(self) end
     local tx, ty = vw() / 2, 30
     if self.state == "playing" or self.state == "treasure" then tx, ty = drawMoney(self) end
     love.graphics.push()

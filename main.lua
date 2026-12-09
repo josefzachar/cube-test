@@ -158,6 +158,7 @@ function love.draw()
     if not Editor.active then
         require("src.menu_button").draw() -- (back to the menu: phones have no Esc)
         require("src.sound").drawButton()
+        require("src.stats_toggle").drawButton()
     end
     
     -- Draw FPS counter in debug mode
@@ -174,6 +175,7 @@ end
 function love.mousepressed(x, y, button, istouch)
     if istouch and not Editor.active then return end
     if not Editor.active and require("src.sound").pressed(x, y) then return end
+    if not Editor.active and require("src.stats_toggle").pressed(x, y) then return end
     if not Editor.active and require("src.menu_button").pressed(x, y) then return end
     Game.handleMousePressed(x, y, button)
 end
@@ -204,6 +206,10 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
     -- three fingers: the frame profiler's graph (src/perf.lua; F3 on a keyboard)
     if #love.touch.getTouches() == 3 then Perf.showGraph = not Perf.showGraph; return end
     if require("src.sound").pressed(x, y) then return end
+    if not Editor.active and require("src.stats_toggle").pressed(x, y) then
+        menuButtonTouch = id -- (its release mustn't shoot or aim)
+        return
+    end
     if not Editor.active and require("src.menu_button").pressed(x, y) then
         menuButtonTouch = id -- (its release mustn't shoot or aim)
         return
