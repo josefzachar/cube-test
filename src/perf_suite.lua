@@ -158,6 +158,23 @@ table.insert(Suite.SCENARIOS, { name = "rooms-lava", frames = 900, run = true,
         botShoot(state, frame)
     end })
 
+-- The desert (src/wind.lua): dunes, gusts every 2-3 s here (not 7-13) so the
+-- 900 frames see several - the wind's sand sampling at its worst
+local windCalm
+table.insert(Suite.SCENARIOS, { name = "rooms-desert", frames = 900, run = true,
+    about = "a desert level (dunes, a bunker, a sand hopper, a cavern), a gust every 2-3 s: the bot shoots",
+    setup = function()
+        local Wind = require("src.wind")
+        windCalm = Wind.CALM
+        Wind.CALM = { 2, 3 }
+        roomsLevel("cavern,bunker,sand hopper,cavern", "desert")()
+    end,
+    teardown = function() require("src.wind").CALM = windCalm end,
+    act = function(frame, state)
+        if frame == 300 then love.graphics.captureScreenshot("perf_desert_300.png") end
+        botShoot(state, frame)
+    end })
+
 -- Game tests: the bot plays holes of a story run
 for _, seed in ipairs({ 1, 2 }) do
     for hole = 1, 6 do
