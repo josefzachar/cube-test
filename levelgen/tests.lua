@@ -666,6 +666,62 @@ test("rooms: the rockfall - a heap of small rocks up to the ceiling; a soft shot
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
+test("rooms: the sand drift (desert) - floor to ceiling in the neck; hard shots dig through it, the wind blows its face away", function()
+    local Wind = require("src.wind")
+    local Camera = require("src.camera")
+    for seed = 1, 3 do
+        Rooms.setHeight(48); Rooms.setOpenness(0.85); Rooms.setWidthScale(1.3)
+        local room = Rooms.sandDrift(love.math.newRandomGenerator(seed))
+        local where = "seed " .. seed
+        local dr = room.drift
+        -- the neck is shut: sand right under the sag
+        assertTrue(room.grid:get(dr.x, dr.low + 1) == T.SAND, where .. ": not up to the sag")
+        local a = roomArena(room)
+        a:run(120)
+        local function sandIn()
+            local n = 0
+            for y = dr.low + 1, dr.floor - 1 do
+                for x = dr.x - 4, dr.x + 4 do if a.level:getCellType(x, y) == T.SAND then n = n + 1 end end
+            end
+            return n
+        end
+        local s0 = sandIn()
+        assertTrue(s0 > 40, where .. ": only " .. s0 .. " sand in the neck")
+        -- hard shots into it from the left
+        local ball = a:addBall(6, room.entry.y - 2)
+        local shots = 0
+        while a:ballCell() < dr.x + 8 and shots < 8 do
+            shots = shots + 1
+            ball.body:setLinearVelocity(2000, -150)
+            a:runUntilRest(700)
+        end
+        assertTrue(a:ballCell() >= dr.x + 8, where .. ": still behind it after " .. shots .. " shots")
+        assertTrue(shots >= 2, where .. ": one shot was enough")
+    end
+    -- the wind wears it down
+    local room = Rooms.sandDrift(love.math.newRandomGenerator(7))
+    local dr = room.drift
+    local a = roomArena(room)
+    a.level.theme = "desert"
+    a:run(120)
+    Camera.x, Camera.y = dr.x * 10, dr.low * 10
+    local function sandIn()
+        local n = 0
+        for y = dr.low + 1, dr.floor - 1 do
+            for x = dr.x - 3, dr.x + 3 do if a.level:getCellType(x, y) == T.SAND then n = n + 1 end end
+        end
+        return n
+    end
+    local s0 = sandIn()
+    local calm = Wind.CALM
+    Wind.CALM = { 0.2, 0.3 }
+    local Game = { level = a.level }
+    for _ = 1, 60 * 20 do Wind.update(Game, 1 / 60); a:step() end
+    Wind.CALM = calm
+    assertTrue(sandIn() < s0 * 0.85, "the wind took " .. (s0 - sandIn()) .. " of " .. s0)
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
 local function cellXY(room, i) return (i - 1) % room.w, math.floor((i - 1) / room.w) end
 -- A clean start for a run of fire and steam (src/fire.lua keeps its cells
 -- in module tables: what an earlier test left there changed the order the

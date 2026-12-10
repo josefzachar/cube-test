@@ -23,8 +23,10 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Materiál: podlahy z hlubokého písku, duny, stěny holý pískovec, písečné čočky ve skále.
 - ✅ Pravidlo: vítr (poryvy přesypávají duny, strhávají míček v letu).
 - ✅ Atmosféra: prach ve vzduchu, pruhy prachu před poryvem.
-- ☐ Pasti (návrhy): tekoucí písek (propadne se pod míčkem), písečné hodiny
-  (komora se sype, když se otevře), zasypaný vchod, který vítr odfoukne.
+- ✅ Past: závěj (`Rooms.sandDrift`, jen poušť) – písek od podlahy ke stropu
+  v nízkém hrdle; prokopat ~5 silnými ranami, nebo počkat – vítr ofukuje její stěnu.
+- ☐ Další pasti (návrhy): tekoucí písek (propadne se pod míčkem), písečné
+  hodiny (komora se sype, když se otevře).
 - ☐ Zvířátko: (např. štír nebo ještěrka).
 
 ### Led – čeká
