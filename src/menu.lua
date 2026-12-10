@@ -35,6 +35,7 @@ Menu.selectedOption = 1
 Menu.options = {
     { text = "Play" },    -- a run: a roguelike series of levels, starting with ones that teach (levelgen/run.lua) - its first level is the one behind the menu
     { text = "Dev run" }, -- the same with everything from the first hole (testing the generator)
+    { text = "Wands: off", id = "wands" }, -- the test variant: the material is the wand (src/balls/wand.lua), from the next run
     { text = "Materials" }, -- one level with every material and a ball for each (levelgen/showcase.lua)
     { text = "Balls" },     -- the materials unlocked between runs, and what unlocks the next (src/unlocks.lua)
     { text = "Levels" },    -- the hand-made levels (levels/levelN.json)
@@ -80,6 +81,8 @@ function Menu.init()
         Menu.descriptionFont = love.graphics.newFont("fonts/pixel_font.ttf", 18)
     end
     
+    Menu.wandsText()
+
     -- Count available levels
     Menu.refreshLevelCount()
     
@@ -576,6 +579,14 @@ function Menu.handleMouseWheel(x, y)
     return true
 end
 
+-- The wands toggle's label follows the setting
+function Menu.wandsText()
+    local Wand = require("src.balls.wand")
+    for _, o in ipairs(Menu.options) do
+        if o.id == "wands" then o.text = Wand.on() and "Wands: on" or "Wands: off" end
+    end
+end
+
 -- Execute the selected option
 function Menu.executeOption(optionIndex)
     local selectedOption = Menu.options[optionIndex]
@@ -584,6 +595,12 @@ function Menu.executeOption(optionIndex)
         return true
     end
     
+    if selectedOption.id == "wands" then
+        local Wand = require("src.balls.wand")
+        Wand.set(not Wand.on())
+        Menu.wandsText()
+        return true
+    end
     if selectedOption.text == "Levels" then
         Menu.active = false
         return { action = "play", level = Menu.currentLevel }

@@ -1577,6 +1577,28 @@ test("the shop (A1) and the way down (I1): laid out for a phone and a desktop wi
             c:newImageData():encode("png", "ui_shop_3balls.png")
             run.maxBalls, run.slots[3], run.offers = keep[1], keep[2], keep[3]
         end
+        -- the wands variant: six slots on a ball, an upgrade picked up to move
+        do
+            local Wand = require("src.balls.wand")
+            local keep = { run.maxBalls, run.slots[1], run.slots[2], run.slots[3], run.offers }
+            Wand.force(true)
+            run.maxBalls = 3
+            run.slots[1] = { body = "sponge", props = { "bouncy", "bouncy", "ice", "fiery", "magnet" }, cap = 6 }
+            run.slots[2] = { body = "glass", props = { "jump" } }
+            run.slots[3] = { body = "heavy", props = {} }
+            run.offers = { { kind = "body", id = "coal" }, { kind = "prop", id = "fiery" } }
+            u.shopMove = { a = 1, s = 4, x = 0, y = 0 }
+            local c = love.graphics.newCanvas(874 * 2, 402 * 2)
+            love.graphics.setCanvas({ c, stencil = true })
+            love.graphics.push(); love.graphics.origin(); love.graphics.scale(2)
+            ShopUI.draw(run, u, 874, 402, {})
+            love.graphics.pop()
+            love.graphics.setCanvas()
+            c:newImageData():encode("png", "ui_shop_wands.png")
+            u.shopMove = nil
+            Wand.force(false)
+            run.maxBalls, run.slots[1], run.slots[2], run.slots[3], run.offers = keep[1], keep[2], keep[3], keep[4], keep[5]
+        end
         -- the HUD while playing (the money top centre, the zoom under the status line)
         run:startHole()
         run.state = "playing"

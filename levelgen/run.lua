@@ -970,6 +970,26 @@ function Run:back()
     return false
 end
 
+-- An upgrade moved from one ball to another in the shop (free): the copy in
+-- slot s of ball a goes onto ball b - only into a free slot, never past what
+-- b can take (a material's own upgrades, src/balls/wand.lua's free, aren't
+-- in props: they stay). Returns ok, reason
+function Run:canMoveProp(a, s, b)
+    local from, to = self.slots[a], self.slots[b]
+    if self.state ~= "reward" or a == b or not from or not to then return false end
+    local id = from.props[s]
+    if not id then return false end
+    return Loadout.canAddProp(to, id)
+end
+
+function Run:moveProp(a, s, b)
+    if not self:canMoveProp(a, s, b) then return false end
+    local from = self.slots[a]
+    local id = table.remove(from.props, s)
+    self.slots[b].props = Loadout.withProp(self.slots[b], id).props
+    return true
+end
+
 -- Fusion: both slots full and enough coins? Returns ok, reason
 function Run:canFuse()
     if not (self.slots[1] and self.slots[2]) then return false, "needs two balls" end

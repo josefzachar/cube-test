@@ -52,4 +52,31 @@ test("wand variant on: slots by material (up to 6), metal makes every upgrade st
     if not ok then error(err, 0) end
 end)
 
+test("shop: an upgrade moves to another ball with room, free; never onto a full one; 6 slot tiles fit a ball's box", function()
+    local Run = require("levelgen.run")
+    local run = Run.new(3, { slots = { { body = "standard", props = { "bouncy", "ice" } }, { body = "heavy", props = {} } } })
+    run.state = "reward"
+    local coins = run.coins
+    assertTrue(run:moveProp(1, 2, 2), "moves")
+    assertTrue(#run.slots[1].props == 1 and run.slots[2].props[1] == "ice" and run.coins == coins, "moved, free")
+    assertTrue(run:moveProp(1, 1, 2), "a second")
+    assertTrue(not run:moveProp(1, 1, 2), "nothing left")
+    assertTrue(run:moveProp(2, 1, 1) and #run.slots[1].props == 1, "back again")
+    run.slots[2].props = { "bouncy", "ice" } -- (full: 2 slots)
+    run.slots[1].props = { "aim" }
+    assertTrue(not run:moveProp(1, 1, 2) and run.slots[1].props[1] == "aim", "a full ball")
+    run.state = "playing"
+    run.slots[2].props = {}
+    assertTrue(not run:moveProp(1, 1, 2), "only in the shop")
+    -- (the wands variant: up to 6 tiles in a ball's box)
+    local ShopUI = require("levelgen.shop_ui")
+    for n = 2, 3 do
+        for _, r in ipairs(ShopUI.layout({ ballSlots = function() return n end }).balls) do
+            local g = ShopUI.ballGeom(r, 6)
+            local t = g.tiles[6]
+            assertTrue(t and t.x + t.w <= r.x + r.w and t.w >= 12, "six tiles in the box")
+        end
+    end
+end)
+
 return tests

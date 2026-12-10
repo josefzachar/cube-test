@@ -39,6 +39,16 @@ function Stats.body(body)
     if m.thaws then row("THAWS", "snow, ice") end
     if m.magnetic then row("MAGNETIC", "yes") end
     if m.soft then row("DRY", "breaks nothing") end
+    local Wand = require("src.balls.wand") -- (the wands variant)
+    if Wand.on() then
+        local w = Wand.stats(body)
+        row("SLOTS", tostring(w.slots))
+        local line = Wand.line(body)
+        for part in line:gmatch("[^·]+") do
+            local k, v = part:match("^%s*(%a+): (.-)%s*$")
+            if k then row(string.upper(k), v) end
+        end
+    end
     return rows
 end
 

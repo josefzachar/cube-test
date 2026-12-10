@@ -1608,6 +1608,7 @@ function Run:released(x, y)
     if u.barHold then u.barHold = nil; return true end -- (the ball bar's tile let go)
     x, y = x / uiScale(), y / uiScale()
     u.mx, u.my = x, y
+    if self.state == "reward" and ShopUI.released(self, u, x, y, vw(), vh()) then return true end -- (an upgrade dragged between balls)
     local d = u.drag
     if not d then return false end
     u.drag = nil

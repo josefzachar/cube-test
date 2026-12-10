@@ -185,9 +185,13 @@ local function card(run, k, r, o, i, sel, hot, env)
         local most = 0 -- (a ball has it already: this makes it stronger)
         for j = 1, run:ballSlots() do if run.slots[j] then most = math.max(most, Loadout.count(run.slots[j], o.id)) end end
         if most > 0 and Props.byId[o.id].stacks and most < Props.MAX_STACK then chips[#chips + 1] = { "x" .. (most + 1), C.gold } end
-    elseif o.kind == "body" and o.goodFor then
-        local Themes = require("levelgen.themes")
-        chips[#chips + 1] = { string.lower((Themes.TITLE[o.goodFor] or o.goodFor):gsub("^THE ", "")), C.green }
+    elseif o.kind == "body" then
+        if o.goodFor then
+            local Themes = require("levelgen.themes")
+            chips[#chips + 1] = { string.lower((Themes.TITLE[o.goodFor] or o.goodFor):gsub("^THE ", "")), C.green }
+        end
+        local Wand = require("src.balls.wand") -- (the wands variant: its slots)
+        if Wand.on() then chips[#chips + 1] = { Loadout.cap(offerSpec(o)) .. " slots", C.purple } end
     end
     local warn = warning(run, o)
     if warn then chips[#chips + 1] = { warn, C.poorText } end
@@ -211,6 +215,8 @@ local function card(run, k, r, o, i, sel, hot, env)
         does = does:sub(1, 1):upper() .. does:sub(2) .. "."
     end
     if does then k:text(does, x + 10, y + CARD.textY, CARD.text, C.text, "center", w - 20, a) end
+    local wl = o.kind == "body" and require("src.balls.wand").line(o.id) or ""
+    if wl ~= "" then k:text(k:fit(wl, CARD.text, w - 16), x + 8, y + h - 46, CARD.text, C.purple, "center", w - 16, a) end
     -- the price: a coin and the number, centred together
     local Coins = require("src.coins")
     local label, col = tostring(price), C.dark
@@ -232,14 +238,19 @@ local function ballGeom(r, cap)
     local big = r.h >= 80
     local g = { cx = r.x + (big and 38 or 30), cy = r.y + r.h / 2, scale = big and 2.2 or 1.6,
                 nameX = r.x + (big and 72 or 58), nameY = r.y + (big and r.h / 2 - 22 or 8), tiles = {} }
-    local ts = big and 24 or 18
+    -- (up to 6 slots - the wands variant: smaller tiles when they wouldn't fit)
+    local gap = 5
+    local room = r.x + r.w - 8 - g.nameX
+    local ts = math.min(big and 24 or 18, math.floor((room + gap) / math.max(1, cap)) - gap)
+    if ts < 18 then gap = 4; ts = math.floor((room + gap) / cap) - gap end
     for s = 1, cap do
-        g.tiles[s] = { x = g.nameX + (s - 1) * (ts + 5), y = g.nameY + (big and 22 or 20), w = ts, h = ts }
+        g.tiles[s] = { x = g.nameX + (s - 1) * (ts + gap), y = g.nameY + (big and 22 or 20), w = ts, h = ts }
     end
     return g
 end
+ShopUI.ballGeom = ballGeom
 
-local function ballBox(run, k, r, i, target, hot)
+local function ballBox(run, k, r, i, target, hot, held)
     local spec = run.slots[i]
     if target then k:box(r.x + 4, r.y, r.w - 8, r.h, { 1, 0.82, 0.25, 0.16 }) end
     if not spec then -- (an empty place: a dashed square)
@@ -253,7 +264,10 @@ local function ballBox(run, k, r, i, target, hot)
     local seen = {}
     for s, t in ipairs(g.tiles) do
         local p = spec.props[s]
-        if p then
+        if p and held == s then -- (picked to move: its place dim, a gold foot)
+            k:box(t.x, t.y, t.w, t.h, Props.byId[p].color or C.text, 0.35)
+            k:foot(t.x, t.y, t.w, t.h, C.gold, 2)
+        elseif p then
             local c = Props.byId[p].color or C.text
             k:box(t.x, t.y, t.w, t.h, c)
             local n = Loadout.count(spec, p)
@@ -357,8 +371,12 @@ function ShopUI.draw(run, u, w, h, env)
     -- (a card picked: the balls it can go on pulse - no words needed)
     -- (NEXT pressed with it still in hand: faster - it needs a ball)
     local glow = 0.5 + 0.5 * math.sin((env.t or 0) * (selOffer and u.nextWarned == selOffer and 14 or 6))
+    -- (an upgrade picked on a ball: the balls it can move to pulse)
+    local mv = u.shopMove
+    if mv and not (run.slots[mv.a] and run.slots[mv.a].props[mv.s]) then u.shopMove, mv = nil, nil end
+    if mv then for i = 1, run:ballSlots() do targets[i] = run:canMoveProp(mv.a, mv.s, i) or nil end end
     for i, r in ipairs(L.balls) do
-        ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my))
+        ballBox(run, k, r, i, targets[i], Kit.inside(r, mx, my), mv and mv.a == i and mv.s or nil)
         if targets[i] then k:box(r.x + 4, r.y, r.w - 8, r.h, C.gold, 0.06 + 0.16 * glow) end
     end
     local okF = run:canFuse()
@@ -384,7 +402,11 @@ function ShopUI.draw(run, u, w, h, env)
     local down = love.mouse.isDown(1) or (love.touch and #love.touch.getTouches() > 0)
     if not it or (u.touch and not down) then u.inspect = nil
     elseif not u.inspect or u.inspect.key ~= it.key then u.inspect = { key = it.key, t = now }
-    elseif now - u.inspect.t > (u.touch and 0.35 or 0.45) then drawTable(k, it, mx, my) end
+    elseif now - u.inspect.t > (u.touch and 0.35 or 0.45) and not (mv and mv.down) then drawTable(k, it, mx, my) end
+    if mv and mv.down and mx and (math.abs(mx - mv.x) > 6 or math.abs(my - mv.y) > 6) then
+        local p = run.slots[mv.a].props[mv.s]
+        k:box(mx - 12, my - 12, 24, 24, Props.byId[p].color or C.text, 0.9)
+    end
 end
 
 -- A tap. Returns true if it was the shop's.
@@ -395,6 +417,7 @@ function ShopUI.pressed(run, u, x, y, w, h, env)
     for i, r in ipairs(L.cards) do
         local o = run.offers and run.offers[i]
         if o and Kit.inside(r, dx, dy) then
+            u.shopMove = nil
             if run.coins < run:priceOf(o) then
                 u.shopShake = { i = i, t = 0 }
                 if env.float then env.float("-" .. (run:priceOf(o) - run.coins), k:x(r.x + r.w / 2), k:y(r.y - 6)) end
@@ -410,7 +433,7 @@ function ShopUI.pressed(run, u, x, y, w, h, env)
     for i, r in ipairs(L.balls) do
         if Kit.inside(r, dx, dy) then
             local o = u.shopSel and run.offers and run.offers[u.shopSel]
-            if not o then return true end
+            if not o then return ShopUI.pickMove(run, u, L, i, dx, dy) end
             local sel = u.shopSel
             if not run:choose(sel) then return true end
             local pick, swap
@@ -433,6 +456,7 @@ function ShopUI.pressed(run, u, x, y, w, h, env)
             return true
         end
     end
+    u.shopMove = nil
     if Kit.inside(L.reroll, dx, dy) then
         if run:reroll() then u.shopSel = nil end
         return true
@@ -447,6 +471,46 @@ function ShopUI.pressed(run, u, x, y, w, h, env)
         return true
     end
     u.shopSel = nil
+    return true
+end
+
+-- No card in hand, a ball tapped: an upgrade on it picked up (tap another
+-- ball with room: it moves there - or drag it there); one picked, another
+-- ball tapped: it moves (free); the same upgrade again: put down
+function ShopUI.pickMove(run, u, L, i, dx, dy)
+    local mv = u.shopMove
+    if mv and mv.a ~= i then
+        if run:moveProp(mv.a, mv.s, i) then u.shopMove = nil; return true end
+    end
+    local spec = run.slots[i]
+    if spec then
+        local g = ballGeom(L.balls[i], Loadout.cap(spec))
+        for s, t in ipairs(g.tiles) do
+            if spec.props[s] and Kit.inside({ x = t.x - 2, y = t.y - 2, w = t.w + 4, h = t.h + 4 }, dx, dy) then
+                if mv and mv.a == i and mv.s == s then u.shopMove = nil
+                else u.shopMove = { a = i, s = s, x = dx, y = dy, down = true } end
+                return true
+            end
+        end
+    end
+    u.shopMove = nil
+    return true
+end
+
+-- Pointer up in the shop: an upgrade dragged onto another ball moves there
+-- (let go where it was: it stays picked - a tap). Returns true if it was the shop's.
+function ShopUI.released(run, u, x, y, w, h)
+    local mv = u.shopMove
+    if not (mv and mv.down) then return false end
+    mv.down = false
+    local k = Kit.new(w, h)
+    local dx, dy = k:toDesign(x, y)
+    if math.abs(dx - mv.x) <= 6 and math.abs(dy - mv.y) <= 6 then return true end
+    local L = ShopUI.layout(run)
+    for i, r in ipairs(L.balls) do
+        if i ~= mv.a and Kit.inside(r, dx, dy) and run:moveProp(mv.a, mv.s, i) then break end
+    end
+    u.shopMove = nil
     return true
 end
 
@@ -486,7 +550,7 @@ function ShopUI.next(run, u, env, w, h)
             return
         end
     end
-    u.shopSel, u.nextWarned = nil, nil
+    u.shopSel, u.nextWarned, u.shopMove = nil, nil, nil
     if run.biomeChoice then
         run.state = "map"
     elseif run:continue() then
