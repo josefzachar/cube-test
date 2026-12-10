@@ -44,6 +44,41 @@ local function mudSpot(level, tries)
     end
 end
 
+-- A ball lying in deep mud (at least Bog.DEEP cells of it) sinks: a cell
+-- every Bog.SINK_EVERY s, down to Bog.SINK_MAX cells in (the mud closes
+-- over the hole it leaves above)
+Bog.DEEP = 3
+Bog.SINK_EVERY = 0.6
+Bog.SINK_MAX = 3
+local function sink(level, ball, dt)
+    if not (ball and ball.body and not ball.body:isDestroyed()) then state.sinkT = 0; return end
+    local vx, vy = ball.body:getLinearVelocity()
+    if vx * vx + vy * vy > 40 * 40 then state.sinkT, state.sunk = 0, 0; return end
+    local bx, by = ball.body:getPosition()
+    local gx, gy = math.floor(bx / CS), math.floor(by / CS)
+    local below
+    for k = 0, 3 do
+        if level:getCellType(gx, gy + k) == T.MUD then below = gy + k; break end
+    end
+    if not below then state.sinkT = 0; return end
+    for k = 0, Bog.DEEP - 1 do if level:getCellType(gx, below + k) ~= T.MUD then state.sinkT = 0; return end end
+    if (state.sunk or 0) >= Bog.SINK_MAX then return end
+    state.sinkT = (state.sinkT or 0) + dt
+    if state.sinkT >= Bog.SINK_EVERY then
+        state.sinkT = 0
+        state.sunk = (state.sunk or 0) + 1
+        -- the mud under it gives, and closes over where it was
+        for dx = -1, 1 do
+            if level:getCellType(gx + dx, below) == T.MUD then
+                level:setCellType(gx + dx, below, T.EMPTY)
+                if level:getCellType(gx + dx, below - 2) == T.EMPTY and dx ~= 0 then level:setCellType(gx + dx, below - 2, T.MUD) end
+            end
+        end
+        ball.body:setAwake(true)
+        state.bubbles[#state.bubbles + 1] = { x = bx, y = below * CS, life = 0.6, big = true }
+    end
+end
+
 function Bog.update(Game, dt)
     local level = Game.level
     if not (level and level.theme == "bog") then return end
@@ -51,6 +86,7 @@ function Bog.update(Game, dt)
         state = { level = level, t = 0, puff = Bog.PUFF_EVERY[1], left = Bog.PUFFS, bubbles = {}, flies = {} }
     end
     state.t = state.t + dt
+    sink(level, Game.ball, dt)
     state.puff = state.puff - dt
     if state.puff <= 0 and state.left > 0 then
         local x, _, a = mudSpot(level, 200)

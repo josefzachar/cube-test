@@ -126,7 +126,7 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             local x, y = lr:random(4, w - 5), lr:random(4, h - 4)
             if free(x, y) and rock(x, y + 1) and not nearTee(x, y) then
                 local ok = true
-                for dx = -2, 2 do
+                for dx = -1, 1 do
                     if not rock(x + dx, y + 1) or not free(x + dx, y) or not free(x + dx, y - 2) then ok = false; break end
                 end
                 for _, l in ipairs(result.lizards) do if math.abs(l.x - x) < 25 and math.abs(l.y - y) < 15 then ok = false end end

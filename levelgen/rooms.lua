@@ -506,6 +506,37 @@ function Rooms.lavaCrust(rng)
     return room
 end
 
+-- A mire (the bog only): the floor is a pit of deep mud, wall to wall,
+-- and old timber posts stick up out of it. Land in the mud and the ball
+-- stops dead and sinks (src/bog.lua), the shot out of it is weak; hop from
+-- post to post instead.
+function Rooms.mire(rng)
+    local room = newRoom("mire", rng:random(44, 54))
+    local f = rng:random(r(22), r(26))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(14), r(18)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local g, w = room.grid, room.w
+    local x0, x1 = 7, w - 8
+    local depth = rng:random(5, 7)
+    -- the pit: mud up to a row under the floor (the mud's top is the floor's)
+    for x = x0, x1 do
+        for y = f, f + depth - 1 do g:set(x, y, T.MUD); room.keep[y * w + x + 1] = true end
+        g:set(x, f + depth, T.STONE)
+    end
+    -- the posts: 2-3 wide, standing 2-4 rows out of the mud, a long hop apart
+    local x = x0 + rng:random(5, 7)
+    while x < x1 - 4 do
+        local pw, ph = rng:random(2, 3), rng:random(2, 4)
+        for px = x, x + pw - 1 do
+            for y = f - ph, f + depth - 1 do g:set(px, y, T.BEAM); room.keep[y * w + px + 1] = true end
+        end
+        x = x + pw + rng:random(6, 9)
+    end
+    room.mire = { x0 = x0, x1 = x1, y = f }
+    return room
+end
+
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
 function Rooms.treasure(rng, ball, content)
     local room = newRoom("treasure", rng:random(32, 40))
@@ -2501,6 +2532,7 @@ Rooms.PLAIN = {
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
     { name = "sinkhole", build = Rooms.sinkhole, weight = 2.5, only = { desert = true } },
     { name = "lava crust", build = Rooms.lavaCrust, weight = 3, only = { volcanic = true } },
+    { name = "mire", build = Rooms.mire, weight = 3, only = { bog = true } },
     -- (lava only from level 8: in the hot biomes it rises with lava)
     { name = "flooded chamber", build = Rooms.floodedChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }

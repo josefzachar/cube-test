@@ -173,4 +173,22 @@ test("the bog: pools stand in the floors' dips, the mud lets out gas now and the
     assertTrue(a:count(T.GAS) >= 5, a:count(T.GAS) .. " gas cells")
 end)
 
+test("the bog: a ball lying in deep mud sinks a few cells; in a shallow skin of mud it doesn't", function()
+    local Bog = require("src.bog")
+    local function scene(deep)
+        local a = Arena.new(60, 40)
+        a:fill(1, 33, 58, 38, T.STONE)
+        a:fill(1, 33 - deep, 58, 32, T.MUD)
+        a.level.theme = "bog"
+        local ball = a:addBall(30, 33 - deep - 2)
+        a:run(60)
+        local _, y0 = a:ballCell()
+        for _ = 1, 60 * 4 do Bog.update({ level = a.level, ball = ball }, 1 / 60); a:step() end
+        local _, y1 = a:ballCell()
+        return y1 - y0
+    end
+    assertTrue(scene(6) >= 2, "it didn't sink in deep mud")
+    assertTrue(scene(1) == 0, "it sank in a skin of mud")
+end)
+
 return tests

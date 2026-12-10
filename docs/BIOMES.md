@@ -55,7 +55,8 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Pravidlo: bahno dýchá – bubliny v bahně a tůních, každých pár sekund vypustí obláček plynu, který se sbírá pod stropy (`src/bog.lua`); čím déle, tím víc plynu pro ohnivý míček / výbuch.
 - ✅ Atmosféra: světlušky.
 - ✅ Zvířátko: žáby, odskáčou před míčkem.
-- ☐ Pasti (návrhy): propadající se bahno, plovoucí klády.
+- ✅ Past: močál (`Rooms.mire`) – podlaha je jáma hlubokého bahna, z ní trčí staré trámy; v hlubokém bahně se ležící míček propadá (až 3 políčka) a rána z bahna je slabá – skáče se po trámech.
+- ☐ Další past (návrh): plovoucí klády.
 
 ### Solný důl – čeká
 - Tvar: ostré krystalické komory, šachty, výdřeva.
