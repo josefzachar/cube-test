@@ -61,7 +61,7 @@ function Status.liquids(ball, level)
                 local c = row[gx]
                 local t = c and c.type
                 if t == T.WATER or t == T.SPRAY_WATER then w = w + 1 elseif t == T.LAVA then l = l + 1
-                elseif t == T.SMOKE and steam and steam[gx .. "," .. gy] then st = st + 1 end
+                elseif t == T.SMOKE and steam and steam[require("src.fire").key(gx, gy)] then st = st + 1 end
             end
         end
     end

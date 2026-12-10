@@ -62,7 +62,7 @@ function Powder.ignite(level, x, y)
     if level:getCellType(x, y) ~= POWDER or Powder.wet(level, x, y) then return false end
     local Fire = require("src.fire")
     Fire.createFire(level, x, y)
-    local f = Fire.fireCells[x .. "," .. y]
+    local f = Fire.fireCells[Fire.key(x, y)]
     if f then f.lifetime, f.powder, f.hold = Powder.FLAME_LIFE, true, Powder.FLAME_LIFE end
     level:wakeRect(x - 1, y - 1, x + 1, y + 1)
     -- a barrel at the end of the fuse

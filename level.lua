@@ -14,6 +14,7 @@ local Water = require("src.water")
 local floor = math.floor
 
 local EMPTY       = CellTypes.TYPES.EMPTY
+local SMOKE       = CellTypes.TYPES.SMOKE
 local SAND        = CellTypes.TYPES.SAND
 local WATER       = CellTypes.TYPES.WATER
 local SPRAY_WATER = CellTypes.TYPES.SPRAY_WATER
@@ -691,6 +692,29 @@ function Level:initCellsByType()
 end
 
 Level.BEDROCK = 0 -- rows of unbreakable floor at the bottom (none: the user wants the floor breakable too; what falls out is lost)
+-- Smoke or steam one cell on into air: setCellType's work for it, the part
+-- that applies (no bodies, nothing drawn on the canvas, nothing hangs on it)
+-- - a steam jet moves a couple of hundred cells a frame
+function Level:moveSmoke(x, y, nx, ny)
+    local a, b = self.cells[y][x], self.cells[ny][nx]
+    if a.type ~= SMOKE or b.type ~= EMPTY then
+        self:setCellType(x, y, EMPTY); self:setCellType(nx, ny, SMOKE)
+        return
+    end
+    a.type, b.type = EMPTY, SMOKE
+    local fc = self.frameCount
+    a.lastFrame, b.lastFrame = fc, fc
+    a.fallSpeed, a.fallAcc, b.fallSpeed, b.fallAcc = nil, nil, nil, nil
+    local bucket = self.cellsByType[SMOKE]
+    if bucket then bucket[a] = nil else bucket = {}; self.cellsByType[SMOKE] = bucket end
+    bucket[b] = b
+    if self.foliageDirty then
+        Foliage.cellChanged(self, x, y, SMOKE, EMPTY)
+        Foliage.cellChanged(self, nx, ny, EMPTY, SMOKE)
+    end
+    self:wakeRect(math.min(x, nx) - 1, math.min(y, ny) - 1, math.max(x, nx) + 1, math.max(y, ny) + 1)
+end
+
 function Level:setCellType(x, y, type)
     -- Set cell type if within bounds
     if x >= 0 and x < self.width and y >= 0 and y < self.height then

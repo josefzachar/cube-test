@@ -482,7 +482,7 @@ function Renderer.drawLevel(level, debug, noCull)
                             -- smoke and steam as puffs, not a flat colour:
                             -- each cell its own shade that drifts, thinning
                             -- as it gets old (Fire.smokeCells / steamCells)
-                            local key = x .. "," .. y
+                            local key = y * 65536 + x -- (Fire.key)
                             local st = steamCells[key]
                             local sm = not st and smokeCells[key]
                             local life = (st or sm) and (st or sm).lifetime or 1
@@ -836,7 +836,7 @@ function Renderer.drawSmokeBatch(level, smokeBatch, debug)
         local x, y = cellPos.x, cellPos.y
         
         -- Check if this is steam (from Fire.steamCells) or regular smoke
-        local isInSteamTable = Fire and Fire.steamCells and Fire.steamCells[x .. "," .. y]
+        local isInSteamTable = Fire and Fire.steamCells and Fire.steamCells[Fire.key(x, y)]
         
         -- Apply color variation and animation
         local time = love.timer.getTime()

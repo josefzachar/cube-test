@@ -7,6 +7,11 @@ local Fire = {}
 -- Table to track fire cells and their lifetimes
 Fire.fireCells = {}
 
+-- The tables' key of a cell (a number: a string per lookup was an
+-- allocation each - a steam jet is a thousand cells a frame)
+function Fire.key(x, y) return y * 65536 + x end
+local key_ = Fire.key
+
 -- Table to track smoke cells and their lifetimes
 Fire.smokeCells = {}
 
@@ -21,7 +26,7 @@ function Fire.createFire(level, x, y)
     level:setCellType(x, y, CellTypes.TYPES.FIRE)
     
     -- Add to fire cells table with lifetime
-    local key = x .. "," .. y
+    local key = key_(x, y)
     Fire.fireCells[key] = {
         x = x,
         y = y,
@@ -32,13 +37,13 @@ end
 -- Put out the fire at (x, y): it turns into steam. Returns true if there was fire.
 function Fire.douse(level, x, y)
     if level:getCellType(x, y) ~= CellTypes.TYPES.FIRE then return false end
-    Fire.fireCells[x .. "," .. y] = nil
+    Fire.fireCells[key_(x, y)] = nil
     Fire.createSteam(level, x, y)
     return true
 end
 
 -- Create steam at a specific position
-function Fire.createSteam(level, x, y)
+function Fire.createSteam(level, x, y, jet)
     -- Set the cell type to smoke (we'll use smoke for steam too)
     level:setCellType(x, y, CellTypes.TYPES.SMOKE)
     
@@ -46,9 +51,11 @@ function Fire.createSteam(level, x, y)
     -- (each cell its own life, 45-155 % of the usual: a cloud thins out
     -- cell by cell, it isn't gone all at once; full: what the renderer
     -- fades it over)
-    local key = x .. "," .. y
+    local key = key_(x, y)
     local life = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].smokeLifetime * 0.7 * Fire.lifeSpread() -- Steam dissipates faster
-    Fire.steamCells[key] = { x = x, y = y, lifetime = life, full = life, isRising = true }
+    -- (jet: the steam vent's column it was blown into - src/gas.lua: while
+    -- it blows, steam in the column stays put, the vent keeps it full)
+    Fire.steamCells[key] = { x = x, y = y, lifetime = life, full = life, isRising = true, jet = jet }
 end
 
 -- Create smoke at a specific position
@@ -57,7 +64,7 @@ function Fire.createSmoke(level, x, y)
     level:setCellType(x, y, CellTypes.TYPES.SMOKE)
     
     -- Add to smoke cells table with much shorter lifetime
-    local key = x .. "," .. y
+    local key = key_(x, y)
     local life = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].smokeLifetime * 0.4 * Fire.lifeSpread() -- 60% shorter lifetime
     Fire.smokeCells[key] = { x = x, y = y, lifetime = life, full = life }
 end
@@ -154,7 +161,7 @@ function Fire.burnGrass(level, x, y)
     end
     if level:getCellType(x, y - 1) == CellTypes.TYPES.EMPTY then
         Fire.createFire(level, x, y - 1)
-        Fire.fireCells[x .. "," .. (y - 1)].hold = Fire.GRASS_HOLD
+        Fire.fireCells[key_(x, y - 1)].hold = Fire.GRASS_HOLD
     end
     require("src.events").emit("grass_burned")
 end
@@ -196,7 +203,7 @@ function Fire.update(dt, level)
                     
                     -- Update position in fire cells table
                     Fire.fireCells[key] = nil
-                    local newKey = fireCell.x .. "," .. (fireCell.y - 1)
+                    local newKey = key_(fireCell.x, fireCell.y - 1)
                     Fire.fireCells[newKey] = {
                         x = fireCell.x,
                         y = fireCell.y - 1,
@@ -306,7 +313,9 @@ function Fire.update(dt, level)
         local m = Updater.FAR_MARGIN
         vx0, vy0, vx1, vy1 = level.viewMinX - m, level.viewMinY - m, level.viewMaxX + m, level.viewMaxY + m
     end
+    local nSteam = 0
     for key, steamCell in pairs(Fire.steamCells) do
+        nSteam = nSteam + 1
         local x, y = steamCell.x, steamCell.y
         local far = vx0 and (x < vx0 or x > vx1 or y < vy0 or y > vy1)
         if far and (frame + x) % every ~= 0 then goto next_steam end
@@ -314,6 +323,10 @@ function Fire.update(dt, level)
         if steamCell.lifetime <= 0 then
             steamsToRemove[#steamsToRemove + 1] = key
             if level:getCellType(x, y) == SMOKE then level:setCellType(x, y, EMPTY) end
+        elseif steamCell.jet and steamCell.jet.on and x >= steamCell.jet.x0 and x <= steamCell.jet.x1
+               and y > steamCell.jet.top + 3 then
+            -- (in a blowing jet's column, under its top: held there - it would
+            -- only bump into the steam over it; the top rows spill a plume)
         else
             local nx, ny, leave
             -- steam rises faster than smoke: straight up half the time
@@ -334,8 +347,8 @@ function Fire.update(dt, level)
                 if nx then ny, leave = y - 1, EMPTY end
             end
             if nx then
-                level:setCellType(x, y, leave)
-                level:setCellType(nx, ny, SMOKE)
+                if leave == EMPTY then level:moveSmoke(x, y, nx, ny)
+                else level:setCellType(x, y, leave); level:setCellType(nx, ny, SMOKE) end
                 steamCell.x, steamCell.y = nx, ny
                 steamsToRemove[#steamsToRemove + 1] = key
                 steamMoved[#steamMoved + 1] = steamCell
@@ -345,7 +358,8 @@ function Fire.update(dt, level)
     end
     -- (the old places first: a cell may have moved into one just left)
     for _, key in ipairs(steamsToRemove) do Fire.steamCells[key] = nil end
-    for _, c in ipairs(steamMoved) do Fire.steamCells[c.x .. "," .. c.y] = c end
+    for _, c in ipairs(steamMoved) do Fire.steamCells[key_(c.x, c.y)] = c end
+    require("src.perf").count("steam", nSteam)
 
     -- Update smoke cells
     local smokesToRemove, smokeMoved = {}, {}
@@ -371,8 +385,7 @@ function Fire.update(dt, level)
                 -- Check if the position is valid and empty
                 if newY >= 0 and level:getCellType(smokeCell.x, newY) == CellTypes.TYPES.EMPTY then
                     -- Move smoke upward
-                    level:setCellType(smokeCell.x, smokeCell.y, CellTypes.TYPES.EMPTY)
-                    level:setCellType(smokeCell.x, newY, CellTypes.TYPES.SMOKE)
+                    level:moveSmoke(smokeCell.x, smokeCell.y, smokeCell.x, newY)
                     
                     -- (moved after the walk: a key added while pairs() runs is undefined)
                     smokesToRemove[#smokesToRemove + 1] = key
@@ -388,7 +401,7 @@ function Fire.update(dt, level)
     for _, key in ipairs(smokesToRemove) do
         Fire.smokeCells[key] = nil
     end
-    for _, c in ipairs(smokeMoved) do Fire.smokeCells[c.x .. "," .. c.y] = c end
+    for _, c in ipairs(smokeMoved) do Fire.smokeCells[key_(c.x, c.y)] = c end
     
     -- Scan for and clean up any stray fire or smoke cells
     Fire.cleanupStrayCells(level)
@@ -411,21 +424,21 @@ function Fire.cleanupStrayCells(level)
     local FIRE, SMOKE = CellTypes.TYPES.FIRE, CellTypes.TYPES.SMOKE
     local stray = {}
     for _, cell in pairs(byType[FIRE] or {}) do
-        local key = cell.x .. "," .. cell.y
+        local key = key_(cell.x, cell.y)
         -- untracked fire: tracked, with a short lifetime so it goes out soon
         if not Fire.fireCells[key] then
             Fire.fireCells[key] = { x = cell.x, y = cell.y, lifetime = 0.5 }
         end
     end
     for _, cell in pairs(byType[SMOKE] or {}) do
-        local key = cell.x .. "," .. cell.y
+        local key = key_(cell.x, cell.y)
         if not Fire.smokeCells[key] and not Fire.steamCells[key] then stray[#stray + 1] = cell end
     end
     -- untracked smoke: tracked, a short life of its own each - it thins out,
     -- not every cell of it gone on the same frame
     for _, cell in ipairs(stray) do
         local life = 0.6 * Fire.lifeSpread()
-        Fire.smokeCells[cell.x .. "," .. cell.y] = { x = cell.x, y = cell.y, lifetime = life, full = life }
+        Fire.smokeCells[key_(cell.x, cell.y)] = { x = cell.x, y = cell.y, lifetime = life, full = life }
     end
 end
 

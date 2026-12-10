@@ -59,10 +59,10 @@ test("fire: the stray-cell cleanup walks only fire and smoke, not the level (no 
     a.level.cells = cells
     assertTrue(ok, tostring(err))
     assertTrue(reads < 100, "the cleanup read " .. reads .. " rows")
-    local sm = Fire.smokeCells["100,50"]
+    local sm = Fire.smokeCells[Fire.key(100, 50)]
     assertTrue(sm and sm.lifetime > 0 and sm.lifetime < 1, "stray smoke not tracked")
-    Fire.smokeCells["100,50"] = nil
-    assertTrue(Fire.fireCells["300,150"], "stray fire not tracked")
+    Fire.smokeCells[Fire.key(100, 50)] = nil
+    assertTrue(Fire.fireCells[Fire.key(300, 150)], "stray fire not tracked")
 end)
 
 test("a new hole lets the old level go (its Box2D world is destroyed)", function()

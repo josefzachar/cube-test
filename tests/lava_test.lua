@@ -671,7 +671,7 @@ test("snow doesn't stay hanging in the air: puffs don't settle on smoke, a loose
     a:fill(1, 36, 38, 38, T.STONE)
     -- smoke (steam) hangs in the air; a snow puff falls onto it
     a.level:setCellType(20, 20, T.SMOKE)
-    require("src.fire").smokeCells["20,20"] = { x = 20, y = 20, lifetime = 99 }
+    require("src.fire").smokeCells[require("src.fire").key(20, 20)] = { x = 20, y = 20, lifetime = 99 }
     local Cell = require("cell")
     local p = Cell.new(a.world, 20, 15, T.VISUAL_SAND)
     p.velocityX, p.velocityY, p.willSettle = 0, 200, true

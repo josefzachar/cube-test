@@ -90,9 +90,11 @@ function Gas.updateVents(level, dt)
     for _, v in ipairs(level.vents) do
         v.t = v.t + dt
         if v.kind == "steam" then
-            if Gas.blowing(v) then
+            v.on = Gas.blowing(v) -- (src/fire.lua holds its column's steam while it blows)
+            if v.on then
                 local Fire = require("src.fire")
                 local half = math.floor(Gas.STEAM_WIDTH / 2)
+                v.x0, v.x1, v.top = v.x - half + 1, v.x + half, v.y
                 -- a jet: the whole column over the crack stays full of steam
                 -- while it blows (up to the first thing in the way, at most
                 -- STEAM_REACH rows). Rising steam left to itself goes up in
@@ -101,8 +103,9 @@ function Gas.updateVents(level, dt)
                     local x = v.x + dx
                     for dy = 1, Gas.STEAM_REACH do
                         local t = level:getCellType(x, v.y - dy)
-                        if t == T.EMPTY then Fire.createSteam(level, x, v.y - dy)
+                        if t == T.EMPTY then Fire.createSteam(level, x, v.y - dy, v)
                         elseif t ~= T.SMOKE then break end
+                        if v.y - dy < v.top then v.top = v.y - dy end
                     end
                 end
             end

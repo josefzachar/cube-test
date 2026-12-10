@@ -175,7 +175,7 @@ test("a ball gets wet in water, dries after leaving, and puts out fire while wet
         Fire.createFire(a.level, 21, 18)
         ball:updateStatus(1 / 60, a.level)
         assertTrue(a.level:getCellType(21, 18) ~= T.FIRE, "fire not put out")
-        assertTrue(Fire.fireCells["21,18"] == nil, "fire still tracked")
+        assertTrue(Fire.fireCells[Fire.key(21, 18)] == nil, "fire still tracked")
         assertTrue(seen.fire_doused, "no fire_doused event")
         for _ = 1, 400 do ball:updateStatus(1 / 60, a.level) end
         assertTrue(ball.wet == 0, "should dry off")
@@ -246,7 +246,7 @@ test("a water barrel floods the area and puts out fire", function()
         b.pendingExplosion = true
         a:run(1)
         assertTrue(seen.barrel_burst_water == 1, "event")
-        assertTrue(a.level:getCellType(32, 27) ~= T.FIRE and Fire.fireCells["32,27"] == nil, "fire still burns")
+        assertTrue(a.level:getCellType(32, 27) ~= T.FIRE and Fire.fireCells[Fire.key(32, 27)] == nil, "fire still burns")
         a:run(400)
         assertTrue(a:count(T.WATER) >= 150, "only " .. a:count(T.WATER) .. " water cells")
     end)
