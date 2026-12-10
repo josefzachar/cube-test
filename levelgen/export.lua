@@ -36,7 +36,8 @@ function Export.toTable(grid, result, extra)
         coins = result.coins or {},
         carts = result.carts, flags = result.flags, sprinklers = result.sprinklers, pipes = result.pipes, -- (the sunken course, src/golfcourse.lua)
         vents = result.vents, -- (the bog, src/gas.lua)
-        tides = result.tides, -- (water / lava rising with every shot, src/tide.lua)
+        tides = result.tides,
+        sinks = result.sinks, -- (sinkholes: src/sinkhole.lua) -- (water / lava rising with every shot, src/tide.lua)
         bats = result.bats, beetles = result.beetles, traders = result.traders, lizards = result.lizards, -- (src/creatures.lua)
         cells = cells,
     }

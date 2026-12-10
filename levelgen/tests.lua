@@ -722,6 +722,37 @@ test("rooms: the sand drift (desert) - floor to ceiling in the neck; hard shots 
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
+test("rooms: the sinkhole (desert) - a sand floor over a plug; the ball stopping on it goes down with the sand into the tunnel, which leads to the exit", function()
+    local Sinkhole = require("src.sinkhole")
+    for seed = 1, 3 do
+        Rooms.setHeight(48); Rooms.setOpenness(0.85); Rooms.setWidthScale(1.3)
+        local room = Rooms.sinkhole(love.math.newRandomGenerator(seed))
+        if seed == 2 then Rooms.mirror(room) end
+        local where = "seed " .. seed
+        local sk = room.sink
+        local a = roomArena(room)
+        a:run(120)
+        -- shut: the sand stays up
+        local mid = math.floor((sk.x0 + sk.x1) / 2)
+        assertTrue(a.level:getCellType(mid, sk.y) == T.SAND, where .. ": the basin ran out by itself")
+        local plug = {}
+        for _, li in ipairs(sk.plug) do plug[#plug + 1] = { x = (li - 1) % room.w, y = math.floor((li - 1) / room.w) } end
+        a.level.sinks = Sinkhole.load({ { x0 = sk.x0, x1 = sk.x1, y = sk.y, plug = plug } })
+        local ball = a:addBall(mid, sk.y - 2)
+        local Game = { level = a.level, ball = ball }
+        for _ = 1, 400 do Sinkhole.update(Game, 1 / 60); a:step() end
+        assertTrue(a.level.sinks[1].open, where .. ": didn't open")
+        local _, by = a:ballCell()
+        assertTrue(by > sk.y + 3, where .. ": the ball didn't go down (row " .. by .. ", floor " .. sk.y .. ")")
+        -- the tunnel leads to the exit
+        local side = (seed == 2) and room.entry or room.exit
+        local ex = (seed == 2) and 1 or room.w - 2
+        local bx = a:ballCell()
+        assertTrue(connected(room.grid, { x = bx, y = by }, { x = ex, y = side.y - 1 }, sk.plug), where .. ": no way on from the tunnel")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
 local function cellXY(room, i) return (i - 1) % room.w, math.floor((i - 1) / room.w) end
 -- A clean start for a run of fire and steam (src/fire.lua keeps its cells
 -- in module tables: what an earlier test left there changed the order the

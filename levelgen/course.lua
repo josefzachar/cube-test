@@ -630,6 +630,14 @@ function Course.generate(p)
             result.tides = result.tides or {}
             result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
         end
+        if room.sink then -- (a sinkhole's basin and plug, src/sinkhole.lua)
+            result.sinks = result.sinks or {}
+            local plug = {}
+            for _, li in ipairs(room.sink.plug) do
+                plug[#plug + 1] = { x = (li - 1) % room.w + ox, y = math.floor((li - 1) / room.w) + oy }
+            end
+            result.sinks[#result.sinks + 1] = { x0 = room.sink.x0 + ox, x1 = room.sink.x1 + ox, y = room.sink.y + oy, plug = plug }
+        end
         for _, v in ipairs(room.vents or {}) do -- (a steam chimney's vent, src/gas.lua)
             result.vents = result.vents or {}
             result.vents[#result.vents + 1] = { x = v.x + ox, y = v.y + oy, kind = v.kind }

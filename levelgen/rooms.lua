@@ -857,6 +857,51 @@ function Rooms.sandDrift(rng)
     return room
 end
 
+-- A sinkhole (the desert only): the floor in the middle of the chamber is
+-- sand like the rest - but a basin of it, over a plugged throat. Let the
+-- ball stop on it and the plug gives (src/sinkhole.lua): the sand pours
+-- down and the ball with it, into a tunnel under the floor that climbs back
+-- up to the exit. Not a dead end: the long way round. Fly over it.
+function Rooms.sinkhole(rng)
+    local h = Rooms.H + 16
+    local room = newRoom("sinkhole", rng:random(46, 56))
+    room.h, room.grid = h, Grid.new(room.w, h, T.STONE) -- (taller: the tunnel under the floor)
+    local w, g = room.w, room.grid
+    local f = rng:random(r(20), r(24))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(16), r(20)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local wx = math.floor(w * 0.42) + rng:random(-2, 2)
+    local half, depth = rng:random(7, 9), rng:random(7, 9)
+    -- the basin, flush with the floor, full of sand; its throat (3 wide)
+    for x = wx - half, wx + half do
+        local d = math.floor(depth * (1 - ((x - wx) / (half + 1)) ^ 2) + 0.5) -- (a bowl)
+        for y = f, f + d - 1 do g:set(x, y, T.SAND); room.keep[y * w + x + 1] = true end
+    end
+    local throatTop = f + depth
+    local tunnel = throatTop + 3 -- the tunnel's ceiling row (air below it)
+    local plug = {}
+    for y = throatTop, tunnel do
+        for x = wx - 1, wx + 1 do
+            g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true
+            if y == throatTop then plug[#plug + 1] = y * w + x + 1 else g:set(x, y, T.EMPTY) end
+        end
+    end
+    for x = wx - 1, wx + 1 do g:set(x, throatTop, T.STONE) end
+    -- the tunnel: from under the throat on, its floor climbing to the exit's
+    local tf = tunnel + 7                       -- its floor under the throat
+    local x0, x1 = wx - 4, w - 5
+    for x = x0, x1 do
+        local k = math.max(0, (x - (wx + 6)) / math.max(1, x1 - (wx + 6)))
+        local fl = math.floor(tf + (f - tf) * k + 0.5)
+        for y = fl - 7, fl - 1 do
+            if y > f or x >= x1 - 8 then g:set(x, y, T.EMPTY) end -- (it comes up through the floor by the exit)
+        end
+    end
+    room.sink = { x0 = wx - half, x1 = wx + half, y = f, plug = plug }
+    return room
+end
+
 -- A big open cave, half again as tall as the other rooms: a bumpy floor,
 -- maybe a pool in a dip, earth islands hanging in the air with coins over
 -- them, the exit low or up on a ledge. Room to fly (and to miss).
@@ -2214,7 +2259,7 @@ end
 -- a cell or two sideways (walls don't run dead straight). Rows that are
 -- quiet only: the same as the row under them, no liquid, sand or gas, no
 -- gate - the widest air one. Returns the row, nil if none would do.
-Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble" } -- (cell lists not moved)
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink" } -- (cell lists not moved)
 local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
     [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
 function Rooms.stretch(room, rng, k)
@@ -2339,6 +2384,11 @@ function Rooms.mirror(room)
         d.pocket.x0, d.pocket.x1 = w - 1 - d.pocket.x1, w - 1 - d.pocket.x0
     end
     for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
+    if room.sink then
+        local sk = room.sink
+        sk.x0, sk.x1 = w - 1 - sk.x1, w - 1 - sk.x0
+        for k, i in ipairs(sk.plug) do sk.plug[k] = flip(i) end
+    end
     for _, key in ipairs({ "shelf", "barricade" }) do
         local sp = room[key]
         if sp then sp.x0, sp.x1 = w - 1 - sp.x1, w - 1 - sp.x0 end
@@ -2422,6 +2472,7 @@ Rooms.PLAIN = {
     { name = "steam chimney", build = Rooms.steamChimney, weight = 1.2, only = { volcanic = true, glass = true, bog = true } },
     -- (minStage = from this level of a run on: a hard room)
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
+    { name = "sinkhole", build = Rooms.sinkhole, weight = 2.5, only = { desert = true } },
     -- (lava only from level 8: in the hot biomes it rises with lava)
     { name = "flooded chamber", build = Rooms.floodedChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }
