@@ -18,7 +18,7 @@ Wind.CALM = { 7, 13 }      -- s between gusts
 Wind.GUST = 2.6            -- s a gust lasts (it rises and falls)
 Wind.WARN = 1.0            -- s of streaks before it blows
 Wind.PUSH = 260            -- px/s^2 on a ball in flight at the gust's top
-Wind.LIFT_SAMPLES = 900    -- cells looked at a frame at the gust's top (round the view)
+Wind.LIFT_SAMPLES = 600    -- cells looked at a frame at the gust's top (round the view)
 Wind.LIFT_CHANCE = 0.8     -- a sand grain on top, free to go: blown this often
 Wind.STREAKS = 70
 
