@@ -176,7 +176,7 @@ table.insert(Suite.SCENARIOS, { name = "rooms-desert", frames = 900, run = true,
     end })
 
 -- A biome as the menu's Biomes plays it (its own shape, rules, weather)
-for _, b in ipairs({ "ice", "volcanic", "bog", "salt" }) do
+for _, b in ipairs({ "ice", "volcanic", "bog", "salt", "glass" }) do
     table.insert(Suite.SCENARIOS, { name = "biome-" .. b, frames = (b == "bog" or b == "salt") and 2400 or 900, run = true, -- (the bog's gas, the salt mine's drips gather over a while)
         about = "a level of the " .. b .. " biome (Biomes menu, hole 3): the bot shoots",
         setup = function() require("levelgen.run").start(7, { mode = "dev", biome = b, hole = 3 }) end,

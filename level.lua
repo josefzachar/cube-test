@@ -465,7 +465,7 @@ local BODY_KIND = {
 }
 -- cells drawn on the static background canvas (src/renderer.lua): changes
 -- to them are repainted there
-local STATIC_DRAWN = { [SAND] = true, [STONE] = true, [DIRT] = true, [ICE] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true, [SNOW] = true, [BEAM] = true }
+local STATIC_DRAWN = { [SAND] = true, [GLASS] = true, [STONE] = true, [DIRT] = true, [ICE] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true, [SNOW] = true, [BEAM] = true }
 local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true, [SNOW] = true, [BEAM] = true }
 local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
 local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf", [MUD] = "mud", [PIPE] = "pipe", [SALT] = "salt", [SNOW] = "snow", [BEAM] = "beam" }

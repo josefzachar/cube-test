@@ -232,6 +232,31 @@ function Renderer.buildStaticCanvas(level)
         end
     end
 
+    -- GLASS: on the canvas too (the glassworks is thousands of cells); its
+    -- shine moves - a second canvas marks where glass is, a shader lights
+    -- the diagonal bands over it (Renderer.drawGlassShine)
+    do
+        local GLASS = CellTypes.TYPES.GLASS
+        local bucket = level.cellsByType and level.cellsByType[GLASS]
+        Renderer.glassMaskFor(level, true)
+        love.graphics.setCanvas(Renderer.staticCanvas)
+        love.graphics.setBlendMode("replace") -- (see-through: its alpha as it is)
+        for _, cd in pairs(bucket or {}) do
+            love.graphics.setColor(Renderer.glassColor(cd.x, cd.y))
+            love.graphics.rectangle("fill", cd.x*Cell.SIZE, cd.y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
+        end
+        love.graphics.setBlendMode("alpha")
+        if Renderer.glassMask then
+            love.graphics.setCanvas(Renderer.glassMask)
+            love.graphics.clear(0, 0, 0, 0)
+            love.graphics.setColor(1, 1, 1, 1)
+            for _, cd in pairs(bucket or {}) do
+                love.graphics.rectangle("fill", cd.x*Cell.SIZE, cd.y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
+            end
+            love.graphics.setCanvas(Renderer.staticCanvas)
+        end
+    end
+
     -- the other static solids (turf, mud, pipes, salt)
     for _, t in ipairs(EXTRA_STATIC) do
         for _, cd in pairs(level.cellsByType and level.cellsByType[t] or {}) do
@@ -278,6 +303,8 @@ function Renderer.patchStaticCanvas(level)
         if t == CellTypes.TYPES.TURF or t == CellTypes.TYPES.MUD or t == CellTypes.TYPES.PIPE or t == CellTypes.TYPES.SALT
            or t == CellTypes.TYPES.SNOW or t == CellTypes.TYPES.BEAM then
             love.graphics.setColor(staticExtraColor(cell))
+        elseif t == CellTypes.TYPES.GLASS then
+            love.graphics.setColor(Renderer.glassColor(cell.x, cell.y))
         elseif t == CellTypes.TYPES.SAND then -- (as the dynamic cells were drawn: one shade)
             local s, v = COLORS[t], cell.colorVariation.r
             love.graphics.setColor(s[1]*v, s[2]*v, s[3]*v, s[4])
@@ -289,11 +316,81 @@ function Renderer.patchStaticCanvas(level)
         end
         love.graphics.rectangle("fill", cell.x*CS, cell.y*CS, CS, CS)
     end
+    -- (the glass mask: where glass came or went)
+    local mask = Renderer.glassMaskFor(level)
+    if mask then
+        love.graphics.setCanvas(mask)
+        local GLASS = CellTypes.TYPES.GLASS
+        for _, cell in ipairs(level.staticCanvasChanged) do
+            if cell.type == GLASS then love.graphics.setColor(1, 1, 1, 1) else love.graphics.setColor(0, 0, 0, 0) end
+            love.graphics.rectangle("fill", cell.x*CS, cell.y*CS, CS, CS)
+        end
+    end
     love.graphics.setBlendMode("alpha")
     love.graphics.setCanvas()
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
     level.staticCanvasChanged = {}
+end
+
+-- A glass cell's colour on the canvas: bottle green, see-through, a fleck
+-- on every seventh diagonal (the moving shine: drawGlassShine)
+function Renderer.glassColor(x, y)
+    local c = CellTypes.COLORS[CellTypes.TYPES.GLASS]
+    local v = ((x + 2 * y) % 7 == 0) and 1.25 or 1
+    return c[1] * v, c[2] * v, c[3] * v, c[4]
+end
+
+-- The canvas marking glass (one texel a cell), made when the level has any
+-- glass (make: when building the static canvas); nil if it has none
+function Renderer.glassMaskFor(level, make)
+    local n = level.typeCount and level.typeCount[CellTypes.TYPES.GLASS] or 0
+    if make then
+        if n == 0 then Renderer.glassMask = nil; return nil end
+        local m = Renderer.glassMask
+        if not m or m:getWidth() ~= level.width or m:getHeight() ~= level.height then
+            m = love.graphics.newCanvas(level.width, level.height, { dpiscale = 1 })
+            m:setFilter("nearest", "nearest")
+            Renderer.glassMask = m
+        end
+        return m
+    end
+    if n > 0 and not Renderer.glassMask then level.staticCanvasDirty = true end -- (glass appeared: build it)
+    return Renderer.glassMask
+end
+
+-- The glass's shine: a bright diagonal band moving across it, one draw
+-- (it was a sin per glass cell every frame, all of them in a sprite batch)
+local GLASS_SHINE = [[
+extern number phase;
+extern vec2 size;
+vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
+    if (Texel(tex, uv).a < 0.5) return vec4(0.0);
+    vec2 cell = floor(uv * size);
+    float g = sin(phase + (cell.x + cell.y) * 0.45);
+    float s = g > 0.9 ? (g - 0.9) * 5.0 : 0.0;
+    return vec4(color.rgb * s, 1.0);
+}
+]]
+function Renderer.drawGlassShine(level)
+    local mask = Renderer.glassMask
+    if not mask or (level.typeCount and (level.typeCount[CellTypes.TYPES.GLASS] or 0) == 0) then return end
+    if Renderer.glassShader == nil then
+        local ok, sh = pcall(love.graphics.newShader, GLASS_SHINE)
+        Renderer.glassShader = ok and sh or false
+    end
+    local sh = Renderer.glassShader
+    if not sh then return end
+    local c = CellTypes.COLORS[CellTypes.TYPES.GLASS]
+    sh:send("phase", (love.timer.getTime() * 1.2) % (2 * math.pi))
+    sh:send("size", { mask:getWidth(), mask:getHeight() })
+    love.graphics.setShader(sh)
+    love.graphics.setBlendMode("add")
+    love.graphics.setColor(c[1] * c[4], c[2] * c[4], c[3] * c[4], 1)
+    love.graphics.draw(mask, 0, 0, 0, CellTypes.SIZE, CellTypes.SIZE)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setShader()
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 -- noCull: when true, draw ALL cells regardless of viewport (used by the editor)
@@ -404,6 +501,7 @@ function Renderer.drawLevel(level, debug, noCull)
         end
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.draw(Renderer.staticCanvas, 0, 0, 0, Cell.SIZE, Cell.SIZE)
+        Renderer.drawGlassShine(level)
     end
 
     -- 2. Dynamic cells via sparse per-type sets — skip the full 34k grid scan
@@ -424,7 +522,7 @@ function Renderer.drawLevel(level, debug, noCull)
     local GAS         = CellTypes.TYPES.GAS
     local SALT        = CellTypes.TYPES.SALT
     local POWDER      = CellTypes.TYPES.POWDER
-    local dynamicTypes = {WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE, POWDER} -- (sand, turf, mud, pipes, salt: on the static canvas)
+    local dynamicTypes = {WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GAS, FIRE, SMOKE, POWDER} -- (sand, glass, turf, mud, pipes, salt: on the static canvas)
     local steamCells = require("src.fire").steamCells or {}
     local smokeCells = require("src.fire").smokeCells or {}
     local fireProps = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE]
