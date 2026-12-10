@@ -143,27 +143,33 @@ function Decor.underground(grid, keep, rng, p, result)
     -- wall, smooth along it) - and the reach spreads into the rock, a step
     -- costing 2 straight, 3 diagonally (round edges, no columns). Earth is
     -- where some reach gets.
-    local rem, buckets, top = {}, {}, 0
+    local rem, kind, buckets, top = {}, {}, {}, 0
     for i = 1, w * h do
         if not open(cells[i]) then
             local x, y = (i - 1) % w, math.floor((i - 1) / w)
             if x > 0 and y > 0 and x < w - 1 and y < h - 1 then
                 local up, down = open(cells[i - w]), open(cells[i + w])
+                -- (a floor is under a room's air, not a crack's: 4 rows of it)
+                if up then
+                    for k = 2, 4 do
+                        if y - k < 0 or not open(cells[i - k * w]) then up = false; break end
+                    end
+                end
                 local side = open(cells[i - 1]) or open(cells[i + 1])
                 if up or down or side then
-                    local band
+                    local band, k
                     if gated[i] then
-                        band = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4)
+                        band, k = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4), "gate"
                     elseif up then
-                        band = 8 + n1(x * 0.025, 1) * 10              -- 8..18 on a floor
+                        band, k = 8 + n1(x * 0.025, 1) * 10, "floor"  -- 8..18 on a floor
                     elseif down then
-                        band = 2 + n1(x * 0.04, 3) * 4                -- 2..6 under a ceiling
+                        band, k = 2 + n1(x * 0.04, 3) * 4, "ceil"     -- 2..6 under a ceiling
                     else
-                        band = 4 + n1(y * 0.05 + x * 0.01, 4) * 5     -- 4..9 on a wall
+                        band, k = 4 + n1(y * 0.05 + x * 0.01, 4) * 5, "wall" -- 4..9 on a wall
                     end
                     local b = math.floor(band * 2 + 0.5)
                     if b > (rem[i] or -1) then
-                        rem[i] = b
+                        rem[i], kind[i] = b, k
                         buckets[b] = buckets[b] or {}
                         buckets[b][#buckets[b] + 1] = i
                         if b > top then top = b end
@@ -184,7 +190,7 @@ function Decor.underground(grid, keep, rng, p, result)
                         if nb >= 0 and nx >= 0 and ny >= 0 and nx < w and ny < h then
                             local j = ny * w + nx + 1
                             if not open(cells[j]) and nb > (rem[j] or -1) then
-                                rem[j] = nb
+                                rem[j], kind[j] = nb, kind[i]
                                 buckets[nb] = buckets[nb] or {}
                                 buckets[nb][#buckets[nb] + 1] = j
                             end
@@ -194,9 +200,12 @@ function Decor.underground(grid, keep, rng, p, result)
             end
         end
     end
+    -- (the desert: no earth - its floors are sand, deep; walls and
+    -- ceilings bare sandstone, the rock's colour there)
+    local desert = p.theme == "desert"
     for i in pairs(rem) do
         local x, y = (i - 1) % w, math.floor((i - 1) / w)
-        if candidate(i, x, y) then earth[i] = true end
+        if candidate(i, x, y) and (not desert or kind[i] == "floor") then earth[i] = true end
     end
     -- smooth its edge: twice, a cell goes with most of its neighbours
     for _ = 1, 2 do
@@ -223,8 +232,22 @@ function Decor.underground(grid, keep, rng, p, result)
         for i, v in pairs(flip) do earth[i] = v or nil end
     end
     for i in pairs(earth) do
-        cells[i] = T.DIRT
+        cells[i] = desert and T.SAND or T.DIRT
         stats.dirt = stats.dirt + 1
+    end
+    if desert then
+        -- sand lies only where it can't run: rock or sand under it and on both
+        -- sides below (bottom row up; what would run stays rock)
+        for y = h - 2, 1, -1 do
+            for x = 1, w - 2 do
+                local i = y * w + x + 1
+                if earth[i] and cells[i] == T.SAND then
+                    for _, j in ipairs({ i + w, i + w - 1, i + w + 1 }) do
+                        if open(cells[j]) then cells[i] = T.STONE; break end
+                    end
+                end
+            end
+        end
     end
     -- lenses of earth deep in the rock, some hollow with a coin
     stats.lenses, stats.pockets = 0, 0
@@ -249,11 +272,11 @@ function Decor.underground(grid, keep, rng, p, result)
                 for x = cx - a - 1, cx + a + 1 do
                     local ang = math.atan2((y - cy) / b, (x - cx) / a)
                     local wob = 1 + 0.18 * math.sin(ang * 3 + ph)
-                    if ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = T.DIRT end
+                    if ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = desert and T.SAND or T.DIRT end
                 end
             end
             stats.lenses = stats.lenses + 1
-            if lensRng:random() < 0.4 then
+            if lensRng:random() < 0.4 and not desert then
                 -- hollow: a pocket of air in it, a coin on its floor
                 local pa, pb = math.max(2, math.floor(a / 2)), math.max(1, math.floor(b / 2))
                 for y = cy - pb, cy + pb do
