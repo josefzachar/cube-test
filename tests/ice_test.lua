@@ -191,4 +191,33 @@ test("the bog: a ball lying in deep mud sinks a few cells; in a shallow skin of 
     assertTrue(scene(1) == 0, "it sank in a skin of mud")
 end)
 
+test("the salt mine: the ceilings drip real water that eats into the salt floor; rats; the earth round the galleries is salt", function()
+    local Drips = require("src.drips")
+    local Camera = require("src.camera")
+    local a = Arena.new(60, 40)
+    a:fill(1, 1, 58, 8, T.STONE)
+    a:fill(1, 30, 58, 38, T.SALT)
+    a.level.theme = "salt"
+    Camera.x, Camera.y = 300, 200
+    local salt0 = a:count(T.SALT)
+    local every = Drips.EVERY
+    Drips.EVERY = { 0.05, 0.1 }
+    for _ = 1, 60 * 6 do Drips.update({ level = a.level }, 1 / 60); a:step() end
+    Drips.EVERY = every
+    assertTrue(a:count(T.SALT) < salt0, "no salt eaten")
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    local rats, dirt, salt = 0, 0, 0
+    for seed = 1, 3 do
+        local r = Generator.generate(Run.holeParams(seed, 6, "dev", "salt"))
+        for _, l in ipairs(r.lizards or {}) do if l.kind == "rat" then rats = rats + 1 end end
+        for i = 1, #r.grid.cells do
+            local t = r.grid.cells[i]
+            if t == T.DIRT then dirt = dirt + 1 elseif t == T.SALT then salt = salt + 1 end
+        end
+    end
+    assertTrue(rats >= 3, rats .. " rats in 3 levels")
+    assertTrue(dirt < salt * 0.1, dirt .. " cells of earth, " .. salt .. " of salt in 3 salt levels")
+end)
+
 return tests

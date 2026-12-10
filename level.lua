@@ -670,6 +670,7 @@ function Level:draw(debug, noCull)
     require("src.snowfall").draw(self) -- (the ice caves' flakes)
     require("src.eruption").draw(self) -- (the fire caves' bursts and sparks)
     require("src.bog").draw(self) -- (the bog's bubbles, fireflies)
+    require("src.drips").draw(self) -- (the salt mine's drops gathering)
     Perf.add("draw.objects", t)
 end
 

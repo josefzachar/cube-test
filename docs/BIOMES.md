@@ -58,10 +58,12 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Past: močál (`Rooms.mire`) – podlaha je jáma hlubokého bahna, z ní trčí staré trámy; v hlubokém bahně se ležící míček propadá (až 3 políčka) a rána z bahna je slabá – skáče se po trámech.
 - ☐ Další past (návrh): plovoucí klády.
 
-### Solný důl – čeká
-- Tvar: ostré krystalické komory, šachty, výdřeva.
-- Pravidlo: kapající voda rozpouští sůl (otevírá cesty).
-- Pasti: solné sloupy, vozíky na kolejích.
+### Solný důl (THE SALT MINE) – rozpracovaný
+- ✅ Tvar: štoly a šachty – krátké řady, víc jich, nižší (`Themes.SHAPE.salt`), víc chodeb a rozcestí.
+- ✅ Materiál: celý plášť kolem štol je kamenná sůl (souvisle, ne fleky).
+- ✅ Pravidlo: stropy kapou – skutečná voda, kde dopadne na sůl, rozpouští ji; podlahy pod kapkami se vymílají (`src/drips.lua`).
+- ✅ Zvířátko: krysy.
+- ☐ Pasti (návrhy): solné sloupy nesoucí strop, vozíky na kolejích.
 
 ### Sklárna, jeskyně (classic) – čeká
 - Doplnit, až budou hotové ostatní.

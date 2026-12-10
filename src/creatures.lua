@@ -372,10 +372,19 @@ local FROG = {
     "l.....l",
 }
 local FROG_COL = { b = { 0.32, 0.55, 0.2 }, e = { 0.95, 0.85, 0.3 }, l = { 0.25, 0.45, 0.16 } }
+-- a rat (the salt mine): grey, a long pink tail, quick
+local RAT = {
+    "......bb.",
+    ".bbbbbbbe",
+    "tbbbbbbb.",
+    "..l...l..",
+}
+local RAT_COL = { b = { 0.45, 0.43, 0.42 }, e = { 0.1, 0.08, 0.08 }, t = { 0.85, 0.6, 0.6 }, l = { 0.35, 0.33, 0.32 } }
 local function drawLizard(lz, t)
     local hare = lz.kind == "hare" or lz.kind == "frog"
     local SPRITE, COL
     if lz.kind == "frog" then SPRITE, COL = FROG, FROG_COL
+    elseif lz.kind == "rat" then SPRITE, COL = RAT, RAT_COL
     elseif lz.kind == "hare" then SPRITE, COL = HARE, HARE_COL
     else SPRITE, COL = LIZARD, (lz.kind == "salamander" and SALAMANDER_COL or LIZARD_COL) end
     local x, y = math.floor(lz.x / P) * P, math.floor(lz.y / P) * P
