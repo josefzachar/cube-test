@@ -298,8 +298,16 @@ end
 -- room and the gate it is for)
 local function buildUnits(rng, p, gateBalls, givenBalls)
     local units = {}
+    -- (stretching has its own random numbers: the rooms stay as they were)
+    local morph = love.math.newRandomGenerator((p.seed or 1) * 4513 + 29)
     for _, step in ipairs(Course.plan(rng, p)) do
         local room = step.build(rng)
+        -- a template stretched taller now and then (p.stretch: how often,
+        -- p.stretchRows: by how many rows {min, max}): a corridor becomes a hall
+        if (p.stretch or 0) > 0 and not room.tee and morph:random() < p.stretch then
+            local lo, hi = (p.stretchRows or { 8, 16 })[1], (p.stretchRows or { 8, 16 })[2]
+            Rooms.stretch(room, morph, morph:random(lo, hi))
+        end
         -- a twist on some plain rooms (flooded, sand in the ceiling, ...)
         if not room.gate and not room.tee and not room.hole and room.name ~= "treasure"
            and rng:random() < (p.modifiers or 0) then

@@ -210,6 +210,9 @@ local function storyParams(p, seed, i)
     p.hiddenChests = (k >= 4 and (seed + i) % 2 == 0) and 2 or 1
     p.modifiers = 0.35
     p.bigRoom = 0.5
+    -- rooms stretched taller (levelgen/rooms.lua Rooms.stretch): fewer tight corridors
+    p.stretch = 0.45
+    p.stretchRows = { 8, 18 }
     Run.pickLayout(p, seed, i)
     Run.applyFlavour(p, seed, i)
     Run.applySurprise(p, seed, i)

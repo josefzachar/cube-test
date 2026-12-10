@@ -2121,6 +2121,93 @@ function Rooms.addPortal(room, rng)
     return room.holes[#room.holes]
 end
 
+-- Stretch a room up and down: row y0 copied k more times, so the chamber
+-- grows taller where it crosses it (its walls, pillars and openings grow
+-- with it, what hangs from the ceiling stays on it). Morphs a template
+-- instead of building a new one: a corridor becomes a hall. The copies sway
+-- a cell or two sideways (walls don't run dead straight). Rows that are
+-- quiet only: the same as the row under them, no liquid, sand or gas, no
+-- gate - the widest air one. Returns the row, nil if none would do.
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides" } -- (cell lists not moved)
+local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
+    [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
+function Rooms.stretch(room, rng, k)
+    for _, key in ipairs(Rooms.STRETCH_SKIP) do if room[key] then return nil end end
+    local g, w, h = room.grid, room.w, room.h
+    local gateRow = {}
+    if room.gate then
+        for _, i in ipairs(room.gate.cells) do gateRow[math.floor((i - 1) / w)] = true end
+    end
+    local best, bestAir
+    for y = 2, h - 6 do
+        local ok, air = not gateRow[y] and not gateRow[y + 1], 0
+        for x = 0, w - 1 do
+            if not ok then break end
+            local t = g.cells[y * w + x + 1]
+            if t ~= g.cells[(y + 1) * w + x + 1] or not STRETCH_OK[t] then ok = false end
+            if t == T.EMPTY then air = air + 1 end
+        end
+        if ok and air >= w * 0.4 and (not bestAir or air > bestAir) then best, bestAir = y, air end
+    end
+    if not best then return nil end
+    local y0 = best
+    -- the new grid: rows up to y0, k sways of row y0, the rest
+    local ng = Grid.new(w, h + k, T.STONE)
+    local src = {}
+    for x = 0, w - 1 do src[x] = g.cells[y0 * w + x + 1] end
+    local function at(x, off)
+        if x <= 3 or x >= w - 4 then return src[x] end
+        return src[math.max(0, math.min(w - 1, x + off))]
+    end
+    local phase, amp = rng:random() * 6.28, rng:random(1, 2)
+    local prevOff = 0
+    for y = 0, h + k - 1 do
+        for x = 0, w - 1 do
+            local t
+            if y <= y0 then t = g.cells[y * w + x + 1]
+            elseif y > y0 + k then t = g.cells[(y - k) * w + x + 1]
+            end
+            if t then ng.cells[y * w + x + 1] = t end
+        end
+        if y > y0 and y <= y0 + k then
+            local j = y - y0
+            -- (back to straight at both ends of the band)
+            local off = math.floor(amp * math.sin(phase + j * 0.5) * math.sin(math.pi * j / (k + 1)) + 0.5)
+            for x = 0, w - 1 do
+                local a, b = at(x, off), at(x, prevOff)
+                -- (a step sideways keeps rock touching rock: solid if either is)
+                ng.cells[y * w + x + 1] = (a == T.EMPTY and b ~= T.EMPTY) and b or a
+            end
+            prevOff = off
+        end
+    end
+    local function moveIndex(i)
+        local y = math.floor((i - 1) / w)
+        return y > y0 and i + k * w or i
+    end
+    local keep = {}
+    for i in pairs(room.keep) do
+        keep[moveIndex(i)] = true
+        local y = math.floor((i - 1) / w)
+        if y == y0 then for j = 1, k do keep[i + j * w] = true end end
+    end
+    if room.gate then
+        for n, i in ipairs(room.gate.cells) do room.gate.cells[n] = moveIndex(i) end
+    end
+    local function moveY(o) if o and o.y and o.y > y0 then o.y = o.y + k end end
+    -- (an opening the row crosses grows too)
+    for _, o in ipairs({ room.entry or false, room.exit or false }) do
+        if o and o.open and y0 > o.y - o.open - 1 and y0 < o.y then o.open = o.open + k end
+    end
+    moveY(room.entry); moveY(room.exit); moveY(room.tee); moveY(room.hole)
+    for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins, room.vents or {}, room.holes or {} }) do
+        for _, o in ipairs(list) do moveY(o) end
+    end
+    room.grid, room.keep, room.h = ng, keep, h + k
+    room.stretched = k
+    return y0
+end
+
 -- Flip a room left-right (for a course that runs right to left)
 function Rooms.mirror(room)
     local w, h = room.w, room.h

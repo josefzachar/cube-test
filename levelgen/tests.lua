@@ -196,6 +196,41 @@ local function connected(grid, a, b, open)
     return dist[b.y * grid.w + b.x + 1] ~= nil
 end
 
+local function closedRoom(room, where)
+    local g = room.grid
+    assertTrue(g.w == room.w and g.h == room.h, where .. ": size")
+    -- border is rock except the openings
+    for x = 0, g.w - 1 do
+        assertTrue(g:isSolid(x, 0) and g:isSolid(x, g.h - 1), where .. ": top/bottom open")
+    end
+    local openings = {}
+    for _, o in ipairs({ room.entry or false, room.exit or false }) do
+        if o then
+            o.side = o.side or (o == room.entry and "left" or "right")
+            openings[#openings + 1] = o
+        end
+    end
+    for y = 0, g.h - 1 do
+        for _, x in ipairs({ 0, g.w - 1 }) do
+            local open = false
+            for _, o in ipairs(openings) do
+                local ox = o.side == "left" and 0 or g.w - 1
+                if ox == x and y > o.y - o.open - 1 and y < o.y then open = true end
+            end
+            assertTrue(g:isSolid(x, y) == not open, where .. ": wall at " .. x .. "," .. y)
+        end
+    end
+    -- way through (gates opened)
+    local function inside(o) return { x = o.side == "left" and 1 or g.w - 2, y = o.y - 1 } end
+    local a = room.tee or inside(room.entry)
+    local b = room.hole and { x = room.hole.x, y = room.hole.y - 3 } or inside(room.exit)
+    local open = room.gate and room.gate.cells or {}
+    assertTrue(connected(g, a, b, open), where .. ": no way through")
+    if room.gate and not room.gate.soft then
+        assertTrue(not connected(g, a, b), where .. ": the gate doesn't block the room")
+    end
+end
+
 test("rooms: every room is a closed chamber joined only through its openings", function()
     for name, build in pairs(Rooms.ALL) do
         for seed = 1, 10 do
@@ -204,40 +239,32 @@ test("rooms: every room is a closed chamber joined only through its openings", f
             local rng = love.math.newRandomGenerator(seed)
             local room = build(rng, "bullet")
             if seed > 5 then Rooms.mirror(room) end
-            local g, where = room.grid, name .. " seed " .. seed
-            assertTrue(g.w == room.w and g.h == room.h, where .. ": size")
-            -- border is rock except the openings
-            for x = 0, g.w - 1 do
-                assertTrue(g:isSolid(x, 0) and g:isSolid(x, g.h - 1), where .. ": top/bottom open")
-            end
-            local openings = {}
-            for _, o in ipairs({ room.entry or false, room.exit or false }) do
-                if o then
-                    o.side = o.side or (o == room.entry and "left" or "right")
-                    openings[#openings + 1] = o
-                end
-            end
-            for y = 0, g.h - 1 do
-                for _, x in ipairs({ 0, g.w - 1 }) do
-                    local open = false
-                    for _, o in ipairs(openings) do
-                        local ox = o.side == "left" and 0 or g.w - 1
-                        if ox == x and y > o.y - o.open - 1 and y < o.y then open = true end
-                    end
-                    assertTrue(g:isSolid(x, y) == not open, where .. ": wall at " .. x .. "," .. y)
-                end
-            end
-            -- way through (gates opened)
-            local function inside(o) return { x = o.side == "left" and 1 or g.w - 2, y = o.y - 1 } end
-            local a = room.tee or inside(room.entry)
-            local b = room.hole and { x = room.hole.x, y = room.hole.y - 3 } or inside(room.exit)
-            local open = room.gate and room.gate.cells or {}
-            assertTrue(connected(g, a, b, open), where .. ": no way through")
-            if room.gate and not room.gate.soft then
-                assertTrue(not connected(g, a, b), where .. ": the gate doesn't block the room")
-            end
+            closedRoom(room, name .. " seed " .. seed)
         end
     end
+end)
+
+test("rooms: stretched taller (Rooms.stretch) - still closed, joined through its openings, the way through open", function()
+    local stretched, total = 0, 0
+    for name, build in pairs(Rooms.ALL) do
+        for seed = 1, 6 do
+            Rooms.setHeight(seed % 2 == 0 and 40 or 55)
+            Rooms.setOpenness((seed % 3) / 2)
+            local rng = love.math.newRandomGenerator(seed)
+            local room = build(rng, "bullet")
+            local h = room.h
+            total = total + 1
+            if Rooms.stretch(room, rng, 6 + seed * 2) then
+                stretched = stretched + 1
+                assertTrue(room.h == h + 6 + seed * 2, name .. ": height")
+            end
+            if seed > 3 then Rooms.mirror(room) end
+            closedRoom(room, name .. " stretched, seed " .. seed)
+        end
+    end
+    assertTrue(stretched >= total * 0.6, "only " .. stretched .. " of " .. total .. " rooms stretched")
+    Rooms.setHeight(40)
+    Rooms.setOpenness(0.7)
 end)
 
 test("rooms: set pieces - the barrel reaches the tank's bottom, the chain reaches the wall, the vault holds a heap of gold", function()
