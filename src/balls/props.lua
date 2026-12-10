@@ -129,10 +129,22 @@ local VISUAL = { draw = true, getColor = true, drawSpecialIndicator = true, draw
 -- there is). ball.props[id] = how many copies.
 Props.MAX_STACK = 3
 
-function Props.count(ball, id)
+local function rawCount(ball, id)
     local v = type(ball) == "table" and ball.props and ball.props[id]
     if v == true then return 1 end
     return tonumber(v) or 0
+end
+
+-- (the wand variant: the ball's material makes some upgrades one copy
+-- stronger - src/balls/wand.lua)
+local Wand = require("src.balls.wand")
+function Props.count(ball, id)
+    local n = rawCount(ball, id)
+    if n > 0 and ball.bodyType then
+        local def = Props.byId[id]
+        n = n + Wand.amp(ball, def and def.trigger)
+    end
+    return n
 end
 
 function Props.has(ball, id)
@@ -162,7 +174,7 @@ function Props.apply(ball, id)
     if ball.props[id] then
         -- another copy: stronger (the effects read Props.count)
         if def.stacks then
-            ball.props[id] = math.min(Props.MAX_STACK, Props.count(ball, id) + 1)
+            ball.props[id] = math.min(Props.MAX_STACK, rawCount(ball, id) + 1)
             if ball.onStack then ball:onStack(id) end
             if ball.bodyType then require("src.balls.materials").apply(ball) end
         end

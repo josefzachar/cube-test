@@ -7,6 +7,7 @@
 --            props = { property ids } }
 
 local Props = require("src.balls.props")
+local Wand = require("src.balls.wand")
 
 local Loadout = {}
 
@@ -19,7 +20,8 @@ Loadout.START_CAP = 2   -- upgrade slots of a ball the run starts with (spec.cap
 -- (a run's balls never go past MAX_PROPS; the materials lab's builder sets
 -- more - no slot limit there)
 function Loadout.cap(spec)
-    return spec and spec.cap or Loadout.START_CAP
+    -- (the wand variant: the material decides - src/balls/wand.lua)
+    return spec and spec.cap or Wand.slots(spec and spec.body) or Loadout.START_CAP
 end
 Loadout.FUSE_COST = 15
 
@@ -270,5 +272,7 @@ function Loadout.selectSlot(Game, i, force)
     s.slot = i
     return true
 end
+
+Wand.attach(Loadout)
 
 return Loadout

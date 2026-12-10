@@ -603,6 +603,7 @@ Run.SHOP_FAVOURS = {
 
 -- Upgrade slots of a ball in the offers: bigger later in the run (3, 4)
 function Run:bodyCap()
+    if require("src.balls.wand").on() then return nil end -- (the wand variant: its material's)
     local p = math.min(1, self.hole / math.max(1, self.pace or self.holes))
     local roll = self.rng:random()
     if roll < p * 0.25 then return 4 end
@@ -1017,10 +1018,12 @@ end
 -- How an offer is shown: title, text, colour
 function Run.describe(o)
     if o.kind == "body" then
-        local cap = o.cap or Loadout.START_CAP
+        local cap = Loadout.cap({ body = o.id, cap = o.cap })
+        local wand = require("src.balls.wand").line(o.id)
         -- (what it does, from its material's numbers: src/balls/materials.lua)
         return "BALL: " .. Loadout.bodyName(o.id),
-            require("src.balls.materials").traitLine(o.id) .. string.format("\n%d upgrade slots", cap),
+            require("src.balls.materials").traitLine(o.id) .. string.format("\n%d upgrade slots", cap)
+                .. (wand ~= "" and ("\n" .. wand) or ""),
             Loadout.BODY_COLORS[o.id] or { 1, 1, 1 }
     elseif o.kind == "slot" then
         return "+1 SLOT", "one more upgrade fits on a ball (up to " .. Loadout.MAX_PROPS .. ")", { 0.9, 0.9, 1 }

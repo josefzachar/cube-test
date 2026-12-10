@@ -13,6 +13,7 @@ local SUITES = {
     "tests.gold_test",
     "tests.perf_test",
     "tests.materials_test",
+    "tests.wand_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted
@@ -42,6 +43,7 @@ function Runner.run()
     local realProgressFile = Progress.FILE
     Progress.FILE = "progress_test_run.json"
     Progress.reset()
+    require("src.balls.wand").force(false) -- (the wand variant off: the tests are for the game as it is)
 
     local passed, failed = 0, 0
     for _, suiteName in ipairs(SUITES) do

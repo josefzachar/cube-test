@@ -141,11 +141,13 @@ end
 -- A spec that is a preset makes exactly that ball; otherwise the body with
 -- the properties (ballType = the body's type).
 function Balls.createSpec(world, x, y, spec)
+    local free = require("src.balls.wand").free(spec.body) -- (the wand variant: what its material has without a slot)
     local preset = presetFor(spec)
-    if preset then return Balls.createBall(world, x, y, preset) end
+    if preset and #free == 0 then return Balls.createBall(world, x, y, preset) end
     local bodyType = Balls.BODY_TYPES[spec.body] or TYPES.STANDARD
     local ball = Balls.createBall(world, x, y, bodyType)
     for _, id in ipairs(spec.props or {}) do Props.apply(ball, id) end
+    for _, id in ipairs(free) do Props.apply(ball, id) end
     require("src.balls.materials").apply(ball)
     return ball
 end
