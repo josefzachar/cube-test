@@ -664,6 +664,7 @@ function Level:draw(debug, noCull)
         end
     end
     require("src.creatures").draw(self) -- (bats, spark beetles)
+    require("src.wind").draw(self) -- (the desert's dust)
     Perf.add("draw.objects", t)
 end
 

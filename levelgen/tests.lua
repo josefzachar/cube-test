@@ -933,6 +933,7 @@ end)
 test("rooms: the salt plug - shut until its water barrel bursts, then the water eats the foot away", function()
     local CS = require("src.cell_types").SIZE
     local Barrel = require("src.barrel")
+    Rooms.setWidthScale(1.3) -- (what a course before left: the desert's are wider)
     for seed = 1, 6 do
         math.randomseed(seed)
         Rooms.setHeight(seed % 2 == 0 and 40 or 55)

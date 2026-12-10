@@ -50,7 +50,7 @@ function Themes.temperature(theme) return Themes.TEMPERATURE[theme or ""] or 15 
 -- room name -> weight multiplier (levelgen/course.lua)
 Themes.ROOMS = {
     course = { ["timber loft"] = 0.5, ["timber barricade"] = 0.5, ["lava river"] = 0.2, ["gas dome"] = 0.3, ["glass floor"] = 0.4, ["ice bridge"] = 0.3, ["frozen dam"] = 0.2, ["glass hopper"] = 0.3, ["glass wall"] = 0.3, bunker = 3, pond = 2.5, lake = 1.5, corridor = 1.5, cavern = 1.5, ["lava pit"] = 0.2, dam = 0.2, ["sand hopper"] = 0.3, vault = 0.5 },
-    desert = { ["timber loft"] = 1.5, ["timber barricade"] = 1.5, ["glass floor"] = 1.5, ["lava river"] = 0.5, ["gas dome"] = 0.3, bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5, ["glass hopper"] = 1.5, ["frozen dam"] = 0.2, ["ice bridge"] = 0.3 },
+    desert = { cavern = 3, corridor = 0.3, climb = 0.5, drop = 0.6, ["timber loft"] = 1.5, ["timber barricade"] = 1.5, ["glass floor"] = 1.5, ["lava river"] = 0.5, ["gas dome"] = 0.3, bunker = 3, ["sand hopper"] = 3, pond = 0.3, dam = 0.3, ["lava pit"] = 0.5, ["glass hopper"] = 1.5, ["frozen dam"] = 0.2, ["ice bridge"] = 0.3 },
     -- (no dam in the ice caves: its water would freeze in the outflow and
     -- block it before it reached the lava)
     ice = { ["timber loft"] = 0.5, ["timber barricade"] = 0.7, ["snow slope"] = 3, ["lava river"] = 0.3, ["gas dome"] = 0.3, ["glass floor"] = 0.5, pond = 3, dam = 0, ["lava pit"] = 0.3, ["sand hopper"] = 0.5, ["ice bridge"] = 3, ["frozen dam"] = 1.5 },
@@ -104,18 +104,59 @@ local function noise(x, seed) return love.math.noise(x * 0.09 + seed, seed * 0.3
 
 local PASS = {}
 
--- dune patches: the floor's top cell (and one more under it) becomes sand
+-- Dunes: the floors are sand on top (a cell or two), and on them dunes -
+-- long gentle backs rising with the wind, a steep face down from the crest
+-- (the wind's way: Themes.DUNE_DIR), as high as 7 cells, never more than a
+-- third of the air over them (a low way isn't silted up)
+Themes.DUNE_DIR = 1
 function PASS.desert(grid, keep, rng, result)
     local seed = rng:random() * 100
-    local n = 0
+    local w = grid.w
+    local n, dunes = 0, 0
+    local L = 22 + rng:random() * 14 -- a dune's length in cells
     eachFloor(grid, keep, result, function(x, y, i)
-        if noise(x, seed) > 0.42 and grid.cells[i] == T.DIRT then
+        if grid.cells[i] == T.DIRT then
             grid.cells[i] = T.SAND
-            if grid.cells[i + grid.w] == T.DIRT and noise(x, seed + 5) > 0.5 then grid.cells[i + grid.w] = T.SAND end
+            if grid.cells[i + w] == T.DIRT and noise(x, seed + 5) > 0.35 then grid.cells[i + w] = T.SAND end
             n = n + 1
         end
+        if not (grid.cells[i] == T.SAND or grid.cells[i] == T.DIRT or grid.cells[i] == T.STONE) then return end
+        -- its height here: a sawtooth along x (gentle back, steep face), how
+        -- high it gets changing slowly
+        local ph = (x * Themes.DUNE_DIR + noise(x * 0.3, seed + 9) * 12) / L
+        local f = ph - math.floor(ph)
+        local shape = f < 0.78 and f / 0.78 or (1 - f) / 0.22
+        local amp = love.math.noise(x * 0.02 + seed, seed * 0.7) -- 0..1
+        local height = math.floor(shape * amp * 8 - 1)
+        if height <= 0 then return end
+        local air = 0
+        while air < 40 and grid:get(x, y - 1 - air) == T.EMPTY do air = air + 1 end
+        height = math.min(height, math.floor(air / 3))
+        for k = 1, height do
+            local j = (y - k) * w + x + 1
+            if keep[j] or grid.cells[j] ~= T.EMPTY then break end
+            grid.cells[j] = T.SAND
+            dunes = dunes + 1
+        end
     end)
-    return { sand = n }
+    return { sand = n, dunes = dunes }
+end
+
+-- What a biome does to a level's shape (Run.holeParams, after the flavour):
+-- the desert's levels are long and wide open - one long row of big rooms,
+-- no tall stretched ones
+Themes.SHAPE = {
+    desert = function(p)
+        p.layout, p.width = "long", 4000
+        p.openness = 1
+        p.roomWidth = math.min(2.2, (p.roomWidth or 1.3) + 0.35)
+        p.stretch = 0
+        p.bigRoom = math.max(p.bigRoom or 0, 0.6)
+    end,
+}
+function Themes.shape(p)
+    local f = p.theme and Themes.SHAPE[p.theme]
+    if f then f(p) end
 end
 
 -- ponds freeze over (their top row of water), icy patches on the floors

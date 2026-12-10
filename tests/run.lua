@@ -14,6 +14,7 @@ local SUITES = {
     "tests.perf_test",
     "tests.materials_test",
     "tests.wand_test",
+    "tests.wind_test",
 }
 
 -- The level generator (levelgen/) is optional and may be deleted

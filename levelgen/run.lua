@@ -368,7 +368,9 @@ function Run.holeParams(seed, i, mode, theme)
     if mode == "story" then
         p.featureFirst = false
         p.theme = theme or require("levelgen.themes").pick(seed, i, #LESSONS + 1, Run.HOLES_PER_BIOME)
-        return storyParams(p, seed, i)
+        p = storyParams(p, seed, i)
+        if not LESSONS[i] then require("levelgen.themes").shape(p) end -- (the biome's own shape)
+        return p
     end
     p.theme = theme or require("levelgen.themes").pick(seed, i, 2, Run.HOLES_PER_BIOME)
     p.modifiers = 0.4
@@ -376,6 +378,7 @@ function Run.holeParams(seed, i, mode, theme)
     Run.pickLayout(p, seed, i)
     Run.applyFlavour(p, seed, i)
     if i >= 2 then Run.applySurprise(p, seed, i) end
+    require("levelgen.themes").shape(p) -- (the biome's own shape)
     return p
 end
 
