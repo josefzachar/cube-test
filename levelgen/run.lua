@@ -768,7 +768,7 @@ function Run:takeTreasure(i)
     return true
 end
 
--- The trickster trader (a hedgehog in the level, Events "trader_met"):
+-- The trickster trader (a mole in the level, Events "trader_met"):
 -- your ball for its mystery ball - a random material with two or more
 -- random upgrades (sometimes three, now and then four), unseen till taken
 function Run:mysteryBall()

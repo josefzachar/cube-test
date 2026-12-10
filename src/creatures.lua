@@ -8,11 +8,12 @@
 --   there, the barrel goes off (that can open the way... or not where you
 --   wanted). Hit one with the ball to squash it (+1 coin); water drowns it,
 --   lava burns it.
--- * the trader: a hedgehog in a little top hat sitting on the ground now and
---   then (from the third level). When the ball reaches it, it offers to swap
---   one of your balls for its mystery ball (Events "trader_met" { trader };
---   the offer's screen: levelgen/run_ui.lua). Once it has made its offer
---   (trader.used) it stays put; trader.leaving: it walks off and is gone.
+-- * the trader: a mole in a molehill now and then (from the third level).
+--   It peeks out now and then and comes up when the ball is near. When the
+--   ball reaches it, it offers to swap one of your balls for its mystery
+--   ball (Events "trader_met" { trader }; the offer's screen:
+--   levelgen/run_ui.lua). Once it has made its offer (trader.used) it stays
+--   up; trader.leaving: it dives back into its hill and is gone.
 --
 -- Level data: bats = { {x, y} } cells under a ceiling, beetles = { {x, y} }
 -- cells on the ground, traders = { {x, y} } the cell it sits in
@@ -202,19 +203,29 @@ end
 
 ---------------------------------------------------------------------------
 
+Creatures.MOLE_RISE = 4 -- per s: how fast it comes up / goes down (0..1)
 local function updateTrader(tr, level, Game, dt)
     if tr.gone then return end
+    tr.up = tr.up or 0
+    tr.clock = (tr.clock or tr.phase) + dt
+    local want = 0
     if tr.leaving then
-        -- off it trots, and is gone
-        tr.t = (tr.t or 0) + dt
-        tr.x = tr.x + tr.dir * 40 * dt
-        if tr.t > 1.6 then tr.gone = true end
+        -- down into its hill, and gone
+        tr.up = math.max(0, tr.up - dt * Creatures.MOLE_RISE * 0.7)
+        if tr.up <= 0 then tr.gone = true end
         return
     end
+    -- (now and then it peeks out by itself: a second in every five or so)
+    if tr.clock % 5.3 < 1.1 then want = 1 end
     local ball = Game.ball
+    if ball and ball.body and not ball.body:isDestroyed() then
+        local bx, by = ball.body:getPosition()
+        tr.near = (bx - tr.x) ^ 2 + (by - (tr.y - 8)) ^ 2 < 120 ^ 2
+        if tr.near or tr.used then want = 1 end
+    end
+    tr.up = want > tr.up and math.min(1, tr.up + dt * Creatures.MOLE_RISE) or math.max(0, tr.up - dt * Creatures.MOLE_RISE)
     if not (ball and ball.body and not ball.body:isDestroyed()) then return end
     local bx, by = ball.body:getPosition()
-    tr.near = (bx - tr.x) ^ 2 + (by - (tr.y - 8)) ^ 2 < 90 ^ 2
     if tr.near then tr.dir = bx < tr.x and -1 or 1 end -- (it turns to look at the ball)
     if not tr.used and (bx - tr.x) ^ 2 + (by - (tr.y - 8)) ^ 2 < Creatures.TRADER_REACH ^ 2 then
         tr.used = true
@@ -242,51 +253,54 @@ end)
 
 local P = 3 -- creature pixel (px)
 
--- The trader: a hedgehog in a top hat, 3-px pixels, facing tr.dir (the
--- sprite faces right; its bottom row stands on the ground)
-local HOG = {
-    "........HH...",
-    "........RR...",
-    "..s.s.sHHHH..",
-    ".sbsbsbs.....",
-    "sbbsbbsbs....",
-    "sbbbbbbbbff..",
-    "bsbbbsbbffef.",
-    "bbbbbbbbffffn",
-    ".bbbbbbbfff..",
-    "..k...k..k...",
+-- The trader: a mole in its molehill, 3-px pixels like the bats, facing
+-- tr.dir (the sprite faces right; it comes up out of the hill: tr.up 0..1)
+local MOLE = {
+    "..bbbb...",
+    ".bbbbbbb.",
+    "bbbbbbbbn",
+    "bbbbbbbp.",
+    "pbbbbbbpp",
 }
-local HOG_COL = {
-    s = { 0.26, 0.17, 0.11 }, b = { 0.5, 0.35, 0.21 }, f = { 0.88, 0.74, 0.54 }, e = { 0.06, 0.05, 0.05 },
-    n = { 0.06, 0.05, 0.05 }, k = { 0.2, 0.13, 0.08 }, H = { 0.3, 0.26, 0.36 }, R = { 0.85, 0.22, 0.28 },
-}
+local MOLE_COL = { b = { 0.24, 0.22, 0.24 }, n = { 0.95, 0.55, 0.6 }, p = { 0.95, 0.55, 0.6 } }
+local HILL = { ".hhhhhhh.", "hhhhhhhhh" }
+local HILL_COL = { 0.42, 0.29, 0.17 }
 local function drawTrader(tr, t)
-    if tr.gone then return end
-    local a = tr.leaving and math.max(0, 1 - (tr.t or 0) / 1.6) or 1
     local x, y = math.floor(tr.x / P) * P, math.floor(tr.y / P) * P
-    if tr.leaving then y = y - (math.floor(t * 10) % 2) * P end -- (a trot)
     local d = tr.dir
-    local blink = math.floor(t * 0.7 + tr.phase) % 4 == 0 and (t * 0.7 + tr.phase) % 1 < 0.12
-    local sniff = math.sin(t * 7 + tr.phase) > 0.6 -- (the nose twitches)
-    local rows, w = #HOG, #HOG[1]
-    for r, line in ipairs(HOG) do
-        for c = 1, w do
-            local ch = line:sub(c, c)
-            if ch == "e" and blink then ch = "f" end
-            local col = HOG_COL[ch]
-            if col then
-                local cx = c - math.ceil(w / 2)
-                local cy = r - rows
-                if ch == "n" and sniff then cy = cy - 1 end
-                love.graphics.setColor(col[1], col[2], col[3], a)
-                love.graphics.rectangle("fill", x + (d > 0 and cx or -cx) * P, y + cy * P, P, P)
+    local rows, w = #MOLE, #MOLE[1]
+    local up = tr.gone and 0 or (tr.up or 0)
+    -- the mole: as many rows out of the hill as it is up
+    local lift = math.floor(up * rows + 0.5) -- rows it is up
+    local sniff = math.sin(t * 7 + tr.phase) > 0.6
+    for r, line in ipairs(MOLE) do
+        local cy = r - rows - 3 + (rows - lift) -- (row r's place: up, it sits on its hill)
+        if cy <= -3 then -- (what is still in the hill isn't drawn)
+            for c = 1, w do
+                local ch = line:sub(c, c)
+                local col = MOLE_COL[ch]
+                if col then
+                    local cx = c - math.ceil(w / 2)
+                    local k = (ch == "n" and sniff) and 0.8 or 1 -- (the nose twitches)
+                    love.graphics.setColor(col[1] * k, col[2] * k, col[3] * k, 1)
+                    love.graphics.rectangle("fill", x + (d > 0 and cx or -cx) * P, y + cy * P, P, P)
+                end
+            end
+        end
+    end
+    -- its hill
+    love.graphics.setColor(HILL_COL[1], HILL_COL[2], HILL_COL[3], 1)
+    for r, line in ipairs(HILL) do
+        for c = 1, #line do
+            if line:sub(c, c) == "h" then
+                love.graphics.rectangle("fill", x + (c - 1 - #line / 2) * P, y + (r - 1 - #HILL) * P, P, P)
             end
         end
     end
     -- the ball near and no offer made yet: a "?" over it, bobbing
-    if tr.near and not tr.used and not tr.leaving then
+    if tr.near and not tr.used and not tr.leaving and up > 0.9 then
         local bob = math.floor(math.sin(t * 4) * 1.5 + 0.5) * P
-        local qx, qy = x - P, y - (rows + 7) * P + bob
+        local qx, qy = x - P, y - (rows + 9) * P + bob
         love.graphics.setColor(1, 0.85, 0.3, 1)
         for _, c in ipairs({ { 0, 0 }, { 1, 0 }, { 2, 0 }, { 2, 1 }, { 1, 2 }, { 1, 4 } }) do
             love.graphics.rectangle("fill", qx + c[1] * P, qy + c[2] * P, P, P)

@@ -97,7 +97,7 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             end
         end
     end
-    -- the trader (a hedgehog, src/creatures.lua): now and then one, sitting on
+    -- the trader (a mole, src/creatures.lua): now and then one, sitting on
     -- flat dry ground well away from the tee, room over it
     if rng:random() < (p.trader or 0) and result.start then
         local spots = {}

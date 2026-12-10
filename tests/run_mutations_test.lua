@@ -835,7 +835,7 @@ test("a portal outlasts any blast: a barrel, a small blast, the explosion's fire
     assertTrue(a:count(T.WIN_HOLE) == before, "the portal lost " .. (before - a:count(T.WIN_HOLE)) .. " cells")
 end)
 
-test("the trader: a hedgehog on the ground well away from the tee; the ball reaching it makes its offer once", function()
+test("the trader: a mole in its hill on the ground well away from the tee; the ball reaching it makes its offer once", function()
     local Run = require("levelgen.run")
     local Generator = require("levelgen.generator")
     local placed = 0
