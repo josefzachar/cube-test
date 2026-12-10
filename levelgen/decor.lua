@@ -117,7 +117,7 @@ function Decor.underground(grid, keep, rng, p, result)
     local stats = { dirt = 0, crevices = 0, secretCoins = 0 }
     -- Earth: a mantle on the rock, as it lies in a cave - thick on the
     -- floors (washed down, 8-18 cells, rising and thinning smoothly along
-    -- the floor, the rock showing through now and then), thin under the
+    -- the floor), thin under the
     -- ceilings, a few cells on the walls. Its edge against the rock is
     -- smoothed (no flecks). Deep in the rock now and then a lens of earth,
     -- some hollow: a pocket with a coin in it. (Round a room with a gate the
@@ -132,47 +132,71 @@ function Decor.underground(grid, keep, rng, p, result)
         end
     end
     local function n1(v, k) return love.math.noise(v + seed * k, seed * 0.13 * k) end
-    -- cells from the air above / below, down / up the column through solid
-    local fromAbove, fromBelow = {}, {}
     local PASSABLE = require("levelgen.grid").PASSABLE
     local function open(t) return PASSABLE[t] == true end
-    for x = 0, w - 1 do
-        local run = math.huge
-        for y = 0, h - 1 do
-            local i = y * w + x + 1
-            if open(cells[i]) then run = 0 else run = run + 1; fromAbove[i] = run end
-        end
-        run = math.huge
-        for y = h - 1, 0, -1 do
-            local i = y * w + x + 1
-            if open(cells[i]) then run = 0 else run = run + 1; fromBelow[i] = run end
-        end
-    end
     local earth = {}
     local function candidate(i, x, y)
         return cells[i] == T.STONE and not keep[i] and depth[i] and x >= 2 and y >= 2 and x < w - 2
     end
+    -- Every cell of rock on the air gives the earth a reach - how thick it
+    -- lies there (by the way the air is: over a floor, under a ceiling, on a
+    -- wall, smooth along it) - and the reach spreads into the rock, a step
+    -- costing 2 straight, 3 diagonally (round edges, no columns). Earth is
+    -- where some reach gets.
+    local rem, buckets, top = {}, {}, 0
     for i = 1, w * h do
-        local x, y = (i - 1) % w, math.floor((i - 1) / w)
-        if candidate(i, x, y) then
-            local floor, ceil, wall
-            if gated[i] then
-                floor, ceil, wall = 0, 0, 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4)
-            else
-                floor = 8 + n1(x * 0.025, 1) * 10                    -- 8..18 along the floor
-                if n1(x * 0.06, 2) > 0.78 then floor = 1 end         -- (the rock shows through)
-                ceil = 2 + n1(x * 0.04, 3) * 4                       -- 2..6
-                wall = 4 + n1(y * 0.05 + x * 0.01, 4) * 5            -- 4..9
+        if not open(cells[i]) then
+            local x, y = (i - 1) % w, math.floor((i - 1) / w)
+            if x > 0 and y > 0 and x < w - 1 and y < h - 1 then
+                local up, down = open(cells[i - w]), open(cells[i + w])
+                local side = open(cells[i - 1]) or open(cells[i + 1])
+                if up or down or side then
+                    local band
+                    if gated[i] then
+                        band = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4)
+                    elseif up then
+                        band = 8 + n1(x * 0.025, 1) * 10              -- 8..18 on a floor
+                    elseif down then
+                        band = 2 + n1(x * 0.04, 3) * 4                -- 2..6 under a ceiling
+                    else
+                        band = 4 + n1(y * 0.05 + x * 0.01, 4) * 5     -- 4..9 on a wall
+                    end
+                    local b = math.floor(band * 2 + 0.5)
+                    if b > (rem[i] or -1) then
+                        rem[i] = b
+                        buckets[b] = buckets[b] or {}
+                        buckets[b][#buckets[b] + 1] = i
+                        if b > top then top = b end
+                    end
+                end
             end
-            -- (its distance to the air, not straight down: the edge follows
-            -- the floor's lie, not its every bump; which way the air is
-            -- decides how thick)
-            local d = depth[i]
-            local band = wall
-            if fromAbove[i] <= d * 1.5 + 1 then band = math.max(wall, floor)
-            elseif fromBelow[i] <= d * 1.5 + 1 then band = ceil end
-            if d <= band then earth[i] = true end
         end
+    end
+    local STEPS = { { 1, 0, 2 }, { -1, 0, 2 }, { 0, 1, 2 }, { 0, -1, 2 }, { 1, 1, 3 }, { -1, 1, 3 }, { 1, -1, 3 }, { -1, -1, 3 } }
+    for b = top, 0, -1 do
+        local list = buckets[b]
+        if list then
+            for _, i in ipairs(list) do
+                if rem[i] == b then
+                    local x, y = (i - 1) % w, math.floor((i - 1) / w)
+                    for _, st in ipairs(STEPS) do
+                        local nx, ny, nb = x + st[1], y + st[2], b - st[3]
+                        if nb >= 0 and nx >= 0 and ny >= 0 and nx < w and ny < h then
+                            local j = ny * w + nx + 1
+                            if not open(cells[j]) and nb > (rem[j] or -1) then
+                                rem[j] = nb
+                                buckets[nb] = buckets[nb] or {}
+                                buckets[nb][#buckets[nb] + 1] = j
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for i in pairs(rem) do
+        local x, y = (i - 1) % w, math.floor((i - 1) / w)
+        if candidate(i, x, y) then earth[i] = true end
     end
     -- smooth its edge: twice, a cell goes with most of its neighbours
     for _ = 1, 2 do
