@@ -265,6 +265,28 @@ test("the bog's logs float: a log on deep water stays at the surface", function(
     assertTrue(y > 20 * 10, string.format("it flew up to row %.1f", y / 10))
 end)
 
+test("the plain caves' mushrooms: a ball coming down on a cap is thrown up again, higher", function()
+    local Mushrooms = require("src.mushrooms")
+    local a = Arena.new(60, 50)
+    a:fill(1, 45, 58, 48, T.STONE)
+    Mushrooms.load(a.level, { { x = 30, y = 45, w = 7, h = 6 } })
+    local ball = a:addBall(30, 25)
+    local Game = { level = a.level, ball = ball }
+    local up = 0
+    for _ = 1, 120 do
+        a:step(); Mushrooms.update(Game, 1 / 60)
+        local _, vy = ball.body:getLinearVelocity()
+        up = math.max(up, -vy)
+    end
+    assertTrue(up >= Mushrooms.BOUNCE * 0.9, string.format("it went up at %.0f px/s at most", up))
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    local n = 0
+    for seed = 1, 3 do n = n + #(Generator.generate(Run.holeParams(seed, 6, "dev", "classic")).mushrooms or {}) end
+    assertTrue(n >= 4, n .. " mushrooms in 3 plain levels")
+    assertTrue(#(Generator.generate(Run.holeParams(1, 6, "dev", "ice")).mushrooms or {}) == 0, "mushrooms in the ice")
+end)
+
 local Rooms = require("levelgen.rooms")
 local function roomArena(room, theme)
     local a = Arena.new(room.w, room.h, true)

@@ -157,6 +157,30 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             end
         end
     end
+    -- mushrooms (the plain caves): 3-5 on open floors, a stalk 4-8 tall,
+    -- a cap 5-7 wide - room over the cap to bounce
+    if (p.theme or "classic") == "classic" then
+        result.mushrooms = {}
+        local mr = love.math.newRandomGenerator((p.seed or 1) * 1213 + 9)
+        local want = mr:random(3, 5)
+        for _ = 1, 2000 do
+            if #result.mushrooms >= want then break end
+            local x, y = mr:random(6, w - 7), mr:random(14, h - 3)
+            local mh, mw = mr:random(4, 8), mr:random(5, 7)
+            local ok = rock(x, y) and free(x, y - 1) and not nearTee(x, y - 1)
+            if ok then
+                for dy = 1, mh + 8 do if not free(x, y - dy) then ok = false; break end end
+            end
+            if ok then
+                local half = math.floor(mw / 2)
+                for dx = -half - 1, half + 1 do
+                    for dy = mh - 1, mh + 6 do if not free(x + dx, y - dy) then ok = false end end
+                end
+            end
+            if ok then for _, m in ipairs(result.mushrooms) do if math.abs(m.x - x) < 20 and math.abs(m.y - y) < 20 then ok = false end end end
+            if ok then result.mushrooms[#result.mushrooms + 1] = { x = x, y = y, w = mw, h = mh } end
+        end
+    end
     -- logs (the bog): on open water 10+ cells wide, 1-3 a level
     if p.theme == "bog" then
         result.logs = {}

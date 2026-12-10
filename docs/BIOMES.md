@@ -73,5 +73,6 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Zvířátko: šneci se skleněnou ulitou, schovají se, když přiletí míček.
 - ✅ Past: pecní okno (`Rooms.furnaceWindow`) – nad cestou nádrž lávy za tenkým sklem; tvrdá rána poblíž sklo rozezvoní a láva vyteče do žlabu přes cestu – pod oknem hrát jemně.
 
-### Jeskyně (classic) – čeká
-- Doplnit nakonec.
+### Jeskyně (THE CAVES) – rozpracované
+- Materiál: (už dřív) hlína a tráva, netopýři, balvany na římsách, dřevěná padací dvířka, zával.
+- ✅ Vlastní: obří jeskynní houby (`src/mushrooms.lua`) – 3–5 na podlahách, pružný klobouk míček vyhodí výš, než spadl (cesta na římsu, nebo ujetá rána).

@@ -82,6 +82,11 @@ function Collision.beginContact(a, b, coll, level, ball)
             if nx ~= 0 or ny ~= 0 then speed = math.abs(vx * nx + vy * ny) end
         end
 
+        -- a cave mushroom's cap: it throws the ball up (src/mushrooms.lua)
+        if otherData == "mushroom" then
+            if type(ballObject) == "table" then require("src.mushrooms").touched(ballObject, ballBody, otherFixture) end
+            return
+        end
         -- ghost: through a thin wall, no sound, no crater
         if Props.ghostPasses(ballObject, otherData) then return end
         -- how hard it hit: a brittle ball may shatter, pumice crumble
