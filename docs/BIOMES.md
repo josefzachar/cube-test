@@ -56,7 +56,7 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Atmosféra: světlušky.
 - ✅ Zvířátko: žáby, odskáčou před míčkem.
 - ✅ Past: močál (`Rooms.mire`) – podlaha je jáma hlubokého bahna, z ní trčí staré trámy; v hlubokém bahně se ležící míček propadá (až 3 políčka) a rána z bahna je slabá – skáče se po trámech.
-- ☐ Další past (návrh): plovoucí klády.
+- ✅ Plovoucí klády na širší vodě (1–3 za level) – dá se na nich přistát, hoří.
 
 ### Solný důl (THE SALT MINE) – rozpracovaný
 - ✅ Tvar: štoly a šachty – krátké řady, víc jich, nižší (`Themes.SHAPE.salt`), víc chodeb a rozcestí.

@@ -157,6 +157,29 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             end
         end
     end
+    -- logs (the bog): on open water 10+ cells wide, 1-3 a level
+    if p.theme == "bog" then
+        result.logs = {}
+        local lgr = love.math.newRandomGenerator((p.seed or 1) * 389 + 7)
+        local spans = {}
+        for y = 3, h - 3 do
+            local run = 0
+            for x = 1, w - 2 do
+                if grid:get(x, y) == T.WATER and free(x, y - 1) and free(x, y - 2) then run = run + 1
+                else
+                    if run >= 10 then spans[#spans + 1] = { x0 = x - run, x1 = x - 1, y = y } end
+                    run = 0
+                end
+            end
+        end
+        local want = math.min(#spans, lgr:random(1, 3))
+        for k = 1, want do
+            local sp = table.remove(spans, lgr:random(1, #spans))
+            local lw = math.min(lgr:random(6, 9), sp.x1 - sp.x0 - 1)
+            local lx = lgr:random(sp.x0, sp.x1 - lw + 1)
+            result.logs[#result.logs + 1] = { x = lx, y = sp.y - 1, w = lw }
+        end
+    end
     -- beetles: 12-30 cells from an explosive barrel, on the same ground
     for _, b in ipairs(result.barrels or {}) do
         if #result.beetles >= 2 then break end

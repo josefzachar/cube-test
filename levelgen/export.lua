@@ -39,7 +39,8 @@ function Export.toTable(grid, result, extra)
         tides = result.tides,
         sinks = result.sinks, -- (sinkholes: src/sinkhole.lua)
         crusts = result.crusts, -- (thin rock over lava: src/icecrack.lua)
-        drippers = result.drippers, -- (cracks dripping on one spot: src/drips.lua)
+        drippers = result.drippers,
+        logs = result.logs, -- (the bog's floating logs: src/boulder.lua Boulder.log) -- (cracks dripping on one spot: src/drips.lua)
         icicles = result.icicles, -- (the ice caves' icicles that drop: src/icefall.lua) -- (water / lava rising with every shot, src/tide.lua)
         bats = result.bats, beetles = result.beetles, traders = result.traders, lizards = result.lizards, -- (src/creatures.lua)
         cells = cells,

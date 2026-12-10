@@ -254,6 +254,19 @@ function Boulder.fromCells(level, cells)
     return self
 end
 
+-- A log (the bog): a piece of timber w cells long, 2 thick, its bottom row
+-- at row y - it floats on water (Boulder:update: self.floats) and burns
+Boulder.FLOAT = 1.6 -- water holds it up this many times its weight
+function Boulder.log(level, x, y, w)
+    local cells = {}
+    for dx = 0, w - 1 do
+        for dy = 0, 1 do cells[#cells + 1] = { x + dx, y - dy, CellTypes.TYPES.BEAM } end
+    end
+    local b = Boulder.fromCells(level, cells)
+    b.floats = true
+    return b
+end
+
 -- A glass piece that landed hard: all of it shatters (shards that settle as
 -- sand). Outside the physics step.
 function Boulder:shatterAll(level)
@@ -277,6 +290,25 @@ function Boulder:update(dt)
     -- Get boulder velocity
     local vx, vy = self.body:getLinearVelocity()
     local speed = math.sqrt(vx*vx + vy*vy)
+    -- a log floats: water at its middle pushes it up (more than its weight),
+    -- and slows it (it settles on the surface and bobs)
+    if self.floats then
+        local Game = package.loaded["src.game"]
+        local level = Game and Game.level
+        if level then
+            local x, y = self.body:getPosition()
+            local CS = CellTypes.SIZE
+            local t = level:getCellType(math.floor(x / CS), math.floor(y / CS))
+            if t == CellTypes.TYPES.WATER or t == CellTypes.TYPES.SPRAY_WATER then
+                local m = self.body:getMass()
+                local gy = select(2, self.body:getWorld():getGravity()) * self.body:getGravityScale()
+                self.body:applyForce(0, -m * gy * Boulder.FLOAT)
+                self.body:setLinearVelocity(vx * 0.97, vy * 0.9)
+                self.body:setAngularVelocity(self.body:getAngularVelocity() * 0.9)
+                self.inWater = true
+            end
+        end
+    end
     -- a falling glass piece that comes to a hard stop shatters (Level:updateBoulders)
     -- (an ore piece that lands hard cracks into nuggets - not on sand or in water)
     if self.brittle or self.ore then

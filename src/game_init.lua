@@ -242,6 +242,12 @@ function GameInit.init(Game, mode, levelNumber)
                 print("Loaded", #Game.level.boulders, "boulders from level file")
             end
 
+            -- logs floating on the water (the bog: src/boulder.lua Boulder.log)
+            for _, lg in ipairs(levelData.logs or {}) do
+                Game.level.boulders = Game.level.boulders or {}
+                table.insert(Game.level.boulders, require("src.boulder").log(Game.level, lg.x, lg.y, lg.w))
+            end
+
             -- Load barrels if they exist in the level data
             if levelData.barrels and type(levelData.barrels) == "table" then
                 Game.level.barrels = {}

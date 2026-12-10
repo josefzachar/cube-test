@@ -150,14 +150,16 @@ end)
 test("the bog: pools stand in the floors' dips, the mud lets out gas now and then, frogs sit about", function()
     local Run = require("levelgen.run")
     local Generator = require("levelgen.generator")
-    local pools, frogs = 0, 0
+    local pools, frogs, logs = 0, 0, 0
     for seed = 1, 3 do
         local r = Generator.generate(Run.holeParams(seed, 6, "dev", "bog"))
         pools = pools + ((r.themeStats or {}).pools or 0)
         for _, l in ipairs(r.lizards or {}) do if l.kind == "frog" then frogs = frogs + 1 end end
+        logs = logs + #(r.logs or {})
     end
     assertTrue(pools >= 150, pools .. " cells of pool water in 3 levels")
     assertTrue(frogs >= 3, frogs .. " frogs in 3 levels")
+    assertTrue(logs >= 1, logs .. " logs in 3 levels")
     -- the mud breathes
     local Bog = require("src.bog")
     local Camera = require("src.camera")
@@ -247,6 +249,20 @@ test("the glassworks: a hard hit rings - thin glass round it shatters, thick gla
             assertTrue(pane == pane0, "it rang outside the glassworks")
         end
     end
+end)
+
+test("the bog's logs float: a log on deep water stays at the surface", function()
+    local Boulder = require("src.boulder")
+    local a = Arena.new(60, 50)
+    a:fill(1, 40, 58, 48, T.STONE)
+    a:fill(5, 25, 55, 39, T.WATER)
+    require("src.game").level = a.level
+    local log = Boulder.log(a.level, 25, 24, 8)
+    a.level.boulders = { log }
+    a:run(60 * 4)
+    local _, y = log.body:getPosition()
+    assertTrue(y < 30 * 10, string.format("it sank to row %.1f", y / 10))
+    assertTrue(y > 20 * 10, string.format("it flew up to row %.1f", y / 10))
 end)
 
 local Rooms = require("levelgen.rooms")
