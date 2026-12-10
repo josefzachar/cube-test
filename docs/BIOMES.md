@@ -31,10 +31,13 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ☐ Další past (návrh): písečné hodiny (komora se sype, když se otevře).
 - ✅ Zvířátko: ještěrky na podlahách, uhánějí před míčkem.
 
-### Led – čeká
-- Tvar: hluboký sestup, úzké trhliny, klouzačky.
-- Pravidlo: tenký led praská, když na něm míček zůstane.
-- Pasti: rampouchy, zamrzlá jezera, lavina sněhu.
+### Led (ICE CAVES) – rozpracovaný
+- ✅ Tvar: sestup dolů (`Themes.SHAPE.ice`: descent), vysoké natažené místnosti, víc pádů, propastí a klouzaček.
+- ✅ Materiál: žádná hlína – skála glazovaná ledem (3 políčka), na podlahách sněhové závěje, ledové čočky ve skále.
+- ✅ Pravidlo: tenký led (≤ 2 políčka nad vodou / vzduchem) pod ležícím míčkem praská a po 1,6 s povolí (`src/icecrack.lua`); led na skále drží.
+- ✅ Atmosféra: padající vločky (`src/snowfall.lua`).
+- ☐ Pasti (návrhy): lavina sněhu ze stropu, ledové kry na vodě, rampouchy, které spadnou při průletu.
+- ☐ Zvířátko.
 
 ### Sopka – čeká
 - Tvar: stoupání nahoru, lávová jezera dole, komíny.

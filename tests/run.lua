@@ -15,6 +15,7 @@ local SUITES = {
     "tests.materials_test",
     "tests.wand_test",
     "tests.wind_test",
+    "tests.ice_test",
     "tests.biomes_menu_test",
 }
 
