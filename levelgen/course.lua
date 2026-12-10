@@ -78,7 +78,7 @@ end
 -- an explosive barrel (p.beetles = chance per barrel, at most 2)
 function Course.placeCreatures(grid, keep, rng, p, result)
     local w, h = grid.w, grid.h
-    result.bats, result.beetles, result.traders = {}, {}, {}
+    result.bats, result.beetles, result.traders, result.lizards = {}, {}, {}, {}
     local function free(x, y) return grid:get(x, y) == T.EMPTY end
     local function rock(x, y) local t = grid:get(x, y); return t ~= nil and not Grid.PASSABLE[t] end
     local function nearTee(x, y) return result.start and math.abs(result.start.x - x) < 12 and math.abs(result.start.y - y) < 10 end
@@ -114,6 +114,24 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             end
         end
         if #spots > 0 then result.traders[1] = spots[rng:random(1, #spots)] end
+    end
+    -- lizards (the desert): on the open floors, 3-5 of them (their own
+    -- random numbers: the rest stays as it was)
+    if p.theme == "desert" then
+        local lr = love.math.newRandomGenerator((p.seed or 1) * 911 + 3)
+        local want = lr:random(3, 5)
+        for _ = 1, 400 do
+            if #result.lizards >= want then break end
+            local x, y = lr:random(4, w - 5), lr:random(4, h - 4)
+            if free(x, y) and rock(x, y + 1) and not nearTee(x, y) then
+                local ok = true
+                for dx = -3, 3 do
+                    if not rock(x + dx, y + 1) or not free(x + dx, y) or not free(x + dx, y - 2) then ok = false; break end
+                end
+                for _, l in ipairs(result.lizards) do if math.abs(l.x - x) < 25 then ok = false end end
+                if ok then result.lizards[#result.lizards + 1] = { x = x, y = y } end
+            end
+        end
     end
     -- beetles: 12-30 cells from an explosive barrel, on the same ground
     for _, b in ipairs(result.barrels or {}) do

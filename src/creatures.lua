@@ -15,7 +15,11 @@
 --   levelgen/run_ui.lua). Once it has made its offer (trader.used) it stays
 --   up; trader.leaving: it dives back into its hill and is gone.
 --
--- Level data: bats = { {x, y} } cells under a ceiling, beetles = { {x, y} }
+-- * lizards (the desert): sit on the open floors, sunning, the tail
+--   flicking; a ball coming near sends one darting off along the ground.
+--   Decoration.
+--
+-- Level data: bats = { {x, y} } cells under a ceiling, lizards = { {x, y} } on the ground, beetles = { {x, y} }
 -- cells on the ground, traders = { {x, y} } the cell it sits in
 -- (levelgen/course.lua places them).
 
@@ -39,7 +43,10 @@ local function solid(level, x, y)
 end
 
 function Creatures.load(level, data)
-    level.bats, level.beetles, level.traders = {}, {}, {}
+    level.bats, level.beetles, level.traders, level.lizards = {}, {}, {}, {}
+    for i, l in ipairs(data.lizards or {}) do
+        level.lizards[#level.lizards + 1] = { x = (l.x + 0.5) * CS, y = (l.y + 1) * CS, dir = (i % 2 == 0) and -1 or 1, phase = i * 1.7, run = 0 }
+    end
     for i, t in ipairs(data.traders or {}) do
         level.traders[#level.traders + 1] = { x = (t.x + 0.5) * CS, y = (t.y + 1) * CS, dir = (i % 2 == 0) and -1 or 1, phase = i * 1.3 }
     end
@@ -233,9 +240,37 @@ local function updateTrader(tr, level, Game, dt)
     end
 end
 
+-- A lizard: a ball near (in flight or rolling) - it darts off along the
+-- ground, away from it, until a wall or a drop; then it sits again
+Creatures.LIZARD_SCARE = 110 -- px
+Creatures.LIZARD_SPEED = 160 -- px/s
+local function updateLizard(lz, level, ball, dt)
+    if lz.run > 0 then
+        lz.run = lz.run - dt
+        local nx = lz.x + lz.dir * Creatures.LIZARD_SPEED * dt
+        local cx, cy = math.floor((nx + lz.dir * 6) / CS), math.floor((lz.y - 1) / CS)
+        if solid(level, cx, cy) or not solid(level, cx, cy + 1) then lz.run = 0 -- (a wall, a drop: it stops)
+        else lz.x = nx end
+        return
+    end
+    -- the ground went (sand blown away, a crater): it drops onto what's under it
+    local cx = math.floor(lz.x / CS)
+    local gy = math.floor(lz.y / CS)
+    if not solid(level, cx, gy) and gy < level.height - 1 then lz.y = lz.y + CS; return end
+    if solid(level, cx, gy - 1) and gy > 1 then lz.y = lz.y - CS end -- (sand piled onto it: it climbs out)
+    if ball and ball.body and not ball.body:isDestroyed() then
+        local bx, by = ball.body:getPosition()
+        if (bx - lz.x) ^ 2 + (by - lz.y) ^ 2 < Creatures.LIZARD_SCARE ^ 2 then
+            lz.dir = bx < lz.x and 1 or -1
+            lz.run = 0.6 + math.random() * 0.5
+        end
+    end
+end
+
 function Creatures.update(Game, dt)
     local level = Game.level
     if not level then return end
+    for _, lz in ipairs(level.lizards or {}) do updateLizard(lz, level, Game.ball, dt) end
     for _, tr in ipairs(level.traders or {}) do updateTrader(tr, level, Game, dt) end
     for _, bat in ipairs(level.bats or {}) do updateBat(bat, level, Game.ball, dt) end
     for _, b in ipairs(level.beetles or {}) do updateBeetle(b, level, Game, dt) end
@@ -308,8 +343,40 @@ local function drawTrader(tr, t)
     end
 end
 
+-- A lizard, 3-px pixels, facing lz.dir (the sprite faces right; its legs
+-- on the ground)
+local LIZARD = {
+    "........he.",
+    "ttttbbbbbbb",
+    "....l..l...",
+}
+local LIZARD_COL = { b = { 0.58, 0.6, 0.3 }, h = { 0.58, 0.6, 0.3 }, t = { 0.5, 0.52, 0.27 },
+                     e = { 0.1, 0.08, 0.05 }, l = { 0.45, 0.47, 0.24 } }
+local function drawLizard(lz, t)
+    local x, y = math.floor(lz.x / P) * P, math.floor(lz.y / P) * P
+    local d = lz.dir
+    local rows, w = #LIZARD, #LIZARD[1]
+    local flick = math.sin(t * 3 + lz.phase) > 0.85 -- (the tail flicks up now and then)
+    local step = lz.run > 0 and (math.floor(t * 16) % 2) or 0
+    for r, line in ipairs(LIZARD) do
+        for c = 1, w do
+            local ch = line:sub(c, c)
+            local col = LIZARD_COL[ch]
+            if col then
+                local cx = c - math.ceil(w / 2)
+                local cy = r - rows
+                if ch == "t" and flick then cy = cy - 1 end
+                if ch == "l" and step == 1 then cx = cx + 1 end
+                love.graphics.setColor(col[1], col[2], col[3], 1)
+                love.graphics.rectangle("fill", x + (d > 0 and cx or -cx) * P, y + cy * P, P, P)
+            end
+        end
+    end
+end
+
 function Creatures.draw(level)
     local t = love.timer.getTime()
+    for _, lz in ipairs(level.lizards or {}) do drawLizard(lz, t) end
     for _, tr in ipairs(level.traders or {}) do drawTrader(tr, t) end
     for _, bat in ipairs(level.bats or {}) do
         local x, y = math.floor(bat.x / P) * P, math.floor(bat.y / P) * P

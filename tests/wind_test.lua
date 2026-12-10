@@ -68,4 +68,20 @@ test("no wind outside the desert", function()
     assertTrue(math.abs(sandX(a) - before) < 0.05 and Wind.active(a.level) == false, "it blew")
 end)
 
+test("a desert lizard darts off along the ground away from a ball coming near, and stops at a wall", function()
+    local Creatures = require("src.creatures")
+    local a = Arena.new(80, 40)
+    a:fill(1, 30, 78, 38, T.STONE)
+    a:fill(60, 20, 62, 29, T.STONE) -- (a wall on its way)
+    Creatures.load(a.level, { lizards = { { x = 40, y = 29 } } })
+    local lz = a.level.lizards[1]
+    local x0 = lz.x
+    local ball = a:addBall(34, 28)
+    local Game = { level = a.level, ball = ball }
+    for _ = 1, 120 do Creatures.update(Game, 1 / 60) end
+    assertTrue(lz.x > x0 + 40, string.format("it ran %.0f px", lz.x - x0))
+    for _ = 1, 600 do lz.run = math.max(lz.run, 0.5); Creatures.update(Game, 1 / 60) end
+    assertTrue(lz.x < 60 * 10, string.format("through the wall: %.0f", lz.x))
+end)
+
 return tests
