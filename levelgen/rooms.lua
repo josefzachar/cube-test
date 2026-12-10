@@ -827,6 +827,36 @@ function Rooms.rubble(rng)
     return room
 end
 
+-- A sand drift (the desert only): the wind has piled the sand into a low
+-- neck where the ceiling sags, floor to ceiling, and down both sides. Dig
+-- through it - every hard shot throws sand out of it - or let the wind
+-- take it: a gust blows the grains off its face (src/wind.lua).
+function Rooms.sandDrift(rng)
+    local room, wx, f, ceil = pillarRoom(rng, "sand drift")
+    local g = room.grid
+    local neck = rng:random(7, 8)             -- air rows under the sag
+    local low = f - neck - 1                  -- the sag's lowest rock row
+    local span = rng:random(4, 6)             -- half width of the sag
+    for x = wx - span - 6, wx + span + 6 do
+        local t = math.max(0, math.abs(x - wx) - 1) / (span + 4)
+        local c = math.floor(low - (low - ceil) * math.min(1, t * t) + 0.5)
+        for y = ceil + 1, c do g:set(x, y, T.STONE) end
+    end
+    -- the drift: under the sag up to it, a slope down each side (gentler
+    -- on the wind's side)
+    local lean = rng:random() < 0.5 and 1.4 or 1.0
+    for y = low + 1, f - 1 do
+        local h = y - low                     -- rows under the sag's foot
+        local left = 2 + h * lean * 0.8
+        local right = 2 + h * (2.4 - lean) * 0.8
+        for x = math.floor(wx - left), math.ceil(wx + right) do
+            if g:get(x, y) == T.EMPTY then g:set(x, y, T.SAND) end
+        end
+    end
+    room.drift = { x = wx, low = low, floor = f }
+    return room
+end
+
 -- A big open cave, half again as tall as the other rooms: a bumpy floor,
 -- maybe a pool in a dip, earth islands hanging in the air with coins over
 -- them, the exit low or up on a ledge. Room to fly (and to miss).
@@ -2419,6 +2449,7 @@ Rooms.GATES = {
     { name = "salt plug", build = Rooms.saltPlug, weight = 1.5, only = { salt = true } },
     { name = "timber barricade", build = Rooms.timberBarricade, weight = 1.5 },
     { name = "rockfall", build = Rooms.rubble, weight = 2.5 },
+    { name = "sand drift", build = Rooms.sandDrift, weight = 4, only = { desert = true } },
 }
 
 -- bias: optional {room name = weight multiplier} (a theme's)

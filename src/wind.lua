@@ -58,8 +58,12 @@ local function lift(level, n, dir)
     if x1 <= x0 or y1 <= y0 then return end
     for _ = 1, n do
         local x, y = math.random(x0, x1), math.random(y0, y1)
-        if level:getCellType(x, y) == T.SAND and level:getCellType(x, y - 1) == T.EMPTY
-           and math.random() < Wind.LIFT_CHANCE then
+        local top = level:getCellType(x, y - 1) == T.EMPTY
+        local face = not top and level:getCellType(x + dir, y) == T.EMPTY -- (a drift's face: blown off sideways)
+        if face and level:getCellType(x, y) == T.SAND and math.random() < Wind.LIFT_CHANCE * 0.5 then
+            level:setCellType(x, y, T.EMPTY)
+            level:setCellType(x + dir, y, T.SAND)
+        elseif top and level:getCellType(x, y) == T.SAND and math.random() < Wind.LIFT_CHANCE then
             -- up and on with the wind, as far as it is free (1-4 cells on, a
             -- row or two up: it falls on its own further on)
             local ty = y - ((math.random() < 0.4) and 2 or 1)
