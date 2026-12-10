@@ -464,7 +464,7 @@ local BODY_KIND = {
 }
 -- cells drawn on the static background canvas (src/renderer.lua): changes
 -- to them are repainted there
-local STATIC_DRAWN = { [STONE] = true, [DIRT] = true, [ICE] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true, [SNOW] = true, [BEAM] = true }
+local STATIC_DRAWN = { [SAND] = true, [STONE] = true, [DIRT] = true, [ICE] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true, [SNOW] = true, [BEAM] = true }
 local SOLID = { [STONE] = true, [DIRT] = true, [ICE] = true, [GOLD] = true, [GLASS] = true, [TURF] = true, [MUD] = true, [PIPE] = true, [SALT] = true, [SNOW] = true, [BEAM] = true }
 local FLUID_KIND = { [SAND] = "sand", [WATER] = "water", [SPRAY_WATER] = "water" }
 local SOLID_KIND = { [STONE] = "stone", [DIRT] = "dirt", [ICE] = "ice", [GOLD] = "gold", [GLASS] = "glass", [TURF] = "turf", [MUD] = "mud", [PIPE] = "pipe", [SALT] = "salt", [SNOW] = "snow", [BEAM] = "beam" }
@@ -737,6 +737,9 @@ function Level:setCellType(x, y, type)
         if (STATIC_DRAWN[oldType] or STATIC_DRAWN[type]) and not self.staticCanvasDirty then
             local changed = self.staticCanvasChanged
             changed[#changed + 1] = cell
+            -- (moving sand is on it too: not drawn for a while - the bot, the
+            -- tests - the list would only grow; past this a rebuild is cheaper)
+            if #changed > 20000 then self.staticCanvasDirty = true; self.staticCanvasChanged = {} end
         end
 
         -- Neighbours may now be able to move

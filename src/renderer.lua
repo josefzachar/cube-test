@@ -219,6 +219,19 @@ function Renderer.buildStaticCanvas(level)
         end
     end
 
+    -- SAND: on the canvas too - most of it lies still (a desert floor is
+    -- thousands of cells: they were all put in a sprite batch every frame);
+    -- a grain that moves is repainted where it was and where it is
+    -- (level.staticCanvasChanged), so only what moves costs anything
+    do
+        local sc = COLORS[CellTypes.TYPES.SAND]
+        for _, cd in pairs(level.cellsByType and level.cellsByType[CellTypes.TYPES.SAND] or {}) do
+            local v = level.cells[cd.y][cd.x].colorVariation.r
+            love.graphics.setColor(sc[1]*v, sc[2]*v, sc[3]*v, sc[4])
+            love.graphics.rectangle("fill", cd.x*Cell.SIZE, cd.y*Cell.SIZE, Cell.SIZE, Cell.SIZE)
+        end
+    end
+
     -- the other static solids (turf, mud, pipes, salt)
     for _, t in ipairs(EXTRA_STATIC) do
         for _, cd in pairs(level.cellsByType and level.cellsByType[t] or {}) do
@@ -265,6 +278,9 @@ function Renderer.patchStaticCanvas(level)
         if t == CellTypes.TYPES.TURF or t == CellTypes.TYPES.MUD or t == CellTypes.TYPES.PIPE or t == CellTypes.TYPES.SALT
            or t == CellTypes.TYPES.SNOW or t == CellTypes.TYPES.BEAM then
             love.graphics.setColor(staticExtraColor(cell))
+        elseif t == CellTypes.TYPES.SAND then -- (as the dynamic cells were drawn: one shade)
+            local s, v = COLORS[t], cell.colorVariation.r
+            love.graphics.setColor(s[1]*v, s[2]*v, s[3]*v, s[4])
         elseif c then
             local v = cell.colorVariation
             love.graphics.setColor(c[1]*v.r, c[2]*v.g, c[3]*v.b, c[4])
@@ -408,7 +424,7 @@ function Renderer.drawLevel(level, debug, noCull)
     local GAS         = CellTypes.TYPES.GAS
     local SALT        = CellTypes.TYPES.SALT
     local POWDER      = CellTypes.TYPES.POWDER
-    local dynamicTypes = {SAND, WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE, POWDER} -- (turf, mud, pipes, salt: on the static canvas)
+    local dynamicTypes = {WATER, SPRAY_WATER, LAVA, GOLD, NUGGET, GLASS, GAS, FIRE, SMOKE, POWDER} -- (sand, turf, mud, pipes, salt: on the static canvas)
     local steamCells = require("src.fire").steamCells or {}
     local smokeCells = require("src.fire").smokeCells or {}
     local fireProps = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE]
