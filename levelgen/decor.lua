@@ -234,6 +234,7 @@ function Decor.underground(grid, keep, rng, p, result)
     -- (the ice caves: no earth either - the rock is glazed with ice, 3
     -- cells of it along the air, the snow lies on that: levelgen/themes.lua)
     local icy = p.theme == "ice"
+    local hot = p.theme == "volcanic" -- (its lenses are lava: sealed in the rock - break one open and it runs)
     for i in pairs(earth) do
         if icy then
             if (depth[i] or 99) <= 3 then cells[i] = T.ICE end
@@ -279,11 +280,11 @@ function Decor.underground(grid, keep, rng, p, result)
                 for x = cx - a - 1, cx + a + 1 do
                     local ang = math.atan2((y - cy) / b, (x - cx) / a)
                     local wob = 1 + 0.18 * math.sin(ang * 3 + ph)
-                    if ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = desert and T.SAND or (icy and T.ICE or T.DIRT) end
+                    if ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = desert and T.SAND or (icy and T.ICE or (hot and T.LAVA or T.DIRT)) end
                 end
             end
             stats.lenses = stats.lenses + 1
-            if lensRng:random() < 0.4 and not desert then
+            if lensRng:random() < 0.4 and not desert and not hot then
                 -- hollow: a pocket of air in it, a coin on its floor
                 local pa, pb = math.max(2, math.floor(a / 2)), math.max(1, math.floor(b / 2))
                 for y = cy - pb, cy + pb do

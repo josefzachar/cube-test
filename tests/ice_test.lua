@@ -81,4 +81,34 @@ test("an icicle in the ice caves comes down when a ball flies under it; not for 
     assertTrue(iceUp(b) == n0, "it came down on a ball lying still")
 end)
 
+test("the fire caves: a lava pool on screen bubbles and bursts - blobs fly up and land as flames (not outside the fire caves)", function()
+    local Eruption = require("src.eruption")
+    local Camera = require("src.camera")
+    local function scene(theme)
+        local a = Arena.new(60, 40)
+        a:fill(1, 32, 58, 38, T.STONE)
+        a:fill(20, 30, 40, 31, T.LAVA)
+        a:fill(19, 29, 19, 31, T.STONE); a:fill(41, 29, 41, 31, T.STONE)
+        a.level.theme = theme
+        Camera.x, Camera.y = 300, 250
+        return a
+    end
+    local calm = Eruption.CALM
+    Eruption.CALM = { 0.1, 0.2 }
+    local a = scene("volcanic")
+    local fires, Game = 0, { level = a.level }
+    local Fire = require("src.fire")
+    for _ = 1, 60 * 4 do
+        Eruption.update(Game, 1 / 60); a:step()
+        for _ in pairs(Fire.fireCells) do fires = fires + 1 end
+    end
+    local b = scene("classic")
+    local quiet = 0
+    for _ = 1, 60 * 4 do Eruption.update({ level = b.level }, 1 / 60); b:step() end
+    for _ in pairs(Fire.fireCells) do quiet = quiet + 1 end
+    Eruption.CALM = calm
+    assertTrue(fires > 0, "no flames from the bursts")
+    assertTrue(quiet == 0, "it burst outside the fire caves")
+end)
+
 return tests

@@ -146,6 +146,14 @@ end
 -- the desert's levels are long and wide open - one long row of big rooms,
 -- no tall stretched ones
 Themes.SHAPE = {
+    -- the fire caves go up: the level climbs, tall rooms, lava below
+    volcanic = function(p)
+        if (p.stage or 99) > 3 then p.climb = true end -- (the first levels of a run stay plain)
+        if p.layout == "long" or p.layout == "descent" then p.layout = "snake" end
+        p.width = math.min(p.width or 260, 220) -- (rows: something to climb)
+        p.stretch = 0.6
+        p.stretchRows = { 8, 16 }
+    end,
     -- the ice caves go down: deep, steep, tall rooms, slides
     ice = function(p)
         p.layout, p.width = "descent", 130

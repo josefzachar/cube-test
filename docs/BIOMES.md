@@ -40,10 +40,13 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ☐ Další pasti (návrhy): lavina sněhu ze stropu, ledové kry na vodě.
 - ✅ Zvířátko: sněžní zajíci, odskáčou před míčkem.
 
-### Sopka – čeká
-- Tvar: stoupání nahoru, lávová jezera dole, komíny.
-- Pravidlo: láva občas vybuchne / vystříkne.
-- Pasti: gejzíry páry, praskající krusta nad lávou.
+### Sopka (FIRE CAVES) – rozpracovaná
+- ✅ Tvar: level stoupá nahoru (od 4. levelu runu), vysoké místnosti (`Themes.SHAPE.volcanic`).
+- ✅ Materiál: spálené podlahy, lávové louže, ve skále zapečetěné lávové čočky (prorazíš – vyteče).
+- ✅ Pravidlo: láva na obrazovce občas zabublá a vybuchne – kapky vyletí, kde dopadnou, hoří (občas zůstane láva), míček zahřejí (`src/eruption.lua`).
+- ✅ Atmosféra: jiskry stoupající z lávy.
+- ☐ Pasti (návrhy): gejzíry páry, praskající krusta nad lávou.
+- ☐ Zvířátko (návrh: mlok).
 
 ### Bažina – čeká
 - Tvar: nízké široké pláně, mělká voda, bahno.
