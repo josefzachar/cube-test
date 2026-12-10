@@ -744,7 +744,8 @@ local function generateOnce(p)
             for _, li in ipairs(room.sink.plug) do
                 plug[#plug + 1] = { x = (li - 1) % room.w + ox, y = math.floor((li - 1) / room.w) + oy }
             end
-            result.sinks[#result.sinks + 1] = { x0 = room.sink.x0 + ox, x1 = room.sink.x1 + ox, y = room.sink.y + oy, plug = plug }
+            result.sinks[#result.sinks + 1] = { x0 = room.sink.x0 + ox, x1 = room.sink.x1 + ox, y = room.sink.y + oy, plug = plug,
+                                                under = room.sink.under and room.sink.under + oy or nil }
         end
         for _, v in ipairs(room.vents or {}) do -- (a steam chimney's vent, src/gas.lua)
             result.vents = result.vents or {}

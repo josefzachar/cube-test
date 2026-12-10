@@ -991,6 +991,36 @@ function Rooms.rubble(rng)
     return room
 end
 
+-- An hourglass (the desert only): over the way a store of sand in the rock,
+-- its funnel plugged; a ball passing under it (src/sinkhole.lua) opens it
+-- and the sand pours down onto the way - onto the ball, or into a heap to
+-- dig through. Fly past high, or quick.
+function Rooms.hourglass(rng)
+    local room = newRoom("hourglass", rng:random(38, 46))
+    local f = rng:random(r(27), r(30))
+    room.entry, room.exit = { y = f }, { y = f }
+    -- (the ceiling low enough to leave rock over it for the store)
+    local ceil = f - rng:random(r(13), r(15))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local g, w = room.grid, room.w
+    local wx = math.floor(w / 2) + rng:random(-3, 3)
+    local half = rng:random(5, 7)
+    local top = ceil - 9
+    local plug = {}
+    for y = top, ceil - 1 do
+        -- a funnel: full width at the top, two cells at the bottom
+        local k = (y - top) / (ceil - 1 - top)
+        local hw = math.max(1, math.floor(half * (1 - k * k) + 0.5))
+        for x = wx - hw, wx + hw - 1 do g:set(x, y, T.SAND); room.keep[y * w + x + 1] = true end
+    end
+    for x = wx - 1, wx do
+        g:set(x, ceil, T.STONE); room.keep[ceil * w + x + 1] = true
+        plug[#plug + 1] = ceil * w + x + 1
+    end
+    room.sink = { x0 = wx - 4, x1 = wx + 3, y = f, plug = plug, under = ceil }
+    return room
+end
+
 -- A sand drift (the desert only): the wind has piled the sand into a low
 -- neck where the ceiling sags, floor to ceiling, and down both sides. Dig
 -- through it - every hard shot throws sand out of it - or let the wind
@@ -2651,6 +2681,7 @@ Rooms.PLAIN = {
     -- (minStage = from this level of a run on: a hard room)
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
     { name = "sinkhole", build = Rooms.sinkhole, weight = 2.5, only = { desert = true } },
+    { name = "hourglass", build = Rooms.hourglass, weight = 2.5, only = { desert = true } },
     { name = "lava crust", build = Rooms.lavaCrust, weight = 3, only = { volcanic = true } },
     { name = "mire", build = Rooms.mire, weight = 3, only = { bog = true } },
     { name = "furnace window", build = Rooms.furnaceWindow, weight = 3, only = { glass = true } },

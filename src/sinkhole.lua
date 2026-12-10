@@ -6,6 +6,10 @@
 --
 -- level.sinks = { {x0, x1, y, plug = { {x, y}, ... }} } in cells (y: the
 -- floor's row - the basin's top)
+--
+-- An hourglass (under = the plug's row): sand held up in the ceiling over
+-- the way, the plug at the bottom of its funnel; a ball passing under it
+-- opens it - the sand pours down onto the way.
 
 local CellTypes = require("src.cell_types")
 local T = CellTypes.TYPES
@@ -15,12 +19,13 @@ local Sinkhole = {}
 
 Sinkhole.SLOW = 60    -- px/s: slower than this on the basin counts as stopping
 Sinkhole.WAIT = 0.35  -- s it has to be slow there
+Sinkhole.UNDER_DELAY = 0.3 -- s from the ball passing under an hourglass to its plug giving
 
 function Sinkhole.load(list)
     local out = {}
     for _, s in ipairs(list or {}) do
         if s.x0 and s.x1 and s.y and s.plug then
-            out[#out + 1] = { x0 = s.x0, x1 = s.x1, y = s.y, plug = s.plug, t = 0 }
+            out[#out + 1] = { x0 = s.x0, x1 = s.x1, y = s.y, plug = s.plug, t = 0, under = s.under }
         end
     end
     return out
@@ -46,7 +51,15 @@ function Sinkhole.update(Game, dt)
     local vx, vy = ball.body:getLinearVelocity()
     local slow = vx * vx + vy * vy < Sinkhole.SLOW ^ 2
     for _, s in ipairs(level.sinks) do
-        if not s.open then
+        if not s.open and s.under then
+            -- an hourglass: the ball passing under the plug (moving) opens it
+            if s.t > 0 then
+                s.t = s.t + dt
+                if s.t >= Sinkhole.UNDER_DELAY then Sinkhole.open(level, s) end
+            elseif not slow and bx >= s.x0 * CS and bx <= (s.x1 + 1) * CS and by > s.under * CS and by <= s.y * CS then
+                s.t = dt
+            end
+        elseif not s.open then
             local on = bx >= s.x0 * CS and bx <= (s.x1 + 1) * CS and by >= (s.y - 3) * CS and by <= (s.y + 2) * CS
             if on and slow then
                 s.t = s.t + dt

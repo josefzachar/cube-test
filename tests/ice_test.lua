@@ -395,6 +395,34 @@ test("the snow slope (ice caves): a ball running up it brings the cornice down t
     assertTrue(snowIn(0, av.x1) > low0, "no snow came down the slope")
 end)
 
+test("the hourglass (desert): a ball passing under it opens the plug and the sand pours onto the way", function()
+    local Sinkhole = require("src.sinkhole")
+    Rooms.setHeight(48)
+    local room = Rooms.hourglass(love.math.newRandomGenerator(5))
+    Rooms.setHeight(40)
+    local a = roomArena(room, "desert")
+    local sk = room.sink
+    a:run(60)
+    local function sandLow()
+        local n = 0
+        for y = sk.under + 1, sk.y - 1 do for x = sk.x0 - 6, sk.x1 + 6 do if a.level:getCellType(x, y) == T.SAND then n = n + 1 end end end
+        return n
+    end
+    assertTrue(sandLow() == 0, "sand down there from the start")
+    local plug = {}
+    for _, li in ipairs(sk.plug) do plug[#plug + 1] = { x = (li - 1) % room.w, y = math.floor((li - 1) / room.w) } end
+    a.level.sinks = Sinkhole.load({ { x0 = sk.x0, x1 = sk.x1, y = sk.y, plug = plug, under = sk.under } })
+    local ball = a:addBall(sk.x0 - 6, sk.y - 2)
+    ball.isLaunched = true
+    local Game = { level = a.level, ball = ball }
+    for f = 1, 60 * 4 do
+        if f < 40 then ball.body:setLinearVelocity(300, 0) end
+        Sinkhole.update(Game, 1 / 60); a:step()
+    end
+    assertTrue(a.level.sinks[1].open, "it didn't open")
+    assertTrue(sandLow() > 30, "little sand came down: " .. sandLow())
+end)
+
 test("the salt bridge (salt mine): the crack over it drips and the drops wear the bridge through", function()
     local Drips = require("src.drips")
     Rooms.setHeight(48)
