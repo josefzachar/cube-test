@@ -470,15 +470,15 @@ function Renderer.drawLevel(level, debug, noCull)
                             local st = steamCells[key]
                             local sm = not st and smokeCells[key]
                             local life = (st or sm) and (st or sm).lifetime or 1
-                            local full = st and steamLife or smokeLife
+                            local full = (st or sm) and (st or sm).full or (st and steamLife or smokeLife)
                             local age = 1 - math.max(0, math.min(1, life / full)) -- (0 new .. 1 old)
                             local n = math.sin(now * 1.7 + x * 0.9 + y * 1.3) * 0.5 + math.sin(now * 0.8 - x * 0.4 + y * 0.7) * 0.5
                             if st then -- steam: white-blue, bright and fresh, then thin
                                 local b = 0.88 + 0.1 * n
-                                batch:setColor(b, b + 0.03, 1, (0.85 - 0.55 * age) * (0.85 + 0.15 * n))
+                                batch:setColor(b, b + 0.03, 1, (0.85 - 0.7 * age) * (0.85 + 0.15 * n))
                             else -- smoke: grey-brown fresh (sooty) to light grey, thinning
                                 local g = 0.4 + 0.25 * age + 0.07 * n
-                                batch:setColor(g * 1.05, g, g * 0.92, (0.85 - 0.5 * age) * (0.85 + 0.15 * n))
+                                batch:setColor(g * 1.05, g, g * 0.92, (0.85 - 0.7 * age) * (0.85 + 0.15 * n))
                             end
                             batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                             visCount = visCount + 1

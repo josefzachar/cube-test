@@ -43,13 +43,12 @@ function Fire.createSteam(level, x, y)
     level:setCellType(x, y, CellTypes.TYPES.SMOKE)
     
     -- Add to steam cells table with lifetime
+    -- (each cell its own life, 45-155 % of the usual: a cloud thins out
+    -- cell by cell, it isn't gone all at once; full: what the renderer
+    -- fades it over)
     local key = x .. "," .. y
-    Fire.steamCells[key] = {
-        x = x,
-        y = y,
-        lifetime = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].smokeLifetime * 0.7, -- Steam dissipates faster
-        isRising = true
-    }
+    local life = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].smokeLifetime * 0.7 * Fire.lifeSpread() -- Steam dissipates faster
+    Fire.steamCells[key] = { x = x, y = y, lifetime = life, full = life, isRising = true }
 end
 
 -- Create smoke at a specific position
@@ -59,12 +58,14 @@ function Fire.createSmoke(level, x, y)
     
     -- Add to smoke cells table with much shorter lifetime
     local key = x .. "," .. y
-    Fire.smokeCells[key] = {
-        x = x,
-        y = y,
-        lifetime = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].smokeLifetime * 0.4, -- 60% shorter lifetime
-        creationTime = love.timer.getTime() -- Track when this smoke was created
-    }
+    local life = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE].smokeLifetime * 0.4 * Fire.lifeSpread() -- 60% shorter lifetime
+    Fire.smokeCells[key] = { x = x, y = y, lifetime = life, full = life }
+end
+
+-- A smoke / steam cell's life against the usual: 0.45 .. 1.55, most near 1
+-- (two randoms: a cloud thins out over a while, a few puffs linger)
+function Fire.lifeSpread()
+    return 0.45 + 0.55 * (math.random() + math.random())
 end
 
 -- Create a fire explosion at a specific position with a given radius
@@ -347,7 +348,7 @@ function Fire.update(dt, level)
     for _, c in ipairs(steamMoved) do Fire.steamCells[c.x .. "," .. c.y] = c end
 
     -- Update smoke cells
-    local smokesToRemove = {}
+    local smokesToRemove, smokeMoved = {}, {}
     for key, smokeCell in pairs(Fire.smokeCells) do
         -- Reduce lifetime faster
         smokeCell.lifetime = smokeCell.lifetime - dt * 2.5 -- Make smoke disappear faster
@@ -373,14 +374,11 @@ function Fire.update(dt, level)
                     level:setCellType(smokeCell.x, smokeCell.y, CellTypes.TYPES.EMPTY)
                     level:setCellType(smokeCell.x, newY, CellTypes.TYPES.SMOKE)
                     
-                    -- Update position in smoke cells table
-                    Fire.smokeCells[key] = nil
-                    local newKey = smokeCell.x .. "," .. newY
-                    Fire.smokeCells[newKey] = {
-                        x = smokeCell.x,
-                        y = newY,
-                        lifetime = smokeCell.lifetime * 0.9 -- Further reduce lifetime as it rises
-                    }
+                    -- (moved after the walk: a key added while pairs() runs is undefined)
+                    smokesToRemove[#smokesToRemove + 1] = key
+                    smokeCell.y = newY
+                    smokeCell.lifetime = smokeCell.lifetime * 0.9 -- Further reduce lifetime as it rises
+                    smokeMoved[#smokeMoved + 1] = smokeCell
                 end
             end
         end
@@ -390,6 +388,7 @@ function Fire.update(dt, level)
     for _, key in ipairs(smokesToRemove) do
         Fire.smokeCells[key] = nil
     end
+    for _, c in ipairs(smokeMoved) do Fire.smokeCells[c.x .. "," .. c.y] = c end
     
     -- Scan for and clean up any stray fire or smoke cells
     Fire.cleanupStrayCells(level)
@@ -422,8 +421,12 @@ function Fire.cleanupStrayCells(level)
         local key = cell.x .. "," .. cell.y
         if not Fire.smokeCells[key] and not Fire.steamCells[key] then stray[#stray + 1] = cell end
     end
-    -- (removed after the walk: setCellType changes the set being walked)
-    for _, cell in ipairs(stray) do level:setCellType(cell.x, cell.y, CellTypes.TYPES.EMPTY) end
+    -- untracked smoke: tracked, a short life of its own each - it thins out,
+    -- not every cell of it gone on the same frame
+    for _, cell in ipairs(stray) do
+        local life = 0.6 * Fire.lifeSpread()
+        Fire.smokeCells[cell.x .. "," .. cell.y] = { x = cell.x, y = cell.y, lifetime = life, full = life }
+    end
 end
 
 return Fire

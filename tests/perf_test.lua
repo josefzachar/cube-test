@@ -47,7 +47,7 @@ test("fire: the stray-cell cleanup walks only fire and smoke, not the level (no 
     local Fire = require("src.fire")
     local a = Arena.new(400, 200)
     a:fill(1, 190, 398, 197, T.STONE)
-    a.level:setCellType(100, 50, T.SMOKE)                 -- untracked smoke: removed
+    a.level:setCellType(100, 50, T.SMOKE)                 -- untracked smoke: tracked (thins out soon)
     a.level:setCellType(300, 150, T.FIRE)                 -- untracked fire: tracked (goes out soon)
     -- (cells are never read through level.cells by the cleanup: count reads)
     local reads = 0
@@ -59,7 +59,9 @@ test("fire: the stray-cell cleanup walks only fire and smoke, not the level (no 
     a.level.cells = cells
     assertTrue(ok, tostring(err))
     assertTrue(reads < 100, "the cleanup read " .. reads .. " rows")
-    assertTrue(a.level:getCellType(100, 50) == T.EMPTY, "stray smoke left")
+    local sm = Fire.smokeCells["100,50"]
+    assertTrue(sm and sm.lifetime > 0 and sm.lifetime < 1, "stray smoke not tracked")
+    Fire.smokeCells["100,50"] = nil
     assertTrue(Fire.fireCells["300,150"], "stray fire not tracked")
 end)
 
