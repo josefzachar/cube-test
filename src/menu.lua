@@ -36,18 +36,17 @@ Menu.options = {
     { text = "Play" },    -- a run: a roguelike series of levels, starting with ones that teach (levelgen/run.lua) - its first level is the one behind the menu
     { text = "Dev run" }, -- the same with everything from the first hole (testing the generator)
     { text = "Wands: off", id = "wands" }, -- the test variant: the material is the wand (src/balls/wand.lua), from the next run
+    { text = "Biomes" },    -- pick a biome, play its levels straight away (testing them)
     { text = "Materials" }, -- one level with every material and a ball for each (levelgen/showcase.lua)
     { text = "Balls" },     -- the materials unlocked between runs, and what unlocks the next (src/unlocks.lua)
-    { text = "Levels" },    -- the hand-made levels (levels/levelN.json)
 }
 
--- Only add Editor option if not on a mobile device
+-- The hand-made levels, the editor and the sandbox: not on a phone
 if not Menu.isMobileDevice() then
+    table.insert(Menu.options, { text = "Levels" }) -- (levels/levelN.json)
     table.insert(Menu.options, { text = "Editor" })
+    table.insert(Menu.options, { text = "Sandbox" })
 end
-
--- Add Sandbox option
-table.insert(Menu.options, { text = "Sandbox" })
 
 -- Current level in play mode
 Menu.currentLevel = 1
@@ -223,7 +222,7 @@ function Menu.drawBalls()
     local tasks = {}
     for _, t in ipairs(Unlocks.TASKS) do tasks[t.body] = t end
     local nextTask = Unlocks.next()
-    Menu.ballsFonts = Menu.ballsFonts or { love.graphics.newFont(14), love.graphics.newFont(11) }
+    Menu.ballsFonts = Menu.ballsFonts or { love.graphics.newFont("fonts/pixel_font.ttf", 16), love.graphics.newFont("fonts/pixel_font.ttf", 12) } -- (the game's pixel font)
     local prev = love.graphics.getFont()
     local cols = math.max(1, math.min(3, math.floor((w - 40) / 260)))
     local cw = math.min(320, (w - 40) / cols)
@@ -260,6 +259,51 @@ function Menu.drawBalls()
         love.graphics.setColor(0.75, 0.8, 0.9, open and 1 or 0.8)
         local text = open and Materials.traitLine(b) or ("to unlock: " .. (tasks[b] and tasks[b].text or "?"))
         love.graphics.printf(text, cx + 66, cy + 30, cw - 76, "left")
+    end
+    love.graphics.setFont(prev)
+end
+
+-- The biomes, a tile each: tap one, its levels start (a dev run in it only)
+function Menu.biomeRects()
+    local Themes = require("levelgen.themes")
+    local w, h = love.graphics.getDimensions()
+    local list = { Themes.FIRST }
+    for _, t in ipairs(Themes.LIST) do list[#list + 1] = t end
+    local cols = math.max(1, math.min(4, math.floor((w - 40) / 200)))
+    local cw = math.min(260, (w - 40) / cols)
+    local rows = math.ceil(#list / cols)
+    local ch = math.min(70, (h - 80) / rows)
+    local x0, y0 = (w - cols * cw) / 2, math.max(44, (h - rows * ch) / 2 + 10)
+    local rects = {}
+    for i, t in ipairs(list) do
+        rects[i] = { id = t, x = x0 + ((i - 1) % cols) * cw + 3, y = y0 + math.floor((i - 1) / cols) * ch + 3, w = cw - 6, h = ch - 6 }
+    end
+    return rects, y0
+end
+
+function Menu.drawBiomes()
+    local Themes = require("levelgen.themes")
+    local HudTile = require("src.hud_tile")
+    local w, h = love.graphics.getDimensions()
+    love.graphics.setColor(0, 0, 0, 0.85)
+    love.graphics.rectangle("fill", 0, 0, w, h)
+    Menu.ballsFonts = Menu.ballsFonts or { love.graphics.newFont("fonts/pixel_font.ttf", 16), love.graphics.newFont("fonts/pixel_font.ttf", 12) } -- (the game's pixel font)
+    local prev = love.graphics.getFont()
+    local rects, y0 = Menu.biomeRects()
+    love.graphics.setFont(Menu.ballsFonts[1])
+    love.graphics.setColor(1, 0.85, 0.2, 1)
+    love.graphics.printf("BIOMES", 0, y0 - 26, w, "center")
+    local mx, my = love.mouse.getPosition()
+    for _, r in ipairs(rects) do
+        local hot = mx >= r.x and mx <= r.x + r.w and my >= r.y and my <= r.y + r.h
+        love.graphics.setColor(hot and 0.24 or 0.15, hot and 0.22 or 0.15, hot and 0.3 or 0.2, 0.95)
+        HudTile.box(r.x, r.y, r.w, r.h, HudTile.px())
+        love.graphics.setFont(Menu.ballsFonts[1])
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.print(Themes.TITLE[r.id] or string.upper(r.id), r.x + 12, r.y + 8)
+        love.graphics.setFont(Menu.ballsFonts[2])
+        love.graphics.setColor(0.75, 0.8, 0.9, 1)
+        love.graphics.printf(Themes.BLURB[r.id] or "", r.x + 12, r.y + 28, r.w - 24, "left")
     end
     love.graphics.setFont(prev)
 end
@@ -322,6 +366,9 @@ function Menu.draw()
     if Menu.page == "balls" then
         Menu.drawBalls()
         require("src.menu_button").draw("BACK", true) -- (any tap closes the page; the button says so)
+    elseif Menu.page == "biomes" then
+        Menu.drawBiomes()
+        require("src.menu_button").draw("BACK", true)
     end
 end
 
@@ -548,6 +595,16 @@ end
 -- Handle mouse press in menu
 function Menu.handleMousePressed(x, y, button)
     if button ~= 1 then return false end -- Only handle left mouse button
+    if Menu.page == "biomes" then -- (a biome tapped: its levels; elsewhere: back)
+        Menu.page = nil
+        for _, r in ipairs(Menu.biomeRects()) do
+            if x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
+                Menu.active = false
+                return { action = "biome", biome = r.id }
+            end
+        end
+        return true
+    end
     if Menu.page then Menu.page = nil; return true end
     
     -- Convert screen coordinates to game coordinates
@@ -616,6 +673,9 @@ function Menu.executeOption(optionIndex)
     elseif selectedOption.text == "Dev run" then
         Menu.active = false
         return { action = "devrun" }
+    elseif selectedOption.text == "Biomes" then
+        Menu.page = "biomes" -- (drawn over the menu: tap a biome)
+        return true
     elseif selectedOption.text == "Balls" then
         Menu.page = "balls" -- (drawn over the menu; any key / click closes it)
         return true

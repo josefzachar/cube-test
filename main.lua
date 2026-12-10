@@ -232,6 +232,8 @@ function love.touchpressed(id, x, y, dx, dy, pressure)
                 require("levelgen.run").start(result.seed or os.time(), { mode = "story" })
             elseif result.action == "devrun" then
                 require("levelgen.run").start(os.time(), { mode = "dev" })
+            elseif result.action == "biome" then -- (Biomes: a dev run in that biome only)
+                require("levelgen.run").start(os.time(), { mode = "dev", biome = result.biome, hole = 2 })
             elseif result.action == "materials" then
                 require("levelgen.run").startLab()
             elseif result.action == "sandbox" then

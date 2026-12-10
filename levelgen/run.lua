@@ -117,6 +117,7 @@ function Run.new(seed, opts)
     -- they get bigger and harder; "dev" (Dev run, the tools): everything from
     -- the first hole
     self.mode = opts.mode or "dev"
+    self.biome = opts.biome -- (the menu's Biomes: every hole in this one, no choice of the next)
     self.pace = opts.holes or (self.mode == "story" and Run.STORY_HOLES or Run.HOLES)
     self.holes = opts.holes or Run.ENDLESS
     self.hole = math.max(1, math.min(self.holes, opts.hole or 1))
@@ -542,6 +543,7 @@ end
 
 -- The theme of hole i: the biome chosen for its stretch, else the run's own
 function Run:themeFor(i)
+    if self.biome then return self.biome end
     local act = self:actOf(i)
     if self.biomes and self.biomes[act] then return self.biomes[act] end
     return Run.holeParams(self.seed, i, self.mode).theme
@@ -551,6 +553,7 @@ end
 -- another one, never the one just played); the first one until chosen
 function Run:offerBiomes()
     self.biomeChoice = nil
+    if self.biome then return end -- (one biome only)
     local nextHole = self.hole + 1
     local act = self:actOf(nextHole)
     -- (the first biome too: when the first levels end, the way down forks
