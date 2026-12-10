@@ -245,6 +245,15 @@ end
 Creatures.LIZARD_SCARE = 110 -- px
 Creatures.LIZARD_SPEED = 160 -- px/s
 local function updateLizard(lz, level, ball, dt)
+    if lz.kind == "snail" then
+        -- (it doesn't run: it hides in its shell while the ball is near)
+        lz.hide = math.max(0, (lz.hide or 0) - dt)
+        if ball and ball.body and not ball.body:isDestroyed() then
+            local bx, by = ball.body:getPosition()
+            if (bx - lz.x) ^ 2 + (by - lz.y) ^ 2 < Creatures.LIZARD_SCARE ^ 2 then lz.hide = 2 end
+        end
+        return
+    end
     if lz.run > 0 then
         lz.run = lz.run - dt
         local nx = lz.x + lz.dir * Creatures.LIZARD_SPEED * dt
@@ -380,11 +389,27 @@ local RAT = {
     "..l...l..",
 }
 local RAT_COL = { b = { 0.45, 0.43, 0.42 }, e = { 0.1, 0.08, 0.08 }, t = { 0.85, 0.6, 0.6 }, l = { 0.35, 0.33, 0.32 } }
+-- a snail (the glassworks): a glassy green shell; it hides in it when the
+-- ball comes near
+local SNAIL = {
+    "..sss...",
+    ".sSSSs..",
+    "bsSsSsbe",
+    "bbbbbbb.",
+}
+local SNAIL_HID = {
+    "..sss...",
+    ".sSSSs..",
+    ".sSsSs..",
+    "........",
+}
+local SNAIL_COL = { s = { 0.35, 0.65, 0.55 }, S = { 0.6, 0.9, 0.8 }, b = { 0.7, 0.62, 0.5 }, e = { 0.2, 0.15, 0.1 } }
 local function drawLizard(lz, t)
     local hare = lz.kind == "hare" or lz.kind == "frog"
     local SPRITE, COL
     if lz.kind == "frog" then SPRITE, COL = FROG, FROG_COL
     elseif lz.kind == "rat" then SPRITE, COL = RAT, RAT_COL
+    elseif lz.kind == "snail" then SPRITE, COL = ((lz.hide or 0) > 0) and SNAIL_HID or SNAIL, SNAIL_COL
     elseif lz.kind == "hare" then SPRITE, COL = HARE, HARE_COL
     else SPRITE, COL = LIZARD, (lz.kind == "salamander" and SALAMANDER_COL or LIZARD_COL) end
     local x, y = math.floor(lz.x / P) * P, math.floor(lz.y / P) * P

@@ -214,6 +214,7 @@ end
 -- Called from the collision callback (world locked): only remember the hit
 function Props.onImpact(ball, speed, x, y, vx, vy)
     require("src.balls.props.tricks").impact(ball, speed, x, y, vx, vy) -- (split, heavy hit, lucky)
+    require("src.resonance").impact(ball, speed, x, y) -- (the glassworks: a hard hit rings)
     if Props.has(ball, "grip") and ball.isLaunched and not ball.gripActive and speed > 60 then
         ball.gripHit = true
     end

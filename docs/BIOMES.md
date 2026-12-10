@@ -65,5 +65,12 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Zvířátko: krysy.
 - ☐ Pasti (návrhy): solné sloupy nesoucí strop, vozíky na kolejích.
 
-### Sklárna, jeskyně (classic) – čeká
-- Doplnit, až budou hotové ostatní.
+### Sklárna (THE GLASSWORKS) – rozpracovaná
+- ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál.
+- ✅ Materiál: (už dřív) zem vypálená na sklo, skleněné krusty nad lávou, skleněné rampouchy, lávová okna.
+- ✅ Pravidlo: sklo zvoní – tvrdý náraz pošle vlnu a tenké sklo kolem (≤ 2 políčka) se o chvilku později roztříští; silné sklo jen zabzučí (`src/resonance.lua`).
+- ✅ Zvířátko: šneci se skleněnou ulitou, schovají se, když přiletí míček.
+- ☐ Pasti (návrhy).
+
+### Jeskyně (classic) – čeká
+- Doplnit nakonec.

@@ -220,4 +220,33 @@ test("the salt mine: the ceilings drip real water that eats into the salt floor;
     assertTrue(dirt < salt * 0.1, dirt .. " cells of earth, " .. salt .. " of salt in 3 salt levels")
 end)
 
+test("the glassworks: a hard hit rings - thin glass round it shatters, thick glass holds; not outside the glassworks", function()
+    local Resonance = require("src.resonance")
+    local Game = require("src.game")
+    local function scene(theme)
+        local a = Arena.new(60, 40)
+        a:fill(1, 30, 58, 38, T.STONE)
+        a:fill(34, 20, 34, 29, T.GLASS)     -- a pane, one thick
+        a:fill(20, 20, 25, 25, T.GLASS)     -- a block, six thick
+        a.level.theme = theme
+        Game.level = a.level
+        return a
+    end
+    for _, theme in ipairs({ "glass", "classic" }) do
+        local a = scene(theme)
+        local pane0, block0 = 10, 36
+        Resonance.impact(nil, 900, 300, 280)
+        for _ = 1, 30 do Resonance.update({ level = a.level }, 1 / 60); a:step() end
+        local pane, block = 0, 0
+        for y = 20, 29 do if a.level:getCellType(34, y) == T.GLASS then pane = pane + 1 end end
+        for y = 20, 25 do for x = 20, 25 do if a.level:getCellType(x, y) == T.GLASS then block = block + 1 end end end
+        if theme == "glass" then
+            assertTrue(pane < pane0 / 2, "the pane held: " .. pane)
+            assertTrue(block >= block0 - 12, "the block went: " .. block)
+        else
+            assertTrue(pane == pane0, "it rang outside the glassworks")
+        end
+    end
+end)
+
 return tests

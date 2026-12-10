@@ -146,6 +146,13 @@ end
 -- the desert's levels are long and wide open - one long row of big rooms,
 -- no tall stretched ones
 Themes.SHAPE = {
+    -- the glassworks: big halls (the furnace floors), open, some tall
+    glass = function(p)
+        p.openness = 0.95
+        p.bigRoom = math.max(p.bigRoom or 0, 0.8)
+        p.roomWidth = math.min(2.0, (p.roomWidth or 1.3) + 0.2)
+        p.stretch = 0.5
+    end,
     -- the salt mine: galleries and shafts - short rows, more of them, lower
     salt = function(p)
         p.layout = "snake"
