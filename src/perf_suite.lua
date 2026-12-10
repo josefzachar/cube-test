@@ -175,6 +175,17 @@ table.insert(Suite.SCENARIOS, { name = "rooms-desert", frames = 900, run = true,
         botShoot(state, frame)
     end })
 
+-- A biome as the menu's Biomes plays it (its own shape, rules, weather)
+for _, b in ipairs({ "ice" }) do
+    table.insert(Suite.SCENARIOS, { name = "biome-" .. b, frames = 900, run = true,
+        about = "a level of the " .. b .. " biome (Biomes menu, hole 3): the bot shoots",
+        setup = function() require("levelgen.run").start(7, { mode = "dev", biome = b, hole = 3 }) end,
+        act = function(frame, state)
+            if frame == 300 then love.graphics.captureScreenshot("perf_" .. b .. "_300.png") end
+            botShoot(state, frame)
+        end })
+end
+
 -- Game tests: the bot plays holes of a story run
 for _, seed in ipairs({ 1, 2 }) do
     for hole = 1, 6 do
