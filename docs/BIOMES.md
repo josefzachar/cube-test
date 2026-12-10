@@ -25,9 +25,11 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Atmosféra: prach ve vzduchu, pruhy prachu před poryvem.
 - ✅ Past: závěj (`Rooms.sandDrift`, jen poušť) – písek od podlahy ke stropu
   v nízkém hrdle; prokopat ~5 silnými ranami, nebo počkat – vítr ofukuje její stěnu.
-- ☐ Další pasti (návrhy): tekoucí písek (propadne se pod míčkem), písečné
-  hodiny (komora se sype, když se otevře).
-- ☐ Zvířátko: (např. štír nebo ještěrka).
+- ✅ Past: propadlo (`Rooms.sinkhole`, `src/sinkhole.lua`) – pískové dno nad
+  ucpaným hrdlem; zastaví-li se na něm míček, písek se i s ním propadne do
+  tunelu, který vede dlouhou cestou k východu.
+- ☐ Další past (návrh): písečné hodiny (komora se sype, když se otevře).
+- ✅ Zvířátko: ještěrky na podlahách, uhánějí před míčkem.
 
 ### Led – čeká
 - Tvar: hluboký sestup, úzké trhliny, klouzačky.
