@@ -20,7 +20,7 @@ local Decor = {}
 
 Decor.ICICLES = 0.7 -- clusters of icicles a room (times the decor amount)
 Decor.LEDGE_BOULDER = 0.4 -- of the ledges in open air: a boulder perched near the end
-Decor.EARTH_STRATA = 0.52 -- noise over this: earth through the rock (lower: more earth)
+Decor.EARTH_LENSES = 0.5  -- lenses of earth deep in the rock, a room (times the decor amount)
 Decor.TRAPDOORS = 0.5     -- timber trapdoors with a boulder over them, a room (times the decor amount)
 Decor.ICICLE_ROOM = 22 -- rows of air under a ceiling, at least, for icicles
 -- what icicles are made of, only where they belong (now and then gold ore):
@@ -115,12 +115,14 @@ function Decor.underground(grid, keep, rng, p, result)
     local depth = grid:depthField()
     local seed = rng:random() * 100
     local stats = { dirt = 0, crevices = 0, secretCoins = 0 }
-    -- Earth is a good part of the rock, not a skin on it: a band along the
-    -- chambers 3-12 deep, and strata of earth through the rock between them
-    -- (wide, lying flat-ish - dig or blow a way of your own), the rock in
-    -- ribs and masses between them. (Not the course's outer rows.)
-    -- (round a room with a gate the rock stays rock, the earth a skin as
-    -- it was: no digging round the gate)
+    -- Earth: a mantle on the rock, as it lies in a cave - thick on the
+    -- floors (washed down, 8-18 cells, rising and thinning smoothly along
+    -- the floor, the rock showing through now and then), thin under the
+    -- ceilings, a few cells on the walls. Its edge against the rock is
+    -- smoothed (no flecks). Deep in the rock now and then a lens of earth,
+    -- some hollow: a pocket with a coin in it. (Round a room with a gate the
+    -- earth stays a thin skin: no digging round the gate. Not the course's
+    -- outer rows.)
     local gated = {}
     for _, r in ipairs(result.rooms or {}) do
         if r.gate then
@@ -129,21 +131,115 @@ function Decor.underground(grid, keep, rng, p, result)
             end
         end
     end
+    local function n1(v, k) return love.math.noise(v + seed * k, seed * 0.13 * k) end
+    -- cells from the air above / below, down / up the column through solid
+    local fromAbove, fromBelow = {}, {}
+    local PASSABLE = require("levelgen.grid").PASSABLE
+    local function open(t) return PASSABLE[t] == true end
+    for x = 0, w - 1 do
+        local run = math.huge
+        for y = 0, h - 1 do
+            local i = y * w + x + 1
+            if open(cells[i]) then run = 0 else run = run + 1; fromAbove[i] = run end
+        end
+        run = math.huge
+        for y = h - 1, 0, -1 do
+            local i = y * w + x + 1
+            if open(cells[i]) then run = 0 else run = run + 1; fromBelow[i] = run end
+        end
+    end
+    local earth = {}
+    local function candidate(i, x, y)
+        return cells[i] == T.STONE and not keep[i] and depth[i] and x >= 2 and y >= 2 and x < w - 2
+    end
     for i = 1, w * h do
-        if cells[i] == T.STONE and not keep[i] and depth[i] then
+        local x, y = (i - 1) % w, math.floor((i - 1) / w)
+        if candidate(i, x, y) then
+            local floor, ceil, wall
+            if gated[i] then
+                floor, ceil, wall = 0, 0, 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4)
+            else
+                floor = 8 + n1(x * 0.025, 1) * 10                    -- 8..18 along the floor
+                if n1(x * 0.06, 2) > 0.78 then floor = 1 end         -- (the rock shows through)
+                ceil = 2 + n1(x * 0.04, 3) * 4                       -- 2..6
+                wall = 4 + n1(y * 0.05 + x * 0.01, 4) * 5            -- 4..9
+            end
+            -- (its distance to the air, not straight down: the edge follows
+            -- the floor's lie, not its every bump; which way the air is
+            -- decides how thick)
+            local d = depth[i]
+            local band = wall
+            if fromAbove[i] <= d * 1.5 + 1 then band = math.max(wall, floor)
+            elseif fromBelow[i] <= d * 1.5 + 1 then band = ceil end
+            if d <= band then earth[i] = true end
+        end
+    end
+    -- smooth its edge: twice, a cell goes with most of its neighbours
+    for _ = 1, 2 do
+        local flip = {}
+        for i = 1, w * h do
             local x, y = (i - 1) % w, math.floor((i - 1) / w)
-            if x >= 2 and y >= 2 and x < w - 2 then
-                local band, strata
-                if gated[i] then
-                    band, strata = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4), 0 -- 2..5
-                else
-                    band = 3 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 10) -- 3..12
-                    strata = love.math.noise(x * 0.012 + seed * 0.5, y * 0.055 + seed)
+            if candidate(i, x, y) and not gated[i] then
+                local n, solid = 0, 0
+                for dy = -1, 1 do
+                    for dx = -1, 1 do
+                        if dx ~= 0 or dy ~= 0 then
+                            local j = (y + dy) * w + x + dx + 1
+                            if not open(cells[j]) then
+                                solid = solid + 1
+                                if earth[j] then n = n + 1 end
+                            end
+                        end
+                    end
                 end
-                if depth[i] <= band or strata > Decor.EARTH_STRATA then
-                    cells[i] = T.DIRT
-                    stats.dirt = stats.dirt + 1
+                if earth[i] and n * 3 < solid then flip[i] = false
+                elseif not earth[i] and n * 3 > solid * 2 then flip[i] = true end
+            end
+        end
+        for i, v in pairs(flip) do earth[i] = v or nil end
+    end
+    for i in pairs(earth) do
+        cells[i] = T.DIRT
+        stats.dirt = stats.dirt + 1
+    end
+    -- lenses of earth deep in the rock, some hollow with a coin
+    stats.lenses, stats.pockets = 0, 0
+    local lensRng = love.math.newRandomGenerator((p.seed or 1) * 3571 + 11) -- (its own: the rest stays as it was)
+    local wantLenses = math.floor((p.decor or 0) * #(result.rooms or {}) * Decor.EARTH_LENSES + 0.5)
+    result.coins = result.coins or {}
+    for _ = 1, wantLenses * 30 do
+        if stats.lenses >= wantLenses then break end
+        local cx, cy = lensRng:random(8, w - 9), lensRng:random(8, h - 9)
+        local a, b = lensRng:random(6, 11), lensRng:random(3, 5)
+        local ok = true
+        for y = cy - b - 2, cy + b + 2 do
+            for x = cx - a - 2, cx + a + 2 do
+                local i = y * w + x + 1
+                if cells[i] ~= T.STONE or keep[i] or gated[i] or (depth[i] or 0) < 4 then ok = false; break end
+            end
+            if not ok then break end
+        end
+        if ok then
+            local ph = lensRng:random() * 6.28
+            for y = cy - b - 1, cy + b + 1 do
+                for x = cx - a - 1, cx + a + 1 do
+                    local ang = math.atan2((y - cy) / b, (x - cx) / a)
+                    local wob = 1 + 0.18 * math.sin(ang * 3 + ph)
+                    if ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = T.DIRT end
                 end
+            end
+            stats.lenses = stats.lenses + 1
+            if lensRng:random() < 0.4 then
+                -- hollow: a pocket of air in it, a coin on its floor
+                local pa, pb = math.max(2, math.floor(a / 2)), math.max(1, math.floor(b / 2))
+                for y = cy - pb, cy + pb do
+                    for x = cx - pa, cx + pa do
+                        if ((x - cx) / (pa + 0.5)) ^ 2 + ((y - cy) / (pb + 0.5)) ^ 2 <= 1 then cells[y * w + x + 1] = T.EMPTY end
+                    end
+                end
+                result.coins[#result.coins + 1] = { x = (cx + 0.5) * 10, y = (cy + pb - 0.5) * 10, secret = true }
+                stats.pockets = stats.pockets + 1
+                stats.secretCoins = stats.secretCoins + 1
             end
         end
     end
