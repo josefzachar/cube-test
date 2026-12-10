@@ -1858,12 +1858,17 @@ function Rooms.snowSlope(rng)
         end
         if fl then
             local d = (cx > s1 + 3) and 2 or rng:random(2, 3)
+            -- (a cornice heaped at the top of the slope: the avalanche)
+            if cx >= s1 - 10 and cx <= s1 + 1 then d = d + math.floor(4 * math.sin(math.pi * (cx - (s1 - 10)) / 11) + 0.5) end
             for y = fl - d, fl - 1 do
                 g:set(cx, y, T.SNOW)
                 room.keep[y * room.w + cx + 1] = true
             end
         end
     end
+    -- the avalanche (src/avalanche.lua): the cornice comes down the slope
+    -- when a ball runs up it - the zone it watches, the snow that goes
+    room.avalanche = { x0 = s0, x1 = s1 - 12, snow = { x0 = s1 - 10, x1 = s1 + 1 }, dir = -1 }
     return room
 end
 
@@ -2423,7 +2428,7 @@ end
 -- a cell or two sideways (walls don't run dead straight). Rows that are
 -- quiet only: the same as the row under them, no liquid, sand or gas, no
 -- gate - the widest air one. Returns the row, nil if none would do.
-Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust", "drippers", "furnace" } -- (cell lists not moved)
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust", "drippers", "furnace", "avalanche" } -- (cell lists not moved)
 local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
     [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
 function Rooms.stretch(room, rng, k)
@@ -2551,6 +2556,12 @@ function Rooms.mirror(room)
     if room.crust then room.crust.x0, room.crust.x1 = w - 1 - room.crust.x1, w - 1 - room.crust.x0 end
     for _, d in ipairs(room.drippers or {}) do d.x = w - 1 - d.x end
     for _, c in ipairs(room.carts or {}) do c.x = w - 1 - c.x end
+    if room.avalanche then
+        local av = room.avalanche
+        av.x0, av.x1 = w - 1 - av.x1, w - 1 - av.x0
+        av.snow.x0, av.snow.x1 = w - 1 - av.snow.x1, w - 1 - av.snow.x0
+        av.dir = -av.dir
+    end
     if room.sink then
         local sk = room.sink
         sk.x0, sk.x1 = w - 1 - sk.x1, w - 1 - sk.x0

@@ -720,9 +720,15 @@ local function generateOnce(p)
             result.tides = result.tides or {}
             result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
         end
+        if room.avalanche then -- (the snow slope's cornice, src/avalanche.lua)
+            local av = room.avalanche
+            result.avalanches = result.avalanches or {}
+            result.avalanches[#result.avalanches + 1] = { x0 = av.x0 + ox, x1 = av.x1 + ox, y0 = oy, y1 = oy + room.h - 1,
+                sx0 = av.snow.x0 + ox, sx1 = av.snow.x1 + ox, dir = av.dir }
+        end
         for _, c in ipairs(room.carts or {}) do -- (a mine cart, src/carts.lua: px, its wheels on the floor)
-            result.carts = result.carts or {}
-            result.carts[#result.carts + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 }
+            result.mineCarts = result.mineCarts or {}
+            result.mineCarts[#result.mineCarts + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 }
         end
         for _, d in ipairs(room.drippers or {}) do -- (a crack that drips on one spot, src/drips.lua)
             result.drippers = result.drippers or {}

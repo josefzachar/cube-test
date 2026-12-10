@@ -38,7 +38,7 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Atmosféra: padající vločky (`src/snowfall.lua`).
 - ✅ Past: rampouchy padají, když pod nimi proletí / projede míček (`src/icefall.lua`); ležící míček je nespustí.
 - ✅ Ledové kry: široká zamrzlá jezírka (14+) jsou rozlámaná, na otevřené vodě plavou 1–3 kry – kluzké plošinky.
-- ☐ Další past (návrh): lavina sněhu ze stropu.
+- ✅ Lavina: na sněhovém svahu leží nahoře převis sněhu; míček, který se žene do svahu, ho utrhne – sníh se po chvíli přežene dolů přes cestu.
 - ✅ Zvířátko: sněžní zajíci, odskáčou před míčkem.
 
 ### Sopka (FIRE CAVES) – rozpracovaná

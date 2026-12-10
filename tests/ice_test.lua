@@ -373,6 +373,28 @@ test("the mine cart (salt mine): knocked off the top it runs down the track and 
     end
 end)
 
+test("the snow slope (ice caves): a ball running up it brings the cornice down the slope", function()
+    local Avalanche = require("src.avalanche")
+    Rooms.setHeight(48)
+    local room = Rooms.snowSlope(love.math.newRandomGenerator(4))
+    Rooms.setHeight(40)
+    local a = roomArena(room, "ice")
+    local av = room.avalanche
+    local function snowIn(x0, x1)
+        local n = 0
+        for y = 0, room.h - 1 do for x = x0, x1 do if a.level:getCellType(x, y) == T.SNOW then n = n + 1 end end end
+        return n
+    end
+    local top0, low0 = snowIn(av.snow.x0, av.snow.x1), snowIn(0, av.x1)
+    a.level.avalanches = { { x0 = av.x0, x1 = av.x1, y0 = 0, y1 = room.h - 1, sx0 = av.snow.x0, sx1 = av.snow.x1, dir = av.dir } }
+    local ball = a:addBall(av.x0 + 3, room.entry.y - 3)
+    ball.isLaunched = true
+    for _ = 1, 60 * 5 do Avalanche.update({ level = a.level, ball = ball }, 1 / 60); a:step() end
+    assertTrue(a.level.avalanches[1].gone, "it didn't go")
+    assertTrue(snowIn(av.snow.x0, av.snow.x1) < top0 * 0.5, "the cornice is still up")
+    assertTrue(snowIn(0, av.x1) > low0, "no snow came down the slope")
+end)
+
 test("the salt bridge (salt mine): the crack over it drips and the drops wear the bridge through", function()
     local Drips = require("src.drips")
     Rooms.setHeight(48)

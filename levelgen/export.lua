@@ -36,14 +36,15 @@ function Export.toTable(grid, result, extra)
         coins = result.coins or {},
         carts = result.carts, flags = result.flags, sprinklers = result.sprinklers, pipes = result.pipes, -- (the sunken course, src/golfcourse.lua)
         vents = result.vents, -- (the bog, src/gas.lua)
-        tides = result.tides,
-        sinks = result.sinks, -- (sinkholes: src/sinkhole.lua)
-        crusts = result.crusts, -- (thin rock over lava: src/icecrack.lua)
-        drippers = result.drippers,
-        logs = result.logs,
-        mushrooms = result.mushrooms,
-        carts = result.carts, -- (mine carts: src/carts.lua) -- (the plain caves' mushrooms: src/mushrooms.lua) -- (the bog's floating logs: src/boulder.lua Boulder.log) -- (cracks dripping on one spot: src/drips.lua)
-        icicles = result.icicles, -- (the ice caves' icicles that drop: src/icefall.lua) -- (water / lava rising with every shot, src/tide.lua)
+        tides = result.tides,         -- (water / lava rising with every shot, src/tide.lua)
+        sinks = result.sinks,         -- (sinkholes: src/sinkhole.lua)
+        crusts = result.crusts,       -- (thin rock over lava: src/icecrack.lua)
+        drippers = result.drippers,   -- (cracks dripping on one spot: src/drips.lua)
+        logs = result.logs,           -- (floating logs and floes: src/boulder.lua Boulder.log)
+        mushrooms = result.mushrooms, -- (the plain caves' mushrooms: src/mushrooms.lua)
+        mineCarts = result.mineCarts, -- (the salt mine's carts: src/carts.lua - not the course's golf carts)
+        avalanches = result.avalanches, -- (src/avalanche.lua)
+        icicles = result.icicles,     -- (the ice caves' icicles that drop: src/icefall.lua)
         bats = result.bats, beetles = result.beetles, traders = result.traders, lizards = result.lizards, -- (src/creatures.lua)
         cells = cells,
     }

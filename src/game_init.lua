@@ -283,7 +283,8 @@ function GameInit.init(Game, mode, levelNumber)
             Game.level.crusts = levelData.crusts -- (the fire caves' lava crusts: src/icecrack.lua)
             Game.level.drippers = levelData.drippers -- (cracks dripping on one spot: src/drips.lua)
             require("src.mushrooms").load(Game.level, levelData.mushrooms) -- (the plain caves' mushrooms)
-            require("src.carts").load(Game.level, levelData.carts) -- (the salt mine's carts)
+            require("src.carts").load(Game.level, levelData.mineCarts) -- (the salt mine's carts)
+            Game.level.avalanches = levelData.avalanches -- (the ice caves' snow slopes: src/avalanche.lua)
             require("src.creatures").load(Game.level, levelData) -- (bats, spark beetles)
             Game.level.carts = {}
             for _, c in ipairs(levelData.carts or {}) do
