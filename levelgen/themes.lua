@@ -514,7 +514,7 @@ function PASS.bog(grid, keep, rng, result)
             for dy = 0, ch - 1 do
                 for dx = -math.floor(cw / 2), math.floor(cw / 2) do
                     local j = (y + dy) * w + x + dx + 1
-                    if grid.cells[j] == T.EMPTY then grid.cells[j] = T.GAS; gas = gas + 1 end
+                    if grid.cells[j] == T.EMPTY and not keep[j] then grid.cells[j] = T.GAS; gas = gas + 1 end -- (not in a portal's clear air)
                 end
             end
             clouds = clouds + 1

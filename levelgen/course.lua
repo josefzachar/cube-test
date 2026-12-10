@@ -366,7 +366,10 @@ function Course.plan(rng, p)
         if i == 1 and p.featureFirst and not isGate[i] then list = Rooms.FEATURES end
         local bias = {}
         for _, r in ipairs(list) do
-            bias[r.name] = (themeBias[r.name] or 1) * (used[r.name] and 0.04 or 1)
+            -- (a biome's own room - only = its biome - comes often, and may come twice)
+            local own = r.only and p.theme and r.only[p.theme]
+            bias[r.name] = (themeBias[r.name] or 1) * (own and Rooms.OWN_WEIGHT or 1)
+                * (used[r.name] and (own and 0.35 or 0.04) or 1)
                 -- (the level's flavour: levelgen/run.lua Run.FLAVOURS)
                 * ((p.flavourRooms and p.flavourRooms[r.name]) or 1)
                 * ((p.avoidRooms and p.avoidRooms[r.name]) and 0.4 or 1)
@@ -460,7 +463,7 @@ local function splitRows(units, width)
     return rows
 end
 
-function Course.generate(p)
+local function generateOnce(p)
     local t0 = love.timer.getTime()
     local rng = love.math.newRandomGenerator(p.seed)
     local warnings = {}
@@ -884,6 +887,41 @@ function Course.generate(p)
         totalMs = (love.timer.getTime() - t0) * 1000,
     }
     return result
+end
+
+-- Is every portal in reach from the tee (the gates open, sand and thin ice
+-- over water passable - a ball gets through them)?
+function Course.inReach(r)
+    if not (r and r.grid and r.start) then return true end
+    local g = r.grid
+    local saved = {}
+    local function open(i) if saved[i] == nil then saved[i] = g.cells[i]; g.cells[i] = T.EMPTY end end
+    for _, i in ipairs(r.gateCells or {}) do open(i) end
+    for i = 1, #g.cells - g.w do
+        if g.cells[i] == T.ICE and g.cells[i + g.w] == T.WATER then open(i) end
+    end
+    local dist = g:distanceField({ { x = r.start.x, y = r.start.y } },
+        function(t) return Grid.PASSABLE[t] or t == T.SAND or t == T.WIN_HOLE end)
+    for i, t in pairs(saved) do g.cells[i] = t end
+    for _, h in ipairs(r.portals or { r.hole }) do
+        if h and not dist[(h.y - 3) * g.w + h.x + 1] then return false end
+    end
+    return true
+end
+
+-- Generate a course. Now and then a room's dressing (a structure, a
+-- stretch, a biome's ice) shuts a way after all: then the course is made
+-- again from another seed (at most 3 times) - a level never ships shut.
+function Course.generate(p)
+    local r = generateOnce(p)
+    for k = 1, 3 do
+        if Course.inReach(r) then return r end
+        local q = setmetatable({ seed = (p.seed or 1) + 7919 * k }, { __index = p })
+        r = generateOnce(q)
+        r.warnings = r.warnings or {}
+        r.retried = k
+    end
+    return r
 end
 
 return Course

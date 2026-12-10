@@ -782,6 +782,7 @@ Rooms.TRAP_MATERIALS = {
     bog      = { [T.DIRT] = 5, [T.GOLD] = 1, [T.GLASS] = 1 },
 }
 Rooms.TRAP_STONE = 0.25
+Rooms.OWN_WEIGHT = 3 -- a biome's own rooms (only = { its biome }) this much more often there
 function Rooms.trapMaterial(rng)
     if rng:random() < Rooms.TRAP_STONE then return T.STONE end
     local list = Rooms.TRAP_MATERIALS[Rooms.theme or "default"] or Rooms.TRAP_MATERIALS.default

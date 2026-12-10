@@ -322,7 +322,8 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
         assertTrue(reachable(r.grid, r.start, { x = r.hole.x, y = r.hole.y - 3 }), theme .. ": no way to the hole")
         if theme == "desert" then assertTrue(r.themeStats.sand > 20, "desert sand " .. r.themeStats.sand) end
         if theme == "ice" then
-            assertTrue(r.themeStats.icy > 10 and r.themeStats.snow > 20, "ice " .. r.themeStats.icy .. " snow " .. r.themeStats.snow)
+            -- (the rock is glazed with ice already: few floors left to make icy)
+            assertTrue(count(r.grid, T.ICE) > 100 and r.themeStats.snow > 20, "ice " .. count(r.grid, T.ICE) .. " snow " .. r.themeStats.snow)
         end
         if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
         if theme == "glass" then assertTrue(count(r.grid, T.GLASS) > 10, "glass " .. count(r.grid, T.GLASS)) end
@@ -761,7 +762,15 @@ test("biomes: every biome's levels (4 and 8, a run) - every portal in reach from
             for _, i in ipairs({ 4, 8 }) do
                 local r = Generator.generate(Run.holeParams(seed, i, "dev", theme))
                 local g = r.grid
-                local open = r.gateCells or {}
+                local open = {}
+                for _, i in ipairs(r.gateCells or {}) do open[#open + 1] = i end
+                -- (the ice caves: thin ice over water gives under a ball lying
+                -- on it - src/icecrack.lua - a frozen lake shaft isn't shut)
+                if theme == "ice" then
+                    for i = 1, #g.cells - g.w do
+                        if g.cells[i] == T.ICE and g.cells[i + g.w] == T.WATER then open[#open + 1] = i end
+                    end
+                end
                 for _, h in ipairs(r.portals or { r.hole }) do
                     if not connected(g, r.start, { x = h.x, y = h.y - 3 }, open) then
                         bad[#bad + 1] = theme .. " " .. seed .. "/" .. i .. " (" .. tostring(r.meta and r.meta.rooms) .. ")"
