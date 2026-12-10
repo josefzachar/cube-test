@@ -83,6 +83,7 @@ function Collision.beginContact(a, b, coll, level, ball)
         end
 
         -- a cave mushroom's cap: it throws the ball up (src/mushrooms.lua)
+        if otherData == "cart" then return end -- (a mine cart: just a body)
         if otherData == "mushroom" then
             if type(ballObject) == "table" then require("src.mushrooms").touched(ballObject, ballBody, otherFixture) end
             return

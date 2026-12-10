@@ -64,7 +64,8 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Pravidlo: stropy kapou – skutečná voda, kde dopadne na sůl, rozpouští ji; podlahy pod kapkami se vymílají (`src/drips.lua`).
 - ✅ Zvířátko: krysy.
 - ✅ Past: solný most (`Rooms.saltBridge`) – cesta vede přes jámu po mostě ze soli, nad ním kape puklina; kapky most provrtají – přejít včas, nebo pak přehodit (z jámy vede rampa ven).
-- ☐ Další pasti (návrhy): solné sloupy nesoucí strop, vozíky na kolejích.
+- ✅ Past: důlní vozík (`Rooms.mineCart`, `src/carts.lua`) – cesta vede dolů po dlouhém svahu k dřevěné barikádě; nahoře stojí vozík – srazit ho (nebo se v něm svézt) a rozjetý barikádu prorazí.
+- ☐ Další past (návrh): solné sloupy nesoucí strop.
 
 ### Sklárna (THE GLASSWORKS) – rozpracovaná
 - ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál.

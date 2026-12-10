@@ -324,6 +324,33 @@ test("the furnace window (glassworks): a hard hit under it rings the pane and th
     assertTrue(lavaLow() > 5, "no lava came down (" .. lavaLow() .. ")")
 end)
 
+test("the mine cart (salt mine): knocked off the top it runs down the track and smashes the timber barricade", function()
+    local Carts = require("src.carts")
+    for seed = 1, 3 do
+        Rooms.setHeight(48)
+        local room = Rooms.mineCart(love.math.newRandomGenerator(seed))
+        Rooms.setHeight(40)
+        if seed == 2 then Rooms.mirror(room) end
+        local a = roomArena(room, "salt")
+        local c = room.carts[1]
+        Carts.load(a.level, { { x = (c.x + 0.5) * 10, y = (c.y + 1) * 10 } })
+        a:run(30)
+        local cart = a.level.carts[1]
+        local dir = (seed == 2) and -1 or 1
+        cart.body:applyLinearImpulse(dir * 160 * cart.body:getMass(), 0)
+        local Game = { level = a.level }
+        local maxv = 0
+        for _ = 1, 60 * 8 do Carts.update(Game, 1 / 60); a:step(); maxv = math.max(maxv, math.abs((cart.body:getLinearVelocity()))) end
+        -- a way through at the floor: the barricade's bottom 3 rows gone
+        local left = 0
+        for _, i in ipairs(room.gate.cells) do
+            local x, y = (i - 1) % room.w, math.floor((i - 1) / room.w)
+            if y >= room.exit.y - 3 and a.level:getCellType(x, y) == T.BEAM then left = left + 1 end
+        end
+        assertTrue(left == 0, "seed " .. seed .. ": the barricade's foot stands: " .. left .. " cells")
+    end
+end)
+
 test("the salt bridge (salt mine): the crack over it drips and the drops wear the bridge through", function()
     local Drips = require("src.drips")
     Rooms.setHeight(48)

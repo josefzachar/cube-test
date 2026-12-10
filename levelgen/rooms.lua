@@ -609,6 +609,40 @@ function Rooms.saltBridge(rng)
     return room
 end
 
+-- A mine cart (the salt mine only): the way goes down a long sloping track
+-- to an old timber barricade. A cart stands at the top of the slope - knock
+-- it off (or ride it) and it runs down and smashes the barricade (src/carts.lua).
+-- A blast or a fire does it too.
+function Rooms.mineCart(rng)
+    local room = newRoom("mine cart", rng:random(52, 60))
+    local w, g = room.w, room.grid
+    local e = rng:random(r(14), r(17))                 -- the entry floor, high
+    local x = math.min(room.h - 6, e + rng:random(10, 13)) -- the exit floor, low
+    room.entry, room.exit = { y = e }, { y = x }
+    local s0, s1 = 10, w - 16                          -- the slope
+    local ceil = 3
+    carveProfile(room,
+        function(cx)
+            if cx < s0 then return e elseif cx > s1 then return x end
+            return math.floor(e + (x - e) * (cx - s0) / (s1 - s0) + 0.5)
+        end,
+        function() return ceil end)
+    -- the barricade near the exit: timber floor to ceiling
+    local bx = s1 + 3 -- (just past the foot of the slope: the cart still runs fast)
+    local cells = {}
+    for y = ceil + 1, x - 1 do
+        for cx = bx, bx + 1 do
+            g:set(cx, y, T.BEAM)
+            local i = y * w + cx + 1
+            room.keep[i] = true
+            cells[#cells + 1] = i
+        end
+    end
+    room.gate = { cells = cells, solvers = { "standard", "exploding" }, required = false }
+    room.carts = { { x = s0 - 1, y = e - 1 } }   -- (the air cell its wheels stand over)
+    return room
+end
+
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
 function Rooms.treasure(rng, ball, content)
     local room = newRoom("treasure", rng:random(32, 40))
@@ -2460,7 +2494,7 @@ function Rooms.stretch(room, rng, k)
         if o and o.open and y0 > o.y - o.open - 1 and y0 < o.y then o.open = o.open + k end
     end
     moveY(room.entry); moveY(room.exit); moveY(room.tee); moveY(room.hole)
-    for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins, room.vents or {}, room.holes or {} }) do
+    for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins, room.vents or {}, room.holes or {}, room.carts or {} }) do
         for _, o in ipairs(list) do moveY(o) end
     end
     room.grid, room.keep, room.h = ng, keep, h + k
@@ -2515,6 +2549,7 @@ function Rooms.mirror(room)
     for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
     if room.crust then room.crust.x0, room.crust.x1 = w - 1 - room.crust.x1, w - 1 - room.crust.x0 end
     for _, d in ipairs(room.drippers or {}) do d.x = w - 1 - d.x end
+    for _, c in ipairs(room.carts or {}) do c.x = w - 1 - c.x end
     if room.sink then
         local sk = room.sink
         sk.x0, sk.x1 = w - 1 - sk.x1, w - 1 - sk.x0
@@ -2636,6 +2671,7 @@ Rooms.GATES = {
     { name = "timber barricade", build = Rooms.timberBarricade, weight = 1.5 },
     { name = "rockfall", build = Rooms.rubble, weight = 2.5 },
     { name = "sand drift", build = Rooms.sandDrift, weight = 4, only = { desert = true } },
+    { name = "mine cart", build = Rooms.mineCart, weight = 4, only = { salt = true } },
 }
 
 -- bias: optional {room name = weight multiplier} (a theme's)

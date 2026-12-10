@@ -701,6 +701,10 @@ function Course.generate(p)
             result.tides = result.tides or {}
             result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
         end
+        for _, c in ipairs(room.carts or {}) do -- (a mine cart, src/carts.lua: px, its wheels on the floor)
+            result.carts = result.carts or {}
+            result.carts[#result.carts + 1] = { x = (c.x + ox + 0.5) * 10, y = (c.y + oy + 1) * 10 }
+        end
         for _, d in ipairs(room.drippers or {}) do -- (a crack that drips on one spot, src/drips.lua)
             result.drippers = result.drippers or {}
             result.drippers[#result.drippers + 1] = { x = d.x + ox, y = d.y + oy }

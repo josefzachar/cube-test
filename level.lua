@@ -673,6 +673,7 @@ function Level:draw(debug, noCull)
     require("src.drips").draw(self) -- (the salt mine's drops gathering)
     require("src.resonance").draw(self) -- (the glassworks' rings)
     require("src.mushrooms").draw(self) -- (the plain caves' mushrooms)
+    require("src.carts").draw(self) -- (the salt mine's carts)
     Perf.add("draw.objects", t)
 end
 
