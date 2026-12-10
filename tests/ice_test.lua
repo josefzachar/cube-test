@@ -287,6 +287,28 @@ test("the plain caves' mushrooms: a ball coming down on a cap is thrown up again
     assertTrue(#(Generator.generate(Run.holeParams(1, 6, "dev", "ice")).mushrooms or {}) == 0, "mushrooms in the ice")
 end)
 
+test("the ice caves: a wide frozen pond is broken open, ice floes float on it", function()
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    local floes = 0
+    for seed = 1, 4 do
+        for _, lg in ipairs(Generator.generate(Run.holeParams(seed, 6, "dev", "ice")).logs or {}) do
+            if lg.kind == "ice" then floes = floes + 1 end
+        end
+    end
+    assertTrue(floes >= 1, floes .. " floes in 4 ice levels")
+    local Boulder = require("src.boulder")
+    local a = Arena.new(60, 50)
+    a:fill(1, 40, 58, 48, T.STONE)
+    a:fill(5, 25, 55, 39, T.WATER)
+    require("src.game").level = a.level
+    local floe = Boulder.log(a.level, 25, 24, 8, T.ICE)
+    a.level.boulders = { floe }
+    a:run(60 * 4)
+    local _, y = floe.body:getPosition()
+    assertTrue(y < 30 * 10 and y > 20 * 10, string.format("the floe at row %.1f", y / 10))
+end)
+
 local Rooms = require("levelgen.rooms")
 local function roomArena(room, theme)
     local a = Arena.new(room.w, room.h, true)

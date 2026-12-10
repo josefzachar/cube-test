@@ -255,12 +255,13 @@ function Boulder.fromCells(level, cells)
 end
 
 -- A log (the bog): a piece of timber w cells long, 2 thick, its bottom row
--- at row y - it floats on water (Boulder:update: self.floats) and burns
+-- at row y - it floats on water (Boulder:update: self.floats) and burns.
+-- An ice floe (the ice caves) the same of ice (cellType): slippery.
 Boulder.FLOAT = 1.6 -- water holds it up this many times its weight
-function Boulder.log(level, x, y, w)
+function Boulder.log(level, x, y, w, cellType)
     local cells = {}
     for dx = 0, w - 1 do
-        for dy = 0, 1 do cells[#cells + 1] = { x + dx, y - dy, CellTypes.TYPES.BEAM } end
+        for dy = 0, 1 do cells[#cells + 1] = { x + dx, y - dy, cellType or CellTypes.TYPES.BEAM } end
     end
     local b = Boulder.fromCells(level, cells)
     b.floats = true

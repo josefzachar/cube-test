@@ -181,8 +181,24 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             if ok then result.mushrooms[#result.mushrooms + 1] = { x = x, y = y, w = mw, h = mh } end
         end
     end
-    -- logs (the bog): on open water 10+ cells wide, 1-3 a level
-    if p.theme == "bog" then
+    -- logs (the bog) / ice floes (the ice caves): on open water 10+ cells
+    -- wide, 1-3 a level. (The ice caves froze their water over: a wide
+    -- frozen pond is broken open again for its floes.)
+    if p.theme == "ice" then
+        for y = 3, h - 3 do
+            local run = 0
+            for x = 1, w - 1 do
+                if grid:get(x, y) == T.ICE and grid:get(x, y + 1) == T.WATER and free(x, y - 1) and x < w - 1 then run = run + 1
+                else
+                    if run >= 14 then
+                        for xx = x - run, x - 1 do grid:set(xx, y, T.WATER) end
+                    end
+                    run = 0
+                end
+            end
+        end
+    end
+    if p.theme == "bog" or p.theme == "ice" then
         result.logs = {}
         local lgr = love.math.newRandomGenerator((p.seed or 1) * 389 + 7)
         local spans = {}
@@ -201,7 +217,7 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             local sp = table.remove(spans, lgr:random(1, #spans))
             local lw = math.min(lgr:random(6, 9), sp.x1 - sp.x0 - 1)
             local lx = lgr:random(sp.x0, sp.x1 - lw + 1)
-            result.logs[#result.logs + 1] = { x = lx, y = sp.y - 1, w = lw }
+            result.logs[#result.logs + 1] = { x = lx, y = sp.y - 1, w = lw, kind = p.theme == "ice" and "ice" or nil }
         end
     end
     -- beetles: 12-30 cells from an explosive barrel, on the same ground

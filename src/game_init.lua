@@ -245,7 +245,8 @@ function GameInit.init(Game, mode, levelNumber)
             -- logs floating on the water (the bog: src/boulder.lua Boulder.log)
             for _, lg in ipairs(levelData.logs or {}) do
                 Game.level.boulders = Game.level.boulders or {}
-                table.insert(Game.level.boulders, require("src.boulder").log(Game.level, lg.x, lg.y, lg.w))
+                local T = require("src.cell_types").TYPES
+                table.insert(Game.level.boulders, require("src.boulder").log(Game.level, lg.x, lg.y, lg.w, lg.kind == "ice" and T.ICE or nil))
             end
 
             -- Load barrels if they exist in the level data

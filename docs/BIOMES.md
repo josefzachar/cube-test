@@ -37,7 +37,8 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Pravidlo: tenký led (≤ 2 políčka nad vodou / vzduchem) pod ležícím míčkem praská a po 1,6 s povolí (`src/icecrack.lua`); led na skále drží.
 - ✅ Atmosféra: padající vločky (`src/snowfall.lua`).
 - ✅ Past: rampouchy padají, když pod nimi proletí / projede míček (`src/icefall.lua`); ležící míček je nespustí.
-- ☐ Další pasti (návrhy): lavina sněhu ze stropu, ledové kry na vodě.
+- ✅ Ledové kry: široká zamrzlá jezírka (14+) jsou rozlámaná, na otevřené vodě plavou 1–3 kry – kluzké plošinky.
+- ☐ Další past (návrh): lavina sněhu ze stropu.
 - ✅ Zvířátko: sněžní zajíci, odskáčou před míčkem.
 
 ### Sopka (FIRE CAVES) – rozpracovaná
