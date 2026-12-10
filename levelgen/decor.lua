@@ -20,6 +20,7 @@ local Decor = {}
 
 Decor.ICICLES = 0.7 -- clusters of icicles a room (times the decor amount)
 Decor.LEDGE_BOULDER = 0.4 -- of the ledges in open air: a boulder perched near the end
+Decor.EARTH_STRATA = 0.52 -- noise over this: earth through the rock (lower: more earth)
 Decor.TRAPDOORS = 0.5     -- timber trapdoors with a boulder over them, a room (times the decor amount)
 Decor.ICICLE_ROOM = 22 -- rows of air under a ceiling, at least, for icicles
 -- what icicles are made of, only where they belong (now and then gold ore):
@@ -114,13 +115,35 @@ function Decor.underground(grid, keep, rng, p, result)
     local depth = grid:depthField()
     local seed = rng:random() * 100
     local stats = { dirt = 0, crevices = 0, secretCoins = 0 }
+    -- Earth is a good part of the rock, not a skin on it: a band along the
+    -- chambers 3-12 deep, and strata of earth through the rock between them
+    -- (wide, lying flat-ish - dig or blow a way of your own), the rock in
+    -- ribs and masses between them. (Not the course's outer rows.)
+    -- (round a room with a gate the rock stays rock, the earth a skin as
+    -- it was: no digging round the gate)
+    local gated = {}
+    for _, r in ipairs(result.rooms or {}) do
+        if r.gate then
+            for y = math.max(0, r.y - 6), math.min(h - 1, r.y + r.h + 5) do
+                for x = math.max(0, r.x - 6), math.min(w - 1, r.x + r.w + 5) do gated[y * w + x + 1] = true end
+            end
+        end
+    end
     for i = 1, w * h do
         if cells[i] == T.STONE and not keep[i] and depth[i] then
             local x, y = (i - 1) % w, math.floor((i - 1) / w)
-            local band = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4) -- 2..5
-            if depth[i] <= band then
-                cells[i] = T.DIRT
-                stats.dirt = stats.dirt + 1
+            if x >= 2 and y >= 2 and x < w - 2 then
+                local band, strata
+                if gated[i] then
+                    band, strata = 2 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 4), 0 -- 2..5
+                else
+                    band = 3 + math.floor(love.math.noise(x * 0.04 + seed, y * 0.04 - seed) * 10) -- 3..12
+                    strata = love.math.noise(x * 0.012 + seed * 0.5, y * 0.055 + seed)
+                end
+                if depth[i] <= band or strata > Decor.EARTH_STRATA then
+                    cells[i] = T.DIRT
+                    stats.dirt = stats.dirt + 1
+                end
             end
         end
     end
