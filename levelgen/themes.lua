@@ -146,6 +146,15 @@ end
 -- the desert's levels are long and wide open - one long row of big rooms,
 -- no tall stretched ones
 Themes.SHAPE = {
+    -- the bog: low, wide, winding - no tall rooms
+    bog = function(p)
+        p.layout = "snake"
+        p.openness = 0.65
+        p.height = math.min(p.height or 130, 115)
+        p.roomWidth = math.min(2.0, (p.roomWidth or 1.3) + 0.2)
+        p.stretch = 0
+        p.bigRoom = 0
+    end,
     -- the fire caves go up: the level climbs, tall rooms, lava below
     volcanic = function(p)
         if (p.stage or 99) > 3 then p.climb = true end -- (the first levels of a run stay plain)
@@ -403,6 +412,75 @@ function PASS.bog(grid, keep, rng, result)
             if grid.cells[i - w] == T.EMPTY and grid.cells[i - 2 * w] == T.EMPTY then mudSpots[#mudSpots + 1] = { x, y } end
         end
     end)
+    -- pools: the floors sag here and there (dips 1-3 deep dug into the soft
+    -- ground) and shallow water stands in them, between the higher floor on
+    -- both sides, mud under it
+    local h = grid.h
+    local function isFloor(x, y)
+        local i = y * w + x + 1
+        local t = grid.cells[i]
+        return t ~= nil and t ~= T.EMPTY and t ~= T.WATER and t ~= T.GAS and grid.cells[i - w] == T.EMPTY
+    end
+    -- the floor in column x2 near row y (within 6 rows), nil if none
+    local function floorNear(x2, y)
+        if x2 < 1 or x2 > w - 2 then return nil end
+        for d = 0, 6 do
+            if y - d > 1 and isFloor(x2, y - d) then return y - d end
+            if y + d < h - 1 and isFloor(x2, y + d) then return y + d end
+        end
+    end
+    local floors = {}
+    for y = 4, h - 2 do
+        for x = 2, w - 3 do
+            local i = y * w + x + 1
+            local t = grid.cells[i]
+            if (t == T.DIRT or t == T.MUD or t == T.SAND) and not keep[i] and grid.cells[i - w] == T.EMPTY
+               and grid.cells[i - 2 * w] == T.EMPTY and grid.cells[i - 3 * w] == T.EMPTY
+               and not (result.start and math.abs(result.start.x - x) < 9 and math.abs(result.start.y - y) < 9) then
+                floors[#floors + 1] = { x, y }
+            end
+        end
+    end
+    for _, fl in ipairs(floors) do
+        local x, f = fl[1], fl[2]
+        local n = love.math.noise(x * 0.22 + seed, f * 0.05 + seed * 0.3)
+        local d = math.min(3, math.floor(math.max(0, n - 0.32) * 10))
+        for k = 0, d - 1 do
+            local i = (f + k) * w + x + 1
+            local t = grid.cells[i]
+            if keep[i] or not (t == T.DIRT or t == T.MUD or t == T.SAND) or grid.cells[i + w] == T.EMPTY then break end
+            grid.cells[i] = T.EMPTY
+        end
+    end
+    local pools = 0
+    local seen = {}
+    for _, fl in ipairs(floors) do
+        local x = fl[1]
+        local f = floorNear(x, fl[2])
+        if f and not seen[f * w + x] then
+            seen[f * w + x] = true
+            local function rim(dir)
+                local best, y = nil, f
+                for k = 1, 12 do
+                    y = floorNear(x + dir * k, y)
+                    if not y then return best end
+                    best = best and math.min(best, y) or y
+                    if best <= f - 3 then break end
+                end
+                return best
+            end
+            local l, r = rim(-1), rim(1)
+            if l and r then
+                local top = math.max(l, r) -- (the lower rim: the water stands up to it)
+                for y = math.max(top, f - 3), f - 1 do
+                    local i = y * w + x + 1
+                    if grid.cells[i] == T.EMPTY and not keep[i] then grid.cells[i] = T.WATER; pools = pools + 1 end
+                end
+                local fi = f * w + x + 1
+                if top < f and not keep[fi] and grid.cells[fi] ~= T.STONE then grid.cells[fi] = T.MUD end
+            end
+        end
+    end
     -- gas gathered under the ceilings: a few clouds hanging from the rock
     local tries, clouds = 0, 0
     while clouds < 4 and tries < 200 do
@@ -435,7 +513,7 @@ function PASS.bog(grid, keep, rng, result)
         for _, v in ipairs(result.vents) do if math.abs(v.x - s[1]) < 15 then near = true end end
         if not near then result.vents[#result.vents + 1] = { x = s[1], y = s[2] } end
     end
-    return { mud = mud, gas = gas, vents = #result.vents }
+    return { mud = mud, gas = gas, vents = #result.vents, pools = pools }
 end
 
 -- the glassworks: glass crust over lava, glass under sand, the earth round

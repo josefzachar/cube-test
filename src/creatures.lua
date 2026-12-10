@@ -364,9 +364,20 @@ local HARE_COL = { b = { 0.93, 0.95, 1 }, e = { 0.88, 0.9, 0.96 }, t = { 1, 1, 1
 -- a salamander (the fire caves): a lizard's shape, black with fire-orange spots
 local SALAMANDER_COL = { b = { 0.12, 0.1, 0.1 }, h = { 0.12, 0.1, 0.1 }, t = { 0.95, 0.45, 0.1 },
                          e = { 1, 0.75, 0.2 }, l = { 0.2, 0.15, 0.12 } }
+-- a frog (the bog): squat and green, it hops when it runs
+local FROG = {
+    "...ee..",
+    ".bbbbb.",
+    "bbbbbbb",
+    "l.....l",
+}
+local FROG_COL = { b = { 0.32, 0.55, 0.2 }, e = { 0.95, 0.85, 0.3 }, l = { 0.25, 0.45, 0.16 } }
 local function drawLizard(lz, t)
-    local hare = lz.kind == "hare"
-    local SPRITE, COL = hare and HARE or LIZARD, hare and HARE_COL or (lz.kind == "salamander" and SALAMANDER_COL or LIZARD_COL)
+    local hare = lz.kind == "hare" or lz.kind == "frog"
+    local SPRITE, COL
+    if lz.kind == "frog" then SPRITE, COL = FROG, FROG_COL
+    elseif lz.kind == "hare" then SPRITE, COL = HARE, HARE_COL
+    else SPRITE, COL = LIZARD, (lz.kind == "salamander" and SALAMANDER_COL or LIZARD_COL) end
     local x, y = math.floor(lz.x / P) * P, math.floor(lz.y / P) * P
     if hare and lz.run > 0 then y = y - math.floor(math.abs(math.sin(t * 11 + lz.phase)) * 3) * P end -- (hops)
     local d = lz.dir

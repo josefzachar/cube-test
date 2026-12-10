@@ -49,10 +49,13 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Past: gejzíry – 2–3 parní trhliny v otevřených podlahách, proud páry míček vyhodí.
 - ✅ Zvířátko: mloci (černí s oranžovými skvrnami), utíkají před míčkem.
 
-### Bažina – čeká
-- Tvar: nízké široké pláně, mělká voda, bahno.
-- Pravidlo: bubliny plynu z bahna (dají se zapálit).
-- Pasti: propadající se bahno, plovoucí klády.
+### Bažina (THE BOG) – rozpracovaná
+- ✅ Tvar: nízké, široké, klikaté (`Themes.SHAPE.bog`: snake, bez vysokých místností).
+- ✅ Materiál: bahno na podlahách, podlahy se propadají do prohlubní a v nich stojí mělké tůně s bahnem na dně.
+- ✅ Pravidlo: bahno dýchá – bubliny v bahně a tůních, každých pár sekund vypustí obláček plynu, který se sbírá pod stropy (`src/bog.lua`); čím déle, tím víc plynu pro ohnivý míček / výbuch.
+- ✅ Atmosféra: světlušky.
+- ✅ Zvířátko: žáby, odskáčou před míčkem.
+- ☐ Pasti (návrhy): propadající se bahno, plovoucí klády.
 
 ### Solný důl – čeká
 - Tvar: ostré krystalické komory, šachty, výdřeva.

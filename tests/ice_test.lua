@@ -147,4 +147,30 @@ test("the fire caves have geysers (steam cracks in open floors) and salamanders;
     assertTrue(#(r.lizards or {}) == 0, "creatures of a biome in the plain caves")
 end)
 
+test("the bog: pools stand in the floors' dips, the mud lets out gas now and then, frogs sit about", function()
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    local pools, frogs = 0, 0
+    for seed = 1, 3 do
+        local r = Generator.generate(Run.holeParams(seed, 6, "dev", "bog"))
+        pools = pools + ((r.themeStats or {}).pools or 0)
+        for _, l in ipairs(r.lizards or {}) do if l.kind == "frog" then frogs = frogs + 1 end end
+    end
+    assertTrue(pools >= 150, pools .. " cells of pool water in 3 levels")
+    assertTrue(frogs >= 3, frogs .. " frogs in 3 levels")
+    -- the mud breathes
+    local Bog = require("src.bog")
+    local Camera = require("src.camera")
+    local a = Arena.new(60, 40)
+    a:fill(1, 30, 58, 38, T.MUD)
+    a:fill(1, 1, 58, 3, T.STONE)
+    a.level.theme = "bog"
+    Camera.x, Camera.y = 300, 200
+    local every = Bog.PUFF_EVERY
+    Bog.PUFF_EVERY = { 0.2, 0.3 }
+    for _ = 1, 60 * 4 do Bog.update({ level = a.level }, 1 / 60); a:step() end
+    Bog.PUFF_EVERY = every
+    assertTrue(a:count(T.GAS) >= 5, a:count(T.GAS) .. " gas cells")
+end)
+
 return tests
