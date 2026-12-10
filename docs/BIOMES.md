@@ -36,8 +36,9 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Materiál: žádná hlína – skála glazovaná ledem (3 políčka), na podlahách sněhové závěje, ledové čočky ve skále.
 - ✅ Pravidlo: tenký led (≤ 2 políčka nad vodou / vzduchem) pod ležícím míčkem praská a po 1,6 s povolí (`src/icecrack.lua`); led na skále drží.
 - ✅ Atmosféra: padající vločky (`src/snowfall.lua`).
-- ☐ Pasti (návrhy): lavina sněhu ze stropu, ledové kry na vodě, rampouchy, které spadnou při průletu.
-- ☐ Zvířátko.
+- ✅ Past: rampouchy padají, když pod nimi proletí / projede míček (`src/icefall.lua`); ležící míček je nespustí.
+- ☐ Další pasti (návrhy): lavina sněhu ze stropu, ledové kry na vodě.
+- ✅ Zvířátko: sněžní zajíci, odskáčou před míčkem.
 
 ### Sopka – čeká
 - Tvar: stoupání nahoru, lávová jezera dole, komíny.

@@ -272,6 +272,7 @@ function GameInit.init(Game, mode, levelNumber)
             Game.level.vents = require("src.gas").loadVents(levelData.vents) -- (the bog)
             Game.level.tides = require("src.tide").load(levelData.tides) -- (rising with every shot)
             Game.level.sinks = require("src.sinkhole").load(levelData.sinks) -- (the desert's sinkholes)
+            Game.level.icicles = require("src.icefall").load(levelData.icicles) -- (the ice caves' icicles)
             require("src.creatures").load(Game.level, levelData) -- (bats, spark beetles)
             Game.level.carts = {}
             for _, c in ipairs(levelData.carts or {}) do

@@ -115,9 +115,9 @@ function Course.placeCreatures(grid, keep, rng, p, result)
         end
         if #spots > 0 then result.traders[1] = spots[rng:random(1, #spots)] end
     end
-    -- lizards (the desert): on the open floors, 3-5 of them (their own
-    -- random numbers: the rest stays as it was)
-    if p.theme == "desert" then
+    -- lizards (the desert) / snow hares (the ice caves): on the open floors,
+    -- 3-5 of them (their own random numbers: the rest stays as it was)
+    if p.theme == "desert" or p.theme == "ice" then
         local lr = love.math.newRandomGenerator((p.seed or 1) * 911 + 3)
         local want = lr:random(3, 5)
         for _ = 1, 400 do
@@ -129,7 +129,7 @@ function Course.placeCreatures(grid, keep, rng, p, result)
                     if not rock(x + dx, y + 1) or not free(x + dx, y) or not free(x + dx, y - 2) then ok = false; break end
                 end
                 for _, l in ipairs(result.lizards) do if math.abs(l.x - x) < 25 then ok = false end end
-                if ok then result.lizards[#result.lizards + 1] = { x = x, y = y } end
+                if ok then result.lizards[#result.lizards + 1] = { x = x, y = y, kind = p.theme == "ice" and "hare" or nil } end
             end
         end
     end
@@ -712,8 +712,17 @@ function Course.generate(p)
         end
         if not open then
             for _, c in ipairs(Decor.lastIcicles) do grid:set(c[1], c[2], T.EMPTY) end
+            Decor.lastIcicleList = {}
             result.decor.icicles = 0
             warnings[#warnings + 1] = "icicles closed a way: taken away"
+        end
+    end
+
+    -- (the ice caves' icicles drop when the ball passes under: src/icefall.lua)
+    if p.theme == "ice" then
+        result.icicles = {}
+        for _, ic in ipairs(Decor.lastIcicleList or {}) do
+            if ic.mat == T.ICE then result.icicles[#result.icicles + 1] = { x0 = ic.x0, x1 = ic.x1, y = ic.y, tip = ic.tip } end
         end
     end
 

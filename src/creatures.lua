@@ -45,7 +45,7 @@ end
 function Creatures.load(level, data)
     level.bats, level.beetles, level.traders, level.lizards = {}, {}, {}, {}
     for i, l in ipairs(data.lizards or {}) do
-        level.lizards[#level.lizards + 1] = { x = (l.x + 0.5) * CS, y = (l.y + 1) * CS, dir = (i % 2 == 0) and -1 or 1, phase = i * 1.7, run = 0 }
+        level.lizards[#level.lizards + 1] = { x = (l.x + 0.5) * CS, y = (l.y + 1) * CS, dir = (i % 2 == 0) and -1 or 1, phase = i * 1.7, run = 0, kind = l.kind }
     end
     for i, t in ipairs(data.traders or {}) do
         level.traders[#level.traders + 1] = { x = (t.x + 0.5) * CS, y = (t.y + 1) * CS, dir = (i % 2 == 0) and -1 or 1, phase = i * 1.3 }
@@ -352,16 +352,28 @@ local LIZARD = {
 }
 local LIZARD_COL = { b = { 0.58, 0.6, 0.3 }, h = { 0.58, 0.6, 0.3 }, t = { 0.5, 0.52, 0.27 },
                      e = { 0.1, 0.08, 0.05 }, l = { 0.45, 0.47, 0.24 } }
+-- a snow hare (the ice caves): white, long ears; it hops when it runs
+local HARE = {
+    "......ee.",
+    "......ee.",
+    ".bbbbbbk.",
+    "tbbbbbbb.",
+    ".l....l..",
+}
+local HARE_COL = { b = { 0.93, 0.95, 1 }, e = { 0.88, 0.9, 0.96 }, t = { 1, 1, 1 }, k = { 0.1, 0.1, 0.14 }, l = { 0.8, 0.82, 0.9 } }
 local function drawLizard(lz, t)
+    local hare = lz.kind == "hare"
+    local SPRITE, COL = hare and HARE or LIZARD, hare and HARE_COL or LIZARD_COL
     local x, y = math.floor(lz.x / P) * P, math.floor(lz.y / P) * P
+    if hare and lz.run > 0 then y = y - math.floor(math.abs(math.sin(t * 11 + lz.phase)) * 3) * P end -- (hops)
     local d = lz.dir
-    local rows, w = #LIZARD, #LIZARD[1]
+    local rows, w = #SPRITE, #SPRITE[1]
     local flick = math.sin(t * 3 + lz.phase) > 0.85 -- (the tail flicks up now and then)
     local step = lz.run > 0 and (math.floor(t * 16) % 2) or 0
-    for r, line in ipairs(LIZARD) do
+    for r, line in ipairs(SPRITE) do
         for c = 1, w do
             local ch = line:sub(c, c)
-            local col = LIZARD_COL[ch]
+            local col = COL[ch]
             if col then
                 local cx = c - math.ceil(w / 2)
                 local cy = r - rows

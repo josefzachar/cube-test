@@ -44,4 +44,41 @@ test("ice on rock holds a ball; thin ice outside the ice caves holds too", funct
     assertTrue(lie(b, ball2, 3) < 25, "it gave outside the ice caves")
 end)
 
+test("an icicle in the ice caves comes down when a ball flies under it; not for a ball lying still", function()
+    local Icefall = require("src.icefall")
+    local function scene()
+        local a = Arena.new(60, 50)
+        a:fill(1, 1, 58, 5, T.STONE)
+        a:fill(1, 45, 58, 48, T.STONE)
+        -- an icicle: 5 wide at the root (row 6), 9 long
+        for r = 0, 8 do
+            local half = math.max(0, math.floor(2.5 * (1 - r / 9) + 0.5))
+            a:fill(30 - half, 6 + r, 30 + half, 6 + r, T.ICE)
+        end
+        a.level.icicles = Icefall.load({ { x0 = 28, x1 = 32, y = 6, tip = 14 } })
+        return a
+    end
+    local function iceUp(a)
+        local n = 0
+        for y = 6, 14 do for x = 26, 34 do if a.level:getCellType(x, y) == T.ICE then n = n + 1 end end end
+        return n
+    end
+    local a = scene()
+    local n0 = iceUp(a)
+    local ball = a:addBall(20, 25)
+    ball.body:setGravityScale(0)
+    ball.isLaunched = true
+    ball.body:setLinearVelocity(300, 0)
+    local Game = { level = a.level, ball = ball }
+    for _ = 1, 120 do Icefall.update(Game, 1 / 60); a:step() end
+    assertTrue(iceUp(a) < n0 * 0.3, "it still hangs: " .. iceUp(a) .. " of " .. n0)
+    -- lying still under it: it stays
+    local b = scene()
+    local ball2 = b:addBall(30, 43)
+    b:run(60)
+    local G2 = { level = b.level, ball = ball2 }
+    for _ = 1, 120 do Icefall.update(G2, 1 / 60); b:step() end
+    assertTrue(iceUp(b) == n0, "it came down on a ball lying still")
+end)
+
 return tests
