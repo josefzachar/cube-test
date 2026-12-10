@@ -115,9 +115,10 @@ function Course.placeCreatures(grid, keep, rng, p, result)
         end
         if #spots > 0 then result.traders[1] = spots[rng:random(1, #spots)] end
     end
-    -- lizards (the desert) / snow hares (the ice caves): on the open floors,
+    -- lizards (the desert) / snow hares (the ice caves) / salamanders (the
+    -- fire caves): on the open floors,
     -- 3-5 of them (their own random numbers: the rest stays as it was)
-    if p.theme == "desert" or p.theme == "ice" then
+    if p.theme == "desert" or p.theme == "ice" or p.theme == "volcanic" then
         local lr = love.math.newRandomGenerator((p.seed or 1) * 911 + 3)
         local want = lr:random(3, 5)
         for _ = 1, 400 do
@@ -129,7 +130,30 @@ function Course.placeCreatures(grid, keep, rng, p, result)
                     if not rock(x + dx, y + 1) or not free(x + dx, y) or not free(x + dx, y - 2) then ok = false; break end
                 end
                 for _, l in ipairs(result.lizards) do if math.abs(l.x - x) < 25 then ok = false end end
-                if ok then result.lizards[#result.lizards + 1] = { x = x, y = y, kind = p.theme == "ice" and "hare" or nil } end
+                if ok then result.lizards[#result.lizards + 1] = { x = x, y = y, kind = (p.theme == "ice" and "hare") or (p.theme == "volcanic" and "salamander") or nil } end
+            end
+        end
+    end
+    -- geysers (the fire caves): 2-3 steam cracks in open floors - a jet
+    -- every few seconds that throws a ball up (src/gas.lua: steam vents)
+    if p.theme == "volcanic" then
+        local gr = love.math.newRandomGenerator((p.seed or 1) * 677 + 5)
+        local want, placed = gr:random(2, 3), 0
+        result.vents = result.vents or {}
+        for _ = 1, 3000 do
+            if placed >= want then break end
+            local x, y = gr:random(6, w - 7), gr:random(20, h - 4)
+            local ok = rock(x, y) and not nearTee(x, y - 1) and not (result.start and math.abs(result.start.x - x) < 16)
+            if ok then
+                for dx = -1, 2 do
+                    if not rock(x + dx, y) or not free(x + dx, y - 1) then ok = false; break end
+                end
+                for dy = 1, 12 do if ok and not free(x, y - dy) then ok = false end end
+                for _, v in ipairs(result.vents) do if math.abs(v.x - x) < 30 and math.abs(v.y - y) < 20 then ok = false end end
+            end
+            if ok then
+                result.vents[#result.vents + 1] = { x = x, y = y, kind = "steam" }
+                placed = placed + 1
             end
         end
     end
@@ -629,6 +653,10 @@ function Course.generate(p)
         for _, t in ipairs(room.tides or {}) do -- (a tide, src/tide.lua: no room has one now)
             result.tides = result.tides or {}
             result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
+        end
+        if room.crust then -- (a lava crust: its seams are drawn, src/icecrack.lua)
+            result.crusts = result.crusts or {}
+            result.crusts[#result.crusts + 1] = { x0 = room.crust.x0 + ox, x1 = room.crust.x1 + ox, y = room.crust.y + oy }
         end
         if room.sink then -- (a sinkhole's basin and plug, src/sinkhole.lua)
             result.sinks = result.sinks or {}

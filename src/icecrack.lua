@@ -5,6 +5,10 @@
 -- ice under the ball breaks away and the ball goes through. Ice glazing the
 -- rock (rock under it) holds. Only in the ice caves (level.theme "ice").
 --
+-- The fire caves the same with a crust of rock one cell thin over lava
+-- (levelgen/rooms.lua "lava crust"): it gives, the ball goes into the
+-- lava. Red seams show where the crust is (level.crusts).
+--
 --   Icecrack.update(Game, dt)   every frame (src/game_update.lua)
 --   Icecrack.draw(level)        the cracks (level.lua)
 
@@ -20,8 +24,12 @@ Icecrack.SLOW = 50     -- px/s: slower than this the ball lies on it
 
 local state = { level = nil, t = 0, cells = nil }
 
--- The ice cell at (x, y) is thin: a short run of ice down to water or air
+-- The cell at (x, y) is thin: a short run of ice down to water or air (the
+-- ice caves), a cell of rock with lava under it (the fire caves)
 local function thin(level, x, y)
+    if level.theme == "volcanic" then
+        return level:getCellType(x, y) == T.STONE and level:getCellType(x, y + 1) == T.LAVA
+    end
     if level:getCellType(x, y) ~= T.ICE then return false end
     local n = 1
     while n <= Icecrack.THIN do
@@ -51,7 +59,7 @@ end
 
 function Icecrack.update(Game, dt)
     local level, ball = Game.level, Game.ball
-    if not (level and level.theme == "ice") then return end
+    if not (level and (level.theme == "ice" or level.theme == "volcanic")) then return end
     if state.level ~= level then state = { level = level, t = 0 } end
     if not (ball and ball.body and not ball.body:isDestroyed()) then state.t = 0; return end
     local vx, vy = ball.body:getLinearVelocity()
@@ -62,6 +70,7 @@ function Icecrack.update(Game, dt)
         -- it gives: the thin ice under it breaks away, down to what's under it
         for _, c in ipairs(cells) do
             local y = c[2]
+            if level.theme == "volcanic" then level:setCellType(c[1], y, T.EMPTY) end
             while level:getCellType(c[1], y) == T.ICE do
                 level:setCellType(c[1], y, T.EMPTY)
                 y = y + 1
@@ -78,8 +87,23 @@ function Icecrack.update(Game, dt)
     end
 end
 
+local function seams(level)
+    -- the lava crusts: a dull red seam glowing in the rock now and then along
+    local t = love.timer.getTime()
+    for _, c in ipairs(level.crusts or {}) do
+        for x = c.x0, c.x1 do
+            if (x * 7) % 3 ~= 0 and level:getCellType(x, c.y) == T.STONE and level:getCellType(x, c.y + 1) == T.LAVA then
+                local g = 0.5 + 0.5 * math.sin(t * 2 + x * 0.9)
+                love.graphics.setColor(1, 0.3 + 0.2 * g, 0.08, 0.35 + 0.35 * g)
+                love.graphics.rectangle("fill", x * CS + (x * 3) % 6, c.y * CS + 3 + (x % 3), 4, 2)
+            end
+        end
+    end
+end
+
 function Icecrack.draw(level)
-    if not (level and level.theme == "ice" and state.level == level and state.cells) then return end
+    if level and level.crusts then seams(level) end
+    if not (level and (level.theme == "ice" or level.theme == "volcanic") and state.level == level and state.cells) then return end
     local k = math.min(1, state.t / Icecrack.HOLD)
     if k < 0.15 then return end
     love.graphics.setColor(1, 1, 1, 0.35 + 0.5 * k)

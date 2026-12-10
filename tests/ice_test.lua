@@ -111,4 +111,40 @@ test("the fire caves: a lava pool on screen bubbles and bursts - blobs fly up an
     assertTrue(quiet == 0, "it burst outside the fire caves")
 end)
 
+test("the fire caves: a crust of rock over lava gives under a ball lying on it; rock on rock holds", function()
+    local function crust(under)
+        local a = Arena.new(60, 40)
+        a:fill(1, 30, 58, 38, T.STONE)
+        a:fill(9, 25, 51, 29, T.STONE)
+        a:fill(10, 26, 50, 29, under)
+        a.level.theme = "volcanic"
+        local ball = a:addBall(30, 23)
+        a:run(60)
+        return a, ball
+    end
+    local a, ball = crust(T.LAVA)
+    lie(a, ball, 3)
+    local broken = 0
+    for x = 28, 32 do if a.level:getCellType(x, 25) ~= T.STONE then broken = broken + 1 end end
+    assertTrue(broken >= 3, "the crust held (" .. broken .. " cells gone)")
+    local b, ball2 = crust(T.STONE)
+    assertTrue(lie(b, ball2, 3) < 25, "solid rock gave")
+end)
+
+test("the fire caves have geysers (steam cracks in open floors) and salamanders; other biomes not", function()
+    local Run = require("levelgen.run")
+    local Generator = require("levelgen.generator")
+    local geysers, sal = 0, 0
+    for seed = 1, 4 do
+        local p = Run.holeParams(seed, 6, "dev", "volcanic")
+        local r = Generator.generate(p)
+        for _, v in ipairs(r.vents or {}) do if v.kind == "steam" then geysers = geysers + 1 end end
+        for _, l in ipairs(r.lizards or {}) do if l.kind == "salamander" then sal = sal + 1 end end
+    end
+    assertTrue(geysers >= 6, geysers .. " geysers in 4 levels")
+    assertTrue(sal >= 4, sal .. " salamanders in 4 levels")
+    local r = Generator.generate(Run.holeParams(1, 6, "dev", "classic"))
+    assertTrue(#(r.lizards or {}) == 0, "creatures of a biome in the plain caves")
+end)
+
 return tests

@@ -480,6 +480,32 @@ function Rooms.lavaPit(rng)
     return room
 end
 
+-- A lava crust (the fire caves only): a lava lake under the floor, a crust
+-- of rock one cell thin over it, flush with the floor - red seams show it
+-- (src/icecrack.lua draws them). Roll or fly across: a ball that stops on
+-- it breaks through into the lava.
+function Rooms.lavaCrust(rng)
+    local room = newRoom("lava crust", rng:random(40, 50))
+    local f = rng:random(r(22), r(28))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(13), r(17)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local g, w = room.grid, room.w
+    local x0, x1 = 8, w - 9
+    local depth = rng:random(3, 4)
+    for x = x0, x1 do
+        g:set(x, f, T.STONE)
+        for y = f + 1, f + depth do g:set(x, y, T.LAVA) end
+        for y = f, f + depth + 1 do room.keep[y * w + x + 1] = true end
+        g:set(x, f + depth + 1, T.STONE)
+    end
+    for _, x in ipairs({ x0 - 1, x1 + 1 }) do
+        for y = f, f + depth + 1 do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
+    end
+    room.crust = { x0 = x0, x1 = x1, y = f }
+    return room
+end
+
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
 function Rooms.treasure(rng, ball, content)
     local room = newRoom("treasure", rng:random(32, 40))
@@ -2259,7 +2285,7 @@ end
 -- a cell or two sideways (walls don't run dead straight). Rows that are
 -- quiet only: the same as the row under them, no liquid, sand or gas, no
 -- gate - the widest air one. Returns the row, nil if none would do.
-Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink" } -- (cell lists not moved)
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust" } -- (cell lists not moved)
 local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
     [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
 function Rooms.stretch(room, rng, k)
@@ -2384,6 +2410,7 @@ function Rooms.mirror(room)
         d.pocket.x0, d.pocket.x1 = w - 1 - d.pocket.x1, w - 1 - d.pocket.x0
     end
     for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
+    if room.crust then room.crust.x0, room.crust.x1 = w - 1 - room.crust.x1, w - 1 - room.crust.x0 end
     if room.sink then
         local sk = room.sink
         sk.x0, sk.x1 = w - 1 - sk.x1, w - 1 - sk.x0
@@ -2473,6 +2500,7 @@ Rooms.PLAIN = {
     -- (minStage = from this level of a run on: a hard room)
     { name = "flooded gallery", build = Rooms.floodedGallery, weight = 1.5, minStage = 5 },
     { name = "sinkhole", build = Rooms.sinkhole, weight = 2.5, only = { desert = true } },
+    { name = "lava crust", build = Rooms.lavaCrust, weight = 3, only = { volcanic = true } },
     -- (lava only from level 8: in the hot biomes it rises with lava)
     { name = "flooded chamber", build = Rooms.floodedChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }

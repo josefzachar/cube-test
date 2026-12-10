@@ -45,8 +45,9 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Materiál: spálené podlahy, lávové louže, ve skále zapečetěné lávové čočky (prorazíš – vyteče).
 - ✅ Pravidlo: láva na obrazovce občas zabublá a vybuchne – kapky vyletí, kde dopadnou, hoří (občas zůstane láva), míček zahřejí (`src/eruption.lua`).
 - ✅ Atmosféra: jiskry stoupající z lávy.
-- ☐ Pasti (návrhy): gejzíry páry, praskající krusta nad lávou.
-- ☐ Zvířátko (návrh: mlok).
+- ✅ Past: lávová krusta (`Rooms.lavaCrust`) – kůra skály jedno políčko nad lávou, rudé švy ji prozradí; zastavený míček se probourá do lávy.
+- ✅ Past: gejzíry – 2–3 parní trhliny v otevřených podlahách, proud páry míček vyhodí.
+- ✅ Zvířátko: mloci (černí s oranžovými skvrnami), utíkají před míčkem.
 
 ### Bažina – čeká
 - Tvar: nízké široké pláně, mělká voda, bahno.
