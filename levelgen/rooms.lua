@@ -537,6 +537,78 @@ function Rooms.mire(rng)
     return room
 end
 
+-- A furnace window (the glassworks only): over the way, in the wall, a tank
+-- of lava behind a pane of glass one cell thin. A hard hit anywhere near
+-- rings it (src/resonance.lua) and the pane goes: the lava pours out onto
+-- the floor below - into a stone-lined trough across the way. Play it soft
+-- under the window, or ring it on purpose and wait for the lava to settle
+-- (a fiery or heat-proof ball doesn't mind).
+function Rooms.furnaceWindow(rng)
+    local room = newRoom("furnace window", rng:random(40, 48))
+    local f = rng:random(r(26), r(30))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = f - rng:random(r(13), r(16)) -- (low enough to leave rock over it for the tank)
+    carveProfile(room, function() return f end, function() return ceil end)
+    local g, w = room.grid, room.w
+    local wx = math.floor(w / 2) + rng:random(-3, 3)
+    -- the tank: in the rock over the chamber's ceiling, lava in it, its
+    -- bottom a glass pane in the ceiling (the chamber's air under it)
+    local tw = rng:random(5, 7)
+    local top = math.max(2, ceil - 5)
+    for x = wx - tw, wx + tw do
+        for y = top, ceil - 1 do g:set(x, y, T.LAVA); room.keep[y * w + x + 1] = true end
+        g:set(x, ceil, T.GLASS); room.keep[ceil * w + x + 1] = true
+    end
+    for y = top - 1, ceil do
+        for _, x in ipairs({ wx - tw - 1, wx + tw + 1 }) do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
+    end
+    for x = wx - tw - 1, wx + tw + 1 do g:set(x, top - 1, T.STONE); room.keep[(top - 1) * w + x + 1] = true end
+    -- the trough under it across the way (stone-lined, 2 deep: the lava
+    -- gathers there and the way over it is a hop)
+    for x = wx - tw - 2, wx + tw + 2 do
+        g:set(x, f, T.EMPTY); g:set(x, f + 1, T.EMPTY)
+        g:set(x, f + 2, T.STONE)
+        for y = f, f + 2 do room.keep[y * w + x + 1] = true end
+    end
+    for _, x in ipairs({ wx - tw - 3, wx + tw + 3 }) do
+        for y = f, f + 2 do g:set(x, y, T.STONE); room.keep[y * w + x + 1] = true end
+    end
+    room.furnace = { x = wx }
+    return room
+end
+
+-- A salt bridge (the salt mine only): the way crosses a pit on a bridge of
+-- rock salt two cells thin, and the ceiling over it drips - a crack in the
+-- rock lets a drop fall on it every second or so (src/drips.lua: the level's
+-- drippers). The drops eat into the salt: cross before it wears through,
+-- or lob over the pit after.
+function Rooms.saltBridge(rng)
+    local room = newRoom("salt bridge", rng:random(40, 50))
+    local f = rng:random(r(20), r(24))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(13), r(16)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local g, w = room.grid, room.w
+    local x0, x1 = 9, w - 10
+    local depth = math.min(rng:random(9, 12), room.h - f - 3)
+    for x = x0, x1 do
+        for y = f, f + depth - 1 do g:set(x, y, T.EMPTY) end
+        g:set(x, f, T.SALT); g:set(x, f + 1, T.SALT)
+        for y = f, f + 1 do room.keep[y * w + x + 1] = true end
+    end
+    -- a way out of the pit's floor: a ramp up to the exit side (a fall costs shots, not the level)
+    for x = x0, x1 do
+        local k = (x - x0) / (x1 - x0)
+        local fl = math.floor(f + depth - 1 - k * (depth - 3))
+        for y = fl, f + depth - 1 do g:set(x, y, T.STONE) end
+    end
+    room.drippers = {}
+    local mid = math.floor((x0 + x1) / 2)
+    for _, dx in ipairs({ -4, 3 }) do room.drippers[#room.drippers + 1] = { x = mid + dx, y = ceil + 1 } end
+    room.bridge = { x0 = x0, x1 = x1, y = f }
+    return room
+end
+
 -- Chest on a stone shelf high in a tall chamber: a lob to fetch it
 function Rooms.treasure(rng, ball, content)
     local room = newRoom("treasure", rng:random(32, 40))
@@ -2316,7 +2388,7 @@ end
 -- a cell or two sideways (walls don't run dead straight). Rows that are
 -- quiet only: the same as the row under them, no liquid, sand or gas, no
 -- gate - the widest air one. Returns the row, nil if none would do.
-Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust" } -- (cell lists not moved)
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust", "drippers", "furnace" } -- (cell lists not moved)
 local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
     [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
 function Rooms.stretch(room, rng, k)
@@ -2442,6 +2514,7 @@ function Rooms.mirror(room)
     end
     for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
     if room.crust then room.crust.x0, room.crust.x1 = w - 1 - room.crust.x1, w - 1 - room.crust.x0 end
+    for _, d in ipairs(room.drippers or {}) do d.x = w - 1 - d.x end
     if room.sink then
         local sk = room.sink
         sk.x0, sk.x1 = w - 1 - sk.x1, w - 1 - sk.x0
@@ -2533,6 +2606,8 @@ Rooms.PLAIN = {
     { name = "sinkhole", build = Rooms.sinkhole, weight = 2.5, only = { desert = true } },
     { name = "lava crust", build = Rooms.lavaCrust, weight = 3, only = { volcanic = true } },
     { name = "mire", build = Rooms.mire, weight = 3, only = { bog = true } },
+    { name = "furnace window", build = Rooms.furnaceWindow, weight = 3, only = { glass = true } },
+    { name = "salt bridge", build = Rooms.saltBridge, weight = 3, only = { salt = true } },
     -- (lava only from level 8: in the hot biomes it rises with lava)
     { name = "flooded chamber", build = Rooms.floodedChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }

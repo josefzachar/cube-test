@@ -249,4 +249,59 @@ test("the glassworks: a hard hit rings - thin glass round it shatters, thick gla
     end
 end)
 
+local Rooms = require("levelgen.rooms")
+local function roomArena(room, theme)
+    local a = Arena.new(room.w, room.h, true)
+    for y = 0, room.h - 1 do
+        for x = 0, room.w - 1 do
+            local t = room.grid:get(x, y)
+            if t ~= T.EMPTY then a.level:setCellType(x, y, t) end
+        end
+    end
+    a.level:wakeAll()
+    a.level.theme = theme
+    require("src.game").level = a.level
+    return a
+end
+
+test("the furnace window (glassworks): a hard hit under it rings the pane and the lava pours into the trough", function()
+    local Resonance = require("src.resonance")
+    Rooms.setHeight(48)
+    local room = Rooms.furnaceWindow(love.math.newRandomGenerator(3))
+    Rooms.setHeight(40)
+    local a = roomArena(room, "glass")
+    a:run(30)
+    local wx = room.furnace.x
+    local function lavaLow()
+        local n = 0
+        for y = room.entry.y - 3, room.entry.y + 2 do for x = wx - 10, wx + 10 do if a.level:getCellType(x, y) == T.LAVA then n = n + 1 end end end
+        return n
+    end
+    assertTrue(lavaLow() == 0, "lava down there from the start")
+    -- a hard hit on the floor near it (the ring reaches the pane)
+    local ceilY
+    for y = room.entry.y - 1, 1, -1 do if a.level:getCellType(wx, y) == T.GLASS then ceilY = y; break end end
+    Resonance.impact(nil, 900, (wx + 0.5) * 10, (ceilY + 6) * 10)
+    for _ = 1, 60 * 4 do Resonance.update({ level = a.level }, 1 / 60); a:step() end
+    assertTrue(lavaLow() > 5, "no lava came down (" .. lavaLow() .. ")")
+end)
+
+test("the salt bridge (salt mine): the crack over it drips and the drops wear the bridge through", function()
+    local Drips = require("src.drips")
+    Rooms.setHeight(48)
+    local room = Rooms.saltBridge(love.math.newRandomGenerator(2))
+    Rooms.setHeight(40)
+    local a = roomArena(room, "salt")
+    local br = room.bridge
+    local function bridge()
+        local n = 0
+        for y = br.y, br.y + 1 do for x = br.x0, br.x1 do if a.level:getCellType(x, y) == T.SALT then n = n + 1 end end end
+        return n
+    end
+    local b0 = bridge()
+    a.level.drippers = room.drippers
+    for _ = 1, 60 * 40 do Drips.update({ level = a.level }, 1 / 60); a:step() end
+    assertTrue(bridge() < b0 - 2, "the bridge didn't wear: " .. bridge() .. " of " .. b0)
+end)
+
 return tests

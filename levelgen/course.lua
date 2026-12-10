@@ -654,6 +654,10 @@ function Course.generate(p)
             result.tides = result.tides or {}
             result.tides[#result.tides + 1] = { x0 = t.x0 + ox, x1 = t.x1 + ox, top = t.top + oy, max = t.max + oy, rate = t.rate, kind = t.kind }
         end
+        for _, d in ipairs(room.drippers or {}) do -- (a crack that drips on one spot, src/drips.lua)
+            result.drippers = result.drippers or {}
+            result.drippers[#result.drippers + 1] = { x = d.x + ox, y = d.y + oy }
+        end
         if room.crust then -- (a lava crust: its seams are drawn, src/icecrack.lua)
             result.crusts = result.crusts or {}
             result.crusts[#result.crusts + 1] = { x0 = room.crust.x0 + ox, x1 = room.crust.x1 + ox, y = room.crust.y + oy }

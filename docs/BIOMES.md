@@ -63,14 +63,15 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Materiál: celý plášť kolem štol je kamenná sůl (souvisle, ne fleky).
 - ✅ Pravidlo: stropy kapou – skutečná voda, kde dopadne na sůl, rozpouští ji; podlahy pod kapkami se vymílají (`src/drips.lua`).
 - ✅ Zvířátko: krysy.
-- ☐ Pasti (návrhy): solné sloupy nesoucí strop, vozíky na kolejích.
+- ✅ Past: solný most (`Rooms.saltBridge`) – cesta vede přes jámu po mostě ze soli, nad ním kape puklina; kapky most provrtají – přejít včas, nebo pak přehodit (z jámy vede rampa ven).
+- ☐ Další pasti (návrhy): solné sloupy nesoucí strop, vozíky na kolejích.
 
 ### Sklárna (THE GLASSWORKS) – rozpracovaná
 - ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál.
 - ✅ Materiál: (už dřív) zem vypálená na sklo, skleněné krusty nad lávou, skleněné rampouchy, lávová okna.
 - ✅ Pravidlo: sklo zvoní – tvrdý náraz pošle vlnu a tenké sklo kolem (≤ 2 políčka) se o chvilku později roztříští; silné sklo jen zabzučí (`src/resonance.lua`).
 - ✅ Zvířátko: šneci se skleněnou ulitou, schovají se, když přiletí míček.
-- ☐ Pasti (návrhy).
+- ✅ Past: pecní okno (`Rooms.furnaceWindow`) – nad cestou nádrž lávy za tenkým sklem; tvrdá rána poblíž sklo rozezvoní a láva vyteče do žlabu přes cestu – pod oknem hrát jemně.
 
 ### Jeskyně (classic) – čeká
 - Doplnit nakonec.

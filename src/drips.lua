@@ -40,8 +40,21 @@ local function ceiling(level, tries)
     end
 end
 
+Drips.DRIPPER_EVERY = 1.1 -- s between a dripper's drops (a crack over one spot: level.drippers)
+
+local function drippers(level, dt)
+    for _, d in ipairs(level.drippers or {}) do
+        d.t = (d.t or (d.x % 7) * 0.13) + dt
+        if d.t >= Drips.DRIPPER_EVERY then
+            d.t = d.t - Drips.DRIPPER_EVERY
+            if level:getCellType(d.x, d.y) == T.EMPTY then level:setCellType(d.x, d.y, T.WATER) end
+        end
+    end
+end
+
 function Drips.update(Game, dt)
     local level = Game.level
+    if level and level.drippers then drippers(level, dt) end
     if not (level and level.theme == "salt") then return end
     if state.level ~= level then state = { level = level, wait = Drips.EVERY[1], left = Drips.TOTAL, hanging = {} } end
     state.wait = state.wait - dt
