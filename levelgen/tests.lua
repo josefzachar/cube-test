@@ -753,6 +753,26 @@ test("rooms: the sinkhole (desert) - a sand floor over a plug; the ball stopping
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
+test("biomes: every biome's levels (4 and 8, a run) - every portal in reach from the tee, gates open, sand passable", function()
+    local Run = require("levelgen.run")
+    local bad = {}
+    for _, theme in ipairs({ "classic", "desert", "ice", "volcanic", "bog", "salt", "glass" }) do
+        for seed = 1, 1 do
+            for _, i in ipairs({ 4, 8 }) do
+                local r = Generator.generate(Run.holeParams(seed, i, "dev", theme))
+                local g = r.grid
+                local open = r.gateCells or {}
+                for _, h in ipairs(r.portals or { r.hole }) do
+                    if not connected(g, r.start, { x = h.x, y = h.y - 3 }, open) then
+                        bad[#bad + 1] = theme .. " " .. seed .. "/" .. i .. " (" .. tostring(r.meta and r.meta.rooms) .. ")"
+                    end
+                end
+            end
+        end
+    end
+    assertTrue(#bad == 0, "no way to a portal: " .. table.concat(bad, "; "))
+end)
+
 local function cellXY(room, i) return (i - 1) % room.w, math.floor((i - 1) / room.w) end
 -- A clean start for a run of fire and steam (src/fire.lua keeps its cells
 -- in module tables: what an earlier test left there changed the order the
