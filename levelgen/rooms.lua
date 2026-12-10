@@ -772,6 +772,61 @@ function Rooms.dirtPlug(rng)
     return room
 end
 
+-- A rockfall (zával): the ceiling came down - a heap of small loose rocks
+-- (light bodies, not cells) from the floor up to the ceiling, the hole it
+-- came out of over it, with more rocks in it. A big target: every shot
+-- knocks some away, two or three get through, a blast at once - and what
+-- was in the hole comes down after them. Any ball will do.
+Rooms.RUBBLE_DENSITY = 4  -- (the boulders' 8: a shot moves them)
+Rooms.RUBBLE_STEP = 2.6   -- cells between two rocks' centres
+local function rubbleRock(room, rng, x, y)
+    room.rubble[#room.rubble + 1] = { x = x, y = y, size = rng:random(22, 28) }
+end
+function Rooms.rubble(rng)
+    local room, wx, f, ceil = pillarRoom(rng, "rockfall")
+    room.rubble = {}
+    local g = room.grid
+    -- where it came down the ceiling sags to a low neck over the heap (a
+    -- heap of loose rocks stands no steeper than ~40 degrees: up to a high
+    -- ceiling it would fill the room)
+    local neck = rng:random(10, 12)           -- air rows under the sag
+    local low = f - neck - 1                  -- the sag's lowest rock row
+    local span = rng:random(9, 12)            -- half width of the sag
+    for x = wx - span - 6, wx + span + 6 do
+        local t = math.max(0, math.abs(x - wx) - 2) / (span + 4)
+        local c = math.floor(low - (low - ceil) * math.min(1, t * t) + 0.5)
+        for y = ceil + 1, c do g:set(x, y, T.STONE) end
+    end
+    -- the hole in the sag it fell out of (more rocks in it)
+    local hw = rng:random(2, 3)
+    local lean = rng:random(-1, 1)
+    for y = low - 7, low do
+        local dx = math.floor((low - y) / 4) * lean
+        for x = wx - hw + dx, wx + hw + dx do g:set(x, y, T.EMPTY) end
+    end
+    local d = Rooms.RUBBLE_STEP
+    local row, y = 0, f - 1.3
+    while y > low - 6.5 do
+        local h = f - y                       -- cells over the floor
+        local half = (y > low) and (hw + 1 + (neck - h) * 1.2) or hw
+        local off = (row % 2 == 1) and d / 2 or 0
+        local x = wx + 0.5 + off - math.floor((half + off) / d) * d
+        while x <= wx + 0.5 + half do
+            local cx, cy = math.floor(x), math.floor(y)
+            local clear = true
+            for dy = -1, 1 do
+                for dx = -1, 1 do
+                    if g:get(cx + dx, cy + dy) ~= T.EMPTY then clear = false end
+                end
+            end
+            if clear then rubbleRock(room, rng, x, y) end
+            x = x + d
+        end
+        row, y = row + 1, y - d * 0.87
+    end
+    return room
+end
+
 -- A big open cave, half again as tall as the other rooms: a bumpy floor,
 -- maybe a pool in a dip, earth islands hanging in the air with coins over
 -- them, the exit low or up on a ledge. Room to fly (and to miss).
@@ -2128,7 +2183,7 @@ end
 -- a cell or two sideways (walls don't run dead straight). Rows that are
 -- quiet only: the same as the row under them, no liquid, sand or gas, no
 -- gate - the widest air one. Returns the row, nil if none would do.
-Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides" } -- (cell lists not moved)
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble" } -- (cell lists not moved)
 local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
     [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
 function Rooms.stretch(room, rng, k)
@@ -2280,6 +2335,7 @@ function Rooms.mirror(room)
     for _, list in ipairs({ room.boulders, room.barrels, room.chests, room.coins, room.vents or {} }) do
         for _, o in ipairs(list) do o.x = w - 1 - o.x end
     end
+    for _, o in ipairs(room.rubble or {}) do o.x = w - o.x end -- (centres, not cells)
     if room.tee then room.tee.x = w - 1 - room.tee.x end
     if room.hole then room.hole.x = w - 1 - room.hole.x end
     for _, h in ipairs(room.holes or {}) do h.x = w - 1 - h.x end
@@ -2355,12 +2411,13 @@ Rooms.FEATURES = {
     { name = "glass hopper", build = Rooms.glassHopper, weight = 1 },
 }
 Rooms.GATES = {
-    { name = "rock wall", build = Rooms.rockWall, weight = 2 },
+    { name = "rock wall", build = Rooms.rockWall, weight = 1 },
     { name = "barrel chain", build = Rooms.barrelChain, weight = 1 },
     { name = "dirt plug", build = Rooms.dirtPlug, weight = 2 },
     { name = "glass wall", build = Rooms.glassWall, weight = 1 },
     { name = "salt plug", build = Rooms.saltPlug, weight = 1.5, only = { salt = true } },
     { name = "timber barricade", build = Rooms.timberBarricade, weight = 1.5 },
+    { name = "rockfall", build = Rooms.rubble, weight = 2.5 },
 }
 
 -- bias: optional {room name = weight multiplier} (a theme's)

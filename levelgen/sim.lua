@@ -168,7 +168,7 @@ end
 local function createObjects(self)
     local level, r = self.level, self.result
     for _, b in ipairs(r.boulders or {}) do
-        level.boulders[#level.boulders + 1] = Boulder.new(self.world, b.x, b.y, b.size or 60)
+        level.boulders[#level.boulders + 1] = Boulder.new(self.world, b.x, b.y, b.size or 60, b.density)
     end
     for _, b in ipairs(r.barrels or {}) do
         local barrel = Barrel.new(self.world, b.x, b.y, b.kind)

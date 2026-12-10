@@ -586,7 +586,7 @@ end)
 test("decor: boulders perched on ledges, timber trapdoors with a boulder over them - in the plain caves too", function()
     local Run = require("levelgen.run")
     local perched, doors = 0, 0
-    for seed = 1, 6 do
+    for seed = 1, 10 do
         local p = Run.holeParams(seed, 6, "dev", "classic"); p.theme = "classic"
         local r = Generator.generate(p)
         perched, doors = perched + (r.decor.perched or 0), doors + (r.decor.trapdoors or 0)
@@ -625,6 +625,47 @@ local function roomArena(room)
     a:run(2)
     return a
 end
+test("rooms: the rockfall - a heap of small rocks up to the ceiling; a soft shot stays behind it, a few hard ones knock a way through", function()
+    local Boulder = require("src.boulder")
+    local CS = 10
+    for seed = 1, 4 do
+        Rooms.setHeight(48); Rooms.setOpenness(0.85)
+        local room = Rooms.rubble(love.math.newRandomGenerator(seed))
+        if seed % 2 == 0 then Rooms.mirror(room) end
+        local where = "seed " .. seed
+        assertTrue(#room.rubble >= 20, where .. ": " .. #room.rubble .. " rocks")
+        local a = roomArena(room)
+        local rocks = {}
+        for _, b in ipairs(room.rubble) do rocks[#rocks + 1] = Boulder.new(a.world, b.x * CS, b.y * CS, b.size, Rooms.RUBBLE_DENSITY) end
+        a.level.boulders = rocks
+        a:run(180)
+        local left, right = math.huge, -math.huge
+        for _, b in ipairs(room.rubble) do left, right = math.min(left, b.x), math.max(right, b.x) end
+        local fromLeft = seed % 2 == 1
+        local side = fromLeft and room.entry or room.exit
+        local sx = fromLeft and 5 or room.w - 6
+        local dir = fromLeft and 1 or -1
+        local ball = a:addBall(sx, side.y - 2)
+        local function past()
+            local x = a:ballCell()
+            return fromLeft and x > right + 2 or (not fromLeft and x < left - 2)
+        end
+        -- a soft shot: stays behind the heap
+        ball.body:setLinearVelocity(dir * 500, -100)
+        a:runUntilRest(600)
+        assertTrue(not past(), where .. ": a soft shot got through")
+        local shots = 0
+        while not past() and shots < 6 do
+            shots = shots + 1
+            ball.body:setLinearVelocity(dir * 2000, -250)
+            a:runUntilRest(700)
+        end
+        assertTrue(past(), where .. ": still blocked after " .. shots .. " hard shots")
+        assertTrue(shots >= 2, where .. ": one shot was enough")
+    end
+    Rooms.setHeight(40); Rooms.setOpenness(0.7)
+end)
+
 local function cellXY(room, i) return (i - 1) % room.w, math.floor((i - 1) / room.w) end
 -- A clean start for a run of fire and steam (src/fire.lua keeps its cells
 -- in module tables: what an earlier test left there changed the order the

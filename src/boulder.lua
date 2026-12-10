@@ -76,7 +76,7 @@ local function initCommon(self, world, size)
 end
 
 -- Constructor
-function Boulder.new(world, x, y, size)
+function Boulder.new(world, x, y, size, density)
     local self = setmetatable({}, Boulder)
     
     -- Default size if not specified
@@ -90,11 +90,25 @@ function Boulder.new(world, x, y, size)
     
     -- Create a simple circular collision shape for smoother interaction with the ball
     local collisionRadius = size * 0.45 -- 45% of the visual size
-    self.shape = love.physics.newCircleShape(collisionRadius)
+    if density then
+        -- (rubble: a rough octagon - round stones would pour like water,
+        -- a heap of them never stands)
+        local pts = {}
+        for k = 0, 7 do
+            local a = k * math.pi / 4 + math.pi / 8
+            local rr = collisionRadius * (0.88 + 0.12 * ((k * 37 + math.floor(x + y)) % 5) / 4)
+            pts[#pts + 1] = math.cos(a) * rr; pts[#pts + 1] = math.sin(a) * rr
+        end
+        self.shape = love.physics.newPolygonShape(pts)
+    else
+        self.shape = love.physics.newCircleShape(collisionRadius)
+    end
     self.collisionRadius = collisionRadius
     
     -- Physics properties
-    self.fixture = love.physics.newFixture(self.body, self.shape, Boulder.DENSITY) -- Higher density than ball
+    -- (density: lighter rubble - small loose rocks a shot knocks about)
+    self.density = density or Boulder.DENSITY
+    self.fixture = love.physics.newFixture(self.body, self.shape, self.density) -- Higher density than ball
     self.fixture:setRestitution(0.1) -- Less bouncy than ball
     self.fixture:setFriction(0.9) -- More friction than ball
     self.fixture:setUserData(self) -- Set the boulder object as user data for collision detection
@@ -102,7 +116,7 @@ function Boulder.new(world, x, y, size)
     -- Density of the pixel boxes once damaged, so the mass per pixel matches
     -- the intact boulder's mass
     local pixelArea = self.mask.count * self.pixel * self.pixel
-    self.pixelDensity = Boulder.DENSITY * math.pi * collisionRadius * collisionRadius / pixelArea
+    self.pixelDensity = self.density * math.pi * collisionRadius * collisionRadius / pixelArea
     
     return self
 end

@@ -598,6 +598,10 @@ function Course.generate(p)
         for _, b in ipairs(room.boulders) do
             result.boulders[#result.boulders + 1] = { x = (b.x + ox + 0.5) * 10, y = (b.y + oy - 2) * 10, size = 60 }
         end
+        -- (a rockfall's small rocks: centres in cells, light)
+        for _, b in ipairs(room.rubble or {}) do
+            result.boulders[#result.boulders + 1] = { x = (b.x + ox) * 10, y = (b.y + oy) * 10, size = b.size, density = Rooms.RUBBLE_DENSITY }
+        end
         for _, b in ipairs(room.barrels) do
             result.barrels[#result.barrels + 1] = { x = (b.x + ox + 0.5) * 10, y = (b.y + oy + 1) * 10 - 14, kind = b.kind }
         end

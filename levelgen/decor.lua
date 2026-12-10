@@ -426,7 +426,7 @@ function Decor.apply(grid, keep, rng, p, result)
         end
     end
     tries = 0
-    while stats.trapdoors < wantDoors and tries < 300 and #doorRoots > 0 do
+    while stats.trapdoors < wantDoors and tries < 1500 and #doorRoots > 0 do
         tries = tries + 1
         local pick = doorRoots[rng:random(1, #doorRoots)]
         local x, y = pick[1], pick[2]
@@ -447,7 +447,21 @@ function Decor.apply(grid, keep, rng, p, result)
             end
             for xx = x, x + W - 1 do grid:set(xx, y - 1, T.BEAM) end
             result.boulders = result.boulders or {}
-            result.boulders[#result.boulders + 1] = { x = (x + W / 2) * 10, y = (y - 3) * 10, size = 40 }
+            if (x + y) % 2 == 0 then
+                -- (every other one: full of small rocks - a rockfall when it goes)
+                local Rooms = require("levelgen.rooms")
+                local d = Rooms.RUBBLE_STEP
+                for row = 0, 1 do
+                    local cy = y - 1 - 1.3 - row * d * 0.87
+                    local cx = x + 1 + 1.3 + (row % 2) * d / 2
+                    while cx <= x + W - 1 - 1.3 do
+                        result.boulders[#result.boulders + 1] = { x = cx * 10, y = cy * 10, size = 22 + (math.floor(cx * 7 + cy) % 6), density = Rooms.RUBBLE_DENSITY }
+                        cx = cx + d
+                    end
+                end
+            else
+                result.boulders[#result.boulders + 1] = { x = (x + W / 2) * 10, y = (y - 3) * 10, size = 40 }
+            end
             for xx = x - 1, x + W do
                 for yy = y - 7, y + 2 do avoid[yy * w + xx] = true end
             end

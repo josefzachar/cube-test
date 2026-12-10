@@ -234,7 +234,7 @@ function GameInit.init(Game, mode, levelNumber)
                 for i, boulderData in ipairs(levelData.boulders) do
                     if boulderData.x and boulderData.y then
                         local Boulder = require("src.boulder")
-                        local boulder = Boulder.new(Game.world, boulderData.x, boulderData.y, boulderData.size or 60)
+                        local boulder = Boulder.new(Game.world, boulderData.x, boulderData.y, boulderData.size or 60, boulderData.density)
                         table.insert(Game.level.boulders, boulder)
                         print("Loaded boulder at", boulderData.x, boulderData.y)
                     end
