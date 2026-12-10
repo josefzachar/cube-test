@@ -1683,14 +1683,15 @@ end
 -- blast takes it out. No room to lob: every shot is a low one. Gold lies
 -- on the bottom between curtains.
 function Rooms.floodedGallery(rng)
-    local room = newRoom("flooded gallery", rng:random(56, 66))
+    local room = newRoom("flooded gallery", rng:random(66, 80))
     local w = room.w
     local e = rng:random(r(22), r(26))
     room.entry, room.exit = { y = e }, { y = e }
-    local depth = rng:random(5, 8)          -- water under the openings' floor
+    -- (big: room to fly in over the water and to dive)
+    local depth = math.min(rng:random(8, 12), room.h - 3 - e) -- water under the openings' floor
     local bottom = e + depth                -- the gallery's floor (its highest: dips go deeper)
     local surf = e - 2                      -- the water's surface (2 rows into the openings)
-    local roof = surf - rng:random(3, 4)    -- the roof over the water (bumps hang a row lower)
+    local roof = math.max(3, surf - rng:random(9, 12)) -- the roof over the water (bumps hang a row lower)
     local g = room.grid
     -- (organic: the roof and the bottom wander along noise)
     local seed = rng:random() * 100

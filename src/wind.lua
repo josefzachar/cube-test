@@ -18,8 +18,8 @@ Wind.CALM = { 7, 13 }      -- s between gusts
 Wind.GUST = 2.6            -- s a gust lasts (it rises and falls)
 Wind.WARN = 1.0            -- s of streaks before it blows
 Wind.PUSH = 260            -- px/s^2 on a ball in flight at the gust's top
-Wind.LIFT_SAMPLES = 260    -- cells looked at a frame at the gust's top (round the view)
-Wind.LIFT_CHANCE = 0.55    -- a sand grain on top, free to go: blown this often
+Wind.LIFT_SAMPLES = 900    -- cells looked at a frame at the gust's top (round the view)
+Wind.LIFT_CHANCE = 0.8     -- a sand grain on top, free to go: blown this often
 Wind.STREAKS = 70
 
 local state = { level = nil }
@@ -60,10 +60,16 @@ local function lift(level, n, dir)
         local x, y = math.random(x0, x1), math.random(y0, y1)
         if level:getCellType(x, y) == T.SAND and level:getCellType(x, y - 1) == T.EMPTY
            and math.random() < Wind.LIFT_CHANCE then
-            -- up and on with the wind, as far as it is free (it falls on its own)
-            local tx, ty = x + dir, y - 1
-            if level:getCellType(tx, ty) == T.EMPTY then
-                if level:getCellType(tx + dir, ty) == T.EMPTY and math.random() < 0.5 then tx = tx + dir end
+            -- up and on with the wind, as far as it is free (1-4 cells on, a
+            -- row or two up: it falls on its own further on)
+            local ty = y - ((math.random() < 0.4) and 2 or 1)
+            if level:getCellType(x, ty) ~= T.EMPTY then ty = y - 1 end
+            local tx
+            for k = 1, math.random(1, 4) do
+                if level:getCellType(x + dir * k, ty) ~= T.EMPTY then break end
+                tx = x + dir * k
+            end
+            if tx then
                 level:setCellType(x, y, T.EMPTY)
                 level:setCellType(tx, ty, T.SAND)
             end

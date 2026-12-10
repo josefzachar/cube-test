@@ -1084,7 +1084,7 @@ test("rooms: treasure chests with an upgrade stand on rock in hard places (vault
     Rooms.setHeight(40); Rooms.setOpenness(0.7)
 end)
 
-test("rooms: the flooded gallery - late levels only; under each curtain a gap a ball dives through", function()
+test("rooms: the flooded gallery - late levels only; room to fly in over the water; under each curtain a gap a ball dives through", function()
     local Balls = require("src.balls")
     local CS = require("src.cell_types").SIZE
     for seed = 1, 6 do
@@ -1093,7 +1093,7 @@ test("rooms: the flooded gallery - late levels only; under each curtain a gap a 
         local room = Rooms.floodedGallery(love.math.newRandomGenerator(seed))
         local gl = room.gallery
         local where = "seed " .. seed
-        assertTrue(gl.surf - gl.roof <= 4, where .. ": too much air over the water")
+        assertTrue(gl.surf - gl.roof >= 8, where .. ": too little air over the water (" .. (gl.surf - gl.roof) .. ")")
         for _, x in ipairs(gl.curtains) do
             local gap = 0
             for y = gl.bottom - 1, gl.roof, -1 do
