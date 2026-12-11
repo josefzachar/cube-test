@@ -54,6 +54,7 @@ Ball.WET_TIME = 5
 -- * wet: in water, and for WET_TIME seconds after leaving it. A wet ball
 --   puts out fire it touches (fire -> steam).
 function Ball:updateStatus(dt, level)
+    require("src.balls.bounce").apply(self, level) -- (the bounce off rough rock, smoothed)
     require("src.balls.props").update(self, dt, level)
     if self.inWater then
         self.wet = Ball.WET_TIME
