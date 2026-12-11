@@ -97,6 +97,7 @@ function Collision.beginContact(a, b, coll, level, ball)
             local nx, ny = coll:getNormal()
             local impact = (nx ~= 0 or ny ~= 0) and math.abs(vx * nx + vy * ny) or speed
             require("src.balls.status").noteHit(ballObject, impact, otherData)
+            require("src.balls.bounce").note(ballObject, coll, otherData, vx, vy, otherFixture) -- (a smooth bounce off rough rock)
             require("src.balls.deposit").noteHit(ballObject, impact)
         end
         if Props.ownTrail(ballObject, otherData, otherFixture) then return end
@@ -606,6 +607,30 @@ function Collision.endContact(a, b, coll, level)
     end
 end
 
+-- What a tip may be made of (glass, ice and sand have rules of their own)
+Collision.TIP_TERRAIN = { stone = true, dirt = true, turf = true, salt = true, gold = true, beam = true }
+local OPEN_CELL = {
+    [CellTypes.TYPES.EMPTY] = true, [CellTypes.TYPES.WATER] = true, [CellTypes.TYPES.SPRAY_WATER] = true,
+    [CellTypes.TYPES.LAVA] = true, [CellTypes.TYPES.FIRE] = true, [CellTypes.TYPES.SMOKE] = true,
+    [CellTypes.TYPES.GAS] = true, [CellTypes.TYPES.VISUAL_SAND] = true, [CellTypes.TYPES.VISUAL_DIRT] = true,
+}
+-- Is the terrain cell of this fixture a tip: open on both sides, open at
+-- one end (above or below)?
+function Collision.isTip(fixture)
+    local level = require("src.game").level
+    if not level then return false end
+    local CS = CellTypes.SIZE
+    local x, y = fixture:getBody():getPosition()
+    local gx, gy = math.floor(x / CS), math.floor(y / CS)
+    local function open(cx, cy)
+        local row = level.cells[cy]
+        local c = row and row[cx]
+        return c == nil or OPEN_CELL[c.type] == true
+    end
+    if not (open(gx - 1, gy) and open(gx + 1, gy)) then return false end
+    return open(gx, gy - 1) or open(gx, gy + 1)
+end
+
 function Collision.preSolve(a, b, coll)
     local aData = a:getUserData()
     local bData = b:getUserData()
@@ -659,6 +684,15 @@ function Collision.preSolve(a, b, coll)
                 coll:setEnabled(false)
                 return
             end
+        end
+
+        -- A tip doesn't throw the ball: the end of a one-cell-wide spike or a
+        -- lone bump on a floor (a cell with no rock either side of it and
+        -- air at one end) is let through - grazing a single cell of rock
+        -- sent the ball off at a wild angle
+        if Collision.TIP_TERRAIN[otherData] and Collision.isTip(otherFixture) then
+            coll:setEnabled(false)
+            return
         end
 
         -- Snow: a fast ball ploughs in (src/snow.lua)
