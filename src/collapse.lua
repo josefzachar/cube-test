@@ -18,6 +18,10 @@ local T = CellTypes.TYPES
 local Collapse = {}
 
 Collapse.MAX_PIECE = 4000 -- (was 400: the lab's glass pillar, 14 x 45 cells cut at the foot, stayed hanging)
+-- (the glassworks is all glass: every crack flooded 4000 cells of it before
+-- it gave up - 2-5 ms a frame. What comes loose there is a chunk a crack
+-- cut out, a pane, a bridge - small; a bigger piece is the mass)
+Collapse.MAX_PIECE_GLASSWORKS = 600
 Collapse.MIN_BODY = 4
 
 -- (timber too: a frame of beams and what it carries are held by the ground
@@ -38,6 +42,7 @@ local function piece(level, x, y, state)
     local list, head = { { x, y } }, 1
     local seen = { [y * 65536 + x] = true }
     local held = false
+    local max = level.theme == "glass" and Collapse.MAX_PIECE_GLASSWORKS or Collapse.MAX_PIECE
     while head <= #list do
         local c = list[head]; head = head + 1
         for _, d in ipairs(SIDES) do
@@ -49,7 +54,7 @@ local function piece(level, x, y, state)
             if LOOSE[t] and not seen[k] then
                 seen[k] = true
                 list[#list + 1] = { nx, ny }
-                if #list > Collapse.MAX_PIECE then held = true; break end
+                if #list > max then held = true; break end
             end
         end
         if held then break end
