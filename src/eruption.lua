@@ -21,7 +21,7 @@ Eruption.BLOBS = { 8, 14 }
 Eruption.GRAVITY = 700       -- px/s^2
 Eruption.STAY = 0.2          -- a blob that lands stays as lava this often
 Eruption.SPARKS = 30
-Eruption.LICKS = 10          -- flames a second off the lava on screen
+Eruption.LICKS = 6           -- flames a second off the lava on screen
 
 local state = { level = nil }
 
