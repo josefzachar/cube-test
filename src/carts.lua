@@ -3,7 +3,8 @@
 -- It rolls easily; knock it down a slope and it runs - and whatever timber
 -- it runs into fast (a barricade, props) it smashes through.
 --
--- level.carts = { {x, y} } px: the middle of its wheels on the floor
+-- level.mineCarts = { {body} } (from the level data's mineCarts: {x, y} px, the middle
+-- of its wheels on the floor; level.carts are the sunken course's golf carts)
 
 local CellTypes = require("src.cell_types")
 local T = CellTypes.TYPES
@@ -16,7 +17,7 @@ Carts.SMASH = 140             -- px/s: faster than this it smashes timber it run
 Carts.DENSITY = 3
 
 function Carts.load(level, list)
-    level.carts = {}
+    level.mineCarts = {}
     if not level.world then return end
     for _, c in ipairs(list or {}) do
         local W, H = Carts.W, Carts.H
@@ -34,7 +35,7 @@ function Carts.load(level, list)
             f:setUserData("cart")
         end
         body:setAngularDamping(2)
-        level.carts[#level.carts + 1] = { body = body }
+        level.mineCarts[#level.mineCarts + 1] = { body = body }
     end
 end
 
@@ -65,14 +66,14 @@ end
 
 function Carts.update(Game, dt)
     local level = Game.level
-    for _, cart in ipairs(level and level.carts or {}) do
+    for _, cart in ipairs(level and level.mineCarts or {}) do
         if cart.body and not cart.body:isDestroyed() then smash(level, cart) end
     end
 end
 
 local P = 2
 function Carts.draw(level)
-    for _, cart in ipairs(level.carts or {}) do
+    for _, cart in ipairs(level.mineCarts or {}) do
         if cart.body and not cart.body:isDestroyed() then
             local x, y = cart.body:getPosition()
             love.graphics.push()

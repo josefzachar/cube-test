@@ -609,6 +609,31 @@ function Rooms.saltBridge(rng)
     return room
 end
 
+-- A glass bridge (the glassworks only): the way crosses a pit of lava on a
+-- pane of glass one cell thin. Rolled over gently it holds; a hard landing,
+-- or a hard hit near it (its ring, src/resonance.lua), and it shatters - into
+-- the lava with the ball on it. The furnace pours it again a few seconds
+-- after (src/glassbridge.lua); or lob over the pit.
+function Rooms.glassBridge(rng)
+    local room = newRoom("glass bridge", rng:random(44, 54))
+    local f = rng:random(r(20), r(24))
+    room.entry, room.exit = { y = f }, { y = f }
+    local ceil = openCeil(f - rng:random(r(14), r(18)))
+    carveProfile(room, function() return f end, function() return ceil end)
+    local g, w = room.grid, room.w
+    local x0, x1 = 10, w - 11
+    local depth = math.min(rng:random(10, 13), room.h - f - 3)
+    for x = x0, x1 do
+        for y = f, f + depth - 1 do
+            g:set(x, y, y >= f + depth - 3 and T.LAVA or T.EMPTY)
+            room.keep[y * w + x + 1] = true
+        end
+        g:set(x, f, T.GLASS)
+    end
+    room.glassBridge = { x0 = x0, x1 = x1, y = f }
+    return room
+end
+
 -- A mine cart (the salt mine only): the way goes down a long sloping track
 -- to an old timber barricade. A cart stands at the top of the slope - knock
 -- it off (or ride it) and it runs down and smashes the barricade (src/carts.lua).
@@ -2458,7 +2483,7 @@ end
 -- a cell or two sideways (walls don't run dead straight). Rows that are
 -- quiet only: the same as the row under them, no liquid, sand or gas, no
 -- gate - the widest air one. Returns the row, nil if none would do.
-Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust", "drippers", "furnace", "avalanche" } -- (cell lists not moved)
+Rooms.STRETCH_SKIP = { "trap", "dome", "lid", "tides", "rubble", "sink", "crust", "drippers", "furnace", "avalanche", "glassBridge" } -- (cell lists not moved)
 local STRETCH_OK = { [T.EMPTY] = true, [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true,
     [T.ICE] = true, [T.GLASS] = true, [T.SALT] = true, [T.BEAM] = true, [T.GOLD] = true }
 function Rooms.stretch(room, rng, k)
@@ -2585,6 +2610,7 @@ function Rooms.mirror(room)
     for _, t in ipairs(room.tides or {}) do t.x0, t.x1 = w - 1 - t.x1, w - 1 - t.x0 end
     if room.crust then room.crust.x0, room.crust.x1 = w - 1 - room.crust.x1, w - 1 - room.crust.x0 end
     for _, d in ipairs(room.drippers or {}) do d.x = w - 1 - d.x end
+    if room.glassBridge then room.glassBridge.x0, room.glassBridge.x1 = w - 1 - room.glassBridge.x1, w - 1 - room.glassBridge.x0 end
     for _, c in ipairs(room.carts or {}) do c.x = w - 1 - c.x end
     if room.avalanche then
         local av = room.avalanche
@@ -2686,6 +2712,7 @@ Rooms.PLAIN = {
     { name = "mire", build = Rooms.mire, weight = 3, only = { bog = true } },
     { name = "furnace window", build = Rooms.furnaceWindow, weight = 3, only = { glass = true } },
     { name = "salt bridge", build = Rooms.saltBridge, weight = 3, only = { salt = true } },
+    { name = "glass bridge", build = Rooms.glassBridge, weight = 4, only = { glass = true } },
     -- (lava only from level 8: in the hot biomes it rises with lava)
     { name = "flooded chamber", build = Rooms.floodedChamber, weight = 1.5, minStage = 4, minStageHot = 8 },
 }

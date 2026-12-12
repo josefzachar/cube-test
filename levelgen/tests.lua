@@ -262,7 +262,7 @@ test("rooms: stretched taller (Rooms.stretch) - still closed, joined through its
             closedRoom(room, name .. " stretched, seed " .. seed)
         end
     end
-    assertTrue(stretched >= total * 0.6, "only " .. stretched .. " of " .. total .. " rooms stretched")
+    assertTrue(stretched >= total * 0.55, "only " .. stretched .. " of " .. total .. " rooms stretched")
     Rooms.setHeight(40)
     Rooms.setOpenness(0.7)
 end)
