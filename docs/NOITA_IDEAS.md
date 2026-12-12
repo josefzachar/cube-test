@@ -197,8 +197,9 @@ gejzíry jako úprava místnosti, med (vyřazen – totéž co bláto).
     prázdnou buňku nad povrchem (pro led už opraveno použitím pozice tělesa).
   - Záměr (tabulka materiálů a typů ballů) je v `src/cell_types.lua`
     (`PROPERTIES`) a `src/collision.lua:155–457`.
-- **Ball dojede po ledu méně daleko než po kameni** (112 px vs 506 px při stejné
-  ráně). Pravděpodobně nezáměrné.
-- **Ghost collisions:** čtvercový ball se náhodně zasekává o spáry mezi
+- ✅ **Ball dojede po ledu méně daleko než po kameni** (112 px vs 506 px) – byly
+  to ghost collisions; od vyhlazení terénu 1604 px.
+- ✅ (zmírněno 2026-12-12: boky buněk uvnitř skály se nepočítají,
+  `Collision.internalFace`; schody a hrany mají šikmé tvary, `level.lua`) **Ghost collisions:** čtvercový ball se náhodně zasekává o spáry mezi
   buňkovými tělesy; výsledek závisí na pořadí vzniku těles v Box2D (proto se
   terén staví při načtení levelu před ballem, viz `Level:wakeAll`).

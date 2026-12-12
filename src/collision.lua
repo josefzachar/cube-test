@@ -631,9 +631,64 @@ function Collision.isTip(fixture)
     return open(gx, gy - 1) or open(gx, gy + 1)
 end
 
+-- The terrain whose cell faces between two cells are not there for what
+-- touches it (src/level.lua gives its cells bodies)
+Collision.CELL_TERRAIN = { stone = true, dirt = true, turf = true, salt = true, gold = true, beam = true,
+                           ice = true, glass = true, mud = true, snow = true, sand = true, pipe = true }
+
+-- Is the side of this terrain cell that the contact's normal (nx, ny: out
+-- of the cell) comes off a side between two cells of hard rock - one inside
+-- the rock? A box sliding over a floor of cells, a cart down a ramp of
+-- them, caught on the next cell's side ("ghost collisions"; the ball rolled
+-- a fifth as far on ice as on stone for it): those sides don't count. Only
+-- the sides (what slides along a floor catches on them), only between hard
+-- rock: not sand, snow, mud, nor what this ball bores through - what it goes
+-- into, it must still meet the rock behind it. (The slopes of a smoothed
+-- surface, level.lua, have a slanted normal: never inside.)
+local HARD_TYPE = {}
+for _, k in ipairs({ "STONE", "DIRT", "TURF", "SALT", "GOLD", "BEAM", "ICE", "GLASS", "PIPE" }) do
+    HARD_TYPE[CellTypes.TYPES[k]] = k:lower()
+end
+function Collision.internalFace(fixture, nx, ny, other, coll, otherBody)
+    if math.abs(nx) < 0.9 then return false end
+    local body = fixture:getBody()
+    if body:getType() ~= "static" then return false end
+    local level = require("src.game").level
+    if not level then return false end
+    local CS = CellTypes.SIZE
+    local x, y = body:getPosition()
+    -- (only a catch on the corner at the top or the bottom of the side, by
+    -- something that is over the cell's row or under it - not a ball that
+    -- has gone into the rock: that must be pushed out, never let through)
+    local top, bottom = y - CS / 2, y + CS / 2
+    local oy = select(2, otherBody:getPosition())
+    if oy > top and oy < bottom then return false end
+    local x1, y1, x2, y2 = coll:getPositions()
+    if not y1 then return false end
+    local function atEdge(py) return py and (math.abs(py - top) <= 2.5 or math.abs(py - bottom) <= 2.5) end
+    if not atEdge(y1) or (y2 and not atEdge(y2)) then return false end
+    local row = level.cells[math.floor(y / CS)]
+    local c = row and row[math.floor(x / CS) + ((nx > 0) and 1 or -1)]
+    if not (c and c.hasPhysicsBody and HARD_TYPE[c.type]) then return false end
+    if Collision.BORED[HARD_TYPE[c.type]] and type(other) == "table" and other.ballType
+       and require("src.balls.bullet_ball").boring(other) then return false end
+    if c.type == CellTypes.TYPES.GLASS and type(other) == "table" and other.pendingShatter then return false end
+    return true
+end
+
 function Collision.preSolve(a, b, coll)
     local aData = a:getUserData()
     local bData = b:getUserData()
+
+    -- a face between two cells of the terrain: nothing comes off it
+    if Collision.CELL_TERRAIN[aData] or Collision.CELL_TERRAIN[bData] then
+        local nx, ny = coll:getNormal() -- (from a to b)
+        if Collision.CELL_TERRAIN[aData] and not Collision.CELL_TERRAIN[bData] then
+            if Collision.internalFace(a, nx, ny, bData, coll, b:getBody()) then coll:setEnabled(false); return end
+        elseif Collision.CELL_TERRAIN[bData] and not Collision.CELL_TERRAIN[aData] then
+            if Collision.internalFace(b, -nx, -ny, aData, coll, a:getBody()) then coll:setEnabled(false); return end
+        end
+    end
 
     -- a fallen piece of the level (src/collapse.lua) lands dead: Box2D takes
     -- the bouncier of the two, and ice (0.5) threw a falling lump of ice

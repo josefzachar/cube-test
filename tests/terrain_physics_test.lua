@@ -95,11 +95,11 @@ local function rollDistance(mat, power)
     return x1 - x0
 end
 
--- Measured on the per-cell-body terrain (tag pre-terrain-colliders):
--- ice 112 px, stone 506 px, dirt 291 px. Note: the ball slides LESS far on
--- ice than on stone (the square ball tumbles on grippy ground, slides and
--- stops on ice). That is current behaviour, kept as is.
-local ROLL_BASELINE = { [T.ICE] = 112, [T.STONE] = 506, [T.DIRT] = 291 }
+-- Measured on the per-cell-body terrain: stone 506 px, dirt 291 px; ice
+-- was 112 px - the ball caught on the sides of the cells it slid over
+-- ("ghost collisions"); with those sides let through (src/collision.lua,
+-- Collision.internalFace) it slides on ice as on ice, 1604 px.
+local ROLL_BASELINE = { [T.ICE] = 1604, [T.STONE] = 506, [T.DIRT] = 291 }
 
 test("roll distance on each material stays as it was", function()
     for mat, base in pairs(ROLL_BASELINE) do

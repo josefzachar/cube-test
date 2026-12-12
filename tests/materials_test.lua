@@ -886,17 +886,21 @@ test("the steel tip: any ball bores like the bullet while its shot lasts; boring
         local ball = newBall(a, 15, 30, spec)
         a:run(10)
         ball:shoot({ x = 1, y = -0.05 }, 1500)
-        local maxX = 0
-        for _ = 1, 90 do a:step(); maxX = math.max(maxX, ball.body:getX() / CS) end
-        return maxX, ball
+        local maxX, boomX = 0, nil
+        for _ = 1, 90 do
+            a:step(); maxX = math.max(maxX, ball.body:getX() / CS)
+            if ball.exploded and not boomX then boomX = ball.body:getX() / CS end
+        end
+        return maxX, ball, boomX
     end
     local plain = shoot({ body = "standard", props = {} })
     local tipped = shoot({ body = "standard", props = { "tip" } })
     local metal = shoot({ body = "heavy", props = { "tip" } })
     assertTrue(plain < 31, "the plain ball got through earth")
     assertTrue(tipped > 41 and metal > 41, "the tip didn't bore through: " .. tipped .. ", " .. metal)
-    local _, boom = shoot({ body = "standard", props = { "tip", "explosive" } })
-    assertTrue(not boom.exploded or boom.body:getX() / CS > 38, "boring set the explosive off in the wall")
+    -- (where it went off: after, it may fall through the hole it blew)
+    local _, _, boomX = shoot({ body = "standard", props = { "tip", "explosive" } })
+    assertTrue(not boomX or boomX > 38, "boring set the explosive off in the wall")
 end)
 
 test("materials: mass, grip and bounce come from the material table only - upgrades don't rebuild the ball, their order doesn't matter", function()

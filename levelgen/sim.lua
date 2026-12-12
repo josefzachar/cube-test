@@ -79,6 +79,18 @@ function Sim.newWorld(grid, result)
         origSet(lvl, x, y, t)
     end
     self.origSet = origSet
+    -- (smoke drifting into the air is moved without setCellType: log it too)
+    local origMoveSmoke = Level.moveSmoke
+    level.moveSmoke = function(lvl, x, y, nx, ny)
+        local log = self.log
+        if log then
+            local w = lvl.width
+            local i, j = y * w + x + 1, ny * w + nx + 1
+            if log[i] == nil then log[i] = lvl.cells[y][x].type end
+            if log[j] == nil then log[j] = lvl.cells[ny][nx].type end
+        end
+        origMoveSmoke(lvl, x, y, nx, ny)
+    end
     return self
 end
 

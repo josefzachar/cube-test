@@ -539,6 +539,150 @@ function Level:destroySpareBodies()
     end
 end
 
+-- Smoothed terrain. The ball is a square and the rock is squares: a corner
+-- that sticks out threw it off anywhere, a staircase was a row of teeth.
+-- So the cells along the surface collide in the shape of the smoothed
+-- surface (cut, never added to: the ball never stands on air):
+-- * a floor going down in steps one cell high is a ramp: each step's top is
+--   cut to the line from step to step (1:1 a diagonal, 1:4 a gentle slope -
+--   up to 4 cells to a step);
+-- * the edge of a ledge (a drop more than one cell deep), a ceiling's or an
+--   overhang's corner: cut on the diagonal, a bevel.
+-- The cells are still drawn square and are still cells to everything else:
+-- the body sits where it did, only its fixture's shape changes. Only rock:
+-- a cell's shape goes by the rock round it (sand moving next to it doesn't
+-- reshape it). Sand stays square: it's dug and ploughed, not rolled on.
+Level.SMOOTH_CORNERS = true
+Level.RAMP_MAX = 4            -- cells to a one-cell step at most
+local CS_ = Cell.SIZE
+local cutShapes = {}
+local function cutShape(key)
+    local s = cutShapes[key]
+    if s then return s end
+    local h = CS_ / 2
+    if key == "BL" then s = love.physics.newPolygonShape(-h, -h, h, -h, h, h)
+    elseif key == "BR" then s = love.physics.newPolygonShape(-h, -h, h, -h, -h, h)
+    elseif key == "" then s = love.physics.newRectangleShape(CS_, CS_)
+    else
+        local dL, dR = key:match("^F([%d%.]+),([%d%.]+)$")
+        dL, dR = tonumber(dL), tonumber(dR)
+        if dL >= CS_ - 0.01 then s = love.physics.newPolygonShape(-h, h, h, h, h, -h + dR)
+        elseif dR >= CS_ - 0.01 then s = love.physics.newPolygonShape(-h, -h + dL, -h, h, h, h)
+        else s = love.physics.newPolygonShape(-h, -h + dL, h, -h + dR, h, h, -h, h) end
+    end
+    cutShapes[key] = s
+    return s
+end
+-- the shape a fixture has now (weak: fixtures are destroyed)
+local fixtureCut = setmetatable({}, { __mode = "k" })
+
+local function filledIn(cells, fills, cx, cy)
+    local row = cells[cy]
+    local c = row and row[cx]
+    if not c then return true end -- (the map's edge)
+    local ct = c.type
+    return fills[ct] == true or (fills[ct] ~= nil and ct ~= WATER and ct ~= SPRAY_WATER)
+end
+
+-- A step down at cell c of row y (open towards -dir, the floor going on
+-- towards +dir): how many cells its ramp takes
+local function rampLength(cells, fills, c, y, dir)
+    -- (not into a gap narrower than the ball: a hole one or two cells wide
+    -- cut into a V held the ball on its two slopes, rocking for ever)
+    local gap = 0
+    for i = 1, 3 do
+        if filledIn(cells, fills, c - dir * i, y) then break end
+        gap = gap + 1
+    end
+    if gap < 3 then return 0 end
+    -- (a drop deeper than one cell: a ledge's edge, a bevel)
+    if not filledIn(cells, fills, c - dir, y + 1) then return 1 end
+    local maxN = Level.RAMP_MAX
+    local upper, drops = 0, false
+    for i = 0, 2 * maxN - 1 do
+        local x = c + dir * i
+        if not filledIn(cells, fills, x, y) then drops = true; break end
+        if filledIn(cells, fills, x, y - 1) then break end
+        upper = upper + 1
+    end
+    if drops then upper = math.floor(upper / 2) end -- (a ledge between two steps: half each)
+    local lower = 0
+    for i = 1, maxN do
+        local x = c - dir * i
+        if not filledIn(cells, fills, x, y + 1) or filledIn(cells, fills, x, y) then break end
+        lower = lower + 1
+    end
+    -- (a pit two cells wide or less below the step: not a staircase)
+    if lower < 3 and lower < maxN then
+        local x = c - dir * (lower + 1)
+        if filledIn(cells, fills, x, y) then return 0 end
+    end
+    local n = math.min(upper, lower, maxN)
+    return n < 1 and 1 or n
+end
+
+-- How deep a floor cell's top is cut at its left and right edge (px)
+local function floorCut(cells, fills, x, y)
+    local dL, dR = 0, 0
+    for side = -1, 1, 2 do -- (a step down on the left, then on the right)
+        for k = 0, Level.RAMP_MAX - 1 do
+            local c = x + side * k
+            if not filledIn(cells, fills, c, y) or filledIn(cells, fills, c, y - 1) then break end
+            if not filledIn(cells, fills, c + side, y) then
+                local n = rampLength(cells, fills, c, y, -side)
+                if k < n then
+                    local near, far = (n - k) / n * CS_, (n - k - 1) / n * CS_
+                    if side < 0 then
+                        dL, dR = math.max(dL, near), math.max(dR, far)
+                    else
+                        dR, dL = math.max(dR, near), math.max(dL, far)
+                    end
+                end
+                break
+            end
+        end
+    end
+    return dL, dR
+end
+
+local function cornerCut(level, x, y, t)
+    if not Level.SMOOTH_CORNERS then return "" end
+    local cells = level.cells
+    local fills = (t == SAND) and BODY_KIND or SOLID
+    local up, down = filledIn(cells, fills, x, y - 1), filledIn(cells, fills, x, y + 1)
+    if up == down then return "" end
+    local left, right = filledIn(cells, fills, x - 1, y), filledIn(cells, fills, x + 1, y)
+    if not up then
+        if not left and not right then return "" end -- (a tip: src/collision.lua)
+        local dL, dR = floorCut(cells, fills, x, y)
+        if dL < 0.01 and dR < 0.01 then return "" end
+        return string.format("F%.2f,%.2f", dL, dR)
+    end
+    if left == right then return "" end
+    return left and "BR" or "BL"
+end
+
+-- Give the cell's body the fixture of the shape it should have. Not right
+-- by the ball: a fixture made new inside it (a cell next to one it just
+-- dug out) pushed it out anywhere - through the floor too. Those are done
+-- when the ball has gone on (the ball's area is looked at again then).
+local function reshapeBody(level, cell, ballGX, ballGY)
+    if ballGX and math.abs(cell.x - ballGX) <= 2 and math.abs(cell.y - ballGY) <= 2 then return end
+    local fix = cell.fixture
+    if not fix or fix:isDestroyed() or fix:isSensor() then return end
+    local code = cornerCut(level, cell.x, cell.y, cell.type)
+    if (fixtureCut[fix] or "") == code then return end
+    local ud, fr, rs, dens = fix:getUserData(), fix:getFriction(), fix:getRestitution(), fix:getDensity()
+    local c1, c2, c3 = fix:getFilterData()
+    fix:destroy()
+    local shape = cutShape(code)
+    fix = love.physics.newFixture(cell.body, shape, dens)
+    fix:setUserData(ud); fix:setFriction(fr); fix:setRestitution(rs)
+    fix:setFilterData(c1, c2, c3)
+    fixtureCut[fix] = code
+    cell.fixture, cell.shape = fix, shape
+end
+
 -- Add or remove the body of one cell as needed
 local function syncBody(level, cell, ballGX, ballGY)
     local t = cell.type
@@ -547,8 +691,11 @@ local function syncBody(level, cell, ballGX, ballGY)
     local want = wantsBody(level, cell.x, cell.y, t, ballGX, ballGY)
     if want and not cell.hasPhysicsBody then
         attachBody(level, cell, kind)
+        if SOLID_KIND[t] then reshapeBody(level, cell, ballGX, ballGY) end
     elseif not want and cell.hasPhysicsBody then
         level:parkBody(cell, kind)
+    elseif want and SOLID_KIND[t] then
+        reshapeBody(level, cell, ballGX, ballGY)
     end
 end
 
