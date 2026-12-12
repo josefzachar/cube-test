@@ -410,7 +410,8 @@ test("the mine cart (salt mine): knocked off the top it runs down the track and 
             local x, y = (i - 1) % room.w, math.floor((i - 1) / room.w)
             if y >= room.exit.y - 3 and a.level:getCellType(x, y) == T.BEAM then left = left + 1 end
         end
-        assertTrue(left == 0, "seed " .. seed .. ": the barricade's foot stands: " .. left .. " cells")
+        local cx, cy = cart.body:getPosition()
+        assertTrue(left == 0, "seed " .. seed .. ": the barricade's foot stands: " .. left .. " cells (max " .. math.floor(maxv) .. " px/s, cart at " .. math.floor(cx / 10) .. "," .. math.floor(cy / 10) .. ", start " .. c.x .. "," .. c.y .. ", w " .. room.w .. ")")
     end
 end)
 

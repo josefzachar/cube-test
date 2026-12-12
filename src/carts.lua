@@ -12,7 +12,7 @@ local CS = CellTypes.SIZE
 
 local Carts = {}
 
-Carts.W, Carts.H = 32, 18     -- px
+Carts.W, Carts.H = 40, 22     -- px
 Carts.SMASH = 140             -- px/s: faster than this it smashes timber it runs into
 Carts.DENSITY = 3
 
@@ -28,6 +28,11 @@ function Carts.load(level, list)
             love.physics.newRectangleShape(-W / 2 + 2, 0, 4, H),
             love.physics.newRectangleShape(W / 2 - 2, 0, 4, H),
         }
+        -- its wheels: round, under the box (a box's flat bottom caught on
+        -- the steps of a slope)
+        for _, wx in ipairs({ -W / 2 + 8, W / 2 - 8 }) do
+            parts[#parts + 1] = love.physics.newCircleShape(wx, H / 2 - 2, 5)
+        end
         for _, sh in ipairs(parts) do
             local f = love.physics.newFixture(body, sh, Carts.DENSITY)
             f:setFriction(0.02)   -- (on its wheels: it rolls)
@@ -71,28 +76,26 @@ function Carts.update(Game, dt)
     end
 end
 
-local P = 2
+-- An old mine cart in 5 px pixels (the cells' half): iron corners, plank
+-- sides (open at the top: what rides in it shows), an iron band, wheels
+local SPRITE = {
+    "i......i",
+    "w......w",
+    "wpwpwpwp",
+    "pwpwpwpw",
+    "iiiiiiii",
+    ".kk..kk.",
+}
+local PAL = { i = { 0.42, 0.42, 0.46 }, w = { 0.50, 0.33, 0.18 }, p = { 0.36, 0.23, 0.12 }, k = { 0.18, 0.18, 0.2 } }
 function Carts.draw(level)
+    local PixelArt = require("src.pixelart")
     for _, cart in ipairs(level.mineCarts or {}) do
         if cart.body and not cart.body:isDestroyed() then
             local x, y = cart.body:getPosition()
             love.graphics.push()
             love.graphics.translate(x, y)
             love.graphics.rotate(cart.body:getAngle())
-            local W, H = Carts.W, Carts.H
-            -- the box: old planks, iron bands
-            love.graphics.setColor(0.45, 0.3, 0.17, 1)
-            love.graphics.rectangle("fill", -W / 2, -H / 2, W, H - 4)
-            love.graphics.setColor(0.33, 0.21, 0.11, 1)
-            love.graphics.rectangle("fill", -W / 2 + 4, -H / 2 + 2, W - 8, H - 10)
-            love.graphics.setColor(0.4, 0.4, 0.44, 1)
-            love.graphics.rectangle("fill", -W / 2, -H / 2, W, P)
-            love.graphics.rectangle("fill", -W / 2, H / 2 - 6, W, P)
-            -- wheels
-            love.graphics.setColor(0.2, 0.2, 0.22, 1)
-            for _, wx in ipairs({ -W / 2 + 7, W / 2 - 7 }) do
-                love.graphics.rectangle("fill", wx - 4, H / 2 - 5, 8, 8)
-            end
+            PixelArt.draw(SPRITE, -20, -16, PAL, 5)
             love.graphics.pop()
         end
     end
