@@ -13,12 +13,12 @@ local Barrel = {}
 Barrel.__index = Barrel
 
 -- Visual dimensions (pixels)
-Barrel.WIDTH  = 24
-Barrel.HEIGHT = 32
+Barrel.WIDTH  = 30
+Barrel.HEIGHT = 35
 
 -- Physics dimensions (slightly smaller than visual)
-local PHYS_W = 20
-local PHYS_H = 27
+local PHYS_W = 26
+local PHYS_H = 33
 
 -- Colors per kind
 local BAND = {0.20, 0.13, 0.08, 1}       -- Very dark metal hoop
@@ -49,9 +49,10 @@ Barrel.KINDS = {
 }
 Barrel.KIND_NAMES = { "explosive", "sand", "water" }
 
--- Pixel sprite (6 x 8 pixels of 4 px): c cap, b body, m a stripe in the
--- kind's colour. The body colour says what is inside.
-Barrel.SPRITE = { "cccccc", "bbbbbb", "bbbbbb", "mmmmmm", "bbbbbb", "bbbbbb", "bbbbbb", "cccccc" }
+-- Pixel sprite (6 x 7 pixels of 5 px, the cells' half): c the rims, b the
+-- body - lit on the left (h), in shadow on the right (d) - and m a hoop in
+-- the kind's colour. The body colour says what is inside.
+Barrel.SPRITE = { ".cccc.", "hbbbbd", "hbbbbd", "mmmmmm", "hbbbbd", "hbbbbd", ".cccc." }
 
 -- Burst (sand / water barrels): how much material comes out. The burst fills
 -- the open space around the barrel (it does not pass through walls) up to
@@ -155,8 +156,10 @@ function Barrel:draw(debug)
 
     -- ── the barrel, in 4 px pixels (6 x 8 = 24 x 32) ──────────────────────
     local PixelArt = require("src.pixelart")
-    local palette = { c = COLORS.CAP, b = COLORS.BODY, m = COLORS.DANGER }
-    PixelArt.draw(Barrel.SPRITE, -hw, -hh, palette, 4, { tr, tg, tb })
+    local B = COLORS.BODY
+    local palette = { c = COLORS.CAP, b = B, m = COLORS.DANGER, h = COLORS.HIGHLIGHT,
+                      d = { B[1] * 0.72, B[2] * 0.72, B[3] * 0.72, 1 } }
+    PixelArt.draw(Barrel.SPRITE, -15, -17.5, palette, 5, { tr, tg, tb })
 
     -- ── debug physics shape ────────────────────────────────────────────────
     if debug and self.body then
@@ -172,7 +175,7 @@ function Barrel:draw(debug)
     if self.armed then
         local blink = 0.5 + 0.5 * math.sin(love.timer.getTime() * 7)
         love.graphics.setColor(1, 0.15 + 0.5 * blink, 0.1, 0.6 + 0.4 * blink)
-        love.graphics.rectangle("fill", 0, -hh - 4, 4, 4)
+        love.graphics.rectangle("fill", -2.5, -22.5, 5, 5)
     end
 
     love.graphics.pop()

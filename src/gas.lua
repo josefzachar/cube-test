@@ -75,7 +75,7 @@ function Gas.loadVents(list)
     local out = {}
     for i, v in ipairs(list or {}) do
         if v.x and v.y then
-            out[#out + 1] = { x = v.x, y = v.y, kind = (v.kind == "steam" or v.kind == "fire") and v.kind or "gas",
+            out[#out + 1] = { x = v.x, y = v.y, kind = (v.kind == "steam" or v.kind == "fire") and v.kind or "gas", geyser = v.geyser,
                               t = i * 0.37, left = Gas.VENT_TOTAL }
         end
     end
@@ -126,6 +126,47 @@ local function updateFireVent(level, v)
     end
 end
 
+--   a geyser (a steam vent in a room's floor, the fire caves: geyser =
+--     true): the same bursts, but its jet is drawn, not simulated - a jet
+--     of steam cells was hundreds of cells to simulate while it blew; it
+--     throws a ball in it up (any ball, not only a light one)
+Gas.GEYSER_REACH = 24  -- rows
+Gas.GEYSER_THROW = 430 -- px/s up, at least
+
+local function geyserTop(level, v)
+    local half = math.floor(Gas.STEAM_WIDTH / 2)
+    local top = v.y - Gas.GEYSER_REACH
+    for dy = 1, Gas.GEYSER_REACH do
+        local t = level:getCellType(v.x, v.y - dy)
+        if t ~= T.EMPTY and t ~= T.SMOKE and t ~= T.FIRE and t ~= T.GAS then top = v.y - dy + 1; break end
+    end
+    v.x0, v.x1, v.top = v.x - half + 1, v.x + half, top
+    return top
+end
+
+local function updateGeyser(level, v)
+    v.on = Gas.blowing(v)
+    if not v.on then return end
+    local top = geyserTop(level, v)
+    local Game = package.loaded["src.game"]
+    local ball = Game and Game.level == level and Game.ball
+    if ball and ball.body and not ball.body:isDestroyed() then
+        local CS = CellTypes.SIZE
+        local bx, by = ball.body:getPosition()
+        if bx > v.x0 * CS - 8 and bx < (v.x1 + 1) * CS + 8 and by < v.y * CS and by > top * CS then
+            local vx, vy = ball.body:getLinearVelocity()
+            if vy > -Gas.GEYSER_THROW then ball.body:setLinearVelocity(vx, -Gas.GEYSER_THROW) end
+        end
+    end
+    -- (it puts out fire in it)
+    local Fire = require("src.fire")
+    for x = v.x0, v.x1 do
+        for y = top, v.y - 1 do
+            if level:getCellType(x, y) == T.FIRE then Fire.douse(level, x, y) end
+        end
+    end
+end
+
 -- Is a steam vent blowing now?
 function Gas.blowing(v) return v.kind == "steam" and v.t % (Gas.STEAM_ON + Gas.STEAM_OFF) < Gas.STEAM_ON end
 
@@ -135,6 +176,8 @@ function Gas.updateVents(level, dt)
         v.t = v.t + dt
         if v.kind == "fire" then
             updateFireVent(level, v)
+        elseif v.kind == "steam" and v.geyser then
+            updateGeyser(level, v)
         elseif v.kind == "steam" then
             v.on = Gas.blowing(v) -- (src/fire.lua holds its column's steam while it blows)
             if v.on then
@@ -165,6 +208,20 @@ function Gas.updateVents(level, dt)
     end
 end
 
+-- A hot crack in the floor, in 5 px pixels: cut into the rock (nothing
+-- sticks up out of it), dark edges, its throat glowing in colour c (x, y:
+-- the floor's top at its left edge; w: its width in px)
+local P = 5
+function Gas.drawMouth(x, y, w, c)
+    love.graphics.setColor(0.1, 0.06, 0.05, 1)
+    love.graphics.rectangle("fill", x - P, y, w + 2 * P, 2 * P)
+    love.graphics.rectangle("fill", x, y + 2 * P, w, P)
+    love.graphics.setColor(c[1], c[2], c[3], 1)
+    love.graphics.rectangle("fill", x, y, w, P)
+    love.graphics.setColor(c[1] * 0.7, c[2] * 0.55, c[3] * 0.5, 1)
+    love.graphics.rectangle("fill", x + P, y + P, w - 2 * P, P)
+end
+
 function Gas.drawVents(level)
     if not (level and level.vents) then return end
     local CS = CellTypes.SIZE
@@ -172,40 +229,56 @@ function Gas.drawVents(level)
     for i, v in ipairs(level.vents) do
         local x, y = v.x * CS, v.y * CS
         if v.kind == "fire" then
-            -- a glowing crack: dull red, brightening and sparking before it
-            -- spits (the player times the shot by it)
+            -- a glowing mouth in the floor (5 px pixels, the cells' half):
+            -- dull red, brightening and sparking before it spits (the
+            -- player times the shot by it)
             local w = Gas.FIRE_WIDTH * CS
-            love.graphics.setColor(0.1, 0.06, 0.05, 1)
-            love.graphics.rectangle("fill", x - 2, y - 3, w + 4, 6)
             local c
-            if Gas.burning(v) then c = { 1, 0.9, 0.5, 1 }
+            if Gas.burning(v) then c = { 1, 0.85, 0.4 }
             elseif Gas.warning(v) then
                 local k = (Gas.fireCycle(v) - (Gas.FIRE_ON + Gas.FIRE_OFF - Gas.FIRE_WARN)) / Gas.FIRE_WARN
-                c = { 1, 0.35 + 0.45 * k, 0.1, 0.7 + 0.3 * math.sin(t * 30) }
+                c = (math.floor(t * 10) % 2 == 0) and { 1, 0.55 + 0.3 * k, 0.15 } or { 0.9, 0.35, 0.1 }
                 local E = require("src.renderer").embers
-                if E and #E < 120 and math.random() < 0.25 + 0.5 * k then
+                if E and #E < 40 and math.random() < 0.1 + 0.3 * k then
                     local L = 0.3 + math.random() * 0.4
-                    E[#E + 1] = { x = x + math.random(0, w - 2), y = y - 2, vx = (math.random() - 0.5) * 60,
+                    E[#E + 1] = { x = x + math.random(0, w - 5), y = y - 5, vx = (math.random() - 0.5) * 60,
                                   vy = -(60 + math.random() * 90 * k), life = L, full = L, ph = math.random() * 6 }
                 end
             else
-                c = { 0.65, 0.18, 0.07, 0.55 + 0.2 * math.sin(t * 3 + i) }
+                c = { 0.55, 0.16, 0.07 }
             end
-            love.graphics.setColor(c)
-            love.graphics.rectangle("fill", x, y - 1, w, 2)
+            Gas.drawMouth(x, y, w, c)
+        elseif v.kind == "steam" and v.geyser and Gas.blowing(v) and v.top then
+            -- the jet: puffs of steam in the art's blocks rushing up the
+            -- column, thinning as they go, spreading at the top
+            local CS = CellTypes.SIZE
+            local half = math.floor(Gas.STEAM_WIDTH / 2)
+            local h = v.y - v.top
+            local tc = v.t % (Gas.STEAM_ON + Gas.STEAM_OFF)
+            local k = math.min(1, tc / 0.2) * math.min(1, (Gas.STEAM_ON - tc) / 0.4)
+            for dx = -half + 1, half do
+                for j = 0, h - 1 do
+                    local up = (v.y - 1 - j) * CS
+                    local fade = 1 - j / math.max(1, h)
+                    local n = math.sin(t * 9 - j * 1.3 + dx * 2.1)
+                    -- (whole low down, ragged higher up)
+                    if j < h * k and (j < h * 0.6 or n > -0.2) then
+                        local b = (n > 0.5) and 1 or 0.9
+                        love.graphics.setColor(b * 0.94, b * 0.97, 1, 0.45 + 0.45 * fade)
+                        local sx = (v.x + dx) * CS + ((j > h * 0.7 and n > 0.3) and (dx <= 0 and -CS or CS) or 0)
+                        love.graphics.rectangle("fill", sx, up, CS, CS)
+                    end
+                end
+            end
+            local x0, x1 = (v.x - half + 1) * CS, (v.x + half + 1) * CS
+            Gas.drawMouth(x0, y, x1 - x0, { 1.0, 0.75, 0.3 })
         elseif v.kind == "steam" then
             -- a hot crack in the rock: bright while it blows, a dull red
             -- glow while it gathers (the player times the shot by it)
             local half = math.floor(Gas.STEAM_WIDTH / 2)
             local x0, x1 = (v.x - half + 1) * CS, (v.x + half + 1) * CS
-            love.graphics.setColor(0.12, 0.08, 0.07, 1)
-            love.graphics.rectangle("fill", x0 - 2, y - 3, x1 - x0 + 4, 6)
-            if Gas.blowing(v) then
-                love.graphics.setColor(1.0, 0.75, 0.3, 1)
-            else
-                love.graphics.setColor(0.7, 0.2, 0.08, 0.6 + 0.3 * math.sin(t * 6))
-            end
-            love.graphics.rectangle("fill", x0, y - 1, x1 - x0, 2)
+            Gas.drawMouth(x0, y, x1 - x0, Gas.blowing(v) and { 1.0, 0.75, 0.3 }
+                or ((math.floor(t * 3) % 2 == 0) and { 0.62, 0.2, 0.08 } or { 0.5, 0.15, 0.07 }))
         else
             -- a dark ring in the mud, a bubble rising now and then
             love.graphics.setColor(0.18, 0.13, 0.07, 1)

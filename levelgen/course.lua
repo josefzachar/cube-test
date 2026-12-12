@@ -153,7 +153,9 @@ function Course.placeCreatures(grid, keep, rng, p, result)
                 for _, v in ipairs(result.vents) do if math.abs(v.x - x) < 30 and math.abs(v.y - y) < 20 then ok = false end end
             end
             if ok then
-                result.vents[#result.vents + 1] = { x = x, y = y, kind = placed % 2 == 0 and "steam" or "fire" }
+                -- (a geyser: its jet drawn, not steam cells - src/gas.lua)
+                local steam = placed % 2 == 0
+                result.vents[#result.vents + 1] = { x = x, y = y, kind = steam and "steam" or "fire", geyser = steam or nil }
                 placed = placed + 1
             end
         end
