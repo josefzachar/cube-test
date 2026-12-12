@@ -1,5 +1,5 @@
 function love.conf(t)
-    t.title = "Square Golf"        -- The title of the window
+    t.title = "Paranoita"          -- The title of the window
     t.version = "11.3"             -- The LÖVE version this game was made for
     
     -- Mobile-friendly configuration
