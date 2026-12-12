@@ -326,7 +326,24 @@ test("themes: desert sands the floors, ice freezes ponds, volcanic burns and mak
             assertTrue(count(r.grid, T.ICE) > 100 and r.themeStats.snow > 20, "ice " .. count(r.grid, T.ICE) .. " snow " .. r.themeStats.snow)
         end
         if theme == "volcanic" then assertTrue(r.themeStats.burnt > 20 and count(r.grid, T.LAVA) > 0, "volcanic") end
-        if theme == "glass" then assertTrue(count(r.grid, T.GLASS) > 10, "glass " .. count(r.grid, T.GLASS)) end
+        if theme == "glass" then
+            -- the glassworks is glass: every face of rock round an open place
+            -- is glass (bar the stonework a room keeps), no earth; cut square
+            local faces, glassy = 0, 0
+            local g = r.grid
+            for y = 1, g.h - 2 do
+                for x = 1, g.w - 2 do
+                    local t = g:get(x, y)
+                    if (t == T.STONE or t == T.GLASS) and g:get(x, y - 1) == T.EMPTY then
+                        faces = faces + 1
+                        if t == T.GLASS then glassy = glassy + 1 end
+                    end
+                end
+            end
+            assertTrue(glassy > faces * 0.75 and count(r.grid, T.DIRT) == 0, "glass floors " .. glassy .. "/" .. faces .. " dirt " .. count(r.grid, T.DIRT))
+            assertTrue(r.geometric and r.geometric.cut > 100, "glass: not cut square")
+            assertTrue(r.themeStats.pockets + r.themeStats.hollows > 0, "glass: no pockets under the floors")
+        end
         if theme == "salt" then assertTrue(r.themeStats.salt > 50, "salt " .. r.themeStats.salt) end
         if theme == "bog" then
             assertTrue(r.themeStats.mud > 10 and r.themeStats.gas > 10, "bog mud " .. r.themeStats.mud .. " gas " .. r.themeStats.gas)

@@ -804,6 +804,19 @@ local function generateOnce(p)
         result.portals = #kept > 1 and kept or nil
     end
 
+    -- (the glassworks is cut, not grown: square and 45-degree outlines)
+    -- (if that shut a way to a portal, the outlines stay as they grew)
+    if p.theme == "glass" then
+        local before = {}
+        for i = 1, #grid.cells do before[i] = grid.cells[i] end
+        result.geometric = require("levelgen.themes").geometric(grid, keep)
+        if not Course.inReach({ grid = grid, start = result.start, gateCells = gateCells, portals = result.portals, hole = result.hole }) then
+            for i = 1, #before do grid.cells[i] = before[i] end
+            result.geometric = nil
+            warnings[#warnings + 1] = "the square cut shut a way: left as it grew"
+        end
+    end
+
     -- Stalactites, rocks, sand piles, ledges (levelgen/decor.lua)
     result.decor = require("levelgen.decor").apply(grid, keep, rng, p, result)
     -- (icicles hang where a way stays open: if one closed the way to a

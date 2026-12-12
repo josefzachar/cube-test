@@ -536,6 +536,9 @@ end
 -- the caves fired to glass (no brown dirt, no grass: glassy teal walls),
 -- glass icicles hanging from the ceilings and lava glowing behind glass
 -- windows in the rock (the furnaces)
+Themes.GLASS_SHELL = 4         -- cells of rock round an open place fired to glass
+Themes.GLASS_POCKETS = 7       -- lava pockets under glass floors, at most (and as many hollows)
+Themes.GLASS_POCKET_ROOF = 26  -- cells: lava only where the roof is this near over the floor (no long fall onto it)
 function PASS.glass(grid, keep, rng, result)
     local w, h = grid.w, grid.h
     local seed = rng:random() * 100
@@ -561,9 +564,6 @@ function PASS.glass(grid, keep, rng, result)
             elseif t == T.SAND and (cells[i + w] == T.STONE or cells[i + w] == T.DIRT) and not keep[i] then
                 cells[i] = T.GLASS -- glass under the sand
                 beds = beds + 1
-            elseif t == T.DIRT and not keep[i] and nearAir(x, y, 3) then
-                cells[i] = T.GLASS -- the earth round the caves, fired
-                walls = walls + 1
             end
         end
     end
@@ -607,7 +607,162 @@ function PASS.glass(grid, keep, rng, result)
             furnaces = furnaces + 1
         end
     end
-    return { crust = crust, beds = beds, walls = walls, spikes = spikes, furnaces = furnaces }
+    -- the glassworks is glass: Themes.GLASS_SHELL cells deep round every
+    -- open place (square bands along the cut faces); deeper the old rock
+    -- holds it all up (the earth too: no brown here)
+    local D = Themes.GLASS_SHELL
+    local dist = {}
+    local frontier = {}
+    for i = 1, w * h do
+        local t = cells[i]
+        if t ~= T.STONE and t ~= T.DIRT and t ~= T.GLASS and t ~= T.SAND and t ~= T.GOLD then
+            dist[i] = 0; frontier[#frontier + 1] = i
+        end
+    end
+    for d = 1, D do
+        local nextF = {}
+        for _, i in ipairs(frontier) do
+            local x, y = (i - 1) % w, math.floor((i - 1) / w)
+            for dy = -1, 1 do
+                for dx = -1, 1 do
+                    local xx, yy = x + dx, y + dy
+                    if xx >= 0 and yy >= 0 and xx < w and yy < h then
+                        local j = yy * w + xx + 1
+                        if not dist[j] then dist[j] = d; nextF[#nextF + 1] = j end
+                    end
+                end
+            end
+        end
+        frontier = nextF
+    end
+    for i = 1, w * h do
+        local t = cells[i]
+        if not keep[i] and (t == T.DIRT or t == T.STONE) then
+            if dist[i] then cells[i] = T.GLASS; walls = walls + 1
+            else cells[i] = T.STONE end -- (no earth: deeper it's all the old rock)
+        end
+    end
+    -- under the floors, now and then a flat pocket: the floor over it is
+    -- glass three cells thick - land on it hard and it gives. Under a low
+    -- roof (no long fall onto it) the pocket is lava; under a high one only
+    -- a hollow (a ball falling in shoots its way out again)
+    local pockets, hollows = 0, 0
+    tries = 0
+    while (pockets < Themes.GLASS_POCKETS or hollows < Themes.GLASS_POCKETS) and tries < 8000 do
+        tries = tries + 1
+        local pw = rng:random(5, 10)
+        local x0, yf = rng:random(3, w - pw - 4), rng:random(4, h - 10)
+        local ok, low = true, true
+        for x = x0, x0 + pw - 1 do
+            -- a flat floor: glass with air over it
+            if at(x, yf) ~= T.GLASS or at(x, yf - 1) ~= T.EMPTY or keep[yf * w + x + 1] then ok = false; break end
+            -- how far up the roof is
+            local roof = false
+            for d = 2, Themes.GLASS_POCKET_ROOF do
+                local t = at(x, yf - d)
+                if t == nil then break end
+                if t ~= T.EMPTY then roof = true; break end
+            end
+            if not roof then low = false end
+        end
+        local depth = low and 2 or 3
+        if (low and pockets >= Themes.GLASS_POCKETS) or (not low and hollows >= Themes.GLASS_POCKETS) then ok = false end
+        if ok then
+            for y = yf + 1, yf + 3 + depth do
+                for x = x0 - 1, x0 + pw do
+                    local i = y * w + x + 1
+                    if (cells[i] ~= T.GLASS and cells[i] ~= T.STONE) or keep[i] then ok = false end
+                end
+            end
+        end
+        if ok then
+            for y = yf + 3, yf + 2 + depth do
+                for x = x0, x0 + pw - 1 do cells[y * w + x + 1] = low and T.LAVA or T.EMPTY end
+            end
+            if low then pockets = pockets + 1 else hollows = hollows + 1 end
+        end
+    end
+    return { crust = crust, beds = beds, walls = walls, spikes = spikes, furnaces = furnaces, pockets = pockets, hollows = hollows }
+end
+
+-- The glassworks is cut, not grown: before the decor (levelgen/course.lua)
+-- the rooms' outlines are redrawn on a grid of B-cell blocks - flat
+-- faces, square corners and 45-degree cuts (marching squares over the
+-- blocks' corners: is the rock round a corner mostly open?). Only rock and
+-- air swap; a cell kept by its room, or next to water, lava, sand, a
+-- structure's timber..., stays as it is.
+Themes.GEO_BLOCK = 6
+Themes.GEO_OPEN = 0.45   -- the share of open cells round a corner that makes it open
+local GEO_ROCK = { [T.STONE] = true, [T.DIRT] = true, [T.GLASS] = true }
+function Themes.geometric(grid, keep)
+    local w, h, cells, B = grid.w, grid.h, grid.cells, Themes.GEO_BLOCK
+    local cw, ch = math.floor(w / B) + 1, math.floor(h / B) + 1
+    -- the corners: open or rock
+    local corner = {}
+    local half = B / 2
+    for J = 0, ch do
+        for I = 0, cw do
+            local open, n = 0, 0
+            for y = J * B - half, J * B + half - 1 do
+                for x = I * B - half, I * B + half - 1 do
+                    if x >= 0 and y >= 0 and x < w and y < h then
+                        n = n + 1
+                        if not GEO_ROCK[cells[y * w + x + 1]] then open = open + 1 end
+                    end
+                end
+            end
+            corner[J * (cw + 1) + I] = n > 0 and open / n >= Themes.GEO_OPEN
+        end
+    end
+    -- a cell is open by its block's corners (u, v: where in the block, 0..1)
+    local function isOpen(x, y)
+        local I, J = math.floor(x / B), math.floor(y / B)
+        local u, v = (x - I * B + 0.5) / B, (y - J * B + 0.5) / B
+        local a = corner[J * (cw + 1) + I]          -- (0, 0)
+        local b = corner[J * (cw + 1) + I + 1]      -- (1, 0)
+        local c = corner[(J + 1) * (cw + 1) + I]    -- (0, 1)
+        local d = corner[(J + 1) * (cw + 1) + I + 1] -- (1, 1)
+        local n = (a and 1 or 0) + (b and 1 or 0) + (c and 1 or 0) + (d and 1 or 0)
+        if n == 0 then return false elseif n == 4 then return true end
+        -- the L1 distance to each corner
+        local da, db, dc, dd = u + v, (1 - u) + v, u + (1 - v), (1 - u) + (1 - v)
+        if n == 1 then
+            return (a and da or b and db or c and dc or dd) < 0.5
+        elseif n == 3 then
+            return not ((not a) and da < 0.5 or (not b) and db < 0.5 or (not c) and dc < 0.5 or (not d) and dd < 0.5)
+        end
+        -- two: side by side - half the block; across - open between them
+        if a and b then return v < 0.5 elseif c and d then return v >= 0.5
+        elseif a and c then return u < 0.5 elseif b and d then return u >= 0.5 end
+        if a and d then return not (db < 0.5 or dc < 0.5) end
+        return not (da < 0.5 or dd < 0.5)
+    end
+    local function nearOther(x, y)
+        for dy = -1, 1 do
+            for dx = -1, 1 do
+                local xx, yy = x + dx, y + dy
+                if xx >= 0 and yy >= 0 and xx < w and yy < h then
+                    local t = cells[yy * w + xx + 1]
+                    if t ~= T.EMPTY and not GEO_ROCK[t] then return true end
+                end
+            end
+        end
+        return false
+    end
+    local out, cut, filled = {}, 0, 0
+    for y = 1, h - 2 do
+        for x = 1, w - 2 do
+            local i = y * w + x + 1
+            local t = cells[i]
+            if (t == T.EMPTY or GEO_ROCK[t]) and not keep[i] and not nearOther(x, y) then
+                local open = isOpen(x, y)
+                if open and t ~= T.EMPTY then out[i] = T.EMPTY; cut = cut + 1
+                elseif not open and t == T.EMPTY then out[i] = T.STONE; filled = filled + 1 end
+            end
+        end
+    end
+    for i, t in pairs(out) do cells[i] = t end
+    return { cut = cut, filled = filled }
 end
 
 -- After the rooms, decor and the underground (levelgen/course.lua)
