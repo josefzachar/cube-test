@@ -69,7 +69,8 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ☐ Další past (návrh): solné sloupy nesoucí strop.
 
 ### Sklárna (THE GLASSWORKS) – rozpracovaná
-- ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál.
+- ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál. Řezané, ne rostlé: obrysy na mřížce 6 políček – rovné stěny, pravé úhly, šikminy 45° (`Themes.geometric`, před dekoracemi; bez výstupků a krápníků, dutiny hranaté).
+- ✅ Celá ze skla: 4 políčka skla kolem každého volného místa, hlubší kámen drží (hlína žádná). Pod podlahami ploché kapsy – pod nízkým stropem láva, pod vysokým dutina; podlaha nad nimi 3 políčka skla, tvrdý dopad ji prorazí.
 - ✅ Materiál: (už dřív) zem vypálená na sklo, skleněné krusty nad lávou, skleněné rampouchy, lávová okna.
 - ✅ Pravidlo: sklo zvoní – tvrdý náraz pošle vlnu a tenké sklo kolem (≤ 2 políčka) se o chvilku později roztříští; silné sklo jen zabzučí (`src/resonance.lua`).
 - ✅ Zvířátko: šneci se skleněnou ulitou, schovají se, když přiletí míček.

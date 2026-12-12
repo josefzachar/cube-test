@@ -260,6 +260,7 @@ function Decor.underground(grid, keep, rng, p, result)
     -- lenses of earth deep in the rock, some hollow with a coin
     stats.lenses, stats.pockets = 0, 0
     local lensRng = love.math.newRandomGenerator((p.seed or 1) * 3571 + 11) -- (its own: the rest stays as it was)
+    local geo = p.theme == "glass" -- (the glassworks is cut square: a box, a square hollow)
     local wantLenses = math.floor((p.decor or 0) * #(result.rooms or {}) * Decor.EARTH_LENSES + 0.5)
     result.coins = result.coins or {}
     for _ = 1, wantLenses * 30 do
@@ -280,7 +281,7 @@ function Decor.underground(grid, keep, rng, p, result)
                 for x = cx - a - 1, cx + a + 1 do
                     local ang = math.atan2((y - cy) / b, (x - cx) / a)
                     local wob = 1 + 0.18 * math.sin(ang * 3 + ph)
-                    if ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = desert and T.SAND or (icy and T.ICE or (hot and T.LAVA or T.DIRT)) end
+                    if geo or ((x - cx) / a) ^ 2 + ((y - cy) / b) ^ 2 <= wob * wob then cells[y * w + x + 1] = desert and T.SAND or (icy and T.ICE or (hot and T.LAVA or T.DIRT)) end
                 end
             end
             stats.lenses = stats.lenses + 1
@@ -289,7 +290,7 @@ function Decor.underground(grid, keep, rng, p, result)
                 local pa, pb = math.max(2, math.floor(a / 2)), math.max(1, math.floor(b / 2))
                 for y = cy - pb, cy + pb do
                     for x = cx - pa, cx + pa do
-                        if ((x - cx) / (pa + 0.5)) ^ 2 + ((y - cy) / (pb + 0.5)) ^ 2 <= 1 then cells[y * w + x + 1] = T.EMPTY end
+                        if geo or ((x - cx) / (pa + 0.5)) ^ 2 + ((y - cy) / (pb + 0.5)) ^ 2 <= 1 then cells[y * w + x + 1] = T.EMPTY end
                     end
                 end
                 result.coins[#result.coins + 1] = { x = (cx + 0.5) * 10, y = (cy + pb - 0.5) * 10, secret = true }
@@ -381,9 +382,11 @@ function Decor.apply(grid, keep, rng, p, result)
 
     -- Rough walls and ceilings: dents into the rock and bumps out of it
     -- along smooth noise (floors stay as they are: the ball rolls there)
-    stats.rough = Decor.roughen(grid, keep, avoid, rng, amount)
+    -- (the glassworks is cut square: no dents, no stalactites, no lone rocks)
+    local geo = p.theme == "glass"
+    stats.rough = not geo and Decor.roughen(grid, keep, avoid, rng, amount) or 0
 
-    for y = 2, h - 3 do
+    for y = 2, geo and 1 or h - 3 do
         for x = 2, w - 3 do
             local t = grid:get(x, y)
             if isOpen(t) and free(x, y) then
