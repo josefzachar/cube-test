@@ -734,6 +734,11 @@ local function generateOnce(p)
             result.drippers = result.drippers or {}
             result.drippers[#result.drippers + 1] = { x = d.x + ox, y = d.y + oy }
         end
+        if room.glassBridge then -- (a glass bridge the furnace pours again: src/glassbridge.lua)
+            result.glassBridges = result.glassBridges or {}
+            local b = room.glassBridge
+            result.glassBridges[#result.glassBridges + 1] = { x0 = b.x0 + ox, x1 = b.x1 + ox, y = b.y + oy }
+        end
         if room.crust then -- (a lava crust: its seams are drawn, src/icecrack.lua)
             result.crusts = result.crusts or {}
             result.crusts[#result.crusts + 1] = { x0 = room.crust.x0 + ox, x1 = room.crust.x1 + ox, y = room.crust.y + oy }
@@ -810,7 +815,37 @@ local function generateOnce(p)
         local before = {}
         for i = 1, #grid.cells do before[i] = grid.cells[i] end
         result.geometric = require("levelgen.themes").geometric(grid, keep)
-        if not Course.inReach({ grid = grid, start = result.start, gateCells = gateCells, portals = result.portals, hole = result.hole }) then
+        local function reach() return Course.inReach({ grid = grid, start = result.start, gateCells = gateCells, portals = result.portals, hole = result.hole }) end
+        if not reach() and result.start then
+            -- (where it shut a narrow way, the way as it grew comes back:
+            -- the cells round the old path from the tee to each portal)
+            local cut = grid.cells
+            grid.cells = before
+            local saved = {}
+            for _, i in ipairs(gateCells) do saved[i] = before[i]; before[i] = T.EMPTY end
+            local _, parent = grid:distanceField({ { x = result.start.x, y = result.start.y } },
+                function(t) return Grid.PASSABLE[t] or t == T.SAND or t == T.WIN_HOLE end)
+            for i, t in pairs(saved) do before[i] = t end
+            grid.cells = cut
+            for _, h in ipairs(result.portals or { result.hole }) do
+                local i = (h.y - 3) * w + h.x + 1
+                while i do
+                    -- (only where the cut filled the old way)
+                    if cut[i] ~= before[i] then
+                        local x, y = (i - 1) % w, math.floor((i - 1) / w)
+                        for dy = -3, 3 do
+                            for dx = -3, 3 do
+                                local j = (y + dy) * w + x + dx + 1
+                                if before[j] and cut[j] ~= before[j] then cut[j] = before[j] end
+                            end
+                        end
+                    end
+                    i = parent[i]
+                end
+            end
+            result.geometric.mended = true
+        end
+        if not reach() then
             for i = 1, #before do grid.cells[i] = before[i] end
             result.geometric = nil
             warnings[#warnings + 1] = "the square cut shut a way: left as it grew"

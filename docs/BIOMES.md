@@ -69,9 +69,10 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ☐ Další past (návrh): solné sloupy nesoucí strop.
 
 ### Sklárna (THE GLASSWORKS) – rozpracovaná
-- ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál. Řezané, ne rostlé: obrysy na mřížce 6 políček – rovné stěny, pravé úhly, šikminy 45° (`Themes.geometric`, před dekoracemi; bez výstupků a krápníků, dutiny hranaté).
-- ✅ Celá ze skla: 4 políčka skla kolem každého volného místa, hlubší kámen drží (hlína žádná). Pod podlahami ploché kapsy – pod nízkým stropem láva, pod vysokým dutina; podlaha nad nimi 3 políčka skla, tvrdý dopad ji prorazí.
-- ✅ Materiál: (už dřív) zem vypálená na sklo, skleněné krusty nad lávou, skleněné rampouchy, lávová okna.
+- ✅ Tvar: velké otevřené haly (`Themes.SHAPE.glass`), často velký sál. Řezané, ne rostlé: obrysy na mřížce 10 políček – rovné stěny, pravé úhly, šikminy 45° (`Themes.geometric`, před dekoracemi; bez výstupků, krápníků a rampouchů, dutiny hranaté). Kde by řez zavřel cestu, vrátí se jen okolí té cesty.
+- ✅ Celá ze skla (~98 % pevného): všechna hornina i hlína je sklo, jiné jen stavby místností, láva, písek, voda. Velká skleněná masa bez opory dostane kamenný nýt 2×2 (jinak by sklo po první prasklině spadlo celé, `src/collapse.lua`). Pod podlahami ploché kapsy – pod nízkým stropem láva, pod vysokým dutina; podlaha nad nimi 3 políčka skla, tvrdý dopad ji prorazí.
+- ✅ Past: skleněný most (`Rooms.glassBridge`) – přes jámu s lávou tabule skla 1 políčko silná; jemně se přejede, tvrdý dopad nebo rána poblíž (zvonění) ji roztříští. Pec ji za 4 s (míček mimo) znovu odlije od krajů, rozžhavenou; po spálení v lávě hned (`src/glassbridge.lua`).
+- ✅ Materiál: (už dřív) skleněné krusty nad lávou, lávová okna.
 - ✅ Pravidlo: sklo zvoní – tvrdý náraz pošle vlnu a tenké sklo kolem (≤ 2 políčka) se o chvilku později roztříští; silné sklo jen zabzučí (`src/resonance.lua`).
 - ✅ Zvířátko: šneci se skleněnou ulitou, schovají se, když přiletí míček.
 - ✅ Past: pecní okno (`Rooms.furnaceWindow`) – nad cestou nádrž lávy za tenkým sklem; tvrdá rána poblíž sklo rozezvoní a láva vyteče do žlabu přes cestu – pod oknem hrát jemně.

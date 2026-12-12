@@ -536,7 +536,8 @@ end
 -- the caves fired to glass (no brown dirt, no grass: glassy teal walls),
 -- glass icicles hanging from the ceilings and lava glowing behind glass
 -- windows in the rock (the furnaces)
-Themes.GLASS_SHELL = 4         -- cells of rock round an open place fired to glass
+Themes.GLASS_HELD = 4000       -- (src/collapse.lua's MAX_PIECE: a bigger piece counts as held)
+Themes.GLASS_MASS = 80         -- cells: a mass of glass this big gets a rivet (smaller - a pane, a bowl - as it was)
 Themes.GLASS_POCKETS = 7       -- lava pockets under glass floors, at most (and as many hollows)
 Themes.GLASS_POCKET_ROOF = 26  -- cells: lava only where the roof is this near over the floor (no long fall onto it)
 function PASS.glass(grid, keep, rng, result)
@@ -567,24 +568,7 @@ function PASS.glass(grid, keep, rng, result)
             end
         end
     end
-    -- glass icicles: 2-5 cells down from a ceiling with room below them
-    for x = 2, w - 3 do
-        for y = 2, h - 12 do
-            local i = y * w + x + 1
-            if (cells[i] == T.STONE or cells[i] == T.GLASS) and cells[i + w] == T.EMPTY and rng:random() < 0.05 then
-                local len = rng:random(2, 5)
-                local ok = true
-                for d = 1, len + 6 do
-                    local j = (y + d) * w + x + 1
-                    if cells[j] ~= T.EMPTY or keep[j] then ok = false; break end
-                end
-                if ok then
-                    for d = 1, len do cells[(y + d) * w + x + 1] = T.GLASS end
-                    spikes = spikes + 1
-                end
-            end
-        end
-    end
+    -- (no glass icicles: the glassworks is cut square)
     -- furnaces: a pocket of lava behind glass in the rock beside a cave
     local tries = 0
     while furnaces < 10 and tries < 600 do
@@ -607,39 +591,13 @@ function PASS.glass(grid, keep, rng, result)
             furnaces = furnaces + 1
         end
     end
-    -- the glassworks is glass: Themes.GLASS_SHELL cells deep round every
-    -- open place (square bands along the cut faces); deeper the old rock
-    -- holds it all up (the earth too: no brown here)
-    local D = Themes.GLASS_SHELL
-    local dist = {}
-    local frontier = {}
-    for i = 1, w * h do
-        local t = cells[i]
-        if t ~= T.STONE and t ~= T.DIRT and t ~= T.GLASS and t ~= T.SAND and t ~= T.GOLD then
-            dist[i] = 0; frontier[#frontier + 1] = i
-        end
-    end
-    for d = 1, D do
-        local nextF = {}
-        for _, i in ipairs(frontier) do
-            local x, y = (i - 1) % w, math.floor((i - 1) / w)
-            for dy = -1, 1 do
-                for dx = -1, 1 do
-                    local xx, yy = x + dx, y + dy
-                    if xx >= 0 and yy >= 0 and xx < w and yy < h then
-                        local j = yy * w + xx + 1
-                        if not dist[j] then dist[j] = d; nextF[#nextF + 1] = j end
-                    end
-                end
-            end
-        end
-        frontier = nextF
-    end
+    -- the glassworks is glass: all its rock and earth (bar the stonework a
+    -- room keeps) - the lava, sand and water in it the little else there is
     for i = 1, w * h do
         local t = cells[i]
         if not keep[i] and (t == T.DIRT or t == T.STONE) then
-            if dist[i] then cells[i] = T.GLASS; walls = walls + 1
-            else cells[i] = T.STONE end -- (no earth: deeper it's all the old rock)
+            cells[i] = T.GLASS
+            walls = walls + 1
         end
     end
     -- under the floors, now and then a flat pocket: the floor over it is
@@ -682,7 +640,48 @@ function PASS.glass(grid, keep, rng, result)
             if low then pockets = pockets + 1 else hollows = hollows + 1 end
         end
     end
-    return { crust = crust, beds = beds, walls = walls, spikes = spikes, furnaces = furnaces, pockets = pockets, hollows = hollows }
+    -- what holds it up: glass hangs on rock (src/collapse.lua) - a mass of
+    -- glass with no rock in it, not too big and off the level's edge, would
+    -- come down whole at the first crack. In each such a rivet of the old
+    -- rock: a 2x2 square at its middle (the cell farthest from the open)
+    local LOOSE = { [T.GLASS] = true, [T.ICE] = true, [T.SNOW] = true, [T.SALT] = true, [T.GOLD] = true, [T.BEAM] = true }
+    local FIRM = { [T.STONE] = true, [T.DIRT] = true, [T.TURF] = true, [T.MUD] = true, [T.PIPE] = true, [T.SAND] = true, [T.NUGGET] = true, [T.WIN_HOLE] = true }
+    local _, comps = grid:components(function(t) return LOOSE[t] == true end)
+    local rivets = 0
+    for _, comp in ipairs(comps) do
+        if comp.size <= Themes.GLASS_HELD then
+            local held = false
+            for _, i in ipairs(comp.cells) do
+                local x, y = (i - 1) % w, math.floor((i - 1) / w)
+                if x == 0 or y == 0 or x == w - 1 or y == h - 1
+                   or FIRM[cells[i - 1]] or FIRM[cells[i + 1]] or FIRM[cells[i - w]] or FIRM[cells[i + w]] then
+                    held = true; break
+                end
+            end
+            if not held and comp.size >= Themes.GLASS_MASS then
+                -- the deepest cell: the most glass round it
+                local best, bestN = comp.cells[1], -1
+                for _, i in ipairs(comp.cells) do
+                    local x, y = (i - 1) % w, math.floor((i - 1) / w)
+                    local n = 0
+                    for r = 1, 8 do
+                        if at(x - r, y) and LOOSE[at(x - r, y)] and at(x + r, y) and LOOSE[at(x + r, y)]
+                           and at(x, y - r) and LOOSE[at(x, y - r)] and at(x, y + r) and LOOSE[at(x, y + r)] then n = r else break end
+                    end
+                    if n > bestN and not keep[i] then best, bestN = i, n end
+                end
+                local x, y = (best - 1) % w, math.floor((best - 1) / w)
+                for dy = 0, 1 do
+                    for dx = 0, 1 do
+                        local j = (y + dy) * w + x + dx + 1
+                        if cells[j] == T.GLASS and not keep[j] then cells[j] = T.STONE end
+                    end
+                end
+                rivets = rivets + 1
+            end
+        end
+    end
+    return { crust = crust, beds = beds, walls = walls, spikes = spikes, furnaces = furnaces, pockets = pockets, hollows = hollows, rivets = rivets }
 end
 
 -- The glassworks is cut, not grown: before the decor (levelgen/course.lua)
@@ -691,8 +690,8 @@ end
 -- blocks' corners: is the rock round a corner mostly open?). Only rock and
 -- air swap; a cell kept by its room, or next to water, lava, sand, a
 -- structure's timber..., stays as it is.
-Themes.GEO_BLOCK = 6
-Themes.GEO_OPEN = 0.45   -- the share of open cells round a corner that makes it open
+Themes.GEO_BLOCK = 10
+Themes.GEO_OPEN = 0.42   -- the share of open cells round a corner that makes it open
 local GEO_ROCK = { [T.STONE] = true, [T.DIRT] = true, [T.GLASS] = true }
 function Themes.geometric(grid, keep)
     local w, h, cells, B = grid.w, grid.h, grid.cells, Themes.GEO_BLOCK

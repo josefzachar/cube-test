@@ -520,7 +520,7 @@ function Decor.apply(grid, keep, rng, p, result)
     local rng = love.math.newRandomGenerator((p.seed or 1) * 7349 + 11)
     Decor.lastIcicles = {} -- (their cells: levelgen/course.lua takes them away if they closed a way)
     Decor.lastIcicleList = {} -- (each one: its root row and tip - the ice caves' drop when the ball passes, src/icefall.lua)
-    local wantIcicles = Decor.ICICLE_MATERIALS[p.theme or ""] and math.floor(amount * #(result.rooms or {}) * Decor.ICICLES + 0.5) or 0
+    local wantIcicles = Decor.ICICLE_MATERIALS[p.theme or ""] and p.theme ~= "glass" and math.floor(amount * #(result.rooms or {}) * Decor.ICICLES + 0.5) or 0
     -- (the ceiling cells with room under them, a few picked at random)
     local roots = {}
     for y = 3, h - 24 do

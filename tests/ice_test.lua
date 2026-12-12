@@ -346,6 +346,47 @@ test("the furnace window (glassworks): a hard hit under it rings the pane and th
     assertTrue(lavaLow() > 5, "no lava came down (" .. lavaLow() .. ")")
 end)
 
+test("the glass bridge (glassworks): a ball rolled over it gently crosses; a hard hit near it shatters it, the furnace pours it again", function()
+    local Resonance = require("src.resonance")
+    local GlassBridge = require("src.glassbridge")
+    Rooms.setHeight(48)
+    local room = Rooms.glassBridge(love.math.newRandomGenerator(4))
+    Rooms.setHeight(40)
+    local a = roomArena(room, "glass")
+    local br = room.glassBridge
+    a.level.glassBridges = GlassBridge.load({ br })
+    local function pane()
+        local n = 0
+        for x = br.x0, br.x1 do if a.level:getCellType(x, br.y) == T.GLASS then n = n + 1 end end
+        return n
+    end
+    local full = br.x1 - br.x0 + 1
+    assertTrue(pane() == full, "no whole pane: " .. pane() .. " of " .. full)
+    -- rolled over gently
+    local ball = a:addBall(br.x0 - 4, br.y - 2)
+    a:run(30)
+    local Game = { level = a.level, ball = ball }
+    for _ = 1, 60 * 6 do
+        local _, vy = ball.body:getLinearVelocity()
+        ball.body:setLinearVelocity(150, vy) -- (kept rolling, gently)
+        GlassBridge.update(Game, 1 / 60); Resonance.update(Game, 1 / 60); a:step()
+    end
+    local gx = a:ballCell()
+    assertTrue(pane() == full and gx > br.x1, "it didn't cross whole: pane " .. pane() .. ", ball at " .. gx .. " (the far end " .. br.x1 .. ")")
+    -- a hard hit near it: it rings and shatters
+    ball.body:setPosition((br.x1 + 6) * 10, (br.y - 2) * 10)
+    Resonance.impact(nil, 900, ((br.x0 + br.x1) / 2) * 10, (br.y - 3) * 10)
+    for _ = 1, 30 do Resonance.update(Game, 1 / 60); a:step() end
+    assertTrue(pane() < full / 2, "it didn't shatter: " .. pane() .. " of " .. full)
+    -- the ball off it: in a few seconds it's poured again
+    ball.body:setPosition((br.x1 + 8) * 10, (br.y - 2) * 10); ball.body:setLinearVelocity(0, 0)
+    ball.body:setType("static") -- (lying on the far side)
+    for _ = 1, 60 * 8 do GlassBridge.update(Game, 1 / 60); a:step() end
+    local miss = {}
+    for x = br.x0, br.x1 do local t = a.level:getCellType(x, br.y); if t ~= T.GLASS then miss[#miss + 1] = x .. ":" .. tostring(t) end end
+    assertTrue(pane() == full, "not poured again: " .. pane() .. " of " .. full .. " " .. table.concat(miss, " ") .. " t " .. a.level.glassBridges[1].t)
+end)
+
 test("the mine cart (salt mine): knocked off the top it runs down the track and smashes the timber barricade", function()
     local Carts = require("src.carts")
     for seed = 1, 3 do
@@ -357,7 +398,7 @@ test("the mine cart (salt mine): knocked off the top it runs down the track and 
         local c = room.carts[1]
         Carts.load(a.level, { { x = (c.x + 0.5) * 10, y = (c.y + 1) * 10 } })
         a:run(30)
-        local cart = a.level.carts[1]
+        local cart = a.level.mineCarts[1]
         local dir = (seed == 2) and -1 or 1
         cart.body:applyLinearImpulse(dir * 160 * cart.body:getMass(), 0)
         local Game = { level = a.level }
