@@ -42,6 +42,7 @@ Postup: jeden biom celý, vyzkoušet, pak další.
 - ✅ Zvířátko: sněžní zajíci, odskáčou před míčkem.
 
 ### Sopka (FIRE CAVES) – rozpracovaná
+- ✅ Hoří: z lávy na obrazovce šlehají plamínky (skutečný oheň – zapálí trámy, plyn, dřevěný míček; `src/eruption.lua`); ohnivé průduchy – žhnoucí škvíra v podlaze, před výtryskem jiskří, pak 1,3 s plamen 10 políček vysoko, který míček vyhodí a ohřeje (`src/gas.lua` kind fire, střídají se s parními gejzíry, 4–6 v levelu).
 - ✅ Tvar: level stoupá nahoru (od 4. levelu runu), vysoké místnosti (`Themes.SHAPE.volcanic`).
 - ✅ Materiál: spálené podlahy, lávové louže, ve skále zapečetěné lávové čočky (prorazíš – vyteče).
 - ✅ Pravidlo: láva na obrazovce občas zabublá a vybuchne – kapky vyletí, kde dopadnou, hoří (občas zůstane láva), míček zahřejí (`src/eruption.lua`).

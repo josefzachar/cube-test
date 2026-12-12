@@ -3,7 +3,7 @@
 -- bursts: blobs of lava fly up and come down round it - a flame where one
 -- lands, now and then a drop of lava that stays; one that hits the ball
 -- heats it (src/balls/status.lua: wood burns, a fuse lights). Sparks rise
--- off the lava all the time. Only in the fire caves (level.theme
+-- off the lava all the time, flames lick up off it. Only in the fire caves (level.theme
 -- "volcanic").
 --
 --   Eruption.update(Game, dt)   every frame (src/game_update.lua)
@@ -21,6 +21,7 @@ Eruption.BLOBS = { 8, 14 }
 Eruption.GRAVITY = 700       -- px/s^2
 Eruption.STAY = 0.2          -- a blob that lands stays as lava this often
 Eruption.SPARKS = 30
+Eruption.LICKS = 10          -- flames a second off the lava on screen
 
 local state = { level = nil }
 
@@ -105,6 +106,14 @@ function Eruption.update(Game, dt)
         end
     end
     state.blobs = kept
+    -- flames licking up off the lava here and there (real fire: it lights
+    -- what's over it - timber, gas, a wooden ball)
+    state.lick = (state.lick or 0) + dt * Eruption.LICKS
+    while state.lick >= 1 do
+        state.lick = state.lick - 1
+        local x, y = surface(level, 25)
+        if x and level:getCellType(x, y - 1) == T.EMPTY then require("src.fire").createFire(level, x, y - 1) end
+    end
     -- sparks off the lava on screen
     if #state.sparks < Eruption.SPARKS then
         local x, y = surface(level, 30)
