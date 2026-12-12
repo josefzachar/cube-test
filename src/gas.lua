@@ -75,11 +75,55 @@ function Gas.loadVents(list)
     local out = {}
     for i, v in ipairs(list or {}) do
         if v.x and v.y then
-            out[#out + 1] = { x = v.x, y = v.y, kind = v.kind == "steam" and "steam" or "gas",
+            out[#out + 1] = { x = v.x, y = v.y, kind = (v.kind == "steam" or v.kind == "fire") and v.kind or "gas",
                               t = i * 0.37, left = Gas.VENT_TOTAL }
         end
     end
     return out
+end
+
+--   fire (the fire caves): a crack that spits a tongue of fire - FIRE_ON
+--     seconds of flame FIRE_REACH rows high, FIRE_OFF quiet (glowing and
+--     sparking the last FIRE_WARN of it); the flame throws a ball in it up
+--     and heats it (wood catches, a fuse lights, ice melts)
+Gas.FIRE_ON = 1.3
+Gas.FIRE_OFF = 3.2
+Gas.FIRE_WARN = 0.9
+Gas.FIRE_REACH = 10
+Gas.FIRE_WIDTH = 2
+Gas.FIRE_THROW = 380 -- px/s up, at least, for a ball in the flame
+
+function Gas.fireCycle(v) return v.t % (Gas.FIRE_ON + Gas.FIRE_OFF) end
+function Gas.burning(v) return v.kind == "fire" and Gas.fireCycle(v) < Gas.FIRE_ON end
+function Gas.warning(v) return v.kind == "fire" and Gas.fireCycle(v) >= Gas.FIRE_ON + Gas.FIRE_OFF - Gas.FIRE_WARN end
+
+local function updateFireVent(level, v)
+    v.on = Gas.burning(v)
+    if not v.on then return end
+    local Fire = require("src.fire")
+    local tc = Gas.fireCycle(v)
+    -- the tongue grows fast, flickers, sinks at the end
+    local k = math.min(1, tc / 0.15) * math.min(1, (Gas.FIRE_ON - tc) / 0.3)
+    for dx = 0, Gas.FIRE_WIDTH - 1 do
+        local x = v.x + dx
+        local reach = math.floor(Gas.FIRE_REACH * k * (0.75 + 0.25 * math.sin(v.t * 17 + dx * 2)))
+        for dy = 1, reach do
+            local t = level:getCellType(x, v.y - dy)
+            if t == T.EMPTY or t == T.SMOKE then Fire.createFire(level, x, v.y - dy)
+            elseif t ~= T.FIRE then break end
+        end
+    end
+    -- a ball in it is thrown up
+    local Game = package.loaded["src.game"]
+    local ball = Game and Game.level == level and Game.ball
+    if ball and ball.body and not ball.body:isDestroyed() then
+        local CS = CellTypes.SIZE
+        local bx, by = ball.body:getPosition()
+        if bx > v.x * CS - 8 and bx < (v.x + Gas.FIRE_WIDTH) * CS + 8 and by < v.y * CS and by > (v.y - Gas.FIRE_REACH * k) * CS then
+            local vx, vy = ball.body:getLinearVelocity()
+            if vy > -Gas.FIRE_THROW then ball.body:setLinearVelocity(vx, -Gas.FIRE_THROW) end
+        end
+    end
 end
 
 -- Is a steam vent blowing now?
@@ -89,7 +133,9 @@ function Gas.updateVents(level, dt)
     if not (level and level.vents) then return end
     for _, v in ipairs(level.vents) do
         v.t = v.t + dt
-        if v.kind == "steam" then
+        if v.kind == "fire" then
+            updateFireVent(level, v)
+        elseif v.kind == "steam" then
             v.on = Gas.blowing(v) -- (src/fire.lua holds its column's steam while it blows)
             if v.on then
                 local Fire = require("src.fire")
@@ -125,7 +171,29 @@ function Gas.drawVents(level)
     local t = love.timer.getTime()
     for i, v in ipairs(level.vents) do
         local x, y = v.x * CS, v.y * CS
-        if v.kind == "steam" then
+        if v.kind == "fire" then
+            -- a glowing crack: dull red, brightening and sparking before it
+            -- spits (the player times the shot by it)
+            local w = Gas.FIRE_WIDTH * CS
+            love.graphics.setColor(0.1, 0.06, 0.05, 1)
+            love.graphics.rectangle("fill", x - 2, y - 3, w + 4, 6)
+            local c
+            if Gas.burning(v) then c = { 1, 0.9, 0.5, 1 }
+            elseif Gas.warning(v) then
+                local k = (Gas.fireCycle(v) - (Gas.FIRE_ON + Gas.FIRE_OFF - Gas.FIRE_WARN)) / Gas.FIRE_WARN
+                c = { 1, 0.35 + 0.45 * k, 0.1, 0.7 + 0.3 * math.sin(t * 30) }
+                local E = require("src.renderer").embers
+                if E and #E < 120 and math.random() < 0.25 + 0.5 * k then
+                    local L = 0.3 + math.random() * 0.4
+                    E[#E + 1] = { x = x + math.random(0, w - 2), y = y - 2, vx = (math.random() - 0.5) * 60,
+                                  vy = -(60 + math.random() * 90 * k), life = L, full = L, ph = math.random() * 6 }
+                end
+            else
+                c = { 0.65, 0.18, 0.07, 0.55 + 0.2 * math.sin(t * 3 + i) }
+            end
+            love.graphics.setColor(c)
+            love.graphics.rectangle("fill", x, y - 1, w, 2)
+        elseif v.kind == "steam" then
             -- a hot crack in the rock: bright while it blows, a dull red
             -- glow while it gathers (the player times the shot by it)
             local half = math.floor(Gas.STEAM_WIDTH / 2)

@@ -62,6 +62,21 @@ function Renderer.initSpriteBatches()
     
     -- Create quad for a single cell (covers entire 1x1 texture)
     quadCache.cell = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
+
+    -- the fire's glow: a soft round light, added over what's round a flame
+    local G = 16
+    local gd = love.image.newImageData(G, G)
+    for gy = 0, G - 1 do
+        for gx = 0, G - 1 do
+            local d = math.sqrt(((gx + 0.5) / G - 0.5) ^ 2 + ((gy + 0.5) / G - 0.5) ^ 2) * 2
+            local a = math.max(0, 1 - d) ^ 2
+            gd:setPixel(gx, gy, 1, 1, 1, a)
+        end
+    end
+    local glowImg = love.graphics.newImage(gd)
+    glowImg:setFilter("linear", "linear")
+    Renderer.fireGlow = love.graphics.newSpriteBatch(glowImg, 1000, "dynamic")
+    Renderer.fireGlowSize = G
 end
 
 -- Static solids drawn on the background canvas besides stone, dirt and ice
@@ -528,6 +543,12 @@ function Renderer.drawLevel(level, debug, noCull)
     local fireProps = CellTypes.PROPERTIES[CellTypes.TYPES.FIRE]
     local smokeLife, steamLife = fireProps.smokeLifetime * 0.4, fireProps.smokeLifetime * 0.7
     local now = love.timer.getTime()
+    local fireCells = require("src.fire").fireCells or {}
+    local fireLife = fireProps.lifetime or 2
+    local glow = Renderer.fireGlow
+    if glow then glow:clear() end
+    local embers = Renderer.embers
+    local cellsRowsAll = level.cells
 
     -- Clear only the dynamic batches
     for _, t in ipairs(dynamicTypes) do
@@ -597,6 +618,10 @@ function Renderer.drawLevel(level, debug, noCull)
                             batch:add(quadCache.cell, x*Cell.SIZE, y*Cell.SIZE, 0, Cell.SIZE, Cell.SIZE)
                             visCount = visCount + 1
                             goto continue
+                        elseif cellType == FIRE then
+                            Renderer.addFlame(batch, glow, cellsRowsAll, x, y, fireCells[y * 65536 + x], fireLife, now)
+                            visCount = visCount + 1
+                            goto continue
                         elseif cellType == SALT then -- crystal faces, a glint now and then
                             local g = math.sin(now * 1.3 + x * 3.1 + y * 2.7)
                             v = v * (((x * 3 + y * 5) % 4 == 0) and 1.08 or 0.96) + (g > 0.97 and 0.3 or 0)
@@ -658,10 +683,20 @@ function Renderer.drawLevel(level, debug, noCull)
         end
     end
 
+    -- the flames in their layers, the embers flying off them (into the fire's batch)
+    Renderer.drawFlames(spriteBatches[FIRE], glow, cellsRowsAll, now)
+    Renderer.updateEmbers(spriteBatches[FIRE], level)
+
     -- Draw dynamic sprite batches
     love.graphics.setColor(1, 1, 1, 1)
     for _, t in ipairs(dynamicTypes) do
         if spriteBatches[t] then love.graphics.draw(spriteBatches[t]) end
+    end
+    -- the flames' glow, added over all of it
+    if glow and glow:getCount() > 0 then
+        love.graphics.setBlendMode("add")
+        love.graphics.draw(glow)
+        love.graphics.setBlendMode("alpha")
     end
 
     -- Win hole vortex animation
@@ -887,6 +922,142 @@ function Renderer.drawDirtBatch(level, dirtBatch, debug)
             end
         end
     end
+end
+
+-- Fire, in steps of colour like the rest of the pixel art: white-yellow
+-- deep in a flame, yellow, orange, red at the tips, dark red dying
+local FLAME = {
+    { 1.00, 0.96, 0.72 }, { 1.00, 0.82, 0.26 }, { 1.00, 0.56, 0.12 }, { 0.92, 0.30, 0.07 }, { 0.62, 0.14, 0.05 },
+}
+local function flameColor(heat)
+    if heat >= 0.85 then return FLAME[1] elseif heat >= 0.65 then return FLAME[2]
+    elseif heat >= 0.45 then return FLAME[3] elseif heat >= 0.28 then return FLAME[4] end
+    return FLAME[5]
+end
+Renderer.flameColor = flameColor
+
+Renderer.embers = {}
+Renderer.EMBERS_MAX = 120
+Renderer.EMBER_CHANCE = 0.02  -- per flame tip and frame
+
+-- The fire on screen, drawn in layers over all its cells (so a fire of
+-- many cells is one mass of flame, not a grid of squares): first every
+-- cell's red outer flame (bigger than the cell: they run together), then
+-- the orange, then the yellow-white core where the fire is deep and young;
+-- tongues licking up off the cells at a flame's top, flickering. A soft
+-- glow round it (added), now and then an ember off a tip.
+Renderer.flames = {}
+function Renderer.addFlame(batch, glow, rows, x, y, fc, life, now)
+    local L = Renderer.flames
+    L[#L + 1] = x; L[#L + 1] = y; L[#L + 1] = fc and math.max(0, math.min(1, fc.lifetime / life)) or 0.5
+end
+
+local function snap(v) return math.floor(v / 2 + 0.5) * 2 end
+function Renderer.drawFlames(batch, glow, rows, now)
+    local L = Renderer.flames
+    local n = #L
+    if n == 0 or not batch then return end
+    local CS = 10
+    local FIRE = CellTypes.TYPES.FIRE
+    local q = quadCache.cell
+    -- per cell: its heat, flicker, sway, top or not (computed once)
+    local info = Renderer.flameInfo or {}
+    Renderer.flameInfo = info
+    local k = 0
+    for i = 1, n, 3 do
+        local x, y, young = L[i], L[i + 1], L[i + 2]
+        local r1 = rows[y - 1]
+        local up = r1 and r1[x] and r1[x].type == FIRE
+        local r2 = up and rows[y - 2]
+        local up2 = r2 and r2[x] and r2[x].type == FIRE
+        local rd = rows[y + 1]
+        local down = rd and rd[x] and rd[x].type == FIRE
+        local f = math.sin(now * 11 + x * 1.7 + y * 0.9) * 0.5 + math.sin(now * 7.3 - x * 0.6 + y * 2.1) * 0.5
+        local heat = ((up2 and 1 or (up and 0.8 or 0.55)) + (down and 0.1 or 0)) * (0.5 + 0.5 * young) + 0.1 * f
+        local sway = math.sin(now * 5 + x * 0.8 + y * 0.3) * 2
+        k = k + 1
+        local e = info[k] or {}
+        info[k] = e
+        e.x, e.y, e.f, e.heat, e.sway, e.top, e.young, e.down = x * CS + CS / 2, (y + 1) * CS, f, heat, sway, not up, young, down
+    end
+    -- 1. the outer flame: red (dark red when it's dying)
+    for i = 1, k do
+        local e = info[i]
+        local c = flameColor(math.min(0.4, e.heat - 0.2))
+        batch:setColor(c[1], c[2], c[3], 0.9)
+        local w, h = 14, 12 + 4 * e.f
+        batch:add(q, snap(e.x - w / 2 + e.sway), snap(e.y - h), 0, w, snap(h))
+        if e.top then -- a tongue licking up off it, narrowing
+            local t1 = 6 + 4 * (math.sin(now * 13 + e.x * 0.23) * 0.5 + 0.5)
+            local t2 = 4 + 6 * (math.sin(now * 9.1 - e.x * 0.11 + e.y) * 0.5 + 0.5)
+            local tx = e.x + e.sway * 1.5
+            batch:add(q, snap(tx - 3), snap(e.y - h - t1), 0, 6, snap(t1))
+            batch:add(q, snap(tx - 1 + e.sway), snap(e.y - h - t1 - t2), 0, 2, snap(t2))
+        end
+    end
+    -- 2. the orange
+    for i = 1, k do
+        local e = info[i]
+        if e.heat > 0.35 then
+            local c = flameColor(math.min(0.6, e.heat))
+            batch:setColor(c[1], c[2], c[3], 1)
+            local w, h = 10, 10 + 3 * e.f
+            if e.down or not e.top then h = CS + 4 end -- (inside a flame: no gaps between the cells)
+            batch:add(q, snap(e.x - w / 2 + e.sway * 0.6), snap(e.y - h + (e.down and 2 or 0)), 0, w, snap(h))
+            if e.top then batch:add(q, snap(e.x - 2 + e.sway), snap(e.y - h - 4), 0, 4, 4) end
+        end
+    end
+    -- 3. the core: yellow, white-yellow deep in a young fire
+    for i = 1, k do
+        local e = info[i]
+        if e.heat > 0.55 then
+            local c = flameColor(e.heat + 0.15)
+            batch:setColor(c[1], c[2], c[3], 1)
+            local w, h = 6, 6 + 2 * e.f
+            if e.down and not e.top then h = CS + 2 end
+            batch:add(q, snap(e.x - w / 2 + e.sway * 0.3), snap(e.y - h + (e.down and 1 or -1)), 0, w, snap(h))
+        end
+    end
+    -- the glow and the embers
+    local G = Renderer.fireGlowSize
+    local E = Renderer.embers
+    for i = 1, k do
+        local e = info[i]
+        if glow and i % 2 == 1 then
+            local s = 50 / G
+            glow:setColor(1, 0.42, 0.1, 0.10 + 0.03 * e.f)
+            glow:add(e.x - 25, e.y - 30, 0, s, s)
+        end
+        if e.top and #E < Renderer.EMBERS_MAX and math.random() < Renderer.EMBER_CHANCE then
+            local Lf = 0.6 + math.random() * 0.9
+            E[#E + 1] = { x = e.x + math.random(-5, 5), y = e.y - 14, vx = (math.random() - 0.5) * 30,
+                          vy = -(40 + math.random() * 50), life = Lf, full = Lf, ph = math.random() * 6 }
+        end
+    end
+    for i = n, 1, -1 do L[i] = nil end
+end
+
+-- The embers: up they go, wavering, yellow to red, and out
+function Renderer.updateEmbers(batch, level)
+    local E = Renderer.embers
+    if #E == 0 or not batch then return end
+    if Renderer.embersLevel ~= level then Renderer.embersLevel = level; for i = #E, 1, -1 do E[i] = nil end; return end
+    local dt = math.min(0.05, love.timer.getDelta())
+    local now = love.timer.getTime()
+    local k = 1
+    for i = 1, #E do
+        local e = E[i]
+        e.life = e.life - dt
+        if e.life > 0 then
+            e.x = e.x + (e.vx + math.sin(now * 5 + e.ph) * 14) * dt
+            e.y = e.y + e.vy * dt
+            local c = flameColor(0.3 + 0.7 * e.life / e.full)
+            batch:setColor(c[1], c[2], c[3], math.min(1, e.life * 2))
+            batch:add(quadCache.cell, math.floor(e.x / 2) * 2, math.floor(e.y / 2) * 2, 0, 2, 2)
+            E[k] = e; k = k + 1
+        end
+    end
+    for i = #E, k, -1 do E[i] = nil end
 end
 
 -- Draw fire cells with simple animated effect

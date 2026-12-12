@@ -134,11 +134,12 @@ function Course.placeCreatures(grid, keep, rng, p, result)
             end
         end
     end
-    -- geysers (the fire caves): 2-3 steam cracks in open floors - a jet
-    -- every few seconds that throws a ball up (src/gas.lua: steam vents)
+    -- geysers (the fire caves): 4-6 hot cracks in open floors, steam and
+    -- fire by turns - a jet of steam or a tongue of flame every few seconds
+    -- that throws a ball up (src/gas.lua: vents)
     if p.theme == "volcanic" then
         local gr = love.math.newRandomGenerator((p.seed or 1) * 677 + 5)
-        local want, placed = gr:random(2, 3), 0
+        local want, placed = gr:random(4, 6), 0 -- (about half of them fire: they spit flame)
         result.vents = result.vents or {}
         for _ = 1, 3000 do
             if placed >= want then break end
@@ -152,7 +153,7 @@ function Course.placeCreatures(grid, keep, rng, p, result)
                 for _, v in ipairs(result.vents) do if math.abs(v.x - x) < 30 and math.abs(v.y - y) < 20 then ok = false end end
             end
             if ok then
-                result.vents[#result.vents + 1] = { x = x, y = y, kind = "steam" }
+                result.vents[#result.vents + 1] = { x = x, y = y, kind = placed % 2 == 0 and "steam" or "fire" }
                 placed = placed + 1
             end
         end
